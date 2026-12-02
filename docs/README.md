@@ -25,10 +25,10 @@ They connect related checks and link to the individual rule pages:
 - [Expressions and local state](EXPRESSION_AND_LOCAL_STATE_RULES.md).
 - [Owner behavior](OWNER_BEHAVIOR_RULES.md).
 - [Naming](NAMING_RULES.md).
+- [Laravel conventions](LARAVEL.md).
 
-These are documentation topics. They are not arguments for
-`RuleCatalog::checks()`, whose catalog sections are `structural`, `complexity`,
-and `naming`. See [Configuration](SODA_PHP_CONFIG.md#rules) for rule selection.
+To select a catalog section, pass `structural`, `complexity`, `naming`, or
+`laravel` to `RuleCatalog::checks()`. See [Configuration](SODA_PHP_CONFIG.md#rules).
 
 ## Reports
 

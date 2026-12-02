@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Cosmira\Soda\Analysis;
 
 use Cosmira\Soda\Contracts\Check;
+use Cosmira\Soda\Contracts\PathCheck;
 use Cosmira\Soda\Contracts\ResearchCheck;
 use Cosmira\Soda\Reporting\QualityResult;
 use Cosmira\Soda\Reporting\Violation;
@@ -38,7 +39,7 @@ class Runner
     }
 
     /**
-     * Parse every requested file, run the file checks and accumulate shared project facts.
+     * Run file checks and accumulate project facts from the PHP source files.
      *
      * @param list<non-empty-string> $files
      * @param list<Check>            $checks
@@ -57,7 +58,7 @@ class Runner
     }
 
     /**
-     * Analyze one file and record its facts, or report an unparseable source instead.
+     * Inspect one source path, parsing PHP files and reporting parser errors.
      *
      * @param list<Check>  $checks
      * @param list<string> $required
@@ -67,22 +68,40 @@ class Runner
     private function analyseFile(string $path, array $checks, array $required, ProjectFacts $project): array
     {
         try {
-            $file = $this->collector->collect($path, $required);
+            $file = $this->isBladeTemplate($path) ? null : $this->collector->collect($path, $required);
             $violations = [];
             foreach ($checks as $check) {
                 if ($check->isExcludedPath($path)) {
                     continue;
                 }
 
-                array_push($violations, ...$check->checkFile($file));
+                if ($check instanceof PathCheck) {
+                    array_push($violations, ...$check->checkPath($path));
+
+                    continue;
+                }
+
+                if ($file instanceof FileFacts) {
+                    array_push($violations, ...$check->checkFile($file));
+                }
             }
 
-            $project->add($file);
+            if ($file instanceof FileFacts) {
+                $project->add($file);
+            }
 
             return $violations;
         } catch (ParserException|Error $error) {
             return [$this->parseErrorViolation($path, $error)];
         }
+    }
+
+    /**
+     * Blade syntax belongs to a template compiler. Missing inputs retain the source error.
+     */
+    private function isBladeTemplate(string $path): bool
+    {
+        return str_ends_with($path, '.blade.php') && is_file($path) && is_readable($path);
     }
 
     /**
