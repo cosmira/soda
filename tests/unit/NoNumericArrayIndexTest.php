@@ -66,6 +66,53 @@ final class NoNumericArrayIndexTest extends TestCase
         yield 'variable index' => [$doc.'function render(array $row, $index) { return $row[0].$row[$index]; }', 0];
         yield 'unset' => [$doc.'function render(array $row) { unset($row[0]); return $row[0].$row[1]; }', 0];
         yield 'increment' => [$doc.'function render(array $row) { $row[1]++; return $row[0].$row[1]; }', 0];
+        yield from self::localResultCases();
+    }
+
+    private static function localResultCases(): iterable
+    {
+        $tuple = 'array{Pattern, TextObject}|null';
+        $read = 'return $target === null ? null : new Params(text: $target[0]->text, revision: $target[1]->revision);';
+
+        yield 'nullable local tuple' => [self::localResult($tuple, $read), 1];
+        yield 'local list' => [self::localResult('list<Pattern|TextObject>|null', $read), 0];
+        yield 'repeated local position' => [self::localResult($tuple, str_replace('$target[1]', '$target[0]', $read)), 0];
+        yield 'dynamic local position' => [self::localResult($tuple, str_replace('$target[1]', '$target[$index]', $read)), 0];
+        yield 'reassigned local result' => [self::localResult($tuple, '$target = load(); '.$read), 0];
+        yield 'modified local position' => [self::localResult($tuple, '$target[1] = load(); '.$read), 0];
+        yield 'escaped local result' => [self::localResult($tuple, 'mutate($target); '.$read), 0];
+        yield 'whole tuple escapes in the same expression' => [
+            self::localResult($tuple, str_replace(');', ', context: $target);', $read)),
+            0,
+        ];
+        yield 'reads on mutually exclusive branches' => [
+            self::localResult($tuple, 'return $index ? $target[0]->text : $target[1]->revision;'),
+            0,
+        ];
+        yield 'unreachable local reads' => [
+            str_replace('$target = $this->resolveTarget();', 'return $target = $this->resolveTarget();', self::localResult($tuple, $read)),
+            0,
+        ];
+    }
+
+    private static function localResult(string $shape, string $use): string
+    {
+        return sprintf(<<<'PHP'
+            final class PatternCheck
+            {
+                public function params(int $index): ?Params
+                {
+                    $target = $this->resolveTarget();
+                    %s
+                }
+
+                /** @return %s */
+                private function resolveTarget(): ?array
+                {
+                    return $this->hasPattern() ? [new Pattern, new TextObject] : null;
+                }
+            }
+            PHP, $use, $shape);
     }
 
     #[DataProvider('pipelineRegressions')]
@@ -79,6 +126,17 @@ final class NoNumericArrayIndexTest extends TestCase
         yield 'Sandbox: ordinary list indices need no wrapper' => [
             'function first(array $keys) { return $keys[0]; }',
             '/** @param array{string, int} $row */ function label(array $row): string { return $row[0].$row[1]; }',
+        ];
+        $use = <<<'PHP'
+            $params = $target === null
+                ? new Params(text: 'example')
+                : new Params(text: $target[0]->text, revision: $target[1]->revision);
+
+            return $params;
+            PHP;
+        yield 'same-class nullable tuple in constructor arguments' => [
+            self::localResult('list<Pattern|TextObject>|null', $use),
+            self::localResult('array{Pattern, TextObject}|null', $use),
         ];
     }
 }
