@@ -43,7 +43,20 @@ function label(array $row): string
 }
 ```
 
-The rule only fires when a callable reads two or more documented positions in straight-line scalar code. Writes, references, dynamic indexes, conditional evaluation, or escaping the array to another function suppress the report because the reads are then not provably positional tuple access.
+For parameters, the rule requires two distinct fixed positions read in straight-line scalar code. Writes, references, dynamic indexes, conditional evaluation, and passing the tuple to another function suppress the report.
+
+The rule also checks a fresh local if the method starts by assigning it from a private method on `$this`. The private method must declare `array` or `?array` and document the tuple shape. The rule looks at the immediately following return or assignment, including property reads inside a nullable result check.
+
+```php
+// ❌
+$target = $this->resolveTarget();
+
+return $target === null
+    ? null
+    : new Preview($target[0]->text, $target[1]->revision);
+```
+
+In this example, `resolveTarget()` declares `@return array{Pattern, TextObject}|null`. A `list<Pattern>` return still permits ordinary indexed access.
 
 ## Configuration
 
