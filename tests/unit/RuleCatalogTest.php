@@ -100,7 +100,7 @@ final class RuleCatalogTest extends TestCase
 
     public function testDefinitionsExposeStablePublicMetadata(): void
     {
-        $knownSections = ['structural', 'complexity', 'naming'];
+        $knownSections = ['structural', 'complexity', 'naming', 'laravel'];
 
         foreach (CheckFixture::definitions() as $id => $definition) {
             $identity = $definition;
@@ -117,6 +117,14 @@ final class RuleCatalogTest extends TestCase
                 $this->assertContains($presentation['comparison'], ['min', 'max'], $id);
             }
         }
+    }
+
+    public function testLaravelRulesAreAvailableAsAnOptInSection(): void
+    {
+        $rules = array_map(static fn (Check $check): string => $check->id(), RuleCatalog::checks('laravel'));
+
+        self::assertSame(['blade_view_naming', 'config_file_naming', 'form_request_naming', 'migration_file_naming'], $rules);
+        self::assertSame([], array_intersect($rules, array_keys(RuleCatalog::standardDefinitions())));
     }
 
     public function testDefinitionsExposeListRulesRows(): void

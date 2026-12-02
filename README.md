@@ -80,6 +80,7 @@ Then use `vendor/bin/soda` for the same check locally and in CI.
 
 - [Installation](docs/INSTALLATION.md) covers your first check and its results.
 - [Configuration](docs/SODA_PHP_CONFIG.md) covers paths, exclusions, and rules.
+- [Laravel conventions](docs/LARAVEL.md) covers naming for views, configuration, migrations, and form requests.
 - [Continuous integration](docs/CI.md) covers exit status and JSON reports.
 - [Documentation](docs/README.md) has the guides and rule reference.
 

@@ -15,9 +15,8 @@ For a new built-in rule, follow the [authoring guide](../ADDING_A_QUALITY_RULE.m
 
 ## Topics
 
-These topics group documentation for reading. They are not catalog section names
-for `RuleCatalog::checks()`. Its sections are `structural`, `complexity`, and
-`naming`; use `list:rules` to see each rule's catalog section.
+To select a catalog section, pass `structural`, `complexity`, `naming`, or
+`laravel` to `RuleCatalog::checks()`. Use `list:rules` to see each rule's catalog section.
 
 - [Architecture](#architecture)
 - [Complexity](#complexity)
@@ -26,6 +25,7 @@ for `RuleCatalog::checks()`. Its sections are `structural`, `complexity`, and
 - [Design](#design)
 - [Naming](#naming)
 - [Documentation](#documentation)
+- [Laravel](#laravel)
 
 | Topic | Focus |
 | --- | --- |
@@ -36,6 +36,7 @@ for `RuleCatalog::checks()`. Its sections are `structural`, `complexity`, and
 | Design | Behavioral cohesion and duplication across owners |
 | Naming | Identifier length and redundancy |
 | Documentation | PHPDoc and comment hygiene |
+| Laravel | Naming for views, configuration, migrations, and form requests |
 
 ## Rule index
 
@@ -137,6 +138,17 @@ for `RuleCatalog::checks()`. Its sections are `structural`, `complexity`, and
 | [multiline_property_phpdoc](multiline_property_phpdoc.md) | Multiline property PHPDoc | yes | yes |
 | [no_consecutive_block_comments](no_consecutive_block_comments.md) | Consecutive block comments | yes | yes |
 | [no_vacuous_docblocks](no_vacuous_docblocks.md) | Vacuous PHPDoc | no | yes |
+
+### Laravel
+
+See [Laravel conventions](../LARAVEL.md) for a configuration that runs these checks together.
+
+| Rule | Description | Enabled by default | Affects quality result when enabled |
+| --- | --- | --- | --- |
+| [blade_view_naming](blade_view_naming.md) | Blade view file and directory names | no | yes |
+| [config_file_naming](config_file_naming.md) | Configuration filenames | no | yes |
+| [form_request_naming](form_request_naming.md) | Form request class names | no | yes |
+| [migration_file_naming](migration_file_naming.md) | Migration filenames | no | yes |
 
 ### Naming
 
