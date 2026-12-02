@@ -94,7 +94,7 @@ final class NoNumericArrayIndex extends Check
 
         $positions = $this->returnedPositions($class, $assignment->expr);
         $expression = $this->localReadExpression($next, $name);
-        if (count($positions) < 2 || $expression === null) {
+        if (count($positions) < 2 || ! $expression instanceof Node) {
             return;
         }
 
@@ -127,7 +127,7 @@ final class NoNumericArrayIndex extends Check
     {
         $method = $this->calledMethodOnThis($expression);
         $producer = $method === null ? null : $class->getMethod($method);
-        if ($producer === null || ! $producer->isPrivate() || $producer->byRef) {
+        if ($producer?->isPrivate() !== true || $producer->byRef) {
             return [];
         }
 
@@ -169,7 +169,7 @@ final class NoNumericArrayIndex extends Check
      */
     private function expressionOf(?Node $statement): ?Node
     {
-        if ($statement === null || ! in_array($statement->getType(), [self::EXPRESSION_STATEMENT, self::RETURN_STATEMENT], true)) {
+        if (! $statement instanceof Node || ! in_array($statement->getType(), [self::EXPRESSION_STATEMENT, self::RETURN_STATEMENT], true)) {
             return null;
         }
 
