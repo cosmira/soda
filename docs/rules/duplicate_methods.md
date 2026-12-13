@@ -2,7 +2,44 @@
 
 📝 Finds methods that repeat the same decisions, even after you rename the method, parameters or local variables.
 
-💼🚫 This rule is **not** enabled by default. When enabled, each group produces one warning that fails the quality check.
+## Enable the rule
+
+`duplicate_methods` is opt-in. The standard bundle and `soda init` leave it disabled.
+
+To **keep your existing rules**, import `Cosmira\Soda\Rules\Design\DuplicateMethods` in `soda.php` and add `new DuplicateMethods()` to your existing `with([...])` list. If you use the standard bundle, append a second `with()` call as shown below.
+
+```php
+<?php
+
+use Cosmira\Soda\Config\RuleCatalog;
+use Cosmira\Soda\Config\Soda;
+use Cosmira\Soda\Rules\Design\DuplicateMethods;
+
+return Soda::configure()
+    ->withPaths([__DIR__.'/src'])
+    ->with(RuleCatalog::standard())
+    ->with([new DuplicateMethods()]);
+```
+
+Replace `src` with your source directory. Run `vendor/bin/soda quality` from the project root. To **check only duplicates**, omit the `->with(RuleCatalog::standard())` line and its import.
+
+## Options and exclusions
+
+`DuplicateMethods()` takes **no constructor arguments**. The rule compares exact normalized syntax. The minimum of two decisions is fixed. There is no similarity percentage, minimum line count or method-name ignore list.
+
+To exclude files from this rule alone, replace the last `with()` call above with this one.
+
+```php
+    ->with([
+        (new DuplicateMethods())->exclude([
+            __DIR__.'/src/Generated',
+            __DIR__.'/src/Legacy/Importer.php',
+            '*Adapter.php',
+        ]),
+    ]);
+```
+
+The directory includes its descendants. The filename pattern matches at any depth. Other rules still check those files. If only one copy remains after exclusions, the group disappears. Use `exclude()` on the configuration itself to skip files for every rule.
 
 ## Why
 
@@ -57,20 +94,11 @@ A method needs at least two decisions. Each `if`, `elseif`, loop or `catch` coun
 
 Soda skips magic methods, methods returning by reference and bodies with nested scopes, magic constants, superglobals, global or static locals, variable variables or dynamic function calls. It also skips `compact`, `extract`, `get_defined_vars`, `eval` and file includes.
 
-The warning points to the second declaration and lists all locations. Its value counts copies after the first. Matching syntax cannot prove identical runtime behavior. Check receiver types, inherited state and late static binding before you merge implementations.
+## Reading a warning
 
-## Configuration
+Each group produces one warning at the second declaration and lists all locations. Three matching methods give a value of `2` and a threshold of `0`. The warning fails the quality check with exit code `1`.
 
-```php
-<?php
-
-use Cosmira\Soda\Config\Soda;
-use Cosmira\Soda\Rules\Design\DuplicateMethods;
-
-return Soda::configure()
-    ->withPaths(['src/'])
-    ->with([new DuplicateMethods()]);
-```
+Matching syntax cannot prove identical runtime behavior. Check receiver types, inherited state and late static binding before you merge implementations.
 
 ## Related rules
 
