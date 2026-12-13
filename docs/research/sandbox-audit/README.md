@@ -12,6 +12,10 @@ not the latest upstream project.
 
 ## Reproduce
 
+For an exact replay, use [the recorded analyzer and tests](https://github.com/cosmira/soda/tree/7ea487e394e1fb6842b5c8085eda1aa2c795300a) with the pinned sources. Keep Laravel Framework 13.18.1 discoverable through Composer's `vendor/composer/installed.json` and PSR-4 paths. Source hashes alone cannot reproduce inherited contracts when the framework is missing.
+
+Soda 2.2 uses a different rule set. Running its full standard checks against this historical ledger produces differences even with identical inputs. Keep the ledger intact. Use the [paired comparison](../laravel-changes/README.md) to study changes across releases.
+
 Provide the exact Sandbox checkout described by `sources.json`. From the
 repository root:
 
