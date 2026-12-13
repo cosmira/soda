@@ -1,5 +1,20 @@
 # Changelog
 
+## 2.1.0 - 2026-12-14
+
+- Add [duplicate_methods](docs/rules/duplicate_methods.md) as an opt-in check.
+  It groups copied decision logic across methods and reports every location,
+  the lowest pairwise similarity and the names that changed. The defaults
+  require 90% similarity, 15 syntax nodes and two declarations.
+- Extend [no_numeric_array_index](docs/rules/no_numeric_array_index.md)
+  to local tuple results from private methods. Projects using the standard
+  rules may see new findings on positional reads of documented tuples.
+- Enable the duplicate check in Soda's own configuration and share the
+  implementations of trait precedence and name length checks.
+
+PHP 8.2 remains supported. The standard rule list and runtime dependencies
+are unchanged.
+
 ## 2.0.0 - 2026-11-17
 
 - Narrow `Check::requiredAnalyses()` to `array` and default it to `[]`: no
