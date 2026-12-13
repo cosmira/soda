@@ -1,0 +1,19 @@
+pr,2.1.before,2.1.after,2.2.before,2.2.after,decreases,increases
+39930,173,169,172,168,max_cognitive_complexity=1 no_else_branches=3 no_reassigned_parameters=5 variable_name_length=1,max_line_length=3 no_assignment_in_condition=1 no_untyped_parameters=2
+45789,209,211,209,211,,max_effective_methods_per_class=1 no_untyped_parameters=1
+46677,21,19,21,19,no_untyped_parameters=2,
+50880,13,10,13,10,no_untyped_parameters=3,
+53541,74,78,74,78,,max_line_length=1 no_reassigned_parameters=1 no_untyped_parameters=2
+53912,94,94,94,94,,
+57658,58,56,58,56,no_untyped_parameters=1 no_unused_parameters=1,
+57943,170,166,170,166,max_ask_then_tell_patterns=3 max_cognitive_complexity=1,
+58099,15,16,15,16,,no_untyped_parameters=1
+58240,37,40,37,40,,max_line_length=1 variable_name_length=2
+58821,53,53,53,53,,
+58923,5,4,5,4,no_redundant_boolean_returns=1,
+58928,37,37,37,37,,
+59651,2,2,2,2,,
+59915,332,332,331,331,,
+60390,242,243,242,243,,max_efferent_coupling=1
+61014,107,107,107,107,,
+62254,64,74,64,74,,max_boolean_conditions=1 max_line_length=4 no_untyped_parameters=5

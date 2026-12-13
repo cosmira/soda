@@ -11,6 +11,7 @@ evidence separately from violations and do not fail the quality check. See the
 ## Studies and corpora
 
 - [Standard rules](standard-rules/README.md) checks the 111 rules from 2.1 for conflicting advice and false positives.
+- [Laravel changes](laravel-changes/README.md) compares both sides of 18 merged changes across five framework branches.
 - [Readability calibration](readability-calibration/README.md) compares policies against Soda and pinned Laravel sources.
 - [Explicit behavior](explicit-behavior/README.md) records source cases and counterexamples.
 - [Laravel audit](laravel-audit/README.md) records findings reviewed against framework sources.
