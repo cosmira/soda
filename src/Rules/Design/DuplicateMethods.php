@@ -108,7 +108,23 @@ final class DuplicateMethods extends Check
 
         $details = $changes === [] ? '' : ' Differences: '.implode(', ', array_unique($changes)).'.';
 
-        return sprintf('Minimum pairwise similarity: %d%%.%s %s', $score, $details, DesignEvidence::locations($copies));
+        return sprintf('Minimum pairwise similarity: %d%%.%s %s %s', $score, $details, $this->advice($copies), DesignEvidence::locations($copies));
+    }
+
+    /**
+     * A shared implementation needs a shared reason to change.
+     */
+    private function advice(array $copies): string
+    {
+        if (count(array_unique(array_column($copies, 'class'))) === 1) {
+            return 'If these decisions change together, keep them in one private method here.';
+        }
+
+        if (in_array(true, array_column($copies, 'usesOwner'), true)) {
+            return 'Check the owner contract before sharing a trait. Keep independent policies separate.';
+        }
+
+        return 'Check which results each caller uses. Remove unused branches before extracting a shared operation.';
     }
 
     /**

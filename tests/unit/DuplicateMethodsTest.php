@@ -32,6 +32,25 @@ final class DuplicateMethodsTest extends TestCase
         }
         PHP;
 
+    #[DataProvider('owners')]
+    public function testAdviceDependsOnWhereTheDecisionsLive(array $methods, string $advice): void
+    {
+        $result = (new Runner)->check($this->files($methods), [new DuplicateMethods]);
+        self::assertCount(1, $result->violations);
+        self::assertStringContainsString($advice, $result->violations->first()->message);
+    }
+
+    public static function owners(): iterable
+    {
+        $pair = self::METHOD.str_replace('total(', 'subtotal(', self::METHOD);
+        $static = str_replace('$sum = 0', '$sum = static::BASE', self::METHOD);
+
+        yield 'same owner' => [['Cart' => $pair], 'private method'];
+        yield 'inputs only' => [['Cart' => self::METHOD, 'Order' => self::METHOD], 'which results each caller uses'];
+        yield 'instance' => [['Cart' => self::LOOKUP, 'Order' => self::LOOKUP], 'owner contract'];
+        yield 'late binding' => [['Cart' => $static, 'Order' => $static], 'owner contract'];
+    }
+
     public function testGroupsAdaptedFieldsAndFiltersBeforeCounting(): void
     {
         $other = str_replace('user_id', 'team_id', self::LOOKUP);

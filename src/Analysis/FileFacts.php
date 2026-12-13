@@ -63,7 +63,7 @@ use PhpParser\Node;
  *   registeredMiddleware?: array<string, true>,
  *   parameterInputs?: list<array>, parameterContracts?: array<string, array>,
  *   argumentContracts?: array<string, int>,
- *   methodFingerprints?: list<array{key: string, names: list<string>, size: int, class: string, method: string, line: int}>,
+ *   methodFingerprints?: list<array{key: string, names: list<string>, size: int, usesOwner: bool, class: string, method: string, line: int}>,
  *   ownerDesign?: array{types: array<string, array>, decisions: list<array>, updates: list<array>, sequences: list<array>, invocations: list<array>},
  *   classBehavior?: array<string, array>, factoryConstruction?: array,
  *   privateState?: array<string, array{name: string, trait: bool, declarations: array<string, int>, traits: list<string>, reads: array<string, true>, methodReads: array<string, array<string, true>>}>,

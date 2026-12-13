@@ -24,7 +24,7 @@ final class MethodFingerprints
      *
      * @param list<Node> $nodes
      *
-     * @return list<array{key: string, names: list<string>, size: int, class: string, method: string, line: int}>
+     * @return list<array{key: string, names: list<string>, size: int, usesOwner: bool, class: string, method: string, line: int}>
      */
     public function collect(array $nodes): array
     {
@@ -87,7 +87,21 @@ final class MethodFingerprints
         $variables = ['this' => 'owner'];
         $syntax = $this->syntax([$method->flags, $method->attrGroups, $method->params, $method->returnType, $method->stmts], $variables, $names);
 
-        return ['key' => hash('sha256', serialize($syntax)), 'names' => array_values($names), 'size' => count($nodes)];
+        return [
+            'key'       => hash('sha256', serialize($syntax)),
+            'names'     => array_values($names),
+            'size'      => count($nodes),
+            'usesOwner' => array_filter($nodes, $this->isOwnerReference(...)) !== [],
+        ];
+    }
+
+    /**
+     * Both instance access and class-relative names depend on the declaring context.
+     */
+    private function isOwnerReference(Node $node): bool
+    {
+        return ($node instanceof Expr\Variable && $node->name === 'this')
+            || ($node instanceof Node\Name && $node->isSpecialClassName());
     }
 
     /**

@@ -27,6 +27,30 @@ Replace `src` with your source directory. Run `vendor/bin/soda quality` from the
 
 When two methods enforce the same policy, a change to one can leave the other behind. Use the warning to decide whether both need to change together.
 
+## Before extracting code
+
+Start with the callers. Two image protocols might contain identical methods that recognize PNG, JPEG, GIF, and WebP. One caller displays the detected format. The other only accepts PNG.
+
+```php
+// The decoder needs the format name.
+$format = $this->detectImageFormat($data);
+
+// The encoder only checks whether it can send these bytes.
+if (! str_starts_with($data, "\x89PNG\r\n\x1a\n")) {
+    return '';
+}
+```
+
+Ask what the next change would touch. Adding BMP support to the decoder leaves the encoder alone. If both protocols must enforce the same PNG validation policy, give that decision one home, such as `ImageFormat::isPng($data)`.
+
+Soda uses the declarations to guide this review:
+
+- Within one class, consider a private method when both copies must change together.
+- Across classes, check what each caller uses before introducing a shared operation.
+- When a copy refers to `$this`, `self`, `static`, or `parent`, check the requirements it places on each owner. A trait makes sense when those owners promise the same behavior and provide the required state. Keep policies separate if they can evolve independently.
+
+These hints do not change the similarity score. Soda cannot infer future requirements or prove that two callers need the same results.
+
 ## Examples
 
 These methods search batches of Laravel collections. Only the field and the property that supplies its value change.
