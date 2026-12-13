@@ -143,7 +143,7 @@ return Soda::configure()
         new MaxLayerDominancePercentage(50, 4),
         new MaxNamespaceDepth(5),
         new MaxClassesPerNamespace(40),
-        new MaxClassesPerProject(293),
+        new MaxClassesPerProject(295),
 
         // Owner behavior
         new FragmentedOwnerBehavior(),

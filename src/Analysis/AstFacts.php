@@ -6,6 +6,7 @@ namespace Cosmira\Soda\Analysis;
 
 use Cosmira\Soda\Analysis\Complexity\ComplexControlConditionVisitor;
 use Cosmira\Soda\Analysis\Complexity\ElseBranchVisitor;
+use Cosmira\Soda\Analysis\Design\MethodFingerprints;
 use Cosmira\Soda\Analysis\Naming\CompoundVariableNameVisitor;
 use Cosmira\Soda\Analysis\Naming\NamingVisitor;
 use Cosmira\Soda\Analysis\Structure\TellDontAskVisitor;
@@ -50,6 +51,10 @@ final class AstFacts
         $scans = self::traverseScans($nodes, $lineMap, $required, $source);
 
         $metrics = self::scannedMetrics($scans);
+
+        if (self::isRequired($required, 'methodFingerprints')) {
+            $metrics['methodFingerprints'] = (new MethodFingerprints)->collect($nodes);
+        }
 
         return self::designMetrics($metrics, $nodes, $required);
     }
