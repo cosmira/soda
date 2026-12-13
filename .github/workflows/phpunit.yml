@@ -46,6 +46,10 @@ jobs:
           path: ~/.composer/cache/files
           key: composer-${{ runner.os }}-${{ matrix.php }}-${{ matrix.dependencies }}-${{ hashFiles('composer.json') }}
 
+      - name: Omit Pint on PHP 8.2 (the formatter requires PHP 8.3)
+        if: matrix.php == '8.2'
+        run: composer remove --dev laravel/pint --no-update
+
       - name: Install matrix dependencies
         run: composer update --${{ matrix.dependencies }} --prefer-dist --no-interaction --no-progress
 
