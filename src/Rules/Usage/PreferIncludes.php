@@ -13,6 +13,7 @@ use PhpParser\Node\Expr\BinaryOp;
 use PhpParser\Node\Expr\ConstFetch;
 use PhpParser\Node\Expr\FuncCall;
 use PhpParser\Node\Name;
+use PhpParser\Node\Scalar\Int_;
 use PhpParser\NodeFinder;
 
 /**
@@ -41,13 +42,9 @@ final class PreferIncludes extends Check
     #[\Override]
     public function checkFile(FileFacts $facts): iterable
     {
-        $comparisons = (new NodeFinder)->find($facts->nodes, static fn ($node): bool => $node instanceof BinaryOp\Identical
-            || $node instanceof BinaryOp\NotIdentical
-            || $node instanceof BinaryOp\Equal
-            || $node instanceof BinaryOp\NotEqual);
-        foreach ($comparisons as $comparison) {
-            assert($comparison instanceof BinaryOp);
-            if (! $this->isMembershipCheck($comparison)) {
+        foreach ((new NodeFinder)->findInstanceOf($facts->nodes, BinaryOp::class) as $comparison) {
+            $message = $this->advice($comparison);
+            if ($message === null) {
                 continue;
             }
 
@@ -57,55 +54,81 @@ final class PreferIncludes extends Check
                 value: 1,
                 threshold: 0,
                 line: $comparison->getStartLine(),
-                message: $this->advice($comparison),
+                message: $message,
             );
         }
     }
 
     /**
-     * A loose comparison treats position zero as absence. An offset restricts the search.
+     * The position call can appear on either side of the false sentinel.
      */
-    private function isMembershipCheck(BinaryOp $comparison): bool
+    private function searchFunction(BinaryOp $comparison): ?string
     {
-        return ($this->isFalse($comparison->left) && $this->isFullSearch($comparison->right))
-            || ($this->isFalse($comparison->right) && $this->isFullSearch($comparison->left));
+        $call = match (true) {
+            $this->isFalse($comparison->left)  => $comparison->right,
+            $this->isFalse($comparison->right) => $comparison->left,
+            default                            => null,
+        };
+
+        if (! $call instanceof FuncCall || ! $call->name instanceof Name || $call->isFirstClassCallable()) {
+            return null;
+        }
+
+        $name = $call->name->toLowerString();
+
+        return in_array($name, ['strpos', 'mb_strpos'], true) && $this->hasZeroOffset($call) ? $name : null;
     }
 
     /**
-     * Report whether the expression is the false constant.
+     * Only a strict comparison on a full byte search can become str_contains().
+     */
+    private function advice(BinaryOp $comparison): ?string
+    {
+        $name = $this->searchFunction($comparison);
+        if ($name === null) {
+            return null;
+        }
+
+        $operator = $comparison->getOperatorSigil();
+        if (in_array($operator, ['==', '!='], true)) {
+            return 'A loose comparison treats position zero as false. Decide whether a match at the start counts and compare the result strictly.';
+        }
+
+        if ($name === 'mb_strpos') {
+            return null;
+        }
+
+        return match ($operator) {
+            '==='   => 'Use !str_contains() instead of comparing strpos() with false.',
+            '!=='   => 'Use str_contains() instead of comparing strpos() with false.',
+            default => null,
+        };
+    }
+
+    /**
+     * An explicit offset can move the start of the search. Unpacking can supply one too.
+     */
+    private function hasZeroOffset(FuncCall $call): bool
+    {
+        foreach ($call->getArgs() as $index => $argument) {
+            if ($argument->unpack) {
+                return false;
+            }
+
+            $key = $argument->name?->toString() ?? $index;
+            if ($key === 'offset' || $key === 2) {
+                return $argument->value instanceof Int_ && $argument->value->value === 0;
+            }
+        }
+
+        return true;
+    }
+
+    /**
+     * The sentinel must be the literal false, not another position or function result.
      */
     private function isFalse(Expr $expression): bool
     {
         return $expression instanceof ConstFetch && $expression->name->toLowerString() === 'false';
-    }
-
-    /**
-     * Unpacking can supply an offset even when two arguments appear in the source.
-     */
-    private function isFullSearch(Expr $call): bool
-    {
-        if (! $call instanceof FuncCall || ! $call->name instanceof Name || $call->name->toLowerString() !== 'strpos') {
-            return false;
-        }
-
-        if ($call->isFirstClassCallable()) {
-            return false;
-        }
-
-        $args = $call->getArgs();
-
-        return count($args) === 2 && ! $args[0]->unpack && ! $args[1]->unpack;
-    }
-
-    /**
-     * Loose comparisons cannot be replaced without deciding how to handle position zero.
-     */
-    private function advice(BinaryOp $comparison): string
-    {
-        return match ($comparison->getOperatorSigil()) {
-            '==='   => 'Use !str_contains() instead of comparing strpos() with false.',
-            '!=='   => 'Use str_contains() instead of comparing strpos() with false.',
-            default => 'A loose comparison treats position zero as false. Decide whether a match at the start counts and compare strpos() strictly.',
-        };
     }
 }

@@ -10,7 +10,9 @@ Use `str_contains($text, $seed)` for `strpos($text, $seed) !== false`. Use `!str
 
 A loose comparison treats position zero like a missing match. For example, `strpos('abc', 'a') != false` returns false even though the text contains `a`. Decide whether position zero should count before changing this code.
 
-The rule skips offsets, unpacked arguments and `mb_strpos()`. An offset changes the search range, and multibyte searches depend on the encoding.
+The same risk applies to `mb_strpos($text, $seed) == false`. Use a strict comparison if a match at the start counts. Keep the multibyte search to preserve its encoding.
+
+Soda checks searches with an omitted offset or a literal zero. It skips other offsets and unpacked arguments because they can change the search range.
 
 ## Examples
 

@@ -31,6 +31,10 @@ final class PreferIncludesTest extends TestCase
         yield 'offset excludes earlier matches' => ['strpos($text, "seed", 3) !== false', 0];
         yield 'loose inequality loses position zero' => ['false != strpos($text, "seed")', 1];
         yield 'unpacked offset' => ['strpos($text, ...$args) !== false', 0];
+        yield 'positive offset excludes zero' => ['strpos($text, "seed", 3) == false', 0];
+        yield 'named offset first' => ['strpos(offset: 3, haystack: $text, needle: "seed") !== false', 0];
+        yield 'explicit zero offset' => ['strpos($text, "seed", 0) !== false', 1];
+        yield 'fallback is not a comparison' => ['strpos($text, "seed") ?? false', 0];
         yield 'named search' => ['strpos(needle: "seed", haystack: $text) !== false', 1];
         yield 'negated statement' => ['!strpos($text, "seed")', 0];
         yield 'position arithmetic' => ['strpos($text, "seed") + 3', 0];
@@ -40,9 +44,20 @@ final class PreferIncludesTest extends TestCase
         yield 'first-class callable' => ['strpos(...) !== false', 0];
     }
 
-    public function testLooseComparisonRequiresAChoiceAtPositionZero(): void
+    public static function looseSearches(): iterable
     {
-        $finding = $this->findings('<?php $found = strpos($text, "seed") != false;')[0];
+        yield ['strpos($text, "seed") != false'];
+        yield ['false == mb_strpos($text, "seed")'];
+        yield ['strpos($text, "seed", 0) != false'];
+        yield ['mb_strpos($text, "seed", 0, "UTF-8") == false'];
+    }
+
+    #[DataProvider('looseSearches')]
+    public function testLooseComparisonRequiresAChoiceAtPositionZero(string $expression): void
+    {
+        $findings = $this->findings('<?php $found = '.$expression.';');
+        self::assertCount(1, $findings);
+        $finding = $findings[0];
         self::assertStringContainsString('position zero', $finding->message);
         self::assertStringNotContainsString('str_contains', $finding->message);
     }
