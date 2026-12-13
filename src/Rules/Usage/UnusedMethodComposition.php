@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Cosmira\Soda\Rules\Usage;
 
+use Cosmira\Soda\Analysis\TraitAdaptations;
+
 /** Resolve PHP method precedence locally to the usage check. */
 trait UnusedMethodComposition
 {
@@ -133,7 +135,7 @@ trait UnusedMethodComposition
             }
         }
 
-        $selected = $this->selectTraits($sources, $use['adaptations']);
+        $selected = TraitAdaptations::selectMethods($sources, $use['adaptations']);
         $methods = [];
         foreach ($selected as $method => $candidates) {
             if (count($candidates) !== 1) {
@@ -148,28 +150,6 @@ trait UnusedMethodComposition
         $result['methods'] = $methods;
 
         return $this->aliasTraits($result, $sources, $selected, $use['adaptations']);
-    }
-
-    /**
-     * Remove only explicitly excluded trait implementations.
-     */
-    private function selectTraits(array $sources, array $adaptations): array
-    {
-        foreach ($adaptations as $adaptation) {
-            if ($adaptation['kind'] !== 'precedence') {
-                continue;
-            }
-
-            $method = $adaptation['method'];
-            $candidates = $sources[$method] ?? [];
-            foreach ($adaptation['instead'] as $excluded) {
-                unset($candidates[$excluded]);
-            }
-
-            $sources[$method] = $candidates;
-        }
-
-        return $sources;
     }
 
     /**

@@ -10,7 +10,7 @@ use PhpParser\Node\Stmt\Trait_;
 use PhpParser\Node\Stmt\TraitUseAdaptation\Alias;
 
 /**
- * Resolves public aliases and visibility changes introduced by trait adaptations.
+ * Resolve method precedence, aliases and visibility changes from trait uses.
  */
 final class TraitAdaptations
 {
@@ -89,5 +89,27 @@ final class TraitAdaptations
         }
 
         return $hidden;
+    }
+
+    /**
+     * Apply insteadof exclusions without removing the originals available to aliases.
+     */
+    public static function selectMethods(array $sources, array $adaptations): array
+    {
+        foreach ($adaptations as $adaptation) {
+            if ($adaptation['kind'] !== 'precedence') {
+                continue;
+            }
+
+            $method = $adaptation['method'];
+            $candidates = $sources[$method] ?? [];
+            foreach ($adaptation['instead'] as $excluded) {
+                unset($candidates[$excluded]);
+            }
+
+            $sources[$method] = $candidates;
+        }
+
+        return $sources;
     }
 }

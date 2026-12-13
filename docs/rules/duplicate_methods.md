@@ -4,7 +4,7 @@
 
 ## Enable the rule
 
-`duplicate_methods` is opt-in. The standard bundle and `soda init` leave it disabled.
+`duplicate_methods` is opt-in. Soda enables it for its own `src/` directory. The standard bundle and `soda init` leave it disabled.
 
 To **keep your existing rules**, import `Cosmira\Soda\Rules\Design\DuplicateMethods` in `soda.php` and add `new DuplicateMethods()` to your existing `with([...])` list. If you use the standard bundle, append a second `with()` call as shown below.
 
