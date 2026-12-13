@@ -82,7 +82,7 @@ final class DuplicateMethods extends Check
                     continue;
                 }
 
-                $copy = $copies[1];
+                $copy = $copies[$this->minOccurrences - 1];
                 yield new Violation(
                     rule: $this->id(), file: $copy['file'], value: count($copies) - 1, threshold: $this->minOccurrences - 2,
                     method: $copy['method'], class: $copy['class'], line: $copy['line'],
@@ -160,8 +160,7 @@ final class DuplicateMethods extends Check
                 $copies = $group['copies'];
                 $score = $group['score'];
                 foreach ($copies as $member) {
-                    $changes = count(array_diff_assoc($member['names'], $candidate['names']));
-                    $score = min($score, intdiv(100 * ($candidate['size'] - $changes), $candidate['size']));
+                    $score = min($score, $this->pairScore($candidate, $member));
                 }
 
                 if ($score >= $this->similarity) {
@@ -176,5 +175,39 @@ final class DuplicateMethods extends Check
         }
 
         return $groups;
+    }
+
+    /**
+     * Repeated names must occupy the same positions. A shared name cannot switch roles.
+     */
+    private function pairScore(array $candidate, array $member): int
+    {
+        $left = $candidate['names'];
+        $right = $member['names'];
+        if ($left === $right) {
+            return 100;
+        }
+
+        $leftPositions = array_flip($left);
+        $rightPositions = array_flip($right);
+        $changes = 0;
+        foreach ($left as $index => $name) {
+            $other = $right[$index];
+            if ($leftPositions[$name] !== $rightPositions[$other]) {
+                return 0;
+            }
+
+            if ($name === $other) {
+                continue;
+            }
+
+            if (isset($rightPositions[$name]) || isset($leftPositions[$other])) {
+                return 0;
+            }
+
+            $changes++;
+        }
+
+        return intdiv(100 * ($candidate['size'] - $changes), $candidate['size']);
     }
 }

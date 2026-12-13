@@ -23,15 +23,69 @@ return Soda::configure()
 
 Replace `src` with your source directory. Run `vendor/bin/soda quality` from the project root. To **check only duplicates**, omit the `->with(RuleCatalog::standard())` line and its import.
 
+## Why
+
+When two methods enforce the same policy, a change to one can leave the other behind. Use the warning to decide whether both need to change together.
+
+## Examples
+
+These methods search batches of Laravel collections. Only the field and the property that supplies its value change.
+
+```php
+final class Membership
+{
+    public function __construct(private int $user_id, private int $team_id) {}
+
+    public function forUser(array $batches): bool
+    {
+        foreach ($batches as $batch) {
+            if ($batch->where('user_id', $this->user_id)->isNotEmpty()) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    public function forTeam(array $batches): bool
+    {
+        foreach ($batches as $batch) {
+            if ($batch->where('team_id', $this->team_id)->isNotEmpty()) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+}
+```
+
+Soda reports one group at `forTeam`. The warning starts with this summary.
+
+```text
+Minimum pairwise similarity: 92%. Differences: user_id → team_id.
+```
+
+The key and property account for two differences among 25 syntax nodes. Soda rounds the matching fraction down to a whole percentage. Here, 23 of 25 nodes match, so the pair passes at 90 and drops out at 93.
+
+If both searches follow the same policy, extract the loop into a helper that accepts the batches, field and ID. Keep separate methods if the policies evolve independently.
+
 ## Options and exclusions
 
-The defaults are `similarity: 90`, `minNodes: 15`, `minOccurrences: 2` and `ignore: []`. To customize them, replace the last `with()` call above with this one.
+| Argument | Default | Effect |
+| --- | --- | --- |
+| `similarity` | `90` | Minimum percentage for every pair, from 1 to 100. Use 100 for exact matches after normalization. |
+| `minNodes` | `15` | Minimum syntax nodes in the signature, attributes and body, excluding the method name. Must be at least 1. |
+| `minOccurrences` | `2` | Minimum declarations including the first. Set it to 3 to allow pairs. Values below 2 are invalid. |
+| `ignore` | `[]` | Case-insensitive masks for fully qualified class names or `Class::method`. Use `*::method` across all classes. |
+
+To skip specific declarations and files, replace the last `with()` call in the configuration above.
 
 ```php
     ->with([
         (new DuplicateMethods(
             similarity: 90,
-            minNodes: 30,
+            minNodes: 15,
             minOccurrences: 2,
             ignore: [
                 App\Models\LegacyAccount::class,
@@ -47,59 +101,7 @@ The defaults are `similarity: 90`, `minNodes: 15`, `minOccurrences: 2` and `igno
     ]);
 ```
 
-| Argument | Meaning |
-| --- | --- |
-| `similarity` | Minimum score for **every pair** in a group, from 1 to 100. Use 100 for exact normalized matches. |
-| `minNodes` | Minimum number of syntax nodes in the signature, attributes and body, excluding the method name. Must be positive. |
-| `minOccurrences` | Minimum number of declarations, including the first. Set it to 3 to allow pairs. |
-| `ignore` | Case-insensitive masks for fully qualified class names or `Class::method`. Use `*::method` for a name across all classes. |
-
 `ignore` filters declarations. The rule's `exclude()` filters directories, files and filename patterns. Both apply before counting occurrences. Other rules still check those files. To skip files for every rule, call `exclude()` on the configuration itself.
-
-## Why
-
-Suppose two importers calculate the same total. If the minimum changes from inclusive to exclusive, you need to remember both implementations. Share the calculation if both importers follow the same policy.
-
-## Examples
-
-```php
-// ❌ Both methods apply the same threshold.
-final class Orders
-{
-    public function total(array $prices, int $minimum): int
-    {
-        $sum = 0;
-        foreach ($prices as $price) {
-            if ($price >= $minimum) {
-                $sum += $price;
-            }
-        }
-
-        return $sum;
-    }
-}
-
-final class Returns
-{
-    public function amount(array $refunds, int $limit): int
-    {
-        $result = 0;
-        foreach ($refunds as $refund) {
-            if ($refund >= $limit) {
-                $result += $refund;
-            }
-        }
-
-        return $result;
-    }
-}
-```
-
-```php
-// ✅ If both importers share the policy, call the same calculation.
-$total = $policy->total($prices, $minimum);
-$amount = $policy->total($refunds, $limit);
-```
 
 ## What counts as a copy
 
@@ -113,7 +115,7 @@ Soda allows differences in these positions:
 - Properties passed to method calls, including a matching string key immediately before the property.
 - A method that supplies a local variable later used as the receiver of another method call.
 
-For example, `where('user_id', $this->user_id)` and `where('team_id', $this->team_id)` differ at two nodes. In a 25-node method this gives 92%. Soda divides matching nodes by total nodes and rounds down. A score of 92 passes at 90 and fails at 95.
+A rename must be consistent. For example, `between($this->start, $this->end)` cannot match a call that swaps those properties or passes `$this->start` twice. Lowering `similarity` cannot override this check.
 
 ### Which methods qualify
 
@@ -125,9 +127,18 @@ Soda also skips magic constants, superglobals, global or static locals, variable
 
 ## Reading a warning
 
-Each group produces one warning at the second declaration. The message shows the lowest pairwise score, changed names relative to the first declaration and every location. The value counts additional copies. The threshold counts the additional copies allowed before a warning.
+Soda adds each method to the first group where it matches every member. If A matches B and B matches C, A and C must also match for all three to appear together. Scan order can affect which pair you see.
 
-With the defaults, three matching methods give a value of `2` and a threshold of `0`. The warning fails the quality check with exit code `1`. Review the differences before sharing code. Matching syntax cannot prove identical runtime behavior.
+Each group produces one warning at the declaration that reaches `minOccurrences`. The message lists the lowest pairwise score, changed names relative to the first declaration and every location.
+
+For three matching methods, the report depends on when you want Soda to warn.
+
+| `minOccurrences` | Warning location | `value` (extra copies) | `threshold` (allowed extra copies) |
+| --- | --- | --- | --- |
+| 2 | Second method | 2 | 0 |
+| 3 | Third method | 2 | 1 |
+
+A warning makes `vendor/bin/soda quality` exit with code `1`. Review the differences before sharing code. Matching syntax cannot prove identical runtime behavior.
 
 ## Related rules
 

@@ -41,6 +41,7 @@ final class DuplicateMethodsTest extends TestCase
         self::assertCount(1, $results);
         self::assertStringContainsString('92%', $results->first()->message);
         self::assertStringContainsString('user_id → team_id', $results->first()->message);
+        self::assertSame($files[2], $results->first()->file);
         self::assertSame(1, $results->first()->threshold);
         self::assertSame(2, $results->first()->value);
 
@@ -65,6 +66,26 @@ final class DuplicateMethodsTest extends TestCase
         self::assertCount(1, $results);
         self::assertSame(1, $results->first()->value);
         self::assertTrue($runner->check($files, [new DuplicateMethods(similarity: 95, minOccurrences: 3)])->isPassing());
+    }
+
+    #[DataProvider('changedRoles')]
+    public function testPropertyRolesSurviveRenaming(string $arguments): void
+    {
+        $range = str_replace("where('user_id', \$this->user_id)", 'between($this->start, $this->end)', self::LOOKUP);
+        $other = str_replace('$this->start, $this->end', $arguments, $range);
+        $files = $this->files(['Original' => $range, 'Changed' => $other]);
+
+        $runner = new Runner;
+        $rule = new DuplicateMethods(similarity: 1);
+        self::assertTrue($runner->check($files, [$rule])->isPassing());
+        self::assertTrue($runner->check(array_reverse($files), [$rule])->isPassing());
+    }
+
+    public static function changedRoles(): iterable
+    {
+        yield 'swapped bounds' => ['$this->end, $this->start'];
+        yield 'one bound twice' => ['$this->start, $this->start'];
+        yield 'renamed and collapsed' => ['$this->limit, $this->limit'];
     }
 
     public function testFindsTheSameTransactionForDifferentTypes(): void
