@@ -53,7 +53,7 @@ final class NoUnusedPrivateState extends Check
                 yield new Violation(
                     rule: $this->id(), file: $declaration['file'], value: 1, threshold: 0,
                     class: $type['name'], line: $declaration['line'],
-                    message: sprintf('Private %s %s is never read by %s, including its traits. Remove the unused state.', $kind, $name, $type['name']),
+                    message: sprintf('Private %s %s is never read by %s, including its traits. Check whether the value keeps references or resources alive before removing it.', $kind, $name, $type['name']),
                 );
             }
         }

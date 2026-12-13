@@ -20,18 +20,10 @@ use PhpParser\NodeFinder;
  */
 #[Rule(
     label: 'Position checks for substrings:',
-    advice: 'Ask str_contains() or mb_str_contains() instead of comparing strpos() with false.',
+    advice: 'Check whether position zero counts as a match before replacing a position test.',
 )]
 final class PreferIncludes extends Check
 {
-    /**
-     * Map each forbidden position call to the substring-question replacement.
-     */
-    private const REPLACEMENTS = [
-        'strpos'    => 'str_contains',
-        'mb_strpos' => 'mb_str_contains',
-    ];
-
     /**
      * Return the stable rule identifier.
      */
@@ -55,43 +47,28 @@ final class PreferIncludes extends Check
             || $node instanceof BinaryOp\NotEqual);
         foreach ($comparisons as $comparison) {
             assert($comparison instanceof BinaryOp);
-            $call = $this->positionCall($comparison);
-            if (! $call instanceof FuncCall) {
+            if (! $this->isMembershipCheck($comparison)) {
                 continue;
             }
 
-            $name = $call->name instanceof Name ? $call->name->toLowerString() : '';
             yield new Violation(
                 rule: $this->id(),
                 file: $facts->path,
                 value: 1,
                 threshold: 0,
                 line: $comparison->getStartLine(),
-                message: sprintf('Use %s() instead of comparing %s() with false; the answer reads as a question about the substring.', self::REPLACEMENTS[$name], $name),
+                message: $this->advice($comparison),
             );
         }
     }
 
     /**
-     * Accept one side holding a strpos call and the other holding the false constant.
+     * A loose comparison treats position zero as absence. An offset restricts the search.
      */
-    private function positionCall(BinaryOp $comparison): ?FuncCall
+    private function isMembershipCheck(BinaryOp $comparison): bool
     {
-        foreach ([$comparison->left, $comparison->right] as $side) {
-            $other = $comparison->left === $side ? $comparison->right : $comparison->left;
-            if (! $side instanceof FuncCall || ! $this->isFalse($other)) {
-                continue;
-            }
-
-            $name = $side->name instanceof Name ? $side->name->toLowerString() : '';
-            if ($side->isFirstClassCallable() || ! isset(self::REPLACEMENTS[$name])) {
-                continue;
-            }
-
-            return $side;
-        }
-
-        return null;
+        return ($this->isFalse($comparison->left) && $this->isFullSearch($comparison->right))
+            || ($this->isFalse($comparison->right) && $this->isFullSearch($comparison->left));
     }
 
     /**
@@ -100,5 +77,35 @@ final class PreferIncludes extends Check
     private function isFalse(Expr $expression): bool
     {
         return $expression instanceof ConstFetch && $expression->name->toLowerString() === 'false';
+    }
+
+    /**
+     * Unpacking can supply an offset even when two arguments appear in the source.
+     */
+    private function isFullSearch(Expr $call): bool
+    {
+        if (! $call instanceof FuncCall || ! $call->name instanceof Name || $call->name->toLowerString() !== 'strpos') {
+            return false;
+        }
+
+        if ($call->isFirstClassCallable()) {
+            return false;
+        }
+
+        $args = $call->getArgs();
+
+        return count($args) === 2 && ! $args[0]->unpack && ! $args[1]->unpack;
+    }
+
+    /**
+     * Loose comparisons cannot be replaced without deciding how to handle position zero.
+     */
+    private function advice(BinaryOp $comparison): string
+    {
+        return match ($comparison->getOperatorSigil()) {
+            '==='   => 'Use !str_contains() instead of comparing strpos() with false.',
+            '!=='   => 'Use str_contains() instead of comparing strpos() with false.',
+            default => 'A loose comparison treats position zero as false. Decide whether a match at the start counts and compare strpos() strictly.',
+        };
     }
 }

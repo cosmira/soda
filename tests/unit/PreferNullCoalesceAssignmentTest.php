@@ -109,7 +109,7 @@ final class PreferNullCoalesceAssignmentTest extends TestCase
         self::assertIsString($path);
         self::assertIsString($control);
         file_put_contents($path, '<?php '.$source);
-        file_put_contents($control, '<?php function nativeArray(array $items) { $items["quantity"] = $items["quantity"] ?? 1; } function plainVariable($value) { $value = $value ?? 1; }');
+        file_put_contents($control, '<?php function nativeArray(array $items) { $items["quantity"] = $items["quantity"] ?? 1; } function plainVariable() { $value = $value ?? 1; }');
 
         try {
             foreach ([[new PreferNullCoalesceAssignment], RuleCatalog::standard()] as $checks) {

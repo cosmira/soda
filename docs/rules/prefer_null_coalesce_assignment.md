@@ -18,6 +18,8 @@ readonly and unknown properties stay outside the recommendation: `??=` can skip
 an observable write when the current value is non-null. Rebound closures do not
 inherit their enclosing method's property proof.
 
+For a by-value parameter, keep the input intact. In `function label(?string $title)`, use `$label = $title ?? 'Draft';` when you need a local fallback. Replacing the assignment with `$title ??= 'Draft';` would still overwrite the input. See [no_reassigned_parameters](no_reassigned_parameters.md).
+
 ## Examples
 
 ```php

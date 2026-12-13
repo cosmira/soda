@@ -54,6 +54,10 @@ final class PreferNullCoalesceAssignment extends Check
                 continue;
             }
 
+            if ($assign->var instanceof Expr\Variable && $this->isInput($assign->var)) {
+                continue;
+            }
+
             $target = $printer->prettyPrintExpr($assign->var);
             if ($target !== $printer->prettyPrintExpr($assign->expr->left)) {
                 continue;
@@ -76,6 +80,25 @@ final class PreferNullCoalesceAssignment extends Check
                 message: sprintf('Assign the fallback with the ??= operator instead of repeating %s on both sides.', $target),
             );
         }
+    }
+
+    /**
+     * Rebinding an input still overwrites its original value after switching to ??=.
+     */
+    private function isInput(Expr\Variable $variable): bool
+    {
+        $scope = $variable->getAttribute(self::PARENT);
+        while ($scope !== null && ! $scope instanceof FunctionLike) {
+            $scope = $scope->getAttribute(self::PARENT);
+        }
+
+        foreach ($scope?->getParams() ?? [] as $parameter) {
+            if (! $parameter->byRef && $parameter->var instanceof Expr\Variable && $parameter->var->name === $variable->name) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     /**

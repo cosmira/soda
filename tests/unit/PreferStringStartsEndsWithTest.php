@@ -29,7 +29,14 @@ final class PreferStringStartsEndsWithTest extends TestCase
         yield 'suffix check' => ['substr($text, -4) === ".php"', 1];
         yield 'suffix with explicit length' => ['substr($text, -4, 4) === ".php"', 1];
         yield 'loose prefix check' => ['substr($text, 0, 3) == "sku"', 1];
-        yield 'multibyte prefix check' => ['mb_substr($text, 0, 3) === "sku"', 1];
+        yield 'multibyte prefix check' => ['mb_substr($text, 0, 3) === "sku"', 0];
+        yield 'middle from end' => ['substr($text, -4, 2) === "cd"', 0];
+        yield 'offset longer than literal' => ['substr($text, -4) === "ab"', 0];
+        yield 'unknown length' => ['substr($text, -2, $size) === "ab"', 0];
+        yield 'negative length' => ['substr($text, -2, -1) === "a"', 0];
+        yield 'loose numeric comparison' => ['substr($text, 0, 2) == "01"', 0];
+        yield 'named arguments reordered' => ['substr(offset: 2, string: 0, length: 1) === "0"', 0];
+        yield 'unpacked arguments' => ['substr(...$args) === "ok"', 0];
         yield 'full string comparison' => ['substr($text, 0) === "sku"', 0];
         yield 'length does not match the literal' => ['substr($text, 0, 4) === "sku"', 0];
         yield 'suffix longer than the offset' => ['substr($text, -2, 4) === ".php"', 0];
@@ -42,12 +49,12 @@ final class PreferStringStartsEndsWithTest extends TestCase
 
     public function testNamesTheSuffixQuestionWithEvidence(): void
     {
-        $findings = $this->findings('<?php $answer = mb_substr($text, -4, 4) === ".php";');
+        $findings = $this->findings('<?php $answer = substr($text, -4, 4) === ".php";');
         self::assertCount(1, $findings);
         self::assertSame('prefer_string_starts_ends_with', $findings[0]->rule);
         self::assertSame(1, $findings[0]->value);
         self::assertSame(0, $findings[0]->threshold);
-        self::assertStringContainsString('mb_str_ends_with()', $findings[0]->message);
+        self::assertStringContainsString('str_ends_with()', $findings[0]->message);
         self::assertStringContainsString('suffix', $findings[0]->message);
     }
 

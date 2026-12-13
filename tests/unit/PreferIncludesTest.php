@@ -27,24 +27,35 @@ final class PreferIncludesTest extends TestCase
         yield 'not found check' => ['strpos($text, "seed") === false', 1];
         yield 'swapped operands' => ['false !== strpos($text, "seed")', 1];
         yield 'loose comparison' => ['strpos($text, "seed") == false', 1];
-        yield 'multibyte haystack' => ['mb_strpos($text, "seed") !== false', 1];
+        yield 'multibyte haystack' => ['mb_strpos($text, "seed") !== false', 0];
+        yield 'offset excludes earlier matches' => ['strpos($text, "seed", 3) !== false', 0];
+        yield 'loose inequality loses position zero' => ['false != strpos($text, "seed")', 1];
+        yield 'unpacked offset' => ['strpos($text, ...$args) !== false', 0];
+        yield 'named search' => ['strpos(needle: "seed", haystack: $text) !== false', 1];
         yield 'negated statement' => ['!strpos($text, "seed")', 0];
         yield 'position arithmetic' => ['strpos($text, "seed") + 3', 0];
         yield 'comparison with another call' => ['strpos($text, "seed") !== strpos($other, "seed")', 0];
         yield 'comparison with zero' => ['strpos($text, "seed") !== 0', 0];
         yield 'other function against false' => ['array_search($seed, $list) !== false', 0];
-        yield 'first-class callable' => ['strpos(...)', 0];
+        yield 'first-class callable' => ['strpos(...) !== false', 0];
+    }
+
+    public function testLooseComparisonRequiresAChoiceAtPositionZero(): void
+    {
+        $finding = $this->findings('<?php $found = strpos($text, "seed") != false;')[0];
+        self::assertStringContainsString('position zero', $finding->message);
+        self::assertStringNotContainsString('str_contains', $finding->message);
     }
 
     public function testNamesBothFunctionsWithEvidence(): void
     {
-        $findings = $this->findings('<?php $found = mb_strpos($text, "seed") !== false;');
+        $findings = $this->findings('<?php $found = strpos($text, "seed") !== false;');
         self::assertCount(1, $findings);
         self::assertSame('prefer_includes', $findings[0]->rule);
         self::assertSame(1, $findings[0]->value);
         self::assertSame(0, $findings[0]->threshold);
-        self::assertStringContainsString('mb_str_contains()', $findings[0]->message);
-        self::assertStringContainsString('mb_strpos()', $findings[0]->message);
+        self::assertStringContainsString('str_contains()', $findings[0]->message);
+        self::assertStringContainsString('strpos()', $findings[0]->message);
     }
 
     public function testStandardRunnerEnablesTheRule(): void

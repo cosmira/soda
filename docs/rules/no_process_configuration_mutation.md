@@ -6,7 +6,9 @@
 
 ## Why
 
-Calling `ini_set`, `chdir`, `setlocale`, or `date_default_timezone_set` changes configuration shared by the whole process. Other collaborators silently receive those changes, so behavior depends on which code ran first. The rule reports calls to these four functions wherever they appear in analyzed code, with no bootstrap exemption. Configure the runtime through `php.ini` or deployment configuration, then inject the resulting settings as typed values.
+Calls to `ini_set`, `chdir`, `setlocale` and `date_default_timezone_set` can change settings for every caller in the process. Configure those settings at the application boundary.
+
+Use `setlocale(LC_TIME, '0')` to read the current locale. Pass the string even when your file enables strict types. Passing an empty string selects the environment locale and can change it. Taking a callable such as `chdir(...)` does not run it.
 
 ## Examples
 

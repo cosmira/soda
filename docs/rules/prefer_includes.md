@@ -6,9 +6,11 @@
 
 ## Why
 
-`strpos($text, $seed) !== false` answers a yes-or-no question with a position and a sentinel. `str_contains($text, $seed)` answers the same question directly, and `mb_str_contains()` does it for multibyte haystacks. The rule reports `strpos()` and `mb_strpos()` compared with `false` using `===`, `!==`, `==`, or `!=`, on either side of the comparison.
+Use `str_contains($text, $seed)` for `strpos($text, $seed) !== false`. Use `!str_contains($text, $seed)` for `=== false`. Soda accepts either operand order.
 
-Position checks that mean something other than membership — extracting an offset, comparing two positions, checking that the match starts at zero — are outside the policy.
+A loose comparison treats position zero like a missing match. For example, `strpos('abc', 'a') != false` returns false even though the text contains `a`. Decide whether position zero should count before changing this code.
+
+The rule skips offsets, unpacked arguments and `mb_strpos()`. An offset changes the search range, and multibyte searches depend on the encoding.
 
 ## Examples
 

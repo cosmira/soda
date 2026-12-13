@@ -40,6 +40,36 @@ final class NoUnusedPrivateStateTest extends TestCase
         }']));
     }
 
+    public function testMethodMetadataAndDefaultsReadConstants(): void
+    {
+        $findings = $this->findings(['<?php class Worker {
+            private const LIMIT = 10;
+            private const LABEL = "worker";
+            private const DEAD = 0;
+            #[Label(self::LABEL)]
+            function run(int $limit = self::LIMIT) {}
+        }']);
+
+        self::assertSame([4], array_column($findings, 'line'));
+    }
+
+    public function testOnlyFactoriesReturningTheOwnerEstablishReceivers(): void
+    {
+        $findings = $this->findings(['<?php namespace App; class Store {
+            private array $items;
+            private int $unused;
+            static function instance(): Store { return new self; }
+            static function other(): Other { return new Other; }
+            static function has($key, $factory) {
+                $store = self::instance();
+                $other = self::$factory();
+                return isset($store->items[$key]) && self::other()->unused && $other->unused;
+            }
+        }']);
+
+        self::assertSame([3], array_column($findings, 'line'));
+    }
+
     public function testTraitAndOwnerReadsResolveAcrossFiles(): void
     {
         self::assertSame([], $this->findings([

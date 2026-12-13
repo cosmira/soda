@@ -6,7 +6,9 @@
 
 ## Why
 
-Constructing objects through `ReflectionClass` (and the rest of the `Reflection*` API) hides both construction and contracts: the instantiated type is only known at runtime, constructor requirements are bypassed silently, and refactoring tools cannot follow the dependency. The rule reports every `new` expression whose class name starts with `Reflection` (case-insensitive, so `new \ReflectionClass(...)`, `new ReflectionMethod(...)`, and similar are all covered) and advises explicit factories, mapping, or framework conventions instead.
+Constructing an object through `ReflectionClass` can bypass its constructor. Prefer an explicit factory when the caller knows which type to create.
+
+Soda checks resolved native reflector names, including imported aliases. It skips `new ReflectionException()` and application classes such as `App\ReflectionMapper`. Sharing a name prefix does not establish that a class performs reflection. The check does not load project classes or infer the behavior of third-party wrappers.
 
 ## Examples
 

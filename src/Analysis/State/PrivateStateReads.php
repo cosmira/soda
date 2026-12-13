@@ -38,7 +38,7 @@ final class PrivateStateReads
         if ($node instanceof Node\FunctionLike) {
             $scope = StateReceivers::callableReceivers($node, $owner, $receivers);
 
-            return $this->collect($node->getStmts() ?? [], $owner, $scope);
+            return $this->children($node, $owner, $scope);
         }
 
         if ($node instanceof Stmt\Expression) {

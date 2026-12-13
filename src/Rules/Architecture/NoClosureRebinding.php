@@ -47,7 +47,11 @@ final class NoClosureRebinding extends Check
      */
     private function isClosureRebinding(Node $node): bool
     {
-        $staticBind = $node instanceof Expr\StaticCall && $node->class instanceof Name && strtolower($node->class->getLast()) === 'closure' && $node->name instanceof Identifier && strtolower($node->name->name) === 'bind';
+        if (! $node instanceof Expr\CallLike || $node->isFirstClassCallable()) {
+            return false;
+        }
+
+        $staticBind = $node instanceof Expr\StaticCall && $node->class instanceof Name && $node->class->toLowerString() === 'closure' && $node->name instanceof Identifier && strtolower($node->name->name) === 'bind';
         $instanceBind = $node instanceof Expr\MethodCall && $node->name instanceof Identifier && strtolower($node->name->name) === 'bindto';
 
         return $staticBind || $instanceBind;

@@ -27,7 +27,7 @@ final class NoImplicitArguments extends Check
     #[\Override]
     public function checkFile(FileFacts $file): iterable
     {
-        $nodes = (new NodeFinder)->find($file->nodes, fn (Node $node): bool => $node instanceof Expr\FuncCall && $node->name instanceof Name
+        $nodes = (new NodeFinder)->find($file->nodes, fn (Node $node): bool => $node instanceof Expr\FuncCall && ! $node->isFirstClassCallable() && $node->name instanceof Name
                 && in_array(strtolower($node->name->toString()), ['func_get_args', 'func_get_arg', 'func_num_args'], true));
 
         foreach ($nodes as $node) {

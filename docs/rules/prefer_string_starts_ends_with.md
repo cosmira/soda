@@ -6,9 +6,11 @@
 
 ## Why
 
-`substr($text, 0, 3) === 'sku'` answers a yes-or-no question by cutting the string first. `str_starts_with($text, 'sku')` answers it directly. `str_ends_with()` covers the suffix, and the `mb_*` variants handle multibyte subjects. The rule reports `substr()` and `mb_substr()` compared with a string literal using `===`, `!==`, `==`, or `!=` when their offsets match the literal. Offset zero with a matching length asks the prefix question. A negative offset with no length or a matching length asks the suffix question.
+Use `str_starts_with($text, 'sku')` for `substr($text, 0, 3) === 'sku'`. Use `str_ends_with($path, '.php')` for `substr($path, -4) === '.php'`. Negate the result for an inequality.
 
-Middle substrings, comparisons with variables or other calls, and calls whose length does not match the literal stay outside the policy, because `str_starts_with()` and `str_ends_with()` would not answer them.
+The slice must match the literal's byte length. For example, `substr('abcdef', -4, 2)` returns `cd`. The string ends in `ef`, so a suffix test would change the result.
+
+Soda skips loose comparisons with numeric strings, named or unpacked arguments, dynamic lengths and `mb_substr()`. Keep encoding choices explicit when working with multibyte strings.
 
 ## Examples
 

@@ -26,14 +26,6 @@ use PhpParser\NodeFinder;
 final class PreferStringStartsEndsWith extends Check
 {
     /**
-     * Map each forbidden substr call to its prefix and suffix question replacements.
-     */
-    private const REPLACEMENTS = [
-        'substr'    => ['starts' => 'str_starts_with', 'ends' => 'str_ends_with'],
-        'mb_substr' => ['starts' => 'mb_str_starts_with', 'ends' => 'mb_str_ends_with'],
-    ];
-
-    /**
      * Return the stable rule identifier.
      */
     #[\Override]
@@ -58,26 +50,19 @@ final class PreferStringStartsEndsWith extends Check
                 continue;
             }
 
-            $question = $this->question($call, $literal);
-            if ($question === null) {
+            $replacement = $this->replacement($call, $literal);
+            if ($replacement === null) {
                 continue;
             }
 
-            $name = $this->substrName($call);
-            $replacements = self::REPLACEMENTS[$name];
-            $replacement = $replacements[$question];
+            $negated = $comparison instanceof BinaryOp\NotIdentical || $comparison instanceof BinaryOp\NotEqual;
             yield new Violation(
                 rule: $this->id(),
                 file: $facts->path,
                 value: 1,
                 threshold: 0,
                 line: $comparison->getStartLine(),
-                message: sprintf(
-                    'Use %s() instead of comparing %s() with a literal; the answer reads as a question about the %s of the string.',
-                    $replacement,
-                    $name,
-                    $question === 'starts' ? 'prefix' : 'suffix',
-                ),
+                message: sprintf('Use %s%s() for this %s check.', $negated ? '!' : '', $replacement, $replacement === 'str_starts_with' ? 'prefix' : 'suffix'),
             );
         }
     }
@@ -95,8 +80,11 @@ final class PreferStringStartsEndsWith extends Check
                 continue;
             }
 
-            $name = $this->substrName($side);
-            if (! isset(self::REPLACEMENTS[$name])) {
+            if (! $side->name instanceof Name || $side->name->toLowerString() !== 'substr') {
+                continue;
+            }
+
+            if (is_numeric($other->value) && in_array($comparison->getOperatorSigil(), ['==', '!='], true)) {
                 continue;
             }
 
@@ -107,87 +95,53 @@ final class PreferStringStartsEndsWith extends Check
     }
 
     /**
-     * Return the lowercase function name when the call targets a plain name.
+     * A suffix must start exactly one literal width from the end and reach the final byte.
      */
-    private function substrName(FuncCall $call): string
+    private function replacement(FuncCall $call, String_ $literal): ?string
     {
-        return $call->name instanceof Name ? $call->name->toLowerString() : '';
-    }
-
-    /**
-     * Classify the call as a prefix or suffix question when the offsets match the literal.
-     */
-    private function question(FuncCall $call, String_ $literal): ?string
-    {
-        $offset = $this->offset($call);
-        if ($offset === null) {
+        $args = $call->getArgs();
+        if (! $this->hasPositionalSlice($args)) {
             return null;
         }
 
-        $length = $this->declaredLength($call);
-        $counted = $this->literalLength($call, $literal);
-
-        if ($offset === 0) {
-            return $length === $counted ? 'starts' : null;
-        }
-
-        return $this->suffixQuestion($offset, $length, $counted);
-    }
-
-    /**
-     * Resolve the numeric offset, negating a unary minus literal.
-     */
-    private function offset(FuncCall $call): ?int
-    {
-        $offset = $call->getArgs()[1]->value;
-        if ($offset instanceof LNumber) {
-            return $offset->value;
-        }
-
-        if ($offset instanceof Expr\UnaryMinus && $offset->expr instanceof LNumber) {
-            return -$offset->expr->value;
-        }
-
-        return null;
-    }
-
-    /**
-     * Return the declared length when given as a literal integer.
-     */
-    private function declaredLength(FuncCall $call): ?int
-    {
-        $declared = $call->getArgs()[2]->value ?? null;
-        if (! $declared instanceof LNumber) {
+        $width = strlen($literal->value);
+        $offset = $args[1]->value;
+        $length = $args[2]->value ?? null;
+        if ($length !== null && (! $length instanceof LNumber || $length->value !== $width)) {
             return null;
         }
 
-        return $declared->value;
+        if ($offset instanceof LNumber && $offset->value === 0 && $length instanceof LNumber) {
+            return 'str_starts_with';
+        }
+
+        return $this->isSuffixOffset($offset, $width) ? 'str_ends_with' : null;
     }
 
     /**
-     * Measure the literal with the encoding of the substring function itself.
+     * Named or unpacked arguments can place the offset in a different position.
      */
-    private function literalLength(FuncCall $call, String_ $literal): int
+    private function hasPositionalSlice(array $args): bool
     {
-        return $this->substrName($call) === 'mb_substr' ? mb_strlen($literal->value) : strlen($literal->value);
+        if (count($args) < 2 || count($args) > 3) {
+            return false;
+        }
+
+        foreach ($args as $argument) {
+            if ($argument->unpack || $argument->name !== null) {
+                return false;
+            }
+        }
+
+        return true;
     }
 
     /**
-     * Answer the suffix question when the offset reaches back over the literal.
+     * Negative zero starts at the beginning of the string.
      */
-    private function suffixQuestion(int $offset, ?int $length, int $counted): ?string
+    private function isSuffixOffset(Expr $offset, int $width): bool
     {
-        if ($offset >= 0) {
-            return null;
-        }
-
-        if ($length === null) {
-            return 'ends';
-        }
-
-        $measuresLiteral = $length === $counted;
-        $fitsBeforeStart = $length <= -$offset;
-
-        return $measuresLiteral && $fitsBeforeStart ? 'ends' : null;
+        return $width > 0 && $offset instanceof Expr\UnaryMinus
+            && $offset->expr instanceof LNumber && $offset->expr->value === $width;
     }
 }
