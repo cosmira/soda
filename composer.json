@@ -47,7 +47,7 @@
         "driftingly/rector-laravel": "^2.1",
         "infection/infection": "^0.32.6||^0.35.8",
         "laravel/pint": "^1.28",
-        "phplrt/compiler": "^4.2.4",
+        "phplrt/compiler": "^4.2.5",
         "phplrt/lexer-builder": "^4.2.4",
         "phplrt/parser-builder": "^4.2.4",
         "phpstan/phpstan": "^2.1",
