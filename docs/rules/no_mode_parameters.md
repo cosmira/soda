@@ -14,9 +14,25 @@ Check who makes the decision. A caller that knows whether to send or enqueue a m
 
 ### Boolean flags
 
-For a named function or method with a parameter declared as `bool`, Soda also checks a direct choice such as `$queued ? enqueue($message) : send($message)`. It follows a direct alias and accepts a negated test. Each side must call or return one identifiable operation. An `if` needs an `else` and one statement per branch.
+For a named function or method with a parameter declared as `bool`, Soda also checks a direct choice such as `$queued ? enqueue($message) : send($message)`. It follows direct aliases and negation, including `$now = ! $queued`. Negating a string tests whether it is truthy and does not turn it into a declared flag. Each side must call or return one identifiable operation. An `if` needs an `else` and one statement per branch.
 
 A guard with one exit, two calls to `send()` with different arguments and a choice between callable references all pass this check. Soda skips this direct flag check for closures and arrow functions because their caller may define the signature.
+
+### Parameterized tests
+
+PHPUnit supplies scenario data to a parameterized test. Keep the scenarios together when they verify the same contract. Soda recognizes public test methods with the PHPUnit attributes `DataProvider`, `DataProviderExternal`, `TestWith`, or `TestWithJson`. The method name must start with `test` or carry the PHPUnit `Test` attribute. Imports and aliases work. A custom attribute with the same short name does not qualify.
+
+```php
+#[\PHPUnit\Framework\Attributes\DataProvider('routes')]
+public function testDelivery(bool $queued): void
+{
+    $receipt = $queued ? $this->queue() : $this->send();
+
+    $this->assertSame('accepted', $receipt->status);
+}
+```
+
+Only the direct boolean flag check is skipped. Explicit dispatch on literal values still counts. For example, a test that polls one operation for completion and checks a cookie for another may deserve two scenarios. Soda still checks helper methods and nested functions independently. It does not skip a whole directory or infer a provider from a docblock.
 
 ## Examples
 

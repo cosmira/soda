@@ -22,7 +22,46 @@ trait RecognizesModeParameters
     {
         return ($callable instanceof Stmt\ClassMethod || $callable instanceof Stmt\Function_)
             && $parameter->type instanceof Node\Identifier
-            && $parameter->type->toLowerString() === 'bool';
+            && $parameter->type->toLowerString() === 'bool'
+            && ! $this->isParameterizedTest($callable);
+    }
+
+    /**
+     * PHPUnit supplies the scenario values. A helper called by the test still has its own API.
+     */
+    private function isParameterizedTest(Node\FunctionLike $callable): bool
+    {
+        if (! $callable instanceof Stmt\ClassMethod || ! $callable->isPublic()) {
+            return false;
+        }
+
+        $attributes = [];
+        foreach ($callable->attrGroups as $group) {
+            foreach ($group->attrs as $attribute) {
+                $attributes[] = $attribute->name->toLowerString();
+            }
+        }
+
+        $test = str_starts_with($callable->name->toString(), 'test') || in_array('phpunit\framework\attributes\test', $attributes, true);
+
+        return $test && array_intersect($attributes, [
+            'phpunit\framework\attributes\dataprovider',
+            'phpunit\framework\attributes\dataproviderexternal',
+            'phpunit\framework\attributes\testwith',
+            'phpunit\framework\attributes\testwithjson',
+        ]) !== [];
+    }
+
+    /**
+     * Negation preserves the choice for a declared flag but collapses other inputs to truthiness.
+     */
+    private function aliasOrigins(Expr $expression, array $origins): array
+    {
+        if ($expression instanceof Expr\BooleanNot) {
+            return array_intersect($this->aliasOrigins($expression->expr, $origins), $this->booleanInputs);
+        }
+
+        return $this->origins($expression, $origins);
     }
 
     /**
@@ -75,8 +114,7 @@ trait RecognizesModeParameters
             return [];
         }
 
-        $selector = $node->cond instanceof Expr\BooleanNot ? $node->cond->expr : $node->cond;
-        $flags = array_intersect($this->origins($selector, $origins), $this->booleanInputs);
+        $flags = array_intersect($this->aliasOrigins($node->cond, $origins), $this->booleanInputs);
         if ($flags === []) {
             return [];
         }

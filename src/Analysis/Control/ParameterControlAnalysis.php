@@ -124,7 +124,7 @@ final class ParameterControlAnalysis
             return null;
         }
 
-        $current[$assignment->var->name] = $this->origins($assignment->expr, $current);
+        $current[$assignment->var->name] = $this->aliasOrigins($assignment->expr, $current);
 
         return $current;
     }

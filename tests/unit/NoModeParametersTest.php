@@ -48,6 +48,9 @@ final class NoModeParametersTest extends TestCase
         yield 'negated flag' => ['if (! $queued) { return send(); } else { return enqueue(); }', 1];
         yield 'return expression' => ['return $queued ? enqueue() : send();', 1];
         yield 'alias' => ['$later = $queued; return $later ? enqueue() : send();', 1];
+        yield 'inverted alias' => ['$now = ! $queued; return $now ? send() : enqueue();', 1];
+        yield 'inverted data' => ['$missing = ! $address; return $missing ? skip() : send();', 0];
+        yield 'overwritten alias' => ['$now = ! $queued; $now = available(); return $now ? send() : enqueue();', 0];
         yield 'overwritten flag' => ['$queued = available(); return $queued ? enqueue() : send();', 0];
         yield 'data' => ['return $queued ? "later" : "now";', 0];
         yield 'same call' => ['return $queued ? send("later") : send("now");', 0];
@@ -59,6 +62,47 @@ final class NoModeParametersTest extends TestCase
         yield 'validation' => ['return $queued ? enqueue() : throw new InvalidArgumentException();', 0];
         yield 'callback contract' => ['return function (bool $queued) { return $queued ? enqueue() : send(); };', 0];
         yield 'nested scope' => ['return function ($queued) { return $queued ? enqueue() : send(); };', 0];
+    }
+
+    public function testOnlyTheParameterizedTestReceivesScenarioData(): void
+    {
+        $source = <<<'PHP'
+            <?php
+            use PHPUnit\Framework\Attributes\DataProvider as Cases;
+            class DeliveryTest {
+                #[Cases('routes')]
+                public function testDelivery(bool $queued) { $queued ? enqueue() : send(); }
+                #[\PHPUnit\Framework\Attributes\TestWith([true])]
+                #[\PHPUnit\Framework\Attributes\Test]
+                public function delivery(bool $queued) { $queued ? enqueue() : send(); }
+                #[\App\DataProvider('routes')]
+                public function testCustom(bool $custom) { $custom ? enqueue() : send(); }
+                private function deliver(bool $later) { $later ? enqueue() : send(); }
+            }
+            PHP;
+
+        $findings = FiveRuleFixture::findings(new NoModeParameters, $source);
+        self::assertCount(2, $findings);
+        self::assertStringContainsString('$custom', $findings[0]->message);
+        self::assertStringContainsString('$later', $findings[1]->message);
+    }
+
+    public function testExplicitOperationSelectionStillMattersInADataSet(): void
+    {
+        $source = <<<'PHP'
+            <?php
+            class JobTest {
+                #[\PHPUnit\Framework\Attributes\DataProviderExternal(Jobs::class, 'cases')]
+                public function testResult(string $operation, bool $queued) {
+                    $queued ? enqueue() : send();
+                    if ($operation === 'stop') { pollUntilDone(); } else { verifyCookie(); }
+                }
+            }
+            PHP;
+
+        $findings = FiveRuleFixture::findings(new NoModeParameters, $source);
+        self::assertCount(1, $findings);
+        self::assertStringContainsString('$operation', $findings[0]->message);
     }
 
     public function testStandardRunnerKeepsValidationSeparateFromWorkingOperations(): void
