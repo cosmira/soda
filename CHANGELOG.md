@@ -1,5 +1,24 @@
 # Changelog
 
+## 2.2.0 - 2026-12-14
+
+- Make [prefer_combined_guards](docs/rules/prefer_combined_guards.md) optional.
+  Separate early returns can express different reasons for the same result.
+  Remove `new PreferCombinedGuards()` and its import from explicit rule lists
+  to adopt the new default.
+- Keep [prefer_combined_conditions](docs/rules/prefer_combined_conditions.md)
+  enabled and skip nested conditions that contain assignments.
+- Extend [no_mode_parameters](docs/rules/no_mode_parameters.md) to direct
+  boolean choices between distinct calls in named functions and methods.
+- Distinguish callable references from calls, locale reads from writes and
+  native reflection classes from similarly named application classes.
+  Recognize additional reads of private state and preserve original inputs
+  in fallback suggestions.
+
+The standard set includes 110 of 130 checks. PHP 8.2 remains supported.
+Thresholds, severities and runtime dependencies stay the same.
+See the [audit of all 111 previous defaults](docs/research/standard-rules/README.md).
+
 ## 2.1.0 - 2026-12-14
 
 - Add [duplicate_methods](docs/rules/duplicate_methods.md) as an opt-in check.
