@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Cosmira\Soda\Analysis\Composition;
 
 use Cosmira\Soda\Analysis\ProjectFacts;
+use Cosmira\Soda\Analysis\TraitAdaptations;
 
 /**
  * Resolves ordinary inheritance and trait selections from compact declaration facts.
@@ -146,7 +147,7 @@ final class BehaviorComposition
     private function traitSurface(array $use, array $types, array $seen, array $own): array
     {
         [$base, $sources] = $this->mergedTraitState($use, $types, $seen);
-        $selected = $this->selectTraits($sources, $use['adaptations']);
+        $selected = TraitAdaptations::selectMethods($sources, $use['adaptations']);
         $base = $this->selectedTraitMethods($base, $selected, $own);
 
         return $this->aliasTraits($base, $sources, $selected, $use['adaptations']);
@@ -291,28 +292,6 @@ final class BehaviorComposition
         }
 
         return $conflicts;
-    }
-
-    /**
-     * Apply insteadof without treating a conflict as absent behavior.
-     */
-    private function selectTraits(array $sources, array $adaptations): array
-    {
-        foreach ($adaptations as $adaptation) {
-            if ($adaptation['kind'] !== 'precedence') {
-                continue;
-            }
-
-            $method = $adaptation['method'];
-            $candidates = $sources[$method] ?? [];
-            foreach ($adaptation['instead'] as $excluded) {
-                unset($candidates[$excluded]);
-            }
-
-            $sources[$method] = $candidates;
-        }
-
-        return $sources;
     }
 
     /**

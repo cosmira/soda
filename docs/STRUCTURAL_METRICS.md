@@ -42,6 +42,10 @@ Limits the length of physical source lines. Read [examples, options, and analysi
 
 ## Structural smells
 
+### duplicate_methods
+
+Finds repeated method implementations with multiple decisions. Enable this rule to [review copies across files](rules/duplicate_methods.md).
+
 ### forbidden_method_visibility
 
 Reports methods with forbidden visibility in selected files or classes. This rule is not enabled by default. Read [examples, options, and analysis boundaries](rules/forbidden_method_visibility.md).

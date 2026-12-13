@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Cosmira\Soda\Analysis\Architecture;
 
+use Cosmira\Soda\Analysis\TraitAdaptations;
+
 /**
  * Resolves ordinary inheritance and trait selections from compact declaration facts.
  */
@@ -89,7 +91,7 @@ trait CohesionComposition
             $base = $this->mergeTrait($base, $name, $this->surface($name, $types, $seen), $sources);
         }
 
-        $selected = $this->selectTraits($sources, $use['adaptations']);
+        $selected = TraitAdaptations::selectMethods($sources, $use['adaptations']);
         foreach ($selected as $method => $candidates) {
             $base = $this->applySelection($base, $own, $method, $candidates);
         }
@@ -164,28 +166,6 @@ trait CohesionComposition
             'properties' => array_replace($base['properties'], $own['properties']),
             'unknown'    => $unknown,
         ];
-    }
-
-    /**
-     * Apply insteadof without treating a conflict as absent behavior.
-     */
-    private function selectTraits(array $sources, array $adaptations): array
-    {
-        foreach ($adaptations as $adaptation) {
-            if ($adaptation['kind'] !== 'precedence') {
-                continue;
-            }
-
-            $method = $adaptation['method'];
-            $candidates = $sources[$method] ?? [];
-            foreach ($adaptation['instead'] as $excluded) {
-                unset($candidates[$excluded]);
-            }
-
-            $sources[$method] = $candidates;
-        }
-
-        return $sources;
     }
 
     /**

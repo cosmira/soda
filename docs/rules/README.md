@@ -120,6 +120,7 @@ for `RuleCatalog::checks()`. Its sections are `structural`, `complexity`, and
 
 | Rule | Description | Enabled by default | Affects quality result when enabled |
 | --- | --- | --- | --- |
+| [duplicate_methods](duplicate_methods.md) | Duplicate methods | no | yes |
 | [fragmented_owner_behavior](fragmented_owner_behavior.md) | Fragmented owner behavior | yes | yes |
 | [repeated_configuration_sequence](repeated_configuration_sequence.md) | Repeated object configuration | yes | yes |
 | [repeated_foreign_state_decision](repeated_foreign_state_decision.md) | Repeated foreign state decisions | yes | yes |

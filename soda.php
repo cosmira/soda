@@ -30,6 +30,7 @@ use Cosmira\Soda\Rules\Complexity\NoUnneededTernary;
 use Cosmira\Soda\Rules\Complexity\NoUselessConcat;
 use Cosmira\Soda\Rules\Complexity\NoUselessReturn;
 use Cosmira\Soda\Rules\Complexity\PreferCombinedConditions;
+use Cosmira\Soda\Rules\Design\DuplicateMethods;
 use Cosmira\Soda\Rules\Design\FragmentedOwnerBehavior;
 use Cosmira\Soda\Rules\Design\RepeatedConfigurationSequence;
 use Cosmira\Soda\Rules\Design\RepeatedForeignStateDecision;
@@ -143,9 +144,10 @@ return Soda::configure()
         new MaxLayerDominancePercentage(50, 4),
         new MaxNamespaceDepth(5),
         new MaxClassesPerNamespace(40),
-        new MaxClassesPerProject(293),
+        new MaxClassesPerProject(297),
 
-        // Owner behavior
+        // Design
+        new DuplicateMethods(),
         new FragmentedOwnerBehavior(),
         new RepeatedOwnerConcern(),
         new ScatteredOwnerConcern(),
