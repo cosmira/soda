@@ -14,13 +14,15 @@ A `finally` block guarantees cleanup. An empty block, including a comment-only b
 // ❌ finally with no cleanup
 try {
     work();
+} catch (RecoverableFailure $error) {
+    recover($error);
 } finally {
 }
 
 // ✅ the block is dropped entirely
 try {
     work();
-} catch (Exception $error) {
+} catch (RecoverableFailure $error) {
     recover($error);
 }
 ```

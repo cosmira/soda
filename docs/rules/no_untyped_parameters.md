@@ -28,7 +28,10 @@ $arrow = fn ($input) => $input;
 
 ```php
 // ✅ Explicit types on every parameter
-function work(int|string $id, ?string $label, mixed ...$values): void {}
+function work(int|string $id, ?string $label, mixed ...$values): void
+{
+    record($id, $label, ...$values);
+}
 ```
 
 ```php
@@ -41,8 +44,13 @@ class ParentModel
 // ✅ mixed keeps the inherited untyped contract without narrowing it
 trait TableSelection
 {
+    /**
+     * Choose the table for subsequent queries.
+     */
     public function setTable(mixed $table): static
     {
+        $this->table = $table;
+
         return $this;
     }
 }

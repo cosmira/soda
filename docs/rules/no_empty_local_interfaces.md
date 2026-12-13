@@ -25,7 +25,15 @@ interface Marker
 // ✅ Declare the required protocol explicitly
 interface Marker
 {
+    /**
+     * Subscribe the listener to future events.
+     */
     public function attach(Listener $listener): void;
+}
+
+function subscribe(Marker $source, Listener $listener): void
+{
+    $source->attach($listener);
 }
 ```
 

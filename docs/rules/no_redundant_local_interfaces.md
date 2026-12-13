@@ -64,10 +64,16 @@ namespace App;
 
 interface Work
 {
+    /**
+     * Execute the queued task once.
+     */
     public function run(): void;
 }
 
-function execute(Work $work): void {}
+function execute(Work $work): void
+{
+    $work->run();
+}
 register(Work::class);
 ```
 

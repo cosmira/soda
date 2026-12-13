@@ -3802,8 +3802,8 @@
         "line": 8,
         "value": 1,
         "threshold": 0,
-        "message": "Private property ledger is never read by ReliableBillingWorkflow, including its traits. Remove the unused state.",
-        "recommendation": "Remove private properties and constants that are never read, including composed trait state."
+        "message": "Private property ledger is never read by ReliableBillingWorkflow, including its traits.",
+        "recommendation": "Check whether storage keeps references or resources alive before removing unread private state."
     },
     {
         "rule": "no_empty_local_interfaces",

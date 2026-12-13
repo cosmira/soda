@@ -6,7 +6,13 @@
 
 ## Why
 
-Each trait a class uses silently contributes state expectations and methods to the class, so a class composed of many traits has an API and invariants no single file describes. The rule counts the traits directly imported by each class declaration and reports classes above the limit. Review the state and methods each trait expects; keep cohesive concerns on their owner, even with one consumer, and avoid extraction solely to reduce this count.
+Soda counts the traits each class imports directly. When a class exceeds the limit, look for the behavior each trait adds and the state it expects from the class.
+
+Keep methods together when they change for the same reason. For example, Eloquent's `HasTimestamps` groups timestamp creation, updates and column names. A single consumer can still benefit from that grouping.
+
+When several rules need the same behavior, a small trait can keep them consistent. In Soda, eight rules share the distinction between calling `sleep(1)` and taking a reference with `sleep(...)`. Each rule still owns its list of functions and its message.
+
+If one private method sends the reader to another file for no clear reason, try placing it beside its caller. Check the [effective method count](max_effective_methods_per_class.md) and [effective class length](max_effective_class_length.md) as well. Moving code into a trait leaves both measurements in place.
 
 ## Examples
 

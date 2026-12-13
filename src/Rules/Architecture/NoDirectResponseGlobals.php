@@ -8,10 +8,6 @@ use Cosmira\Soda\Analysis\FileFacts;
 use Cosmira\Soda\Contracts\Check;
 use Cosmira\Soda\Reporting\Rule;
 use Cosmira\Soda\Reporting\Violation;
-use PhpParser\Node;
-use PhpParser\Node\Expr;
-use PhpParser\Node\Name;
-use PhpParser\NodeFinder;
 
 #[Rule(
     label: 'Direct response globals:',
@@ -19,6 +15,8 @@ use PhpParser\NodeFinder;
 )]
 final class NoDirectResponseGlobals extends Check
 {
+    use ReportsFunctionCalls;
+
     /**
      * Report each matching PHP construct at its original source position.
      *
@@ -27,19 +25,11 @@ final class NoDirectResponseGlobals extends Check
     #[\Override]
     public function checkFile(FileFacts $file): iterable
     {
-        $nodes = (new NodeFinder)->find($file->nodes, fn (Node $node): bool => $node instanceof Expr\FuncCall && $node->name instanceof Name
-                && in_array(strtolower($node->name->toString()), ['header', 'setcookie', 'setrawcookie', 'session_start'], true));
-
-        foreach ($nodes as $node) {
-            yield new Violation(
-                rule: $this->id(),
-                file: $file->path,
-                value: 1,
-                threshold: 0,
-                line: $node->getStartLine(),
-                message: 'Direct response and session globals hide output effects. Return an explicit response or use a boundary adapter.',
-            );
-        }
+        return $this->reportCalls(
+            $file,
+            ['header', 'setcookie', 'setrawcookie', 'session_start'],
+            'Direct response and session globals hide output effects. Return an explicit response or use a boundary adapter.',
+        );
     }
 
     /**

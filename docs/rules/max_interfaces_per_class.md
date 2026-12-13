@@ -26,11 +26,13 @@ final class OrderProcessor implements
 
 ```php
 // ✅ each role belongs to a focused object
+// OrderProcessor.php
 final class OrderProcessor implements Processable
 {
     // ...
 }
 
+// OrderAuditTrail.php
 final class OrderAuditTrail implements Auditable
 {
     // ...

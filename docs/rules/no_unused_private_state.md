@@ -1,12 +1,12 @@
 # no_unused_private_state
 
-📝 Removes private properties and constants that are never read, including composed trait state.
+📝 Reports unread private properties and constants, including composed trait state.
 
 💼 This rule is enabled in the ✅ `standard` config.
 
 ## Why
 
-A private declaration or write does not establish a state responsibility. A property that is assigned and incremented but never read contributes no behavior. A constant defined only as decoration has the same problem.
+A private field that only receives writes can hide a missing read. A constant with no readers can leave an obsolete option in the code. Check how the class uses the value before removing it.
 
 The rule composes each class with its traits; a trait member belongs to every class using that trait. It reports private properties or constants with no read anywhere in the composed surface. Public and protected state is exempt because external code may read it. Ordinary writes, including array element writes, do not protect a field. Reads and explicit releases do: assigning `null` or unsetting a slot releases the previous value and can end a resource or allocation lifetime.
 
@@ -69,13 +69,17 @@ class Record
 }
 ```
 
-Reads through a `$this` alias are tracked. A nested or anonymous class cannot read the outer class's private state. A read from an unrelated receiver, such as `$other->value` on a foreign type, does not protect the field.
+Method attributes and parameter defaults can read private constants. For example, `run(int $limit = self::LIMIT)` uses `LIMIT` even if the body never mentions it.
+
+The rule tracks reads through a `$this` alias. It also recognizes a local static factory with a declared return type of the same class. For example, `$store = self::instance()` followed by `isset($store->items[$key])` reads `items` when `instance()` returns `self`. A nested or anonymous class cannot read the outer class's private state. A read from an unrelated receiver, such as `$other->value` on a foreign type, does not protect the field.
 
 Storage released by a later callback remains meaningful even without a value read.
 For example, an emergency memory reserve can hold a generated string until a
 shutdown callback assigns `null` before reporting an allocation failure. This
 uses the storage lifetime; a scalar overwrite such as `$this->count = 0` remains
 a write without a read.
+
+Before deleting a field, check whether it holds references or reserves memory. A callback that frees a reserve by writing an empty string can still trigger this rule.
 
 ## Configuration
 

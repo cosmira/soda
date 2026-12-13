@@ -22,10 +22,8 @@ final class DesignEvidence
     use ForeignUpdateEvidence;
     use InvocationEvidence;
     use OwnerAccessors;
-    use OwnerMethodEvidence;
     use OwnerRelations;
     use OwnerStateEvidence;
-    use OwnerSyntax;
 
     /**
      * Record local concrete types and independent callable scenarios.

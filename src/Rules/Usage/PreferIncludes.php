@@ -13,6 +13,7 @@ use PhpParser\Node\Expr\BinaryOp;
 use PhpParser\Node\Expr\ConstFetch;
 use PhpParser\Node\Expr\FuncCall;
 use PhpParser\Node\Name;
+use PhpParser\Node\Scalar\Int_;
 use PhpParser\NodeFinder;
 
 /**
@@ -20,18 +21,10 @@ use PhpParser\NodeFinder;
  */
 #[Rule(
     label: 'Position checks for substrings:',
-    advice: 'Ask str_contains() or mb_str_contains() instead of comparing strpos() with false.',
+    advice: 'Check whether position zero counts as a match before replacing a position test.',
 )]
 final class PreferIncludes extends Check
 {
-    /**
-     * Map each forbidden position call to the substring-question replacement.
-     */
-    private const REPLACEMENTS = [
-        'strpos'    => 'str_contains',
-        'mb_strpos' => 'mb_str_contains',
-    ];
-
     /**
      * Return the stable rule identifier.
      */
@@ -49,53 +42,90 @@ final class PreferIncludes extends Check
     #[\Override]
     public function checkFile(FileFacts $facts): iterable
     {
-        $comparisons = (new NodeFinder)->find($facts->nodes, static fn ($node): bool => $node instanceof BinaryOp\Identical
-            || $node instanceof BinaryOp\NotIdentical
-            || $node instanceof BinaryOp\Equal
-            || $node instanceof BinaryOp\NotEqual);
-        foreach ($comparisons as $comparison) {
-            assert($comparison instanceof BinaryOp);
-            $call = $this->positionCall($comparison);
-            if (! $call instanceof FuncCall) {
+        foreach ((new NodeFinder)->findInstanceOf($facts->nodes, BinaryOp::class) as $comparison) {
+            $message = $this->advice($comparison);
+            if ($message === null) {
                 continue;
             }
 
-            $name = $call->name instanceof Name ? $call->name->toLowerString() : '';
             yield new Violation(
                 rule: $this->id(),
                 file: $facts->path,
                 value: 1,
                 threshold: 0,
                 line: $comparison->getStartLine(),
-                message: sprintf('Use %s() instead of comparing %s() with false; the answer reads as a question about the substring.', self::REPLACEMENTS[$name], $name),
+                message: $message,
             );
         }
     }
 
     /**
-     * Accept one side holding a strpos call and the other holding the false constant.
+     * The position call can appear on either side of the false sentinel.
      */
-    private function positionCall(BinaryOp $comparison): ?FuncCall
+    private function searchFunction(BinaryOp $comparison): ?string
     {
-        foreach ([$comparison->left, $comparison->right] as $side) {
-            $other = $comparison->left === $side ? $comparison->right : $comparison->left;
-            if (! $side instanceof FuncCall || ! $this->isFalse($other)) {
-                continue;
-            }
+        $call = match (true) {
+            $this->isFalse($comparison->left)  => $comparison->right,
+            $this->isFalse($comparison->right) => $comparison->left,
+            default                            => null,
+        };
 
-            $name = $side->name instanceof Name ? $side->name->toLowerString() : '';
-            if ($side->isFirstClassCallable() || ! isset(self::REPLACEMENTS[$name])) {
-                continue;
-            }
-
-            return $side;
+        if (! $call instanceof FuncCall || ! $call->name instanceof Name || $call->isFirstClassCallable()) {
+            return null;
         }
 
-        return null;
+        $name = $call->name->toLowerString();
+
+        return in_array($name, ['strpos', 'mb_strpos'], true) && $this->hasZeroOffset($call) ? $name : null;
     }
 
     /**
-     * Report whether the expression is the false constant.
+     * Only a strict comparison on a full byte search can become str_contains().
+     */
+    private function advice(BinaryOp $comparison): ?string
+    {
+        $name = $this->searchFunction($comparison);
+        if ($name === null) {
+            return null;
+        }
+
+        $operator = $comparison->getOperatorSigil();
+        if (in_array($operator, ['==', '!='], true)) {
+            return 'A loose comparison treats position zero as false. Decide whether a match at the start counts and compare the result strictly.';
+        }
+
+        if ($name === 'mb_strpos') {
+            return null;
+        }
+
+        return match ($operator) {
+            '==='   => 'Use !str_contains() instead of comparing strpos() with false.',
+            '!=='   => 'Use str_contains() instead of comparing strpos() with false.',
+            default => null,
+        };
+    }
+
+    /**
+     * An explicit offset can move the start of the search. Unpacking can supply one too.
+     */
+    private function hasZeroOffset(FuncCall $call): bool
+    {
+        foreach ($call->getArgs() as $index => $argument) {
+            if ($argument->unpack) {
+                return false;
+            }
+
+            $key = $argument->name?->toString() ?? $index;
+            if ($key === 'offset' || $key === 2) {
+                return $argument->value instanceof Int_ && $argument->value->value === 0;
+            }
+        }
+
+        return true;
+    }
+
+    /**
+     * The sentinel must be the literal false, not another position or function result.
      */
     private function isFalse(Expr $expression): bool
     {

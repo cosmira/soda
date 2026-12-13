@@ -22,7 +22,30 @@ final class StateReceivers
             return $receivers[$expression->name] ?? false;
         }
 
+        if ($expression instanceof Expr\StaticCall && self::isOwnerType($expression->class, $owner)) {
+            return self::isOwnerFactory($expression, $owner);
+        }
+
         return $expression instanceof Expr\New_ && self::isOwnerType($expression->class, $owner);
+    }
+
+    /**
+     * Only a declared return type can establish the receiver of a local factory call.
+     */
+    private static function isOwnerFactory(Expr\StaticCall $call, string $owner): bool
+    {
+        if ($call->isFirstClassCallable() || ! $call->name instanceof Node\Identifier) {
+            return false;
+        }
+
+        $type = $call->getAttribute('parent');
+        while ($type !== null && ! $type instanceof Stmt\ClassLike) {
+            $type = $type->getAttribute('parent');
+        }
+
+        $result = $type?->getMethod($call->name->toString())?->getReturnType();
+
+        return $result instanceof Node && self::isOwnerType($result, $owner);
     }
 
     /**

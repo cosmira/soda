@@ -36,15 +36,10 @@ final class CompatibleProcessGateway
 ```
 
 ```php
-// ✅ The capability lives behind an injected, typed port
-final class Formatter
+// ✅ Give the formatter a collaborator that reports command failures
+function formatOutput(CommandGateway $commands): string
 {
-    public function __construct(private readonly CommandGateway $commands) {}
-
-    public function format(): string
-    {
-        return $this->commands->run('printf working')->outputOrThrow();
-    }
+    return $commands->run('printf working')->outputOrThrow();
 }
 ```
 

@@ -84,5 +84,5 @@ return Soda::configure()
 
 ## Related rules
 
-- [no_mode_parameters](no_mode_parameters.md) — flags the multi-valued variant: a parameter that dispatches distinct operations.
+- [no_mode_parameters](no_mode_parameters.md) — checks whether a parameter selects distinct operations. This includes direct boolean choices in named functions and methods.
 - [no_untyped_parameters](no_untyped_parameters.md) — requires a declared type on every parameter.

@@ -22,17 +22,12 @@ final class CheckpointRepository
     }
 }
 
-// ✅
-final class CheckpointRepository
+// ✅ Pass the storage boundary into the operation
+function saveCheckpoint(Storage $storage, string $checkpoint): string
 {
-    public function __construct(private readonly Storage $storage) {}
+    $storage->write('checkpoints.txt', $checkpoint);
 
-    public function save(string $checkpoint): string
-    {
-        $this->storage->write('checkpoints.txt', $checkpoint);
-
-        return 'saved:'.$checkpoint;
-    }
+    return 'saved:'.$checkpoint;
 }
 ```
 

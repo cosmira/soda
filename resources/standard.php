@@ -57,7 +57,6 @@ use Cosmira\Soda\Rules\Complexity\NoUnneededTernary;
 use Cosmira\Soda\Rules\Complexity\NoUselessConcat;
 use Cosmira\Soda\Rules\Complexity\NoUselessReturn;
 use Cosmira\Soda\Rules\Complexity\PreferCombinedConditions;
-use Cosmira\Soda\Rules\Complexity\PreferCombinedGuards;
 use Cosmira\Soda\Rules\Complexity\PreferContinue;
 use Cosmira\Soda\Rules\Complexity\PreferNullCoalesceAssignment;
 use Cosmira\Soda\Rules\Design\FragmentedOwnerBehavior;
@@ -224,7 +223,6 @@ return Soda::configure()
         new RepeatedForeignStateUpdate(minConsumers: 3),
         new NoDeclarationsBeforeEarlyExit(),
         new PreferCombinedConditions(),
-        new PreferCombinedGuards(),
         new PreferContinue(),
         new PreferIncludes(),
         new PreferStringStartsEndsWith(),

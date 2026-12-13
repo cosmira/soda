@@ -6,25 +6,23 @@
 
 ## Why
 
-A parameter is the documented name for the caller's input. Assigning to it (`$input = normalize($input)`, `$input ??= fallback()`, or incrementing it) makes the same name refer to two different values over time, which hides the original input and invites bugs when the function is edited. The rule keeps input bindings stable: original input keeps its name, and a transformed value gets its own name. A narrow leading normalization of the same input is accepted by default. By-reference parameters and object/array mutation (`$input->value = 1`, `$input[0] = 1`) are not rebinding and are not reported.
+A parameter is the documented name for the caller's input. Assigning to it (`$input = normalize($input)`, `$input ??= fallback()`, or incrementing it) makes the same name refer to two different values over time, which hides the original input and invites bugs when the function is edited. The rule keeps input bindings stable: return the result directly when the transformation is the last step. Give the result its own name when another step needs it. A narrow leading normalization of the same input is accepted by default. By-reference parameters and object/array mutation (`$input->value = 1`, `$input[0] = 1`) are not rebinding and are not reported.
 
 ## Examples
 
 ```php
 // ❌ the parameter is rebound to a new value
-function run($input): string
+function run(string $input): string
 {
     $input = normalize($input);
 
     return $input;
 }
 
-// ✅ the transformed value gets its own name
-function run($input): string
+// ✅ return the transformation directly
+function run(string $input): string
 {
-    $normalized = normalize($input);
-
-    return $normalized;
+    return normalize($input);
 }
 ```
 
@@ -32,7 +30,7 @@ function run($input): string
 // ❌
 final class Cart
 {
-    public function total($amount): int
+    public function total(int $amount): int
     {
         $amount += $this->surcharge();
 
@@ -43,11 +41,12 @@ final class Cart
 // ✅
 final class Cart
 {
-    public function total($amount): int
+    /**
+     * Include the checkout surcharge in the quoted price.
+     */
+    public function total(int $amount): int
     {
-        $total = $amount + $this->surcharge();
-
-        return $total;
+        return $amount + $this->surcharge();
     }
 }
 ```
@@ -98,6 +97,8 @@ return Soda::configure()
 ```
 
 ## Related rules
+
+- [no_temporary_return_variable](no_temporary_return_variable.md) — avoid a second name for a value that goes straight to the caller.
 
 - [no_unused_parameters](no_unused_parameters.md) — the complementary signature rule: inputs that are never read at all.
 - [useless_variable](useless_variable.md) — flags copies of other variables that add a name without adding meaning.

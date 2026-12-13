@@ -47,7 +47,7 @@ final class NoEnvironmentReads extends Check
             return;
         }
 
-        $nodes = (new NodeFinder)->find($file->nodes, fn (Node $node): bool => ($node instanceof Expr\FuncCall && $node->name instanceof Name
+        $nodes = (new NodeFinder)->find($file->nodes, fn (Node $node): bool => ($node instanceof Expr\FuncCall && ! $node->isFirstClassCallable() && $node->name instanceof Name
                 && in_array(strtolower($node->name->toString()), ['env', 'getenv', 'putenv'], true)) || ($node instanceof Expr\ArrayDimFetch && $node->var instanceof Expr\Variable && in_array($node->var->name, ['_ENV', '_SERVER'], true)));
 
         foreach ($nodes as $node) {

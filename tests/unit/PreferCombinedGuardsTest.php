@@ -77,14 +77,18 @@ PHP);
         self::assertStringContainsString('evaluation order is preserved', $findings[0]->message);
     }
 
-    public function testStandardRunnerEnablesTheRule(): void
+    public function testStandardAcceptsSeparateGuardsAndExplicitSelectionReportsThem(): void
     {
         $path = tempnam(sys_get_temp_dir(), 'soda-guards-');
         self::assertIsString($path);
         file_put_contents($path, '<?php function check(bool $a, bool $b): void { if ($a) { return; } if ($b) { return; } work(); }');
 
         try {
-            $result = (new Runner)->check([$path], Soda::configure()->with(RuleCatalog::standard())->checks());
+            $runner = new Runner;
+            $standard = $runner->check([$path], RuleCatalog::standard());
+            self::assertNotContains('prefer_combined_guards', $standard->violations->pluck('rule')->all());
+
+            $result = $runner->check([$path], Soda::configure()->with([new PreferCombinedGuards()])->checks());
             $findings = $result->violations->filter(fn ($item): bool => $item->rule === 'prefer_combined_guards')->values()->all();
             self::assertCount(1, $findings);
             self::assertSame($path, $findings[0]->file);

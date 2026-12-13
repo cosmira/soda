@@ -8,7 +8,6 @@ use Cosmira\Soda\Analysis\FileFacts;
 use Cosmira\Soda\Contracts\Check;
 use Cosmira\Soda\Reporting\Rule;
 use Cosmira\Soda\Reporting\Violation;
-use PhpParser\Node;
 use PhpParser\Node\Expr;
 use PhpParser\Node\Name;
 use PhpParser\NodeFinder;
@@ -20,6 +19,16 @@ use PhpParser\NodeFinder;
 final class NoReflection extends Check
 {
     /**
+     * Match resolved native types even when the analyzed PHP version differs from the host.
+     */
+    private const REFLECTORS = [
+        'reflectionclass', 'reflectionobject', 'reflectionmethod', 'reflectionfunction',
+        'reflectionparameter', 'reflectionproperty', 'reflectionclassconstant', 'reflectionconstant',
+        'reflectionenum', 'reflectionenumunitcase', 'reflectionenumbackedcase', 'reflectionextension',
+        'reflectionzendextension', 'reflectiongenerator', 'reflectionfiber',
+    ];
+
+    /**
      * Report each matching PHP construct at its original source position.
      *
      * @return iterable<Violation>
@@ -27,9 +36,11 @@ final class NoReflection extends Check
     #[\Override]
     public function checkFile(FileFacts $file): iterable
     {
-        $nodes = (new NodeFinder)->find($file->nodes, fn (Node $node): bool => ($node instanceof Expr\New_ && $node->class instanceof Name && str_starts_with(strtolower($node->class->getLast()), 'reflection')));
+        foreach ((new NodeFinder)->findInstanceOf($file->nodes, Expr\New_::class) as $node) {
+            if (! $node->class instanceof Name || ! in_array($node->class->toLowerString(), self::REFLECTORS, true)) {
+                continue;
+            }
 
-        foreach ($nodes as $node) {
             yield new Violation(
                 rule: $this->id(),
                 file: $file->path,

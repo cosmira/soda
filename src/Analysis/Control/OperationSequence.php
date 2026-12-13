@@ -25,9 +25,12 @@ final class OperationSequence
                 continue;
             }
 
-            $operation = $this->calledOperation($node);
-            if ($operation !== null) {
-                $operations[] = $operation;
+            // Arguments alone cannot identify a dynamic call's target.
+            if ($node instanceof Expr\CallLike) {
+                $operation = $node->isFirstClassCallable() ? null : $this->calledOperation($node);
+                if ($operation !== null) {
+                    $operations[] = $operation;
+                }
 
                 continue;
             }

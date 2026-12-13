@@ -112,7 +112,7 @@ for `RuleCatalog::checks()`. Its sections are `structural`, `complexity`, and
 | [no_useless_concat](no_useless_concat.md) | Adjacent string literal concatenations | yes | yes |
 | [no_useless_return](no_useless_return.md) | Redundant final bare returns | yes | yes |
 | [prefer_combined_conditions](prefer_combined_conditions.md) | Nested conditions that can be combined | yes | yes |
-| [prefer_combined_guards](prefer_combined_guards.md) | Split identical guards | yes | yes |
+| [prefer_combined_guards](prefer_combined_guards.md) | Split identical guards | no | yes |
 | [prefer_continue](prefer_continue.md) | Loops ending in a wrapped remainder | yes | yes |
 | [prefer_null_coalesce_assignment](prefer_null_coalesce_assignment.md) | Repeated null-coalesce targets | yes | yes |
 

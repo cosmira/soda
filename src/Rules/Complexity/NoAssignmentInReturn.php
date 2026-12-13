@@ -64,7 +64,7 @@ final class NoAssignmentInReturn extends Check
             yield new Violation(
                 rule: $this->id(), file: $file->path, value: 1, threshold: 0,
                 line: $owner->getStartLine(),
-                message: 'This assignment is outside the configured return-expression policy. Make the state change explicit before returning, preserving evaluation order and reference semantics.',
+                message: 'Return the expression directly if the local write has no effect. Otherwise keep the write explicit and preserve evaluation order and reference semantics.',
             );
         }
     }

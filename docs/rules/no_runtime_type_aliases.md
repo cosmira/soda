@@ -24,15 +24,10 @@ class_alias(CanonicalBillingService::class, 'LegacyBillingManager');
 ```
 
 ```php
-// ✅ An explicit adapter names the compatibility contract
-final class LegacyBillingManager
+// ✅ Once all callers can migrate, use the canonical type directly
+function billingStatus(CanonicalBillingService $billing): string
 {
-    public function __construct(private readonly CanonicalBillingService $billing) {}
-
-    public function status(): string
-    {
-        return $this->billing->status();
-    }
+    return $billing->status();
 }
 ```
 

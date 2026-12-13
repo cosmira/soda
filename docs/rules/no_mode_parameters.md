@@ -6,31 +6,29 @@
 
 ## Why
 
-A parameter used as a mode selector turns one callable into several: readers must trace every branch to know what `$mode` actually triggers, and each new operation grows the dispatch instead of the interface. The rule analyses control flow per parameter and reports one finding per parameter whose value dispatches distinct operations — via `switch`, `match`, or `if` chains — and advises exposing separate named operations instead.
+A caller reading `deliver($message, true)` has to open the method to learn what happens. Separate names such as `send($message)` and `enqueue($message)` make the choice visible at the call site.
+
+Soda reports each parameter once and lists the lines where it selects distinct operations. It checks literal alternatives in `switch`, `match` and equality tests.
+
+### Boolean flags
+
+For a named function or method with a parameter declared as `bool`, Soda also checks a direct choice such as `$queued ? enqueue($message) : send($message)`. It follows a direct alias and accepts a negated test. Each side must call or return one identifiable operation. An `if` needs an `else` and one statement per branch.
+
+A guard with one exit, two calls to `send()` with different arguments and a choice between callable references all pass this check. Soda skips this direct flag check for closures and arrow functions because their caller may define the signature.
 
 ## Examples
 
 ```php
-// ❌ One parameter, two different operations
-function execute(string $mode): void
+// ❌ The caller must remember what true means
+function deliver(Message $message, bool $queued): Receipt
 {
-    switch ($mode) {
-        case 'new':
-            create();
-            break;
-        case 'old':
-            update();
-            break;
-    }
+    return $queued ? $message->enqueue() : $message->send();
 }
 
-// ✅ Separate named operations
-final class ReportService
-{
-    public function create(ReportDraft $draft): Report {}
+$receipt = deliver($message, true);
 
-    public function update(Report $report): Report {}
-}
+// ✅ The caller already knows which operation it needs
+$receipt = $message->enqueue();
 ```
 
 ```php
@@ -68,5 +66,5 @@ return Soda::configure()
 
 ## Related rules
 
-- [no_boolean_parameters](no_boolean_parameters.md) — flags boolean flags that select behavior the same way.
+- [no_boolean_parameters](no_boolean_parameters.md) — checks boolean declarations and defaults even without a branch. It allows direct initialization of readonly state.
 - [no_repeated_type_dispatch](no_repeated_type_dispatch.md) — flags the same dispatch pattern repeated across methods rather than inside one.

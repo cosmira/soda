@@ -2,13 +2,17 @@
 
 📝 Reports consecutive guard clauses that exit with the same statement.
 
-💼 This rule is enabled in the ✅ `standard` config.
+💼 This rule is optional and is not enabled in the `standard` config.
 
 ## Why
 
-Two adjacent guards with an identical single exit describe one question asked in parts. Combining their conditions with `||` removes the duplicated exit while preserving condition evaluation order and short-circuit behavior. The rule reports each adjacent pair of `if` statements without `else` whose body is exactly one `return`, `throw`, `break`, or `continue`, and whose exits match: the same kind, and the same printed value, label, or break level.
+The same exit can have different reasons. Keep separate early returns when each check explains a distinct decision. For example, an account suspension and an expired subscription may both deny access. The standard configuration accepts both guards.
 
-Exits are compared by printed expression, ignoring surrounding formatting. Exits whose expressions assign while returning or throwing stay outside the comparison, because the merged condition would skip the assignment. Bodies with more than one statement, `elseif` chains, and non-adjacent guards are outside the policy.
+Enable this rule if your team prefers to combine adjacent checks for one decision. Use `||` for alternative reasons to exit. Using `&&` would require both reasons to hold. Check the combined expression against [max_boolean_conditions](max_boolean_conditions.md) and keep the original evaluation order.
+
+The rule reports each adjacent pair of `if` statements without `else` whose body is exactly one `return`, `throw`, `break`, or `continue`, and whose exits match: the same kind, and the same printed value, label, or break level.
+
+Exits are compared by printed expression, ignoring surrounding formatting. The rule skips assignments inside return and throw expressions. Bodies with more than one statement, `elseif` chains, and non-adjacent guards are outside the policy.
 
 ## Examples
 
@@ -28,6 +32,9 @@ public function check(Build $build): void
 }
 
 // ✅ one guard answers one question
+/**
+ * Deploy only builds that can still proceed.
+ */
 public function check(Build $build): void
 {
     if ($build->failed || $build->cancelled) {
@@ -61,6 +68,8 @@ function guard(int $value): void
 ```
 
 ## Configuration
+
+Since 2.2, a new standard configuration omits this rule. An existing `soda.php` that lists `new PreferCombinedGuards()` still runs it. Remove that entry and its import to adopt the new default. To opt in, add the following check to your existing list. The constructor takes no arguments.
 
 ```php
 use Cosmira\Soda\Config\Soda;

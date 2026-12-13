@@ -6,11 +6,15 @@
 
 ## Why
 
+Keep checks separate when one establishes a precondition for the next or when the combined expression obscures the decision. For example, a type check can explain why a subsequent method call is safe.
+
 When an `if` contains only another `if`, two simple questions can share one block
 without the extra indentation. Combine them as `(outer) && (inner)`: evaluate the
 outer condition first and the inner condition only when the outer one is truthy.
 Parentheses preserve each original expression's precedence. PHP's low-precedence
 `and` operator is not the suggested replacement.
+
+The rule skips assignments in either condition. Resolve [no_assignment_in_condition](no_assignment_in_condition.md) first. Keep a conditional write inside the branch that controls it.
 
 Both conditions must be simple predicates, values or comparisons supported by
 Soda's condition vocabulary. Compound boolean logic and nested calculations remain

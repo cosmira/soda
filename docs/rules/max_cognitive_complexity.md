@@ -52,6 +52,9 @@ final class BatchRunner
         }
     }
 
+    /**
+     * Skip items that fail validation or fall outside the priority window.
+     */
     private function processEligible(Item $item): void
     {
         if (! $item->ready() || ! $item->valid()) {
