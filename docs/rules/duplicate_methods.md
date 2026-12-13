@@ -25,13 +25,21 @@ Replace `src` with your source directory. Run `vendor/bin/soda quality` from the
 
 ## Options and exclusions
 
-`DuplicateMethods()` takes **no constructor arguments**. The rule compares exact normalized syntax. The minimum of two decisions is fixed. There is no similarity percentage, minimum line count or method-name ignore list.
-
-To exclude files from this rule alone, replace the last `with()` call above with this one.
+The defaults are `similarity: 90`, `minNodes: 15`, `minOccurrences: 2` and `ignore: []`. To customize them, replace the last `with()` call above with this one.
 
 ```php
     ->with([
-        (new DuplicateMethods())->exclude([
+        (new DuplicateMethods(
+            similarity: 90,
+            minNodes: 30,
+            minOccurrences: 2,
+            ignore: [
+                App\Models\LegacyAccount::class,
+                'App\Policies\*',
+                'App\Imports\Orders::map',
+                '*::toArray',
+            ],
+        ))->exclude([
             __DIR__.'/src/Generated',
             __DIR__.'/src/Legacy/Importer.php',
             '*Adapter.php',
@@ -39,7 +47,14 @@ To exclude files from this rule alone, replace the last `with()` call above with
     ]);
 ```
 
-The directory includes its descendants. The filename pattern matches at any depth. Other rules still check those files. If only one copy remains after exclusions, the group disappears. Use `exclude()` on the configuration itself to skip files for every rule.
+| Argument | Meaning |
+| --- | --- |
+| `similarity` | Minimum score for **every pair** in a group, from 1 to 100. Use 100 for exact normalized matches. |
+| `minNodes` | Minimum number of syntax nodes in the signature, attributes and body, excluding the method name. Must be positive. |
+| `minOccurrences` | Minimum number of declarations, including the first. Set it to 3 to allow pairs. |
+| `ignore` | Case-insensitive masks for fully qualified class names or `Class::method`. Use `*::method` for a name across all classes. |
+
+`ignore` filters declarations. The rule's `exclude()` filters directories, files and filename patterns. Both apply before counting occurrences. Other rules still check those files. To skip files for every rule, call `exclude()` on the configuration itself.
 
 ## Why
 
@@ -88,17 +103,31 @@ $amount = $policy->total($refunds, $limit);
 
 ## What counts as a copy
 
-Soda compares whole methods in named classes, traits and enums across the selected files. It preserves modifiers, attributes, types, defaults, parameter positions, literals, operators and call targets. It ignores comments and formatting.
+Soda compares whole methods in named classes, traits and enums. It ignores formatting, comments and method names. It tracks parameter positions and local variable use, so consistent renaming is free.
 
-A method needs at least two decisions. Each `if`, `elseif`, loop or `catch` counts once. A `match` arm counts once if a condition is a call or binary expression. A literal lookup table alone does not count.
+**Control flow must match at every threshold.** Adding `!`, changing `>=` to `<`, switching `true` to `false` or replacing `if ($model->exists())` with `if ($model->missing())` prevents a match.
 
-Soda skips magic methods, methods returning by reference and bodies with nested scopes, magic constants, superglobals, global or static locals, variable variables or dynamic function calls. It also skips `compact`, `extract`, `get_defined_vars`, `eval` and file includes.
+Soda allows differences in these positions:
+
+- Direct class types on parameters and return values.
+- Properties passed to method calls, including a matching string key immediately before the property.
+- A method that supplies a local variable later used as the receiver of another method call.
+
+For example, `where('user_id', $this->user_id)` and `where('team_id', $this->team_id)` differ at two nodes. In a 25-node method this gives 92%. Soda divides matching nodes by total nodes and rounds down. A score of 92 passes at 90 and fails at 95.
+
+### Which methods qualify
+
+A method needs two decisions, or one decision with at least three top-level statements. Each `if`, `elseif`, loop or `catch` counts once. A `match` arm counts if a condition is a call or binary expression. A literal lookup table alone does not count.
+
+A parameterless closure with an explicit `use` list can contribute decisions inside a transaction. Soda skips other nested functions, arrow functions, nested classes, magic methods and methods returning by reference.
+
+Soda also skips magic constants, superglobals, global or static locals, variable variables, dynamic function calls, `compact`, `extract`, `get_defined_vars`, `eval` and file includes.
 
 ## Reading a warning
 
-Each group produces one warning at the second declaration and lists all locations. Three matching methods give a value of `2` and a threshold of `0`. The warning fails the quality check with exit code `1`.
+Each group produces one warning at the second declaration. The message shows the lowest pairwise score, changed names relative to the first declaration and every location. The value counts additional copies. The threshold counts the additional copies allowed before a warning.
 
-Matching syntax cannot prove identical runtime behavior. Check receiver types, inherited state and late static binding before you merge implementations.
+With the defaults, three matching methods give a value of `2` and a threshold of `0`. The warning fails the quality check with exit code `1`. Review the differences before sharing code. Matching syntax cannot prove identical runtime behavior.
 
 ## Related rules
 

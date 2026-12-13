@@ -52,8 +52,10 @@ trait DesignSyntax
 
     /**
      * Encode structural syntax and variable roles without comments or source positions.
+     *
+     * @param array<int, string> $slots Object IDs of leaves compared separately by the caller.
      */
-    private function syntax(mixed $value, array &$variables): mixed
+    private function syntax(mixed $value, array &$variables, array $slots = []): mixed
     {
         if ($value instanceof Expr\Variable && is_string($value->name)) {
             $variables[$value->name] ??= count($variables);
@@ -62,10 +64,14 @@ trait DesignSyntax
         }
 
         if ($value instanceof Node) {
+            if (isset($slots[spl_object_id($value)])) {
+                return [$value->getType()];
+            }
+
             $parts = [$value->getType()];
             $properties = get_object_vars($value);
             foreach ($value->getSubNodeNames() as $key) {
-                $parts[$key] = $this->syntax($properties[$key], $variables);
+                $parts[$key] = $this->syntax($properties[$key], $variables, $slots);
             }
 
             return $parts;
@@ -74,7 +80,7 @@ trait DesignSyntax
         if (is_array($value)) {
             $parts = [];
             foreach ($value as $key => $child) {
-                $parts[$key] = $this->syntax($child, $variables);
+                $parts[$key] = $this->syntax($child, $variables, $slots);
             }
 
             return $parts;

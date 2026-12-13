@@ -17,27 +17,31 @@ use PhpParser\NodeFinder;
 final class MethodFingerprints
 {
     use DesignSyntax;
+    use MethodVariants;
 
     /**
      * Keep declaration locations only, without expanding inherited methods.
      *
      * @param list<Node> $nodes
      *
-     * @return list<array{key: string, class: string, method: string, line: int}>
+     * @return list<array{key: string, names: list<string>, size: int, class: string, method: string, line: int}>
      */
     public function collect(array $nodes): array
     {
         $rows = [];
         foreach ((new NodeFinder)->findInstanceOf($nodes, Stmt\ClassMethod::class) as $method) {
             $owner = $method->getAttribute('parent');
-            if (! $owner instanceof Stmt\ClassLike || ! isset($owner->namespacedName) || ! $this->isCandidate($method)) {
+            if (! $owner instanceof Stmt\ClassLike || ! isset($owner->namespacedName)) {
                 continue;
             }
 
-            $variables = ['this' => 'owner'];
-            $syntax = $this->syntax([$method->flags, $method->attrGroups, $method->params, $method->returnType, $method->stmts], $variables);
+            $fingerprint = $this->fingerprint($method);
+            if ($fingerprint === null) {
+                continue;
+            }
+
             $rows[] = [
-                'key'    => hash('sha256', serialize($syntax)),
+                ...$fingerprint,
                 'class'  => $owner->namespacedName->toString(),
                 'method' => $method->name->toString(),
                 'line'   => $method->getStartLine(),
@@ -48,30 +52,54 @@ final class MethodFingerprints
     }
 
     /**
-     * One guard or forwarding loop is too little evidence of shared logic.
+     * Keep operators and predicate calls in the key even at the lowest similarity.
+     * Only the selected leaves can differ between methods in one bucket.
      */
-    private function isCandidate(Stmt\ClassMethod $method): bool
+    private function fingerprint(Stmt\ClassMethod $method): ?array
     {
         if ($method->byRef || str_starts_with($method->name->toString(), '__')) {
-            return false;
+            return null;
         }
 
+        $parts = [...$method->attrGroups, ...$method->params, ...($method->stmts ?? [])];
+        if ($method->returnType instanceof Node) {
+            $parts[] = $method->returnType;
+        }
+
+        $nodes = (new NodeFinder)->findInstanceOf($parts, Node::class);
         $decisions = 0;
-        foreach ($this->bodyNodes([...$method->attrGroups, ...$method->params, ...($method->stmts ?? [])]) as $node) {
+        foreach ($nodes as $node) {
             if ($this->hasContextDependency($node)) {
-                return false;
+                return null;
             }
 
-            if ($node instanceof Node\MatchArm && $this->hasPredicate($node)) {
-                $decisions++;
-            }
-
-            if (in_array($node->getType(), ['Stmt_If', 'Stmt_ElseIf', 'Stmt_For', 'Stmt_Foreach', 'Stmt_While', 'Stmt_Do', 'Stmt_Catch'], true)) {
+            if ($this->isDecision($node)) {
                 $decisions++;
             }
         }
 
-        return $decisions >= 2;
+        $minimum = count($method->stmts ?? []) >= 3 ? 1 : 2;
+        if ($decisions < $minimum) {
+            return null;
+        }
+
+        $names = $this->adaptableNames($nodes);
+        $variables = ['this' => 'owner'];
+        $syntax = $this->syntax([$method->flags, $method->attrGroups, $method->params, $method->returnType, $method->stmts], $variables, $names);
+
+        return ['key' => hash('sha256', serialize($syntax)), 'names' => array_values($names), 'size' => count($nodes)];
+    }
+
+    /**
+     * Treat each explicit control decision independently of nesting depth.
+     */
+    private function isDecision(Node $node): bool
+    {
+        if ($node instanceof Node\MatchArm) {
+            return $this->hasPredicate($node);
+        }
+
+        return in_array($node->getType(), ['Stmt_If', 'Stmt_ElseIf', 'Stmt_For', 'Stmt_Foreach', 'Stmt_While', 'Stmt_Do', 'Stmt_Catch'], true);
     }
 
     /**
@@ -93,6 +121,10 @@ final class MethodFingerprints
      */
     private function hasContextDependency(Node $node): bool
     {
+        if ($node instanceof Expr\Closure) {
+            return $node->params !== [] || $node->uses === [];
+        }
+
         if ($node instanceof Expr\Variable) {
             return ! is_string($node->name) || in_array($node->name, [
                 'GLOBALS', '_SERVER', '_GET', '_POST', '_FILES', '_COOKIE', '_SESSION', '_REQUEST', '_ENV', 'http_response_header',

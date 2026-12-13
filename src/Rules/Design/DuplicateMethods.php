@@ -9,6 +9,7 @@ use Cosmira\Soda\Analysis\ProjectFacts;
 use Cosmira\Soda\Contracts\Check;
 use Cosmira\Soda\Reporting\Rule;
 use Cosmira\Soda\Reporting\Violation;
+use InvalidArgumentException;
 
 /**
  * Find copied decision logic even when methods and local variables were renamed.
@@ -19,6 +20,36 @@ use Cosmira\Soda\Reporting\Violation;
 )]
 final class DuplicateMethods extends Check
 {
+    /**
+     * Filter declarations before counting occurrences and compare every pair in a group.
+     *
+     * @param list<string> $ignore Class or Class::method masks, matched case-insensitively.
+     */
+    public function __construct(
+        /**
+         * Minimum percentage of matching syntax nodes.
+         */
+        private readonly int $similarity = 90,
+        /**
+         * Minimum syntax nodes per method.
+         */
+        private readonly int $minNodes = 15,
+        /**
+         * Minimum declarations including the first occurrence.
+         */
+        private readonly int $minOccurrences = 2,
+        /**
+         * Class and qualified method patterns omitted from the index.
+         */
+        private readonly array $ignore = [],
+    ) {
+        throw_if($similarity < 1 || $similarity > 100, InvalidArgumentException::class, 'similarity must be between 1 and 100.');
+        throw_if($minNodes < 1 || $minOccurrences < 2, InvalidArgumentException::class, 'minNodes must be positive and minOccurrences at least 2.');
+        foreach ($ignore as $mask) {
+            throw_if(! is_string($mask) || trim($mask) === '', InvalidArgumentException::class, 'ignore requires non-empty class or method masks.');
+        }
+    }
+
     /**
      * Identify the optional project check in reports.
      */
@@ -36,32 +67,114 @@ final class DuplicateMethods extends Check
     }
 
     /**
-     * Point to the first copy and include every declaration in the evidence.
+     * Report one warning for each group that survives the configured exclusions.
      */
     public function checkProject(ProjectFacts $project): iterable
     {
-        $groups = [];
-        foreach ($project->files as $file => $metrics) {
-            foreach ($metrics['methodFingerprints'] ?? [] as $row) {
-                $name = $row['class'].'::'.$row['method'];
-                $key = $row['key'];
-                $copies = $groups[$key] ?? [];
-                $copies[] = [...$row, 'file' => $file, 'name' => $name];
-                $groups[$key] = $copies;
-            }
-        }
-
-        foreach ($groups as $copies) {
-            if (count($copies) < 2) {
+        foreach ($this->candidates($project) as $bucket) {
+            if (count($bucket) < $this->minOccurrences) {
                 continue;
             }
 
-            $copy = $copies[1];
-            yield new Violation(
-                rule: $this->id(), file: $copy['file'], value: count($copies) - 1, threshold: 0,
-                method: $copy['method'], class: $copy['class'], line: $copy['line'],
-                message: 'Matching method implementations: '.DesignEvidence::locations($copies),
-            );
+            foreach ($this->groups($bucket) as $group) {
+                $copies = $group['copies'];
+                if (count($copies) < $this->minOccurrences) {
+                    continue;
+                }
+
+                $copy = $copies[1];
+                yield new Violation(
+                    rule: $this->id(), file: $copy['file'], value: count($copies) - 1, threshold: $this->minOccurrences - 2,
+                    method: $copy['method'], class: $copy['class'], line: $copy['line'],
+                    message: $this->description($copies, $group['score']),
+                );
+            }
         }
+    }
+
+    /**
+     * Show each variation against the first declaration without printing source code.
+     */
+    private function description(array $copies, int $score): string
+    {
+        $first = $copies[0];
+        $original = $first['names'];
+        $changes = [];
+        foreach ($copies as $copy) {
+            foreach (array_diff_assoc($copy['names'], $original) as $index => $name) {
+                $changes[] = $original[$index].' → '.$name;
+            }
+        }
+
+        $details = $changes === [] ? '' : ' Differences: '.implode(', ', array_unique($changes)).'.';
+
+        return sprintf('Minimum pairwise similarity: %d%%.%s %s', $score, $details, DesignEvidence::locations($copies));
+    }
+
+    /**
+     * Partition by control flow before comparing replaceable names.
+     */
+    private function candidates(ProjectFacts $project): array
+    {
+        $buckets = [];
+        foreach ($project->files as $file => $metrics) {
+            foreach ($metrics['methodFingerprints'] ?? [] as $row) {
+                $name = $row['class'].'::'.$row['method'];
+                if ($row['size'] < $this->minNodes || $this->isIgnored($row['class'], $name)) {
+                    continue;
+                }
+
+                $key = $row['key'];
+                $bucket = $buckets[$key] ?? [];
+                $bucket[] = [...$row, 'file' => $file, 'name' => $name];
+                $buckets[$key] = $bucket;
+            }
+        }
+
+        return $buckets;
+    }
+
+    /**
+     * Namespace separators are literal even when a mask includes wildcards.
+     */
+    private function isIgnored(string $class, string $method): bool
+    {
+        foreach ($this->ignore as $mask) {
+            $name = str_contains($mask, '::') ? $method : $class;
+            if (fnmatch(strtolower(ltrim($mask, '\\')), strtolower($name), FNM_NOESCAPE)) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /**
+     * A close match with one member cannot bridge two unrelated methods.
+     */
+    private function groups(array $bucket): array
+    {
+        $groups = [];
+        foreach ($bucket as $candidate) {
+            foreach ($groups as $index => $group) {
+                $copies = $group['copies'];
+                $score = $group['score'];
+                foreach ($copies as $member) {
+                    $changes = count(array_diff_assoc($member['names'], $candidate['names']));
+                    $score = min($score, intdiv(100 * ($candidate['size'] - $changes), $candidate['size']));
+                }
+
+                if ($score >= $this->similarity) {
+                    $copies[] = $candidate;
+                    $groups[$index] = ['copies' => $copies, 'score' => $score];
+
+                    continue 2;
+                }
+            }
+
+            $groups[] = ['copies' => [$candidate], 'score' => 100];
+        }
+
+        return $groups;
     }
 }

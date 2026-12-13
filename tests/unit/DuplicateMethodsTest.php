@@ -21,6 +21,118 @@ final class DuplicateMethodsTest extends TestCase
         }
         PHP;
 
+    private const LOOKUP = <<<'PHP'
+        public function matches(array $items): bool {
+            foreach ($items as $item) {
+                if ($item->where('user_id', $this->user_id)->exists()) {
+                    return true;
+                }
+            }
+            return false;
+        }
+        PHP;
+
+    public function testGroupsAdaptedFieldsAndFiltersBeforeCounting(): void
+    {
+        $other = str_replace('user_id', 'team_id', self::LOOKUP);
+        $files = $this->files(['Users' => self::LOOKUP, 'Teams' => $other, 'Other' => self::LOOKUP]);
+        $runner = new Runner;
+        $results = $runner->check($files, [new DuplicateMethods(minOccurrences: 3)])->violations;
+        self::assertCount(1, $results);
+        self::assertStringContainsString('92%', $results->first()->message);
+        self::assertStringContainsString('user_id → team_id', $results->first()->message);
+        self::assertSame(1, $results->first()->threshold);
+        self::assertSame(2, $results->first()->value);
+
+        foreach (['Users', 'Other::matches', 'Te*::match*', '*::MATCHES'] as $mask) {
+            self::assertTrue($runner->check($files, [new DuplicateMethods(minOccurrences: 3, ignore: [$mask])])->isPassing());
+        }
+
+        self::assertTrue($runner->check($files, [new DuplicateMethods(similarity: 93, minOccurrences: 3)])->isPassing());
+        self::assertTrue($runner->check($files, [new DuplicateMethods(minNodes: 100)])->isPassing());
+    }
+
+    public function testSimilarityMustHoldBetweenEveryPair(): void
+    {
+        $method = str_replace("where('user_id', \$this->user_id)", 'filter($this->user, $this->team)', self::LOOKUP);
+        $files = $this->files([
+            'Base'   => $method,
+            'First'  => str_replace('->user', '->account', $method),
+            'Second' => str_replace('->team', '->group', $method),
+        ]);
+        $runner = new Runner;
+        $results = $runner->check($files, [new DuplicateMethods(similarity: 95)])->violations;
+        self::assertCount(1, $results);
+        self::assertSame(1, $results->first()->value);
+        self::assertTrue($runner->check($files, [new DuplicateMethods(similarity: 95, minOccurrences: 3)])->isPassing());
+    }
+
+    public function testFindsTheSameTransactionForDifferentTypes(): void
+    {
+        $source = <<<'PHP'
+            function sync(Person $owner): Person {
+                return $owner->transaction(function () use ($owner): Person {
+                    foreach ($owner->records as $record) {
+                        if ($record->active) { $record->save(); }
+                    }
+                    $owner->refresh();
+                    return $owner;
+                });
+            }
+            PHP;
+        $files = $this->files(['People' => $source, 'Devices' => str_replace('Person', 'Device', $source)]);
+        self::assertCount(1, (new Runner)->check($files, [new DuplicateMethods])->violations);
+    }
+
+    public function testInversionsCannotBeEnabledByLoweringSimilarity(): void
+    {
+        $inverse = str_replace('if ($item', 'if (! $item', self::LOOKUP);
+        $files = $this->files([
+            'Original' => self::LOOKUP,
+            'Negative' => $inverse,
+            'Opposite' => str_replace('exists()', 'missing()', self::LOOKUP),
+            'Boolean'  => str_replace('return true', 'return false', self::LOOKUP),
+            'Passes'   => str_replace('if ($item', '$valid = $this->passes(); if ($valid && $item', self::LOOKUP),
+            'Fails'    => str_replace('if ($item', '$valid = $this->fails(); if ($valid && $item', self::LOOKUP),
+            'Greater'  => self::METHOD,
+            'Less'     => str_replace('>=', '<', self::METHOD),
+        ]);
+        self::assertTrue((new Runner)->check($files, [new DuplicateMethods(similarity: 1)])->isPassing());
+    }
+
+    public function testAdaptsRelationsUsedAsReceivers(): void
+    {
+        $source = <<<'PHP'
+            function detach($owner) {
+                $links = $owner->articles();
+                foreach ($links->get() as $item) {
+                    $links->detach($item->id);
+                    if ($item->active) { continue; }
+                    $item->delete();
+                }
+            }
+            PHP;
+        $files = $this->files(['Articles' => $source, 'Books' => str_replace('articles', 'books', $source)]);
+        self::assertCount(1, (new Runner)->check($files, [new DuplicateMethods])->violations);
+        self::assertTrue((new Runner)->check($files, [new DuplicateMethods(similarity: 100)])->isPassing());
+    }
+
+    #[DataProvider('invalidOptions')]
+    public function testRejectsInvalidConfiguration(array $options): void
+    {
+        $this->expectException(\InvalidArgumentException::class);
+        new DuplicateMethods(...$options);
+    }
+
+    public static function invalidOptions(): iterable
+    {
+        yield [['similarity' => 0]];
+        yield [['similarity' => 101]];
+        yield [['minNodes' => 0]];
+        yield [['minOccurrences' => 1]];
+        yield [['ignore' => ['']]];
+    }
+
     public function testReportsOneGroupAcrossFilesAndHonorsExclusions(): void
     {
         $renamed = str_replace(['total', '$items', '$sum'], ['amount', '$rows', '/* local */ $value'], self::METHOD);
