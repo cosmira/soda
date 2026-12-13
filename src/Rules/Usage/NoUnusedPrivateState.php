@@ -15,7 +15,7 @@ use Cosmira\Soda\Reporting\Violation;
  */
 #[Rule(
     label: 'Unread private state:',
-    advice: 'Remove private properties and constants that are never read, including composed trait state.',
+    advice: 'Check whether storage keeps references or resources alive before removing unread private state.',
     severity: 'error',
 )]
 final class NoUnusedPrivateState extends Check
@@ -53,7 +53,7 @@ final class NoUnusedPrivateState extends Check
                 yield new Violation(
                     rule: $this->id(), file: $declaration['file'], value: 1, threshold: 0,
                     class: $type['name'], line: $declaration['line'],
-                    message: sprintf('Private %s %s is never read by %s, including its traits. Check whether the value keeps references or resources alive before removing it.', $kind, $name, $type['name']),
+                    message: sprintf('Private %s %s is never read by %s, including its traits.', $kind, $name, $type['name']),
                 );
             }
         }

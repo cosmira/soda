@@ -377,7 +377,7 @@ Reports function and method parameters that are never used. Read [examples, opti
 
 ### no_unused_private_state
 
-Removes private properties and constants that are never read, including composed trait state. Read [examples, options, and analysis boundaries](rules/no_unused_private_state.md).
+Reports unread private properties and constants, including composed trait state. Read [examples, options, and analysis boundaries](rules/no_unused_private_state.md).
 
 ### no_empty_local_interfaces
 

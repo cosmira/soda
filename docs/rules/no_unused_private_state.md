@@ -1,6 +1,6 @@
 # no_unused_private_state
 
-📝 Removes private properties and constants that are never read, including composed trait state.
+📝 Reports unread private properties and constants, including composed trait state.
 
 💼 This rule is enabled in the ✅ `standard` config.
 
