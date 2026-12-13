@@ -1,12 +1,14 @@
 # no_reflection
 
-📝 Replace reflective construction with explicit factories, mapping, or framework conventions.
+📝 Prefer factories for known types and isolate runtime metadata discovery.
 
 💼 This rule is enabled in the ✅ `standard` config.
 
 ## Why
 
 Constructing an object through `ReflectionClass` can bypass its constructor. Prefer an explicit factory when the caller knows which type to create.
+
+Reading an attribute or a source location can be the purpose of the code. A factory cannot supply that information. Keep the lookup in one place and pass the result to the code that needs it. The rule reports reflector creation even at that boundary.
 
 Soda checks resolved native reflector names, including imported aliases. It skips `new ReflectionException()` and application classes such as `App\ReflectionMapper`. Sharing a name prefix does not establish that a class performs reflection. The check does not load project classes or infer the behavior of third-party wrappers.
 

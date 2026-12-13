@@ -14,7 +14,7 @@ use PhpParser\NodeFinder;
 
 #[Rule(
     label: 'Reflection usage:',
-    advice: 'Replace reflective construction with explicit factories, mapping, or framework conventions.',
+    advice: 'Prefer factories for known types and isolate runtime metadata discovery.',
 )]
 final class NoReflection extends Check
 {
@@ -47,7 +47,7 @@ final class NoReflection extends Check
                 value: 1,
                 threshold: 0,
                 line: $node->getStartLine(),
-                message: 'Reflection hides construction and contracts. Use explicit factories, mapping, or framework conventions.',
+                message: 'This code creates a native reflector. Prefer a factory for known types. If the task requires runtime metadata, keep reflection at the discovery boundary.',
             );
         }
     }

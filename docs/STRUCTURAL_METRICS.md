@@ -219,7 +219,7 @@ Construct collaborators at the composition root instead of reaching for a static
 
 ### no_reflection
 
-Replace reflective construction with explicit factories, mapping, or framework conventions. Read [examples, options, and analysis boundaries](rules/no_reflection.md).
+Prefer factories for known types and isolate runtime metadata discovery. Read [examples, options, and analysis boundaries](rules/no_reflection.md).
 
 ### no_runtime_hooks
 

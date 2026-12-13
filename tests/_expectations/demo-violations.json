@@ -2449,8 +2449,8 @@
         "line": 12,
         "value": 1,
         "threshold": 0,
-        "message": "Reflection hides construction and contracts. Use explicit factories, mapping, or framework conventions.",
-        "recommendation": "Replace reflective construction with explicit factories, mapping, or framework conventions."
+        "message": "This code creates a native reflector. Prefer a factory for known types. If the task requires runtime metadata, keep reflection at the discovery boundary.",
+        "recommendation": "Prefer factories for known types and isolate runtime metadata discovery."
     },
     {
         "rule": "multiline_property_phpdoc",

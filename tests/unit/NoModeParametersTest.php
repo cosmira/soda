@@ -117,7 +117,7 @@ PHP);
                     self::assertSame(1, $genuine[0]->line);
                     self::assertSame(1, $genuine[0]->value);
                     self::assertSame(0, $genuine[0]->threshold);
-                    self::assertSame('Parameter $mode selects distinct operations at lines 1. Expose separate named operations instead of a mode selector.', $genuine[0]->message);
+                    self::assertSame('Parameter $mode selects distinct operations at lines 1. Check the call sites. Give callers separate names for different actions. Keep a single entry point when input data determines the implementation.', $genuine[0]->message);
                     $targets = $findings->filter(static fn ($row): bool => $row->file === $target)->values();
                     self::assertCount($expected, $targets);
                     self::assertCount($expected + 1, $findings);

@@ -17,7 +17,7 @@ use PhpParser\NodeFinder;
  */
 #[Rule(
     label: 'Mode parameters:',
-    advice: 'Expose separate operations instead of selecting distinct operations with an input mode.',
+    advice: 'Name the actions callers choose. Keep data-driven dispatch together.',
     severity: 'error',
 )]
 final class NoModeParameters extends Check
@@ -37,7 +37,12 @@ final class NoModeParameters extends Check
                 yield new Violation(
                     rule: $this->id(), file: $file->path, value: 1, threshold: 0,
                     line: min($lines),
-                    message: sprintf('Parameter $%s selects distinct operations at lines %s. Expose separate named operations instead of a mode selector.', $parameter, implode(', ', array_unique($lines))),
+                    message: sprintf(
+                        'Parameter $%s selects distinct operations at lines %s. Check the call sites. '
+                        .'Give callers separate names for different actions. Keep a single entry point when input data determines the implementation.',
+                        $parameter,
+                        implode(', ', array_unique($lines)),
+                    ),
                 );
             }
         }

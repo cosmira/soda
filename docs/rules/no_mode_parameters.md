@@ -10,6 +10,8 @@ A caller reading `deliver($message, true)` has to open the method to learn what 
 
 Soda reports each parameter once and lists the lines where it selects distinct operations. It checks literal alternatives in `switch`, `match` and equality tests.
 
+Check who makes the decision. A caller that knows whether to send or enqueue a message can use the matching method directly. A connection factory that reads a driver name from configuration should own that choice. Moving its dispatch to each caller would duplicate the decision. Soda sees different operations in both cases and leaves this distinction to the reviewer.
+
 ### Boolean flags
 
 For a named function or method with a parameter declared as `bool`, Soda also checks a direct choice such as `$queued ? enqueue($message) : send($message)`. It follows a direct alias and accepts a negated test. Each side must call or return one identifiable operation. An `if` needs an `else` and one statement per branch.
