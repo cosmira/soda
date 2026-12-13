@@ -61,6 +61,24 @@ final class StandardRuleBoundariesTest extends TestCase
         self::assertSame([4, 5, 6], $this->lines($code, 'no_process_configuration_mutation'));
     }
 
+    public function testLocaleQueriesUseTheLocaleArgumentRegardlessOfOrder(): void
+    {
+        $code = <<<'CODE'
+            <?php
+            setlocale(locales: '0', category: LC_TIME);
+            setlocale(locales: 'C', category: 0);
+            setlocale(LC_TIME, locales: '0');
+            setlocale(LC_TIME, ['0']);
+            setlocale(LC_TIME, ['C', '0']);
+            setlocale(LC_TIME, [...$locales, '0']);
+            setlocale(LC_TIME, ['0', 'C']);
+            setlocale(LC_TIME, [0 => '0', 0 => 'C']);
+            setlocale();
+            CODE;
+
+        self::assertSame([3, 6, 7, 9, 10], $this->lines($code, 'no_process_configuration_mutation'));
+    }
+
     public function testReflectionRequiresAnActualReflector(): void
     {
         $code = <<<'CODE'
