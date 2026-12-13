@@ -23,12 +23,30 @@ function rememberDomainEvent(string $event): void
 // ✅ State owned by an injected object
 final class EventRecorder
 {
-    /** @var list<string> */
+    /**
+     * Events in the order they occurred.
+     *
+     * @var list<string>
+     */
     private array $events = [];
 
+    /**
+     * Queue an event for the next dispatch.
+     */
     public function remember(string $event): void
     {
         $this->events[] = $event;
+    }
+
+    /**
+     * Release the pending batch to the dispatcher.
+     */
+    public function release(): array
+    {
+        $pending = $this->events;
+        $this->events = [];
+
+        return $pending;
     }
 }
 ```
@@ -38,9 +56,11 @@ final class EventRecorder
 $GLOBALS['settings']['cache'] = true;
 
 // ✅ Pass the state explicitly
-public function apply(array $settings): void
+function enableCache(array $settings): array
 {
-    $this->settings = array_replace($this->settings, $settings);
+    $settings['cache'] = true;
+
+    return $settings;
 }
 ```
 

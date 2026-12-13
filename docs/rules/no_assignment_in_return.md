@@ -6,7 +6,7 @@
 
 ## Why
 
-A return that also writes state (`return $value = calculate();`) performs two jobs in one expression, and the write is easy to miss. The rule reports ordinary, compound and reference assignments anywhere inside a return expression, including nested calls, ternary branches, match arms and the returns of nested closures or anonymous classes. It deliberately preserves two idioms: direct lazy initialization (`return $this->cache ??= compute();`) and a single directly visible update of the returning owner's named state (`return $this->value = calculate();`). Make the state change explicit before returning, preserving evaluation order and reference semantics.
+A return that also writes state (`return $value = calculate();`) performs two jobs in one expression, and the write is easy to miss. The rule reports ordinary, compound and reference assignments anywhere inside a return expression, including nested calls, ternary branches, match arms and the returns of nested closures or anonymous classes. It deliberately preserves two idioms: direct lazy initialization (`return $this->cache ??= compute();`) and a single directly visible update of the returning owner's named state (`return $this->value = calculate();`). Return the expression directly if the local has no other reader and no alias. If a write matters, keep it explicit and preserve evaluation order and reference semantics.
 
 ## Examples
 
@@ -17,12 +17,10 @@ function load(): int
     return $value = calculate();
 }
 
-// ✅ the write is a statement of its own
+// ✅ the local has no other reader
 function load(): int
 {
-    $value = calculate();
-
-    return $value;
+    return calculate();
 }
 ```
 

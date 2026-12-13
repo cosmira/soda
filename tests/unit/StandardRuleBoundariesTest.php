@@ -82,6 +82,37 @@ final class StandardRuleBoundariesTest extends TestCase
         self::assertSame([6, 8], $this->lines($code, 'prefer_null_coalesce_assignment'));
     }
 
+    public function testSeparateExitsDoNotRequireAnOversizedCondition(): void
+    {
+        $account = '$account->locked || $account->closed || $account->suspended';
+        $subscription = '$subscription->expired || $subscription->paused || $subscription->cancelled';
+        $policy = '<?php class Policy { function verify($account, $subscription) {%s grant();} }';
+
+        $separate = sprintf($policy, "if ($account) { return; } if ($subscription) { return; }");
+        self::assertSame([], $this->lines($separate, 'prefer_combined_guards'));
+        self::assertSame([], $this->lines($separate, 'max_boolean_conditions'));
+
+        $combined = sprintf($policy, "if (($account) || ($subscription)) { return; }");
+        self::assertSame([1], $this->lines($combined, 'max_boolean_conditions'));
+    }
+
+    public function testAssignmentTakesPriorityOverCombiningNestedConditions(): void
+    {
+        $source = <<<'CODE'
+            <?php
+            function attach($parents, $request, $profiles) {
+                if (null !== $parent = $parents[$request]) {
+                    if (isset($profiles[$parent])) {
+                        $profiles[$parent]->addChild($request);
+                    }
+                }
+            }
+            CODE;
+
+        self::assertSame([3], $this->lines($source, 'no_assignment_in_condition'));
+        self::assertSame([], $this->lines($source, 'prefer_combined_conditions'));
+    }
+
     private function lines(string $source, string $rule): array
     {
         $path = tempnam(sys_get_temp_dir(), 'soda-boundary-');

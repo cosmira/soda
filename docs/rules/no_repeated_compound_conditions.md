@@ -39,24 +39,27 @@ final class Subscription
     private bool $active;
     private bool $suspended;
 
-    private function usable(): bool
+    /**
+     * Only active subscriptions in good standing can change.
+     */
+    private function isUsable(): bool
     {
         return $this->active && ! $this->suspended;
     }
 
     public function invoice(): void
     {
-        if ($this->usable()) { /* ... */ }
+        if ($this->isUsable()) { /* ... */ }
     }
 
     public function renew(): void
     {
-        if ($this->usable()) { /* ... */ }
+        if ($this->isUsable()) { /* ... */ }
     }
 
     public function cancel(): void
     {
-        if ($this->usable()) { /* ... */ }
+        if ($this->isUsable()) { /* ... */ }
     }
 }
 ```

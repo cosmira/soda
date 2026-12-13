@@ -99,7 +99,7 @@ final class NoDeclarationsBeforeEarlyExit extends Check
                     threshold: 0,
                     line: $statements[$index]->getStartLine(),
                     message: sprintf(
-                        'Declare $%s after the guard at line %d; the early-exit path never reads it.',
+                        'Move $%s below the guard at line %d. If only the return needs it, return the expression directly.',
                         $variable,
                         $statements[$guard]->getStartLine(),
                     ),

@@ -36,6 +36,8 @@ final class PreferCombinedConditionsTest extends TestCase
             ['if ($a) { if ($b) { save(); } cleanup(); }', 0],
             ["if (\$a) {\n// Permission is checked separately for auditing.\nif (\$b) { save(); } }", 0],
             ['if ($a) { if ($b) {} }', 0],
+            ['if (null !== $parent = $parents[$request]) { if (isset($profiles[$parent])) { attach(); } }', 0],
+            ['if ($ready) { if ($item = nextItem()) { save(); } }', 0],
             ['if ($a && $b) { if ($c) { save(); } }', 0],
             ['if ($a) { if ($b || $c) { save(); } }', 0],
             ['if (! ($a && $b)) { if ($c) { save(); } }', 0],

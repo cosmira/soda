@@ -44,15 +44,10 @@ final class LenientImportBoundary
 ```
 
 ```php
-// ✅ Error handling arrives as an injected collaborator instead of a global hook
-final class LenientImportBoundary
+// ✅ Pass the error handler to the import that needs it
+function importPayload(string $payload, ErrorHandler $handler): string
 {
-    public function __construct(private readonly ErrorHandler $handler) {}
-
-    public function import(string $payload): string
-    {
-        return $this->handler->run(fn (): string => parse($payload));
-    }
+    return $handler->run(fn (): string => parse($payload));
 }
 ```
 

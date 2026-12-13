@@ -26,17 +26,8 @@ final class MetadataHydrator
 ```
 
 ```php
-// ✅ An explicit factory names the constructed type and its requirements
-final class ReportFactory
-{
-    public function create(string $kind): Report
-    {
-        return match ($kind) {
-            'summary' => new SummaryReport,
-            'detail' => new DetailReport,
-        };
-    }
-}
+// ✅ Construct the known type with its required data
+$report = new SummaryReport($period, $orders);
 ```
 
 ## Configuration

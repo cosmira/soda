@@ -84,6 +84,9 @@ final class OrderPricer
         return $total;
     }
 
+    /**
+     * Include item taxes and surcharges before adding the order fees.
+     */
     private function itemCharges(OrderItem $item): int
     {
         $total = 0;

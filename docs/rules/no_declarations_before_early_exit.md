@@ -47,15 +47,16 @@ public function handle(array $request, bool $allowed): array
 }
 
 // ✅ the guard comes first
+/**
+ * Expose contact details only to authorized callers.
+ */
 public function handle(array $request, bool $allowed): array
 {
     if (! $allowed) {
         throw new RuntimeException('Forbidden');
     }
 
-    $report = ['name' => $request['name'], 'email' => $request['email']];
-
-    return $report;
+    return ['name' => $request['name'], 'email' => $request['email']];
 }
 ```
 
@@ -87,6 +88,8 @@ return Soda::configure()
 ```
 
 ## Related rules
+
+- [no_temporary_return_variable](no_temporary_return_variable.md) — return the expression directly when the guard leaves only one use.
 
 - [no_else_branches](no_else_branches.md) — keeps the happy path guard-shaped; this rule keeps the pre-guard code empty.
 - [no_assignment_in_return](no_assignment_in_return.md) — keeps hidden writes out of the exit statements themselves.

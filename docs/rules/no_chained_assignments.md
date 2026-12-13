@@ -12,28 +12,25 @@ A chain assigns one value to several targets in a single expression, so readers 
 
 ```php
 // ❌ one value fanned out to three targets
-$a = $b = $c = calculate();
+$minimum = $maximum = $current = calculate();
 
 // ✅ separate assignments
-$a = calculate();
-$b = $a;
-$c = $a;
+$current = calculate();
+$maximum = $current;
+$minimum = $current;
 ```
 
 ```php
 // ❌ the chain can hide inside a return
 function run(): int
 {
-    return $a = $b = calculate();
+    return $first = $second = calculate();
 }
 
-// ✅ each target gets its own statement
+// ✅ neither local has another reader
 function run(): int
 {
-    $a = calculate();
-    $b = $a;
-
-    return $a;
+    return calculate();
 }
 ```
 

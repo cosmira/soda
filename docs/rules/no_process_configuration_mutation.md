@@ -39,15 +39,10 @@ final class PrecisionPolicyManager
 ```
 
 ```php
-// ✅ The timezone arrives as injected configuration instead of a runtime mutation
-final class ReportClock
+// ✅ Choose a timezone for this report without changing the process default
+function reportTime(DateTimeZone $timezone): DateTimeImmutable
 {
-    public function __construct(private readonly string $timezone) {}
-
-    public function now(): DateTimeImmutable
-    {
-        return new DateTimeImmutable(timezone: new DateTimeZone($this->timezone));
-    }
+    return new DateTimeImmutable(timezone: $timezone);
 }
 ```
 

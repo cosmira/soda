@@ -25,6 +25,9 @@ final class Worker
 // ✅ the protocol value gets a named constant
 final class Worker
 {
+    /**
+     * Signal that the worker can accept the next job.
+     */
     private const STATUS_READY = 'ready';
 
     public function run(): void

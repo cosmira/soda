@@ -173,7 +173,7 @@ final class RuleCatalogTest extends TestCase
         $expected = array_column(CheckFixture::standardDefinitions(), 'class');
         $actual = array_map(fn ($check) => $check::class, RuleCatalog::standard());
         $this->assertSame($expected, $actual);
-        $this->assertCount(111, $actual);
+        $this->assertCount(110, $actual);
         $ids = array_map(fn ($check) => $check->id(), RuleCatalog::standard());
         $this->assertContains('max_cognitive_complexity', $ids);
         $this->assertNotContains('no_redundant_rethrow', $ids);
@@ -182,6 +182,7 @@ final class RuleCatalogTest extends TestCase
         $this->assertContains('no_useless_concat', $ids);
         $this->assertContains('no_redundant_boolean_returns', $ids);
         $this->assertContains('prefer_combined_conditions', $ids);
+        $this->assertNotContains('prefer_combined_guards', $ids);
         $this->assertContains('no_redundant_boolean_comparisons', $ids);
         $this->assertArrayNotHasKey('max_disconnected_method_groups', CheckFixture::definitions());
     }

@@ -25,11 +25,14 @@ function execute(string $mode): void
 }
 
 // ✅ Separate named operations
-final class ReportService
+function createReport(ReportDraft $draft): Report
 {
-    public function create(ReportDraft $draft): Report {}
+    return $draft->publish();
+}
 
-    public function update(Report $report): Report {}
+function updateReport(Report $report): void
+{
+    $report->save();
 }
 ```
 

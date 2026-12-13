@@ -1,4 +1,4 @@
-rule,v2.1.0,candidate,Support,Validation,carbon,commonmark,console,database,http,http-foundation,http-kernel,monolog,parser,phpunit,soda
+rule,v2.1.0,candidate_standard,Support,Validation,carbon,commonmark,console,database,http,http-foundation,http-kernel,monolog,parser,phpunit,soda
 avoid_redundant_naming,5,5,0,0,0,0,0,1,0,0,0,3,0,1,0
 class_name_length,152,152,2,2,0,7,3,2,0,1,9,1,1,124,0
 fragmented_owner_behavior,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0
@@ -94,8 +94,8 @@ no_unused_private_state,5,2,0,0,0,0,0,0,0,0,1,1,0,0,0
 no_useless_concat,61,61,0,0,48,3,4,0,0,0,0,1,0,5,0
 no_useless_return,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0
 only_list_arrays,643,643,33,6,14,40,67,99,100,25,54,38,113,54,0
-prefer_combined_conditions,7,7,0,0,0,1,1,1,0,0,1,0,1,2,0
-prefer_combined_guards,242,242,6,8,1,18,6,4,32,10,11,2,2,101,41
+prefer_combined_conditions,7,6,0,0,0,1,1,1,0,0,0,0,1,2,0
+prefer_combined_guards,242,off,off,off,off,off,off,off,off,off,off,off,off,off,off
 prefer_continue,58,58,0,4,4,0,5,8,4,2,4,2,11,8,6
 prefer_enum_for_public_constants,54,54,1,0,2,11,7,0,5,6,2,5,11,3,1
 prefer_includes,58,58,0,0,0,2,0,0,16,0,0,16,24,0,0

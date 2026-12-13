@@ -37,7 +37,7 @@ final class PolicyAdapter
 $bound = $policy->bindTo($target);
 
 // ✅ Declare the dependency in the signature instead
-public function prepare(Policy $policy, Target $target): string
+function prepare(Policy $policy, Target $target): string
 {
     return $policy->applyTo($target);
 }

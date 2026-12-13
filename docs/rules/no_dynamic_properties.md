@@ -26,8 +26,19 @@ final class FlexiblePartnerRecord
 // ✅ Declared typed state
 final class PartnerRecord
 {
-    public function __construct(private readonly string $reference) {}
+    /**
+     * Bind the partner reference when the record arrives.
+     */
+    public function __construct(
+        /**
+         * Identifier assigned by the partner.
+         */
+        private readonly string $reference,
+    ) {}
 
+    /**
+     * Use the original reference for reconciliation.
+     */
     public function reference(): string
     {
         return $this->reference;
@@ -46,7 +57,15 @@ $row->email = 'user@example.com';
 // ✅ Hydrate a named value object with a stable shape
 final class ImportRow
 {
-    public function __construct(public readonly string $email) {}
+    /**
+     * Keep the address supplied by the import.
+     */
+    public function __construct(
+        /**
+         * Address before normalization.
+         */
+        public readonly string $email,
+    ) {}
 }
 
 $row = new ImportRow(email: 'user@example.com');

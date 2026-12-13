@@ -20,15 +20,10 @@ final class DeploymentAwareDomainPolicy
     }
 }
 
-// ✅ Read at the boundary, inject typed configuration
-final class DeploymentAwareDomainPolicy
+// ✅ Resolve the mode at startup and pass it to the policy
+function deploy(Deployment $deployment, string $mode): void
 {
-    public function __construct(private readonly string $mode) {}
-
-    public function mode(): string
-    {
-        return $this->mode;
-    }
+    $deployment->start($mode);
 }
 ```
 
@@ -37,7 +32,10 @@ final class DeploymentAwareDomainPolicy
 $tenant = $_SERVER['DEMO_TENANT'] ?? 'public';
 
 // ✅
-public function __construct(private readonly string $tenant) {}
+function loadOrders(OrderBook $orders, string $tenant): array
+{
+    return $orders->forTenant($tenant);
+}
 ```
 
 ## Options

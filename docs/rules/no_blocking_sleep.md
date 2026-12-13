@@ -31,12 +31,10 @@ final class CheckoutWorkflow
 // ✅
 final class CheckoutWorkflow
 {
-    public function __construct(private readonly Backoff $backoff) {}
-
-    public function checkout(string $order): string
+    public function checkout(string $order, Backoff $backoff): string
     {
         $receipt = 'payment-'.$order;
-        $this->backoff->untilReplicaCaughtUp($receipt);
+        $backoff->untilReplicaCaughtUp($receipt);
 
         return $receipt;
     }

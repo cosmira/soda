@@ -6,6 +6,7 @@ namespace Cosmira\Soda\Rules\Complexity;
 
 use Cosmira\Soda\Analysis\Complexity\ConditionValueGrammar;
 use Cosmira\Soda\Analysis\FileFacts;
+use Cosmira\Soda\Analysis\Usage\AssignmentSyntax;
 use Cosmira\Soda\Contracts\Check;
 use Cosmira\Soda\Reporting\Rule;
 use Cosmira\Soda\Reporting\Violation;
@@ -74,6 +75,10 @@ final class PreferCombinedConditions extends Check
      */
     private function isSingleQuestion(Expr $condition): bool
     {
+        if (AssignmentSyntax::hasAssignment($condition)) {
+            return false;
+        }
+
         $subject = ConditionValueGrammar::unwrap($condition);
         $isComparison = in_array($subject->getType(), [
             'Expr_BinaryOp_Equal', 'Expr_BinaryOp_NotEqual', 'Expr_BinaryOp_Identical', 'Expr_BinaryOp_NotIdentical',
