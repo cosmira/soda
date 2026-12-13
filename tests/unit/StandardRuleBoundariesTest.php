@@ -33,6 +33,20 @@ final class StandardRuleBoundariesTest extends TestCase
         yield ['no_closure_rebinding', '$callback->bindTo', '$owner'];
     }
 
+    public function testImportedAndQualifiedCallsReportOnlyTheNativeFunction(): void
+    {
+        $code = <<<'CODE'
+            <?php
+            use function sleep as pause;
+            $later = pause(...);
+            pause(1);
+            \SLEEP(1);
+            Vendor\sleep(1);
+            CODE;
+
+        self::assertSame([4, 5], $this->lines($code, 'no_blocking_sleep'));
+    }
+
     public function testLocaleQueriesLeaveTheCurrentLocaleIntact(): void
     {
         $code = <<<'CODE'

@@ -10,14 +10,21 @@ use PhpParser\Node\Stmt;
 use PhpParser\NodeFinder;
 
 /**
- * Tracks parameter aliases and literal dispatch to distinct direct operations.
+ * Tracks parameter aliases and dispatch to distinct operations.
  */
 final class ParameterControlAnalysis
 {
+    use RecognizesModeParameters;
+
     /**
      * Mode-selection locations grouped by incoming parameter.
      */
     private array $findings = [];
+
+    /**
+     * Only a declared boolean distinguishes a flag from a truthiness check on input data.
+     */
+    private array $booleanInputs = [];
 
     /**
      * Return parameter names and the dispatch source lines, keeping each callable isolated.
@@ -25,49 +32,21 @@ final class ParameterControlAnalysis
     public function analyze(Node\FunctionLike $callable): array
     {
         $this->findings = [];
+        $this->booleanInputs = [];
         $origins = [];
         foreach ($callable->getParams() as $parameter) {
             if ($parameter->var instanceof Expr\Variable && is_string($parameter->var->name)) {
-                $origins[$parameter->var->name] = [$parameter->var->name];
+                $name = $parameter->var->name;
+                $origins[$name] = [$name];
+                if ($this->isBooleanInput($callable, $parameter)) {
+                    $this->booleanInputs[] = $name;
+                }
             }
         }
 
         $this->scan($callable->getStmts() ?? [], $origins);
 
         return ['modes' => $this->findings];
-    }
-
-    /**
-     * Report only dispatches with at least two literal alternatives and distinct operations.
-     */
-    private function record(Node $node, array $origins): void
-    {
-        $dispatch = (new LiteralDispatch)->of($node);
-        if ($dispatch === null) {
-            return;
-        }
-
-        [$selector, $arms] = $dispatch;
-        $values = [];
-        $operations = [];
-        foreach ($arms as [$value, $body]) {
-            $literal = $value === null ? 'default' : (new LiteralDispatch)->literal($value);
-            $operation = (new OperationSequence)->encode($body);
-            if ($literal !== null && $operation !== null) {
-                $values[$literal] = true;
-                $operations[$operation] = true;
-            }
-        }
-
-        if (count($values) < 2 || count($operations) < 2) {
-            return;
-        }
-
-        foreach ($this->origins($selector, $origins) as $parameter) {
-            $lines = $this->findings[$parameter] ?? [];
-            $lines[] = $node->getStartLine();
-            $this->findings[$parameter] = $lines;
-        }
     }
 
     /**

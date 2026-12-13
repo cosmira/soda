@@ -8,19 +8,28 @@ The [13 public samples](sources.csv) contain 3,912 PHP files. Each sample ran se
 
 | Rule | v2.1.0 | Candidate | Reason for the change |
 | --- | ---: | ---: | --- |
+| [no_mode_parameters](../../rules/no_mode_parameters.md) | 30 | 34 | Detect direct choices between operations in Laravel and Symfony. |
 | [no_reflection](../../rules/no_reflection.md) | 151 | 128 | Resolve native types instead of matching a name prefix. |
 | [prefer_null_coalesce_assignment](../../rules/prefer_null_coalesce_assignment.md) | 19 | 5 | Preserve the advice to keep the original parameter. |
 | [no_process_configuration_mutation](../../rules/no_process_configuration_mutation.md) | 16 | 15 | Carbon reads the current locale. |
 | [no_unused_private_state](../../rules/no_unused_private_state.md) | 5 | 2 | Parameter defaults read constants in CommonMark and Soda. |
 | [prefer_combined_conditions](../../rules/prefer_combined_conditions.md) | 7 | 6 | Keep a write out of a combined condition in Symfony. |
 | [prefer_combined_guards](../../rules/prefer_combined_guards.md) | 242 | Off | Teams can still opt into all 242 findings. |
-| All standard rules | 55,833 | 55,549 | The other 105 counts stayed the same. |
+| All standard rules | 55,833 | 55,553 | The other 104 counts stayed the same. |
+
+A first pass also flagged three closures in Carbon. Their callers supply the flag as part of a callback contract. The revised check limits direct boolean choices to named functions and methods. It keeps four new findings. Laravel's [Uri::user](https://github.com/laravel/framework/blob/1449bf241017087fbd38c118ecaabef3f6797fdc/src/Illuminate/Support/Uri.php#L138-L143) chooses between a username and full user information. Symfony chooses between [JSON and raw data](https://github.com/symfony/http-foundation/blob/30fa3efe6e736b0d06f5331cc6abe813582c0a26/JsonResponse.php#L49), [adding and removing a directive](https://github.com/symfony/http-foundation/blob/30fa3efe6e736b0d06f5331cc6abe813582c0a26/Response.php#L626-L630) and [flushing and discarding output](https://github.com/symfony/http-foundation/blob/30fa3efe6e736b0d06f5331cc6abe813582c0a26/Response.php#L1283-L1287). Review the public contract before splitting a method. For example, a setter can legitimately represent a desired state.
 
 PHPUnit constructs five exceptions and three mappers at the affected sites. Symfony Console constructs twelve instances of its own ReflectionMember. Laravel Support uses a package wrapper at three sites. A wrapper can perform reflection internally. Its name alone cannot prove that behavior.
 
 The two remaining private fields deserve a manual check. Monolog reserves memory for error handling. Symfony keeps references alive. Neither field needs a conventional read to serve its purpose. Soda still reports the missing read and now asks the reader to check the lifetime before removal.
 
 The counts measure diagnostics. They do not measure precision or recall. The study reviewed changes and selected overlaps. It did not classify every finding. A zero means the sample produced no violations. The representation study reports evidence separately.
+
+## Does a trait need multiple consumers?
+
+We found 139 trait declarations across the 13 samples. Within each sample, we resolved names in trait imports and counted distinct importing classes, enums and traits. We found one direct consumer for 80 declarations, multiple consumers for 35 and no visible consumer for 24. The count excludes inherited uses and consumers outside the sample.
+
+A rule against single use would flag [HasTimestamps on Eloquent's Model](https://github.com/laravel/framework/blob/1449bf241017087fbd38c118ecaabef3f6797fdc/src/Illuminate/Database/Eloquent/Model.php#L47-L56). That trait groups operations that change together. In Soda we moved two groups of private methods beside their callers and shared the call checks used by eight rules. The [trait guidance](../../rules/max_traits_per_class.md) explains both choices. The existing limits still count methods and lines contributed by traits.
 
 ## What happens after a rewrite?
 

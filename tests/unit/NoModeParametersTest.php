@@ -8,6 +8,7 @@ use Cosmira\Soda\Analysis\FileFacts;
 use Cosmira\Soda\Analysis\Runner;
 use Cosmira\Soda\Config\RuleCatalog;
 use Cosmira\Soda\Rules\Architecture\NoModeParameters;
+use Cosmira\Soda\Tests\FiveRuleFixture;
 use PhpParser\ParserFactory;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
@@ -27,6 +28,37 @@ final class NoModeParametersTest extends TestCase
             self::assertSame(0, $findings[0]->threshold);
             self::assertStringContainsString('$mode', $findings[0]->message);
         }
+    }
+
+    #[DataProvider('booleanChoices')]
+    public function testBooleanChoices(string $body, int $expected): void
+    {
+        $source = '<?php function deliver(bool $queued, string $address) { '.$body.' }';
+        $findings = FiveRuleFixture::findings(new NoModeParameters, $source);
+
+        self::assertCount($expected, $findings);
+        if ($expected > 0) {
+            self::assertStringContainsString('$queued', $findings[0]->message);
+        }
+    }
+
+    public static function booleanChoices(): iterable
+    {
+        yield 'two operations' => ['if ($queued) { enqueue(); } else { send(); }', 1];
+        yield 'negated flag' => ['if (! $queued) { return send(); } else { return enqueue(); }', 1];
+        yield 'return expression' => ['return $queued ? enqueue() : send();', 1];
+        yield 'alias' => ['$later = $queued; return $later ? enqueue() : send();', 1];
+        yield 'overwritten flag' => ['$queued = available(); return $queued ? enqueue() : send();', 0];
+        yield 'data' => ['return $queued ? "later" : "now";', 0];
+        yield 'same call' => ['return $queued ? send("later") : send("now");', 0];
+        yield 'dynamic call' => ['return $queued ? $send(queueName()) : $send(address());', 0];
+        yield 'truthy input' => ['return $address ? send() : skip();', 0];
+        yield 'one guard' => ['if ($queued) { enqueue(); }', 0];
+        yield 'multiple statements' => ['if ($queued) { validate(); enqueue(); } else { send(); }', 0];
+        yield 'callable data' => ['return $queued ? enqueue(...) : send(...);', 0];
+        yield 'validation' => ['return $queued ? enqueue() : throw new InvalidArgumentException();', 0];
+        yield 'callback contract' => ['return function (bool $queued) { return $queued ? enqueue() : send(); };', 0];
+        yield 'nested scope' => ['return function ($queued) { return $queued ? enqueue() : send(); };', 0];
     }
 
     public function testStandardRunnerKeepsValidationSeparateFromWorkingOperations(): void
@@ -144,6 +176,8 @@ PHP);
         yield 'different receivers' => ['return match ($mode) { 0 => $sales->save(), 1 => $billing->save() };', 1];
         yield 'scalar data' => ['return match ($mode) { "en" => "Hello", "fr" => "Bonjour" };', 0];
         yield 'same operation different data' => ['return match ($mode) { "en" => format("Hello"), "fr" => format("Bonjour") };', 0];
+        yield 'callable selection' => ['return match ($mode) { 0 => create(...), 1 => update(...) };', 0];
+        yield 'unknown target' => ['return match ($mode) { 0 => $send(queueName()), 1 => $send(address()) };', 0];
         yield 'validation only' => ['if ($mode === "unknown") { throw new InvalidArgumentException(); } create();', 0];
         yield 'match validation failure' => ['return match ($mode) { "valid" => create(), default => throw new InvalidArgumentException() };', 0];
         yield 'if validation failure' => ['if ($mode === "valid") { create(); } else { throw new InvalidArgumentException(); }', 0];

@@ -8,10 +8,6 @@ use Cosmira\Soda\Analysis\FileFacts;
 use Cosmira\Soda\Contracts\Check;
 use Cosmira\Soda\Reporting\Rule;
 use Cosmira\Soda\Reporting\Violation;
-use PhpParser\Node;
-use PhpParser\Node\Expr;
-use PhpParser\Node\Name;
-use PhpParser\NodeFinder;
 
 #[Rule(
     label: 'Runtime type aliases:',
@@ -19,6 +15,8 @@ use PhpParser\NodeFinder;
 )]
 final class NoRuntimeTypeAliases extends Check
 {
+    use ReportsFunctionCalls;
+
     /**
      * Report each matching PHP construct at its original source position.
      *
@@ -27,19 +25,11 @@ final class NoRuntimeTypeAliases extends Check
     #[\Override]
     public function checkFile(FileFacts $file): iterable
     {
-        $nodes = (new NodeFinder)->find($file->nodes, fn (Node $node): bool => $node instanceof Expr\FuncCall && ! $node->isFirstClassCallable() && $node->name instanceof Name
-                && strtolower($node->name->toString()) === 'class_alias');
-
-        foreach ($nodes as $node) {
-            yield new Violation(
-                rule: $this->id(),
-                file: $file->path,
-                value: 1,
-                threshold: 0,
-                line: $node->getStartLine(),
-                message: 'Runtime type aliases hide the real contract. Migrate callers or declare an explicit adapter.',
-            );
-        }
+        return $this->reportCalls(
+            $file,
+            ['class_alias'],
+            'Runtime type aliases hide the real contract. Migrate callers or declare an explicit adapter.',
+        );
     }
 
     /**

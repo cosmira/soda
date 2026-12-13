@@ -61,7 +61,7 @@ no_error_suppression,145,145,0,2,20,3,31,1,3,16,26,11,5,25,2
 no_global_state,16,16,0,0,0,0,0,0,0,0,0,0,0,16,0
 no_identical_branches,27,27,0,1,1,0,1,0,0,0,4,8,0,12,0
 no_implicit_arguments,392,392,25,50,19,0,10,63,0,0,0,0,0,225,0
-no_mode_parameters,30,30,2,0,6,2,1,8,0,1,5,0,3,2,0
+no_mode_parameters,30,34,3,0,6,2,1,8,0,4,5,0,3,2,0
 no_native_deserialization,18,18,7,0,2,0,0,0,0,1,4,0,0,4,0
 no_nested_ternary,47,47,1,0,25,2,5,1,3,0,5,3,2,0,0
 no_nullable_collections,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0
