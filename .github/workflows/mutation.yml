@@ -11,7 +11,7 @@ permissions:
   contents: read
 
 env:
-  COMPOSER_ROOT_VERSION: "2.2-dev"
+  COMPOSER_ROOT_VERSION: "2.3-dev"
 
 concurrency:
   group: mutation-${{ github.workflow }}-${{ github.ref }}
@@ -19,7 +19,11 @@ concurrency:
 
 jobs:
   infection:
-    name: Infection
+    name: Infection (part ${{ matrix.part }})
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [1, 2, 3, 4]
     runs-on: ubuntu-24.04
     timeout-minutes: 180
     steps:
@@ -45,9 +49,17 @@ jobs:
         run: composer install --prefer-dist --no-interaction --no-progress
 
       - name: Run mutation tests
+        env:
+          PART: ${{ matrix.part }}
+          TOTAL: ${{ strategy.job-total }}
         run: |
+          # Partition the mutation targets. Each job still runs the complete test suite.
+          files=$(find src tests -type f -name '*.php' | LC_ALL=C sort |
+            awk -v part="$PART" -v total="$TOTAL" '(NR - 1) % total == part - 1' | paste -sd, -)
+          test -n "$files"
           mkdir -p build/infection
           vendor/bin/infection \
+            --filter="$files" \
             --threads=max \
             --logger-github=true \
             --logger-html=build/infection/index.html \
@@ -58,6 +70,6 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v7
         with:
-          name: mutation-testing-report
+          name: mutation-testing-report-${{ matrix.part }}
           path: build/infection
           if-no-files-found: warn
