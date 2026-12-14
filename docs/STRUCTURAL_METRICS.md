@@ -219,7 +219,7 @@ Construct collaborators at the composition root instead of reaching for a static
 
 ### no_reflection
 
-Prefer factories for known types and isolate runtime metadata discovery. Read [examples, options, and analysis boundaries](rules/no_reflection.md).
+Keep reflection close to the code that needs runtime information. Read [examples, options, and analysis boundaries](rules/no_reflection.md).
 
 ### no_runtime_hooks
 

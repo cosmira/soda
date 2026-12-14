@@ -2449,8 +2449,8 @@
         "line": 12,
         "value": 1,
         "threshold": 0,
-        "message": "This code creates a native reflector. Prefer a factory for known types. If the task requires runtime metadata, keep reflection at the discovery boundary.",
-        "recommendation": "Prefer factories for known types and isolate runtime metadata discovery."
+        "message": "Check which class can reach this lookup. A subclass may override a method or inherit different metadata than the caller expects.",
+        "recommendation": "Keep reflection close to the code that needs runtime information."
     },
     {
         "rule": "multiline_property_phpdoc",

@@ -8,13 +8,14 @@ use Cosmira\Soda\Analysis\FileFacts;
 use Cosmira\Soda\Contracts\Check;
 use Cosmira\Soda\Reporting\Rule;
 use Cosmira\Soda\Reporting\Violation;
+use PhpParser\Node;
 use PhpParser\Node\Expr;
 use PhpParser\Node\Name;
 use PhpParser\NodeFinder;
 
 #[Rule(
     label: 'Reflection usage:',
-    advice: 'Prefer factories for known types and isolate runtime metadata discovery.',
+    advice: 'Keep reflection close to the code that needs runtime information.',
 )]
 final class NoReflection extends Check
 {
@@ -47,9 +48,42 @@ final class NoReflection extends Check
                 value: 1,
                 threshold: 0,
                 line: $node->getStartLine(),
-                message: 'This code creates a native reflector. Prefer a factory for known types. If the task requires runtime metadata, keep reflection at the discovery boundary.',
+                message: $this->message($node, $node->class->toLowerString()),
             );
         }
+    }
+
+    /**
+     * Only a direct construction call proves that a class lookup bypasses initialization.
+     */
+    private function message(Expr\New_ $node, string $type): string
+    {
+        $call = $node->getAttribute('parent');
+        $method = $call instanceof Expr\MethodCall && $call->var === $node
+            && $call->name instanceof Node\Identifier && ! $call->isFirstClassCallable()
+            ? $call->name->toLowerString() : null;
+
+        return match ($method) {
+            'newinstancewithoutconstructor'                                           => 'This skips the constructor. Check which invariants the object needs before use. Prefer a factory when you own the type.',
+            'getfilename'                                                             => 'Internal PHP types and functions can return false from getFileName(). Check that the caller handles it before using the path.',
+            'getparameters', 'getnumberofparameters', 'getnumberofrequiredparameters' => 'Check the callable signature with optional and variadic parameters. A parameter count alone cannot show which arguments are required.',
+            'getattributes'                                                           => 'Check what happens when no attributes match or a repeatable attribute appears twice.',
+            default                                                                   => $this->lookup($type),
+        };
+    }
+
+    /**
+     * A stored reflector can support several operations. Its type tells us what to verify.
+     */
+    private function lookup(string $type): string
+    {
+        return match ($type) {
+            'reflectionclass', 'reflectionobject'                           => 'Check which class can reach this lookup. A subclass may override a method or inherit different metadata than the caller expects.',
+            'reflectionmethod'                                              => 'Check that the method exists on each supported version of the target class. A rename can leave a string lookup behind.',
+            'reflectionfunction', 'reflectionparameter'                     => 'Check which callables this lookup accepts. Internal functions and user closures can expose different signature and source information.',
+            'reflectionproperty'                                            => 'This lookup depends on a property name. Check what happens if the property is renamed, missing or uninitialized.',
+            default                                                         => 'Check whether the requested metadata varies at runtime and which callers need it.',
+        };
     }
 
     /**
