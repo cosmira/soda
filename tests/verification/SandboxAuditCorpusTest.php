@@ -4,11 +4,6 @@ declare(strict_types=1);
 
 namespace Cosmira\Soda;
 
-use Cosmira\Soda\Analysis\Runner;
-use Cosmira\Soda\Config\RuleCatalog;
-use Cosmira\Soda\Config\Soda;
-use Cosmira\Soda\Reporting\QualityJsonReportFormatter;
-use Cosmira\Soda\Reporting\RuleMetadata;
 use PHPUnit\Framework\TestCase;
 
 final class SandboxAuditCorpusTest extends TestCase
@@ -27,6 +22,16 @@ final class SandboxAuditCorpusTest extends TestCase
             self::assertSame('confirmed_policy_violation', $finding['review']['status']);
             self::assertSame($hashes[$finding['diagnostic']['file']], $finding['review']['evidence']['source_sha256']);
             self::assertNotEmpty($finding['review']['evidence']['observation']);
+        }
+    }
+
+    public function testCurrentDiagnosticsReferToPinnedFiles(): void
+    {
+        $files = array_column($this->read('sources.json')['files'], 'sha256', 'path');
+        $rows = StandardDiagnostics::reviewed('sandbox');
+        self::assertCount(156, $rows);
+        foreach ($rows as $row) {
+            self::assertArrayHasKey($row['file'], $files);
         }
     }
 
@@ -51,27 +56,7 @@ final class SandboxAuditCorpusTest extends TestCase
         self::assertSame(array_column($sources['files'], 'sha256', 'path'), $hashes, 'Source changed: review required before accepting diagnostics.');
         $framework = $sources['framework'];
         self::assertSame($framework['sha256'], hash_file('sha256', $root.'/vendor/laravel/framework/'.$framework['file']));
-        sort($files);
-        $result = (new Runner)->check($files, Soda::configure()->with(RuleCatalog::standard())->checks());
-        $actual = (new QualityJsonReportFormatter(new RuleMetadata(RuleCatalog::definitions())))->format($result)['violations'];
-        foreach ($actual as &$diagnostic) {
-            $diagnostic['file'] = substr($diagnostic['file'], strlen($root) + 1);
-        }
-        unset($diagnostic);
-        $expected = array_column($this->read('findings.json')['findings'], 'diagnostic');
-        self::assertSame($this->canonical($expected), $this->canonical($actual));
-    }
-
-    private function canonical(array $diagnostics): array
-    {
-        $rows = [];
-        foreach ($diagnostics as $diagnostic) {
-            ksort($diagnostic);
-            $rows[] = json_encode($diagnostic, JSON_THROW_ON_ERROR);
-        }
-        sort($rows);
-
-        return $rows;
+        StandardDiagnostics::assertMatches('sandbox', $root, $files);
     }
 
     private function read(string $file): array

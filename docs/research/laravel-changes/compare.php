@@ -23,7 +23,9 @@ while ($row = fgetcsv($manifest, escape: '')) {
 fclose($manifest);
 
 $checks = RuleCatalog::standard();
-fputcsv(STDOUT, ['pr', 'rule', 'before', 'after', 'delta'], escape: '');
+$locations = ($argv[2] ?? null) === '--locations';
+$columns = $locations ? ['pr', 'side', 'file', 'line', 'rule'] : ['pr', 'rule', 'before', 'after', 'delta'];
+fputcsv(STDOUT, $columns, escape: '');
 foreach ($groups as $pr => $sides) {
     $counts = [];
     foreach (['old', 'new'] as $side) {
@@ -32,6 +34,17 @@ foreach ($groups as $pr => $sides) {
         if (isset($counts[$side]['parse_error'])) {
             throw new RuntimeException("Cannot parse $pr/$side");
         }
+        if ($locations) {
+            $prefix = strlen(realpath("$root/$pr/$side")) + 1;
+            foreach ($result->violations as $finding) {
+                $path = substr($finding->file, $prefix);
+                fputcsv(STDOUT, [$pr, $side, $path, $finding->line, $finding->rule], escape: '');
+            }
+        }
+    }
+
+    if ($locations) {
+        continue;
     }
 
     foreach ($checks as $check) {
