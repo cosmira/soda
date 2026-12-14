@@ -17,9 +17,9 @@ use PhpParser\NodeVisitorAbstract;
 final class ParameterReassignmentVisitor extends NodeVisitorAbstract
 {
     /**
-     * Eligible parameter bindings for each callable or type boundary.
+     * True marks a parameter declared here. False marks a captured reference.
      *
-     * @var list<array<string, true>>
+     * @var list<array<string, bool>>
      */
     private array $scopes = [];
 
@@ -33,7 +33,7 @@ final class ParameterReassignmentVisitor extends NodeVisitorAbstract
     /**
      * Direct parameter writes found during this traversal.
      *
-     * @var list<array{name: string, line: int}>
+     * @var list<array{name: string, line: int, unset: bool}>
      */
     private array $writes = [];
 
@@ -78,7 +78,7 @@ final class ParameterReassignmentVisitor extends NodeVisitorAbstract
             $parameters = $this->parameters($node);
             $this->scopes[] = $parameters;
             $this->normalizations[] = $this->allowInputNormalization
-                ? $this->normalizer->assignments($node, $parameters) : [];
+                ? $this->normalizer->assignments($node, array_filter($parameters)) : [];
 
             return null;
         }
@@ -89,23 +89,49 @@ final class ParameterReassignmentVisitor extends NodeVisitorAbstract
             return null;
         }
 
-        $active = $this->scopes === [] ? [] : $this->scopes[array_key_last($this->scopes)];
-        $bindings = [];
-        foreach (ParameterWriteTargets::from($node) as $target) {
-            $bindings += ParameterWriteTargets::bindings($target);
-        }
-
-        foreach (array_intersect_key($bindings, $active) as $name => $line) {
-            $this->writes[] = ['name' => $name, 'line' => $line];
-        }
+        $this->recordWrites($node);
 
         return null;
     }
 
     /**
+     * PHP evaluates unset targets in order. An earlier offset can still write a captured input.
+     */
+    private function recordWrites(Node $node): void
+    {
+        if ($this->scopes === [] || $node instanceof Node\Stmt\Unset_) {
+            return;
+        }
+
+        $scope = array_key_last($this->scopes);
+        $active = $this->scopes[$scope];
+        $parent = $node->getAttribute('parent');
+        $unset = $node instanceof Expr\Variable && $parent instanceof Node\Stmt\Unset_;
+        $targets = $unset ? [$node] : ParameterWriteTargets::from($node);
+        $bindings = [];
+        foreach ($targets as $target) {
+            $bindings += ParameterWriteTargets::bindings($target);
+        }
+
+        foreach (array_intersect_key($bindings, $active) as $name => $line) {
+            if ($unset && ! $active[$name]) {
+                // A direct unset detaches the closure's reference for the remaining statements.
+                if ($parent->getAttribute('parent') instanceof Expr\Closure) {
+                    unset($active[$name]);
+                    $this->scopes[$scope] = $active;
+                }
+
+                continue;
+            }
+
+            $this->writes[] = ['name' => $name, 'line' => $line, 'unset' => $unset];
+        }
+    }
+
+    /**
      * Start a fresh parameter scope and carry only explicit by-reference captures from its owner.
      *
-     * @return array<string, true>
+     * @return array<string, bool>
      */
     private function parameters(Node\FunctionLike $node): array
     {
@@ -124,7 +150,7 @@ final class ParameterReassignmentVisitor extends NodeVisitorAbstract
     /**
      * Carry tracked outer bindings only through explicit reference captures.
      *
-     * @return array<string, true>
+     * @return array<string, bool>
      */
     private function referenceCaptures(Node\FunctionLike $node): array
     {
@@ -137,7 +163,7 @@ final class ParameterReassignmentVisitor extends NodeVisitorAbstract
         foreach ($node->uses as $use) {
             $name = $use->var->name;
             if ($use->byRef && is_string($name) && isset($outer[$name])) {
-                $parameters[$name] = true;
+                $parameters[$name] = false;
             }
         }
 
@@ -160,7 +186,7 @@ final class ParameterReassignmentVisitor extends NodeVisitorAbstract
     /**
      * Return recorded source evidence for the concrete rule.
      *
-     * @return list<array{name: string, line: int}>
+     * @return list<array{name: string, line: int, unset: bool}>
      */
     public function writes(): array
     {

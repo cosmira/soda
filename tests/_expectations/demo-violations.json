@@ -2449,8 +2449,8 @@
         "line": 12,
         "value": 1,
         "threshold": 0,
-        "message": "Reflection hides construction and contracts. Use explicit factories, mapping, or framework conventions.",
-        "recommendation": "Replace reflective construction with explicit factories, mapping, or framework conventions."
+        "message": "Check which class can reach this lookup. A subclass may override a method or inherit different metadata than the caller expects.",
+        "recommendation": "Keep reflection close to the code that needs runtime information."
     },
     {
         "rule": "multiline_property_phpdoc",

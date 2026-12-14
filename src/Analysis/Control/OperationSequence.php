@@ -42,12 +42,28 @@ final class OperationSequence
     }
 
     /**
-     * Keep receiver identity in method dispatch; identical names on different receivers differ.
+     * Formatting a validation message is part of the failure. Its arguments can still do work.
      */
-    private function calledOperation(Node $expression): ?string
+    private function isExceptionMessage(Node\Arg $argument): bool
     {
-        if ($expression instanceof Expr\MethodCall && $expression->name instanceof Node\Identifier) {
-            return 'method:'.(new Standard)->prettyPrintExpr($expression->var).'::'.strtolower($expression->name->toString());
+        $call = $argument->value;
+        if (! $call instanceof Expr\FuncCall || ! $call->name instanceof Node\Name) {
+            return false;
+        }
+
+        $constructor = $argument->getAttribute('parent');
+
+        return $call->name->isFullyQualified() && $call->name->toLowerString() === 'sprintf'
+            && $constructor instanceof Expr\New_ && $constructor->getAttribute('parent') instanceof Expr\Throw_;
+    }
+
+    /**
+     * A nullsafe call names the same operation when the receiver exists.
+     */
+    private function calledOperation(Expr\CallLike $expression): ?string
+    {
+        if ($expression instanceof Expr\MethodCall || $expression instanceof Expr\NullsafeMethodCall) {
+            return $this->instanceMethod($expression);
         }
 
         if ($expression instanceof Expr\StaticCall && $expression->class instanceof Node\Name && $expression->name instanceof Node\Identifier) {
@@ -64,12 +80,30 @@ final class OperationSequence
     }
 
     /**
+     * The same method name on two different receivers can identify different operations.
+     */
+    private function instanceMethod(Expr\MethodCall|Expr\NullsafeMethodCall $call): ?string
+    {
+        if (! $call->name instanceof Node\Identifier) {
+            return null;
+        }
+
+        $receiver = (new Standard)->prettyPrintExpr($call->var);
+
+        return 'method:'.$receiver.'::'.strtolower($call->name->toString());
+    }
+
+    /**
      * Exception construction is a failure path; evaluated constructor arguments remain operations.
      */
     private function nested(Node $node): array
     {
         if ($node instanceof Expr\Throw_ && $node->expr instanceof Expr\New_) {
             return $this->nested($node->expr);
+        }
+
+        if ($node instanceof Node\Arg && $this->isExceptionMessage($node)) {
+            return $this->nested($node->value);
         }
 
         $operations = [];

@@ -6,6 +6,7 @@ namespace Cosmira\Soda\Tests;
 
 use Cosmira\Soda\Analysis\Runner;
 use Cosmira\Soda\Config\RuleCatalog;
+use Cosmira\Soda\Rules\Architecture\NoReflection;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
@@ -61,6 +62,51 @@ final class StandardRuleBoundariesTest extends TestCase
         self::assertSame([4, 5, 6], $this->lines($code, 'no_process_configuration_mutation'));
     }
 
+    public function testLocaleQueriesUseTheLocaleArgumentRegardlessOfOrder(): void
+    {
+        $code = <<<'CODE'
+            <?php
+            setlocale(locales: '0', category: LC_TIME);
+            setlocale(locales: 'C', category: 0);
+            setlocale(LC_TIME, locales: '0');
+            setlocale(LC_TIME, ['0']);
+            setlocale(LC_TIME, ['C', '0']);
+            setlocale(LC_TIME, [...$locales, '0']);
+            setlocale(LC_TIME, ['0', 'C']);
+            setlocale(LC_TIME, [0 => '0', 0 => 'C']);
+            setlocale();
+            setlocale(LC_TIME, []);
+            CODE;
+
+        self::assertSame([3, 6, 7, 9, 10, 11], $this->lines($code, 'no_process_configuration_mutation'));
+    }
+
+    public function testUnpackedLocaleListsCanSupplyAnEarlierCandidate(): void
+    {
+        $code = <<<'CODE'
+            <?php
+            setlocale(...[LC_TIME, 'C'], ...['0']);
+            setlocale(LC_TIME, ...['0', 'C']);
+            setlocale(LC_TIME, ['0', ...$fallbacks]);
+            setlocale(LC_TIME, [...$locales, '0']);
+            CODE;
+
+        self::assertSame([2, 5], $this->lines($code, 'no_process_configuration_mutation'));
+    }
+
+    public function testNamedLocalesAfterAnUnpackedCategory(): void
+    {
+        $code = <<<'PHP'
+            <?php
+            setlocale(...[LC_TIME], locales: '0');
+            setlocale(...$category, locales: '0');
+            setlocale(...$category, locales: 'C');
+            setlocale(...[], category: LC_TIME, locales: '0');
+            PHP;
+
+        self::assertSame([4], $this->lines($code, 'no_process_configuration_mutation'));
+    }
+
     public function testReflectionRequiresAnActualReflector(): void
     {
         $code = <<<'CODE'
@@ -75,6 +121,67 @@ final class StandardRuleBoundariesTest extends TestCase
             CODE;
 
         self::assertSame([7, 8], $this->lines($code, 'no_reflection'));
+    }
+
+    public function testConstructionAndMetadataDiscoveryHaveDifferentConsequences(): void
+    {
+        $findings = FiveRuleFixture::findings(new NoReflection, <<<'PHP'
+            <?php
+            namespace App;
+            use ReflectionClass as Metadata;
+            (new Metadata($type))->newInstanceWithoutConstructor();
+            (new Metadata($type))->getAttributes();
+            (new \ReflectionFunction($callback))->getParameters();
+            (new \ReflectionProperty($event, 'listeners'))->getValue($event);
+            PHP);
+
+        self::assertCount(4, $findings);
+        self::assertStringContainsString('constructor', $findings[0]->message);
+        self::assertStringContainsString('attributes', $findings[1]->message);
+        self::assertStringContainsString('signature', $findings[2]->message);
+        self::assertStringContainsString('property', $findings[3]->message);
+        foreach (array_slice($findings, 1) as $finding) {
+            self::assertStringNotContainsString('factory', $finding->message);
+        }
+    }
+
+    public function testAReflectorCanServeBothDiscoveryAndConstruction(): void
+    {
+        $findings = FiveRuleFixture::findings(new NoReflection, <<<'PHP'
+            <?php
+            $type = new ReflectionClass($name);
+            if (!$type->isAbstract()) {
+                return $type->newInstanceWithoutConstructor();
+            }
+            (new ReflectionClass($name))->getFileName();
+            (new ReflectionClass($name))->newInstanceWithoutConstructor(...);
+            inspect(new ReflectionClass($name))->newInstanceWithoutConstructor();
+            PHP);
+
+        self::assertCount(4, $findings);
+        self::assertStringNotContainsString('Pass on', $findings[0]->message);
+        self::assertStringContainsString('false', $findings[1]->message);
+        self::assertStringNotContainsString('skips the constructor', $findings[2]->message);
+        self::assertStringNotContainsString('skips the constructor', $findings[3]->message);
+    }
+
+    public function testLookingUpAMethodDoesNotAssumeItsParametersAreCounted(): void
+    {
+        $findings = FiveRuleFixture::findings(new NoReflection, <<<'PHP'
+            <?php
+            $parse = new ReflectionMethod($parser, 'parse');
+            $parse->invoke($parser);
+            (new ReflectionMethod($parser, 'parse'))->getParameters();
+            (new ReflectionFunction($callback))->getFileName();
+            $function = new ReflectionFunction($callback);
+            PHP);
+
+        self::assertCount(4, $findings);
+        self::assertStringContainsString('method', $findings[0]->message);
+        self::assertStringNotContainsString('parameter count', $findings[0]->message);
+        self::assertStringContainsString('variadic', $findings[1]->message);
+        self::assertStringContainsString('false', $findings[2]->message);
+        self::assertStringContainsString('callables', $findings[3]->message);
     }
 
     public function testFallbackAdviceKeepsOriginalInputsIntact(): void

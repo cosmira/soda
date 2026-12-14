@@ -12,6 +12,10 @@ regression tests; they are not a report on current upstream branches.
 
 ## Reproduce
 
+For an exact replay, use [the recorded analyzer and tests](https://github.com/cosmira/soda/tree/7ea487e394e1fb6842b5c8085eda1aa2c795300a) with the pinned sources. Keep Laravel Framework 12.66.0 discoverable through Composer's `vendor/composer/installed.json` and PSR-4 paths. Source hashes alone cannot reproduce inherited contracts when the framework is missing.
+
+The current test verifies the historical records against the source manifest. It then compares the installed sources with the [reviewed Soda 2.3 diagnostics](../standard-2.3/README.md). The original ledger remains available for the recorded analyzer. Use the [paired comparison](../laravel-changes/README.md) to study changes across releases.
+
 Prepare a JSON object mapping each package name in `packages.json` to its local
 source root. Use the exact recorded versions; tests verify source hashes before
 comparing diagnostic results. External source code is read, not executed.

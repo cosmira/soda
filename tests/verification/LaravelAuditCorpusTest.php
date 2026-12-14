@@ -4,11 +4,6 @@ declare(strict_types=1);
 
 namespace Cosmira\Soda;
 
-use Cosmira\Soda\Analysis\Runner;
-use Cosmira\Soda\Config\RuleCatalog;
-use Cosmira\Soda\Config\Soda;
-use Cosmira\Soda\Reporting\QualityJsonReportFormatter;
-use Cosmira\Soda\Reporting\RuleMetadata;
 use PHPUnit\Framework\TestCase;
 
 final class LaravelAuditCorpusTest extends TestCase
@@ -32,6 +27,20 @@ final class LaravelAuditCorpusTest extends TestCase
         }
     }
 
+    public function testCurrentDiagnosticsReferToPinnedFiles(): void
+    {
+        $count = 0;
+        foreach ($this->read('packages.json')['packages'] as $package) {
+            $files = array_column($package['files'], 'sha256', 'path');
+            foreach (StandardDiagnostics::reviewed($package['name']) as $row) {
+                self::assertArrayHasKey($row['file'], $files);
+                $count++;
+            }
+        }
+
+        self::assertSame(1818, $count);
+    }
+
     public function testInstalledCorpusMatchesEveryReviewedDiagnostic(): void
     {
         $mapping = getenv('SODA_LARAVEL_CORPUS');
@@ -39,7 +48,6 @@ final class LaravelAuditCorpusTest extends TestCase
             self::markTestSkipped('Set SODA_LARAVEL_CORPUS to a JSON file mapping package names to installed package roots.');
         }
         $roots = json_decode(file_get_contents($mapping), true, flags: JSON_THROW_ON_ERROR);
-        $ledger = $this->read('findings.json')['findings'];
         foreach ($this->read('packages.json')['packages'] as $package) {
             self::assertArrayHasKey($package['name'], $roots);
             $root = realpath($roots[$package['name']]);
@@ -57,30 +65,8 @@ final class LaravelAuditCorpusTest extends TestCase
             ksort($hashes);
             ksort($expectedHashes);
             self::assertSame($expectedHashes, $hashes, $package['name'].' source snapshot changed; re-audit required');
-            sort($files);
-            $actual = [];
-            $result = (new Runner)->check($files, Soda::configure()->with(RuleCatalog::standard())->checks());
-            foreach ((new QualityJsonReportFormatter(new RuleMetadata(RuleCatalog::definitions())))->format($result)['violations'] as $diagnostic) {
-                $diagnostic['file'] = substr($diagnostic['file'], strlen($root) + 1);
-                $actual[] = $this->canonical($diagnostic);
-            }
-            $expected = [];
-            foreach ($ledger as $finding) {
-                if ($finding['package'] === $package['name']) {
-                    $expected[] = $this->canonical($finding['diagnostic']);
-                }
-            }
-            sort($actual);
-            sort($expected);
-            self::assertSame($expected, $actual, $package['name'].' diagnostic multiset changed; review each difference');
+            StandardDiagnostics::assertMatches($package['name'], $root, $files);
         }
-    }
-
-    private function canonical(array $diagnostic): string
-    {
-        ksort($diagnostic);
-
-        return json_encode($diagnostic, JSON_THROW_ON_ERROR);
     }
 
     private function read(string $name): array

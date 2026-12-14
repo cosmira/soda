@@ -49,38 +49,19 @@ final readonly class ParameterInputNormalization
      */
     public function assignments(Node\FunctionLike $callable, array $parameters): array
     {
-        $inputs = $this->byValueInputs($callable);
-        $remaining = array_intersect_key($inputs, $parameters);
         $allowed = [];
         foreach ($callable->getStmts() ?? [] as $statement) {
             $assignment = $statement instanceof Stmt\Expression ? $statement->expr : null;
             $name = $assignment instanceof Expr\Assign && $assignment->var instanceof Expr\Variable ? $assignment->var->name : null;
-            if (! is_string($name) || ! isset($remaining[$name]) || ! $this->isNormalization($assignment->expr, $name)) {
+            if (! is_string($name) || ! isset($parameters[$name]) || ! $this->isNormalization($assignment->expr, $name)) {
                 break;
             }
 
             $allowed[spl_object_id($assignment)] = true;
-            unset($remaining[$name]);
+            unset($parameters[$name]);
         }
 
         return $allowed;
-    }
-
-    /**
-     * Reference captures are not independently supplied inputs of the nested callable.
-     *
-     * @return array<string, true>
-     */
-    private function byValueInputs(Node\FunctionLike $callable): array
-    {
-        $inputs = [];
-        foreach ($callable->getParams() as $parameter) {
-            if (! $parameter->byRef && $parameter->var instanceof Expr\Variable && is_string($parameter->var->name)) {
-                $inputs[$parameter->var->name] = true;
-            }
-        }
-
-        return $inputs;
     }
 
     /**

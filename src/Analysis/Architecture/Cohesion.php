@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Cosmira\Soda\Analysis\Architecture;
 
 use Cosmira\Soda\Analysis\CallableIdentity;
+use Cosmira\Soda\Analysis\Usage\ParameterInputFacts;
 use PhpParser\Node;
 use PhpParser\Node\Expr;
 use PhpParser\Node\Stmt;
@@ -46,16 +47,59 @@ final class Cohesion
             $hooks = array_filter($type->getProperties(), fn (Stmt\Property $property): bool => ($property->hooks ?? []) !== []);
             $types[$name] = [
                 'name'       => $name, 'line' => $type->getStartLine(),
-                'kind'       => $type instanceof Stmt\Trait_ ? 'trait' : 'class',
-                'parent'     => $type instanceof Stmt\Class_ ? $type->extends?->toString() : null,
+                ...$this->composition($type),
                 'methods'    => $this->methods($type),
                 'properties' => $this->properties($type),
-                'uses'       => $this->traitUses($type),
                 'unknown'    => $hooks === [] ? [] : ['property hooks require accessor edges'],
             ];
         }
 
         return $types;
+    }
+
+    /**
+     * For signature checks, keep only the method origins needed for trait composition.
+     *
+     * @internal
+     */
+    public function methodOrigins(array $nodes, array $streams): array
+    {
+        $types = [];
+        foreach ((new NodeFinder)->findInstanceOf($nodes, Stmt\ClassLike::class) as $type) {
+            if ($type instanceof Stmt\Interface_) {
+                continue;
+            }
+
+            $name = strtolower(CallableIdentity::type($type));
+            $methods = [];
+            foreach ($type->getMethods() as $method) {
+                $key = $method->name->toLowerString();
+                $methods[$key] = [
+                    'name'     => $key, 'visibility' => $this->visibility($method->flags),
+                    'abstract' => $method->isAbstract(), 'scope' => null,
+                ];
+            }
+
+            $types[$name] = [
+                'native'  => $type instanceof Stmt\Trait_ ? [] : ParameterInputFacts::nativeSignatures($name, $streams),
+                ...$this->composition($type),
+                'methods' => $methods, 'properties' => [], 'unknown' => [],
+            ];
+        }
+
+        return $types;
+    }
+
+    /**
+     * Both graphs use the same parent and trait adaptations, including anonymous classes.
+     */
+    private function composition(Stmt\ClassLike $type): array
+    {
+        return [
+            'kind'   => $type instanceof Stmt\Trait_ ? 'trait' : 'class',
+            'parent' => $type instanceof Stmt\Class_ ? $type->extends?->toString() : null,
+            'uses'   => $this->traitUses($type),
+        ];
     }
 
     /**

@@ -114,7 +114,7 @@ Forbids `return` statements executed inside `finally` blocks. Read [examples, op
 
 ### max_consecutive_local_assignments
 
-Limits the number of consecutive first assignments to new local variables at the start of a callable body. Read [examples, options, and analysis boundaries](rules/max_consecutive_local_assignments.md).
+Limits the number of consecutive first assignments to new local variables in the direct body of a callable. Read [examples, options, and analysis boundaries](rules/max_consecutive_local_assignments.md).
 
 ### no_repeated_string_literals
 

@@ -1,5 +1,26 @@
 # Changelog
 
+## 2.3.0 - 2026-12-14
+
+- Check who supplies a [mode parameter](docs/rules/no_mode_parameters.md).
+  Preserve the positions required by inherited signatures, trait aliases,
+  PHP hooks and Laravel Prompts key listeners. Check extra flags and direct
+  choices through negated boolean aliases. Integrations that invoke checks
+  directly should run both analysis stages through `Runner::check()`.
+- Distinguish a PHPUnit data provider from a helper API and a computed
+  recursion limit from the input that initialized it.
+- Explain when [similar methods](docs/rules/duplicate_methods.md) can share
+  a private method and when their owners need different behavior.
+  Duplicate detection remains optional.
+- Distinguish [reflection](docs/rules/no_reflection.md) for metadata from
+  construction without initialization. Report an [unset parameter](docs/rules/no_reassigned_parameters.md)
+  separately from a reassignment and respect detached references in closures.
+- Recognize [locale queries](docs/rules/no_process_configuration_mutation.md)
+  with named arguments and literal fallback lists.
+
+The 110 standard and 20 optional checks keep their thresholds and severity
+levels. PHP 8.2 remains supported. See the [comparison with 2.2.0](docs/research/standard-2.3/README.md).
+
 ## 2.2.0 - 2026-12-14
 
 - Make [prefer_combined_guards](docs/rules/prefer_combined_guards.md) optional.

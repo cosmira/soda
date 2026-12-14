@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Cosmira\Soda\Analysis\Control;
 
+use Cosmira\Soda\Analysis\Usage\AssignmentSyntax;
 use PhpParser\Node;
 use PhpParser\Node\Expr;
 use PhpParser\Node\Stmt;
@@ -27,12 +28,18 @@ final class ParameterControlAnalysis
     private array $booleanInputs = [];
 
     /**
+     * PHPUnit supplies the scenario, while explicit dispatch remains visible.
+     */
+    private bool $parameterizedTest = false;
+
+    /**
      * Return parameter names and the dispatch source lines, keeping each callable isolated.
      */
     public function analyze(Node\FunctionLike $callable): array
     {
         $this->findings = [];
         $this->booleanInputs = [];
+        $this->parameterizedTest = $this->isParameterizedTest($callable);
         $origins = [];
         foreach ($callable->getParams() as $parameter) {
             if ($parameter->var instanceof Expr\Variable && is_string($parameter->var->name)) {
@@ -46,7 +53,7 @@ final class ParameterControlAnalysis
 
         $this->scan($callable->getStmts() ?? [], $origins);
 
-        return ['modes' => $this->findings];
+        return ['modes' => $this->findings, 'flags' => $this->booleanInputs];
     }
 
     /**
@@ -60,7 +67,11 @@ final class ParameterControlAnalysis
                 continue;
             }
 
-            $this->record($node, $current);
+            // Choosing which exception to throw explains a failure. Its arguments can still dispatch work.
+            if (! $node->getAttribute('parent') instanceof Expr\Throw_) {
+                $this->record($node, $current);
+            }
+
             $current = $this->nextOrigins($node, $current);
 
             if ($current === null || $this->isTerminating($node)) {
@@ -89,6 +100,11 @@ final class ParameterControlAnalysis
             return $this->conditionalOrigins($node, $origins);
         }
 
+        if ($node instanceof Stmt\TryCatch && ! $node->finally instanceof Node) {
+            return $this->tryOrigins($node, $origins);
+        }
+
+        $current = $origins;
         foreach ($node->getSubNodeNames() as $field) {
             $child = get_object_vars($node)[$field];
             $children = is_array($child) ? $child : [];
@@ -96,17 +112,23 @@ final class ParameterControlAnalysis
                 $children = [$child];
             }
 
-            $branch = $this->scan($children, $origins);
+            $branch = $this->scan($children, $current);
             if ($branch === null) {
                 continue;
             }
 
+            if (AssignmentSyntax::hasSequentialChildren($node)) {
+                $current = $branch;
+
+                continue;
+            }
+
             foreach ($branch as $name => $sources) {
-                $origins[$name] = array_values(array_unique([...($origins[$name] ?? []), ...$sources]));
+                $current[$name] = array_values(array_unique([...($current[$name] ?? []), ...$sources]));
             }
         }
 
-        return $origins;
+        return $current;
     }
 
     /**
@@ -114,9 +136,15 @@ final class ParameterControlAnalysis
      */
     private function nextOrigins(Node $node, array $origins): ?array
     {
-        $assignment = $node instanceof Stmt\Expression ? $node->expr : $node;
+        $assignment = $this->expression($node);
         if (! $assignment instanceof Expr\Assign || ! $assignment->var instanceof Expr\Variable || ! is_string($assignment->var->name)) {
-            return $this->branches($node, $origins);
+            $current = $this->branches($node, $origins);
+            $target = AssignmentSyntax::computedTarget($assignment);
+            if ($target !== null) {
+                unset($current[$target]);
+            }
+
+            return $current;
         }
 
         $current = $this->scan([$assignment->expr], $origins);
@@ -124,7 +152,7 @@ final class ParameterControlAnalysis
             return null;
         }
 
-        $current[$assignment->var->name] = $this->origins($assignment->expr, $current);
+        $current[$assignment->var->name] = $this->aliasOrigins($assignment->expr, $current);
 
         return $current;
     }
@@ -160,8 +188,8 @@ final class ParameterControlAnalysis
     private function conditionalJoin(Stmt\If_ $conditional, array $paths, array $origins): ?array
     {
         $joined = $this->joinedOrigins($paths);
-        if ($joined === null) {
-            return null;
+        if (count(array_filter($paths, is_array(...))) < 2) {
+            return $joined;
         }
 
         $conditions = [$conditional->cond];
@@ -169,19 +197,43 @@ final class ParameterControlAnalysis
             $conditions[] = $elseif->cond;
         }
 
-        $dependent = (new NodeFinder)->findFirst($conditions, static fn (Node $node): bool => $node instanceof Expr\Variable || $node instanceof Node\FunctionLike);
-
-        if (! $dependent instanceof Node) {
+        $inputs = $this->conditionInputs($conditions, $origins);
+        if ($inputs === []) {
             return $joined;
         }
 
         foreach ($origins as $name => $sources) {
-            if ($this->hasUniformFinalLiteral($conditional, $paths, $name)) {
-                $origins[$name] = [];
-            }
+            $influences = $inputs === null ? $sources : array_intersect($sources, $inputs);
+            $origins[$name] = $this->hasUniformFinalLiteral($conditional, $paths, $name) ? [] : $influences;
         }
 
         return $this->joinedOrigins([$origins, $joined]);
+    }
+
+    /**
+     * A computed discriminator may still depend on the input. Only direct bindings prove independence.
+     *
+     * @return list<string>|null
+     */
+    private function conditionInputs(array $conditions, array $origins): ?array
+    {
+        $inputs = [];
+        $variables = (new NodeFinder)->find($conditions, static fn (Node $node): bool => $node instanceof Expr\Variable || $node instanceof Node\FunctionLike);
+
+        foreach ($variables as $node) {
+            if (! $node instanceof Expr\Variable || ! is_string($node->name)) {
+                return null;
+            }
+
+            $sources = $origins[$node->name] ?? [];
+            if ($sources === []) {
+                return null;
+            }
+
+            array_push($inputs, ...$sources);
+        }
+
+        return $inputs;
     }
 
     /**
@@ -203,8 +255,8 @@ final class ParameterControlAnalysis
 
             $body = $bodies[$index];
             $statement = $body === [] ? null : $body[array_key_last($body)];
-            $assignment = $statement instanceof Stmt\Expression ? $statement->expr : null;
-            $value = $this->finalLiteral($assignment, $name);
+            $assignment = $this->expression($statement);
+            $value = (new LiteralDispatch)->literal(AssignmentSyntax::assignedScalar($assignment, $name));
             if ($value === null) {
                 return false;
             }
@@ -213,18 +265,6 @@ final class ParameterControlAnalysis
         }
 
         return count($values) === 1;
-    }
-
-    /**
-     * Native scalar syntax excludes computed selectors and class constants that may invoke autoload.
-     */
-    private function finalLiteral(?Expr $expression, string $name): ?string
-    {
-        if (! $expression instanceof Expr\Assign || ! $expression->var instanceof Expr\Variable || $expression->var->name !== $name) {
-            return null;
-        }
-
-        return $expression->expr instanceof Node\Scalar ? (new LiteralDispatch)->literal($expression->expr) : null;
     }
 
     /**
@@ -248,11 +288,27 @@ final class ParameterControlAnalysis
     }
 
     /**
+     * A failure can precede a write. Only handlers that continue can preserve the old value.
+     */
+    private function tryOrigins(Stmt\TryCatch $node, array $origins): ?array
+    {
+        $success = $this->scan($node->stmts, $origins);
+        $failure = $this->joinedOrigins([$origins, $success]);
+        $paths = [$success];
+
+        foreach ($node->catches as $catch) {
+            $paths[] = $this->scan($catch->stmts, $failure);
+        }
+
+        return $this->joinedOrigins($paths);
+    }
+
+    /**
      * Terminal expressions are inspected for dispatch before ending their callable path.
      */
     private function isTerminating(Node $node): bool
     {
-        $expression = $node instanceof Stmt\Expression ? $node->expr : $node;
+        $expression = $this->expression($node);
 
         return $node instanceof Stmt\Return_ || $expression instanceof Expr\Throw_ || $expression instanceof Expr\Exit_;
     }

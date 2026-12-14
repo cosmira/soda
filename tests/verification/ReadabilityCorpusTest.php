@@ -44,7 +44,7 @@ final class ReadabilityCorpusTest extends TestCase
                 $files[] = $path;
             }
             foreach (['contextual_counts' => $checks, 'strict_counts' => $strict] as $policy => $rules) {
-                $result = (new Runner)->check();
+                $result = (new Runner)->check($files, $rules);
                 $counts = array_count_values(array_column($result->violations->toArray(), 'rule'));
                 ksort($counts);
                 self::assertSame($package[$policy], $counts, $package['name'].' '.$policy);

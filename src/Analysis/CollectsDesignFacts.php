@@ -37,15 +37,7 @@ trait CollectsDesignFacts
     {
         $measured = self::isRequired($required, 'cognitive') ? self::cognitiveMetrics($metrics, $nodes) : $metrics;
 
-        if (self::isRequired($required, 'parameterInputs')) {
-            $measured['parameterInputs'] = ParameterInputFacts::collect($nodes);
-            $measured['parameterContracts'] = InheritedParameterContracts::collect($nodes);
-            $measured['registeredMiddleware'] = LaravelMiddlewareContracts::collect($nodes);
-        }
-
-        if (self::isRequired($required, 'argumentContracts')) {
-            $measured['argumentContracts'] = NativeStreamContract::signatures($nodes);
-        }
+        $measured = self::parameterMetrics($measured, $nodes, $required);
 
         $measured['ownerDesign'] = self::isRequired($required, 'ownerDesign') ? DesignEvidence::collect($nodes) : [];
 
@@ -60,6 +52,46 @@ trait CollectsDesignFacts
         $measured['cohesion'] = self::isRequired($required, 'cohesion') ? (new Cohesion)->collect($nodes) : [];
 
         return self::representationMetrics(self::factoryMetrics($measured, $nodes, $required), $nodes, $required);
+    }
+
+    /**
+     * Inherited signatures protect only positions in the declared contract.
+     *
+     * @param FileMetrics       $measured
+     * @param list<Node>        $nodes
+     * @param list<string>|null $required
+     *
+     * @return FileMetrics
+     */
+    private static function parameterMetrics(array $measured, array $nodes, ?array $required): array
+    {
+        $inputs = self::isRequired($required, 'parameterInputs');
+        $modes = self::isRequired($required, 'modeSelections');
+        $arguments = self::isRequired($required, 'argumentContracts');
+        if (! $inputs && ! $modes && ! $arguments) {
+            return $measured;
+        }
+
+        $streams = NativeStreamContract::signatures($nodes);
+        if ($arguments) {
+            $measured['argumentContracts'] = $streams;
+        }
+
+        if ($inputs || $modes) {
+            $measured['parameterContracts'] = InheritedParameterContracts::collect($nodes);
+        }
+
+        if ($inputs) {
+            $measured['parameterInputs'] = ParameterInputFacts::unused($nodes, $streams);
+            $measured['registeredMiddleware'] = LaravelMiddlewareContracts::collect($nodes);
+        }
+
+        if ($modes) {
+            $measured['modeDeclarations'] = (new Cohesion)->methodOrigins($nodes, $streams);
+            $measured['modeSelections'] = ParameterInputFacts::modeSelections($nodes);
+        }
+
+        return $measured;
     }
 
     /**

@@ -54,6 +54,16 @@ final class CallableIdentity
     }
 
     /**
+     * A path digest keeps case-sensitive filenames distinct in a case-insensitive type index.
+     *
+     * @internal
+     */
+    public static function contractKey(string $path, string $name): string
+    {
+        return str_starts_with($name, '{anonymous}') ? hash('sha256', $path).'#'.$name : $name;
+    }
+
+    /**
      * Keep anonymous class identities unique within one source file.
      */
     public static function type(Stmt\ClassLike $node): string

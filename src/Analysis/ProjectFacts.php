@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace Cosmira\Soda\Analysis;
 
 use Cosmira\Soda\Analysis\Architecture\Cohesion;
+use Cosmira\Soda\Analysis\Composition\BehaviorComposition;
+use Cosmira\Soda\Analysis\Dependencies\ExternalParameterContracts;
 
 /**
  * @phpstan-import-type ClassFacts from FileFacts
@@ -30,10 +32,75 @@ final class ProjectFacts
     }
 
     /**
+     * Keep anonymous declarations local while resolving parent types across files.
+     *
+     * @internal
+     */
+    public function parameterContracts(): InheritedParameterContracts
+    {
+        $types = [];
+        foreach ($this->files as $path => $facts) {
+            foreach ($facts['parameterContracts'] ?? [] as $name => $declaration) {
+                $types[CallableIdentity::contractKey($path, $name)] ??= $declaration;
+            }
+        }
+
+        return new InheritedParameterContracts(ExternalParameterContracts::resolve($types, array_keys($this->files)));
+    }
+
+    /**
+     * Resolve signatures before path exclusions remove their declarations from a rule's input.
+     */
+    private function resolveModeSelections(): void
+    {
+        $candidates = array_filter($this->files, static fn (array $file): bool => ($file['modeSelections'] ?? []) !== []);
+        if ($candidates === []) {
+            return;
+        }
+
+        $surfaces = (new BehaviorComposition)->resolve($this->modeDeclarations());
+        $arities = $this->parameterContracts()->originArities($surfaces);
+        foreach ($candidates as $path => $file) {
+            $selected = [];
+            foreach ($file['modeSelections'] as $row) {
+                $owner = CallableIdentity::contractKey($path, $row['class'] ?? '');
+                $identity = strtolower($owner.'::'.$row['method']);
+                if ($row['position'] >= ($arities[$identity] ?? 0)) {
+                    $selected[] = $row;
+                }
+            }
+
+            $file['modeSelections'] = $selected;
+            $this->files[$path] = $file;
+        }
+    }
+
+    /**
+     * Bind anonymous methods to their own file before composing aliases.
+     */
+    private function modeDeclarations(): array
+    {
+        $types = [];
+        foreach ($this->files as $path => $file) {
+            foreach ($file['modeDeclarations'] ?? [] as $owner => $type) {
+                $key = CallableIdentity::contractKey($path, $owner);
+                $type['methods'] = array_map(
+                    static fn (array $method): array => ['origin' => $key.'::'.$method['name']] + $method,
+                    $type['methods'],
+                );
+                $types[$key] = $type;
+            }
+        }
+
+        return $types;
+    }
+
+    /**
      * Resolve inherited and trait-composed surfaces after all files are known.
      */
     public function resolveClasses(): void
     {
+        $this->resolveModeSelections();
         $types = [];
         $interfaceParents = [];
         foreach ($this->files as $data) {

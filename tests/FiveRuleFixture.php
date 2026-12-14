@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace Cosmira\Soda\Tests;
 
-use Cosmira\Soda\Analysis\FactCollector;
+use Cosmira\Soda\Analysis\Runner;
 use Cosmira\Soda\Contracts\Check;
 
 final class FiveRuleFixture
@@ -15,9 +15,7 @@ final class FiveRuleFixture
         file_put_contents($path, $source);
 
         try {
-            $facts = (new FactCollector)->collect($path, $rule->requiredAnalyses());
-
-            return iterator_to_array($rule->checkFile($facts));
+            return (new Runner)->check([$path], [$rule])->violations->all();
         } finally {
             unlink($path);
         }

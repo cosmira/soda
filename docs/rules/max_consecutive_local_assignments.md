@@ -1,12 +1,14 @@
 # max_consecutive_local_assignments
 
-📝 Limits the number of consecutive first assignments to new local variables at the start of a callable body.
+📝 Limits the number of consecutive first assignments to new local variables in the direct body of a callable.
 
 💼 This rule is enabled in the ✅ `standard` config.
 
 ## Why
 
-A long opening sequence of local assignments is implicit preparation: the reader has to hold many unnamed values in mind before any behavior happens. The rule measures maximal runs of consecutive initial local bindings (assignments, not reads or re-assignments) inside methods, functions, closures and arrow functions, and reports each excessive run once at its first assignment. It advises naming a meaningful calculation when that clarifies the scenario — not introducing wrapper methods solely to lower the count.
+A long sequence of assignments makes the reader remember several values at once. Look for a calculation whose name would explain why those values belong together.
+
+Soda checks each run of first assignments in the direct body of a callable, including runs after a guard. A statement that does something else ends the run. Assignments inside a nested branch do not extend it. A name already used in that scope cannot start another first assignment. Each excessive run produces one report at its first assignment.
 
 ## Examples
 

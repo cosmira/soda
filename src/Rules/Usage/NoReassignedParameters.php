@@ -61,7 +61,9 @@ final class NoReassignedParameters extends Check
             yield new Violation(
                 rule: $this->id(), file: $file->path, value: 1, threshold: 0,
                 line: $write['line'],
-                message: 'Parameter $'.$write['name'].' is rebound. Keep the original input. Return the result directly or give a transformed value its own name if you use it again.',
+                message: $write['unset']
+                    ? 'Parameter $'.$write['name'].' is unset. Check for later reads. Preserve an intentional release that frees memory or breaks a reference cycle.'
+                    : 'Parameter $'.$write['name'].' is rebound. Keep the original input. Return the result directly or give a transformed value its own name if you use it again.',
             );
         }
     }

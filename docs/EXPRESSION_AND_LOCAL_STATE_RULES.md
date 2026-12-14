@@ -60,7 +60,7 @@ Rejects direct rebinding of by-value input parameters. Read [examples, options, 
 
 ## MaxConsecutiveLocalAssignments
 
-Limits the number of consecutive first assignments to new local variables at the start of a callable body. Read [examples, options, and scope](rules/max_consecutive_local_assignments.md).
+Limits the number of consecutive first assignments to new local variables in the direct body of a callable. Read [examples, options, and scope](rules/max_consecutive_local_assignments.md).
 
 ## NoRepeatedStringLiterals
 

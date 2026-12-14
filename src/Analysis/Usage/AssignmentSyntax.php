@@ -25,6 +25,42 @@ final class AssignmentSyntax
     }
 
     /**
+     * A nullsafe call may skip its arguments. Ordinary calls evaluate the arguments in sequence.
+     */
+    public static function hasSequentialChildren(Node $node): bool
+    {
+        return $node instanceof Node\Stmt\Expression || $node instanceof Node\Arg
+            || ($node instanceof Expr\CallLike && ! $node instanceof Expr\NullsafeMethodCall);
+    }
+
+    /**
+     * Incrementing a counter or combining it with another value breaks a direct alias.
+     * A coalescing assignment can leave the original binding intact.
+     */
+    public static function computedTarget(?Expr $node): ?string
+    {
+        if (! $node instanceof Expr || $node instanceof Expr\AssignOp\Coalesce || $node instanceof Expr\AssignRef || $node instanceof Expr\Assign) {
+            return null;
+        }
+
+        $target = ParameterWriteTargets::from($node)[0] ?? null;
+
+        return $target instanceof Expr\Variable && is_string($target->name) ? $target->name : null;
+    }
+
+    /**
+     * A literal assignment cannot invoke a class autoloader or evaluate an expression.
+     */
+    public static function assignedScalar(?Expr $expression, string $name): ?Node\Scalar
+    {
+        if (! $expression instanceof Expr\Assign || ! $expression->var instanceof Expr\Variable || $expression->var->name !== $name) {
+            return null;
+        }
+
+        return $expression->expr instanceof Node\Scalar ? $expression->expr : null;
+    }
+
+    /**
      * Find assignments evaluated by an expression without entering deferred callable bodies.
      */
     public static function hasAssignment(Node $node): bool

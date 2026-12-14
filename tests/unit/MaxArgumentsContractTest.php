@@ -5,9 +5,15 @@ declare(strict_types=1);
 namespace Cosmira\Soda;
 
 use Cosmira\Soda\Analysis\FactCollector;
+use Cosmira\Soda\Analysis\NativeStreamContract;
 use Cosmira\Soda\Analysis\ProjectFacts;
 use Cosmira\Soda\Rules\Structure\MaxArguments;
 use Cosmira\Soda\Tests\ParsesPhpSnippets;
+use PhpParser\Node\FunctionLike;
+use PhpParser\NodeFinder;
+use PhpParser\NodeTraverser;
+use PhpParser\NodeVisitor\NameResolver;
+use PhpParser\NodeVisitor\ParentConnectingVisitor;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
@@ -54,6 +60,35 @@ PHP;
         self::assertSame([], $this->findings('<?php class Stream { public function stream_open($path, $mode, $options, &$opened) {} '.$registration.' }'));
         self::assertCount(1, $this->findings('<?php class Stream { public function stream_open($path, $mode, $options, &$opened) {} }'));
         self::assertCount(1, $this->findings('<?php class Stream { public function stream_open($path, $mode, $options, &$opened, $extra) {} '.$registration.' }'));
+    }
+
+    public function testOnlyTheClassArgumentRegistersANativeHook(): void
+    {
+        $source = '<?php class Stream { public function stream_open($path, $mode, $options, &$opened) {} } ';
+        self::assertSame([], $this->findings($source.'stream_wrapper_register(class: Stream::class, protocol: "test");'));
+        self::assertCount(1, $this->findings($source.'stream_wrapper_register(class: Other::class, protocol: Stream::class);'));
+        self::assertCount(1, $this->findings($source.'stream_wrapper_register("test", Stream::NAME);'));
+        self::assertCount(1, $this->findings($source.'stream_wrapper_register(...);'));
+        self::assertCount(1, $this->findings($source.'stream_wrapper_register("test", $class);'));
+        self::assertCount(1, $this->findings($source.'stream_wrapper_register(...$arguments);'));
+    }
+
+    public function testOnlyPublicInstanceHooksReceiveNativeArguments(): void
+    {
+        $nodes = $this->parseSnippet(<<<'PHP'
+            namespace App;
+            class Stream {
+                public function stream_open($path, $mode, $options, &$opened) {}
+                protected function stream_seek($offset, $whence) {}
+                public static function url_stat($path, $flags) {}
+                public static function register() { stream_wrapper_register("test", self::class); }
+            }
+            function stream_open($path, $mode, $options, &$opened) {}
+            PHP);
+        $nodes = (new NodeTraverser(new NameResolver, new ParentConnectingVisitor))->traverse($nodes);
+        $callables = (new NodeFinder)->findInstanceOf($nodes, FunctionLike::class);
+
+        self::assertSame([4, 0, 0, 0, 0], array_map(NativeStreamContract::arity(...), $callables));
     }
 
     public function testForwardingConstructorRequiresTheActualParentContract(): void

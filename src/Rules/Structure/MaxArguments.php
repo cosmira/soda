@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace Cosmira\Soda\Rules\Structure;
 
 use Cosmira\Soda\Analysis\Composition\BehaviorComposition;
-use Cosmira\Soda\Analysis\Dependencies\ExternalParameterContracts;
 use Cosmira\Soda\Analysis\FileFacts;
 use Cosmira\Soda\Analysis\InheritedParameterContracts;
 use Cosmira\Soda\Analysis\NativeStreamContract;
@@ -80,7 +79,7 @@ final class MaxArguments extends ExpressionCheck
      */
     public function checkProject(ProjectFacts $project): iterable
     {
-        $contracts = $this->inheritedContracts($project);
+        $contracts = $project->parameterContracts();
         $arities = $this->originArities($project, $contracts);
 
         foreach ($project->files as $path => $facts) {
@@ -90,19 +89,6 @@ final class MaxArguments extends ExpressionCheck
                 }
             }
         }
-    }
-
-    /**
-     * Merge the project parameter contracts and resolve inherited external signatures.
-     */
-    private function inheritedContracts(ProjectFacts $project): InheritedParameterContracts
-    {
-        $types = [];
-        foreach ($project->files as $facts) {
-            $types += $facts['parameterContracts'] ?? [];
-        }
-
-        return new InheritedParameterContracts(ExternalParameterContracts::resolve($types, array_keys($project->files)));
     }
 
     /**

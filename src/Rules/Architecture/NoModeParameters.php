@@ -4,40 +4,69 @@ declare(strict_types=1);
 
 namespace Cosmira\Soda\Rules\Architecture;
 
-use Cosmira\Soda\Analysis\Control\ParameterControlAnalysis;
+use Cosmira\Soda\Analysis\AstFacts;
 use Cosmira\Soda\Analysis\FileFacts;
+use Cosmira\Soda\Analysis\LogicalLineMap;
+use Cosmira\Soda\Analysis\ProjectFacts;
 use Cosmira\Soda\Contracts\Check;
 use Cosmira\Soda\Reporting\Rule;
 use Cosmira\Soda\Reporting\Violation;
-use PhpParser\Node;
-use PhpParser\NodeFinder;
 
 /**
  * Rejects input selectors that dispatch multiple distinct operations.
  */
 #[Rule(
     label: 'Mode parameters:',
-    advice: 'Expose separate operations instead of selecting distinct operations with an input mode.',
+    advice: 'Name the actions callers choose. Keep data-driven dispatch together.',
     severity: 'error',
 )]
 final class NoModeParameters extends Check
 {
     /**
-     * Report one finding per parameter and include every observed dispatch location.
+     * The runner resolves inherited positions after collecting all signatures.
+     */
+    public function requiredAnalyses(): array
+    {
+        return ['modeSelections'];
+    }
+
+    /**
+     * Direct callers without project facts can still check a single syntax tree.
      */
     public function checkFile(FileFacts $file): iterable
     {
-        $callables = (new NodeFinder)->find($file->nodes, fn (Node $node): bool => $node instanceof Node\FunctionLike);
-        foreach ($callables as $callable) {
-            if (! $callable instanceof Node\FunctionLike) {
-                continue;
-            }
+        if (isset($file->metrics['modeSelections'])) {
+            return;
+        }
 
-            foreach ((new ParameterControlAnalysis)->analyze($callable)['modes'] as $parameter => $lines) {
+        $project = new ProjectFacts;
+        $project->files[$file->path] = AstFacts::collect(
+            $file->nodes, LogicalLineMap::fromSource($file->source), $this->requiredAnalyses(), $file->source,
+        );
+
+        $project->resolveClasses();
+
+        yield from $this->checkProject($project);
+    }
+
+    /**
+     * A caller using a parent contract cannot choose a different signature on its implementation.
+     */
+    public function checkProject(ProjectFacts $project): iterable
+    {
+        foreach ($project->files as $path => $file) {
+            foreach ($file['modeSelections'] ?? [] as $row) {
                 yield new Violation(
-                    rule: $this->id(), file: $file->path, value: 1, threshold: 0,
-                    line: min($lines),
-                    message: sprintf('Parameter $%s selects distinct operations at lines %s. Expose separate named operations instead of a mode selector.', $parameter, implode(', ', array_unique($lines))),
+                    rule: $this->id(), file: $path, value: 1, threshold: 0,
+                    line: min($row['lines']),
+                    message: sprintf(
+                        'Parameter $%s selects distinct operations at lines %s. %s',
+                        $row['name'],
+                        implode(', ', $row['lines']),
+                        $row['boolean']
+                            ? 'Look for calls where true or false hides the action. Keep one setter if callers pass a state to apply.'
+                            : 'Check for callers that hard-code a choice. If each caller would need the same switch on input data, keep it here.',
+                    ),
                 );
             }
         }

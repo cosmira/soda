@@ -10,11 +10,41 @@ A caller reading `deliver($message, true)` has to open the method to learn what 
 
 Soda reports each parameter once and lists the lines where it selects distinct operations. It checks literal alternatives in `switch`, `match` and equality tests.
 
+Check who makes the decision. A caller that knows whether to send or enqueue a message can use the matching method directly. A connection factory that reads a driver name from configuration should own that choice. Moving its dispatch to each caller would duplicate the decision. Soda sees different operations in both cases and leaves this distinction to the reviewer.
+
+### Who owns the signature?
+
+A stream may have to implement `seek($offset, $whence)`. Its callers expect the same method for absolute and relative positions. If the interface fixes those two parameters, Soda leaves them alone. A third parameter such as `$flush` still gets checked.
+
+Soda compares positions, so renaming an inherited parameter cannot turn it into a new flag. It follows known parent classes, interfaces and trait aliases across the analyzed files. It also reads declarations it can locate through installed Composer metadata. Missing declarations cannot prove a contract. PHP fixes the inputs to magic methods such as `__call` and to [registered stream hooks](max_arguments.md).
+
+In Laravel Prompts, `$this->on('key', fn ($key) => ...)` stores a listener. The event dispatcher supplies the key later. Soda recognizes this two-argument registration in methods under `Laravel\Prompts`. A router can use the same method name to call a handler with an explicit choice, so Soda still checks ordinary `on()` calls.
+
 ### Boolean flags
 
-For a named function or method with a parameter declared as `bool`, Soda also checks a direct choice such as `$queued ? enqueue($message) : send($message)`. It follows a direct alias and accepts a negated test. Each side must call or return one identifiable operation. An `if` needs an `else` and one statement per branch.
+For a named function or method with a parameter declared as `bool`, Soda also checks a direct choice such as `$queued ? enqueue($message) : send($message)`. It follows direct aliases and negation, including `$now = ! $queued`. Negating a string tests whether it is truthy and does not turn it into a declared flag. A variadic parameter such as `bool ...$flags` receives an array. Testing whether that array is empty does not select on one boolean flag. Each side must call or return one identifiable operation. An `if` needs an `else` and one statement per branch.
+
+A handler that returns from a `catch` cannot carry the old flag into later statements. If it continues, the operation that failed may have left the original flag in place. A `break` ends a loop or switch and keeps the value assigned before it.
+
+Two different method names on a nullable receiver still express a choice. For example, `$later ? $service?->enqueue() : $service?->send()` selects two actions when the service exists. Changing only `->` to `?->` does not identify a different action.
 
 A guard with one exit, two calls to `send()` with different arguments and a choice between callable references all pass this check. Soda skips this direct flag check for closures and arrow functions because their caller may define the signature.
+
+### Parameterized tests
+
+PHPUnit supplies scenario data to a parameterized test. Keep the scenarios together when they verify the same contract. Soda recognizes public test methods with the PHPUnit attributes `DataProvider`, `DataProviderExternal`, `TestWith`, or `TestWithJson`. The method name must start with `test` or carry the PHPUnit `Test` attribute. Imports and aliases work. A custom attribute with the same short name does not qualify.
+
+```php
+#[\PHPUnit\Framework\Attributes\DataProvider('routes')]
+public function testDelivery(bool $queued): void
+{
+    $receipt = $queued ? $this->queue() : $this->send();
+
+    $this->assertSame('accepted', $receipt->status);
+}
+```
+
+Only the direct boolean flag check is skipped. Explicit dispatch on literal values still counts. For example, a test that polls one operation for completion and checks a cookie for another may deserve two scenarios. Soda still checks helper methods and nested functions independently. It does not skip a whole directory or infer a provider from a docblock.
 
 ## Examples
 
@@ -39,7 +69,7 @@ return match ($locale) {
 };
 ```
 
-A branch that only throws a constructed exception validates the selector; it does not add a working operation. Calls evaluated before the throw or inside the exception's constructor arguments still count, as do exception factory calls. Returning a constructed object remains an operation.
+Throwing an exception for an unsupported value only validates the selector. Formatting its message with `\sprintf()` adds no operation. Choosing which exception to throw with `throw match (...)` or a ternary also explains a failure. Calls inside the format arguments, calls before the throw and a factory called in one arm of an ordinary dispatch still count. Returning a constructed object remains an operation.
 
 ```php
 // ✅ One supported operation with input validation
@@ -49,9 +79,19 @@ return match ($protocol) {
 };
 ```
 
-A mode warning requires the original input to still select the operations. An exhaustive overwrite under an independent condition discards that input origin. Branches ending in `return`, `throw` or `exit` do not supply an input origin to later statements. Variable conditions retain possible input dependence unless every continuing arm ends with the same integer or string assignment.
+Soda follows a direct copy of the input. Decrementing a recursion limit or adding an offset computes a new value. The original copy can still select an operation.
+
+A branch that returns, throws or exits cannot supply a value to the next statement. When only one path continues, Soda uses the value from that path. If multiple paths continue, a variable condition can still influence the choice. Assigning the same integer or string at the end of every continuing path removes that influence.
 
 ## Configuration
+
+The standard configuration includes this rule. It has no constructor arguments or numeric threshold. To exclude generated adapters from this check alone, edit its entry in the list created by `soda init`.
+
+```php
+(new NoModeParameters())->exclude([__DIR__.'/src/Generated', '*GeneratedAdapter.php']),
+```
+
+The other rules still check these files. An excluded interface in the analyzed source set can still establish a required signature. For integrations, use `Runner::check()` with the full file list. In 2.3, the rule reports collected candidates in `checkProject()` after resolving the signatures. Calling only `checkFile()` on a file with collected mode facts skips this step. If you maintain an explicit list, add `new NoModeParameters()` once. To run this check alone, use the following configuration.
 
 ```php
 use Cosmira\Soda\Config\Soda;

@@ -6,6 +6,7 @@ namespace Cosmira\Soda;
 
 use Cosmira\Soda\Analysis\Runner;
 use Cosmira\Soda\Config\Soda;
+use Cosmira\Soda\Rules\Architecture\NoModeParameters;
 use Cosmira\Soda\Rules\Structure\MaxArguments;
 use Cosmira\Soda\Rules\Usage\NoUnusedParameters;
 use PHPUnit\Framework\TestCase;
@@ -20,6 +21,29 @@ final class ExternalParameterContractsTest extends TestCase
             $path = $this->write($root, 'src/OwnScope.php', '<?php namespace App; class OwnScope implements \Vendor\Api\Scope { public function apply($builder, $model) {} }');
             self::assertSame([], $this->findings([$path]));
             self::assertFileDoesNotExist($root.'/vendor/vendor/api/src/executed');
+        });
+    }
+
+    public function testExternalParameterPositionsAreFixedButAdditionalModesAreNot(): void
+    {
+        $this->withProject(function (string $root): void {
+            $this->write($root, 'vendor/vendor/api/src/Stream.php', <<<'PHP'
+                <?php namespace Vendor\Api;
+                throw new \RuntimeException("The dependency must not run");
+                interface Stream { public function seek(int $origin); }
+                PHP);
+            $path = $this->write($root, 'src/Buffer.php', <<<'PHP'
+                <?php namespace App;
+                class Buffer implements \Vendor\Api\Stream {
+                    public function seek(int $whence, bool $flush = false) {
+                        match ($whence) { SEEK_SET => absolute(), SEEK_CUR => relative() };
+                        $flush ? flushBuffer() : discardBuffer();
+                    }
+                }
+                PHP);
+            $modes = (new Runner)->check([$path], [new NoModeParameters])->violations;
+            self::assertCount(1, $modes);
+            self::assertStringContainsString('$flush', $modes[0]->message);
         });
     }
 

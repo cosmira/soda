@@ -21,8 +21,47 @@ trait RecognizesModeParameters
     private function isBooleanInput(Node\FunctionLike $callable, Node\Param $parameter): bool
     {
         return ($callable instanceof Stmt\ClassMethod || $callable instanceof Stmt\Function_)
+            && ! $parameter->variadic
             && $parameter->type instanceof Node\Identifier
             && $parameter->type->toLowerString() === 'bool';
+    }
+
+    /**
+     * PHPUnit supplies the scenario values. A helper called by the test still has its own API.
+     */
+    private function isParameterizedTest(Node\FunctionLike $callable): bool
+    {
+        if (! $callable instanceof Stmt\ClassMethod || ! $callable->isPublic()) {
+            return false;
+        }
+
+        $attributes = [];
+        foreach ($callable->attrGroups as $group) {
+            foreach ($group->attrs as $attribute) {
+                $attributes[] = $attribute->name->toLowerString();
+            }
+        }
+
+        $test = str_starts_with($callable->name->toString(), 'test') || in_array('phpunit\framework\attributes\test', $attributes, true);
+
+        return $test && array_intersect($attributes, [
+            'phpunit\framework\attributes\dataprovider',
+            'phpunit\framework\attributes\dataproviderexternal',
+            'phpunit\framework\attributes\testwith',
+            'phpunit\framework\attributes\testwithjson',
+        ]) !== [];
+    }
+
+    /**
+     * Negation preserves the choice for a declared flag but collapses other inputs to truthiness.
+     */
+    private function aliasOrigins(Expr $expression, array $origins): array
+    {
+        if ($expression instanceof Expr\BooleanNot) {
+            return array_intersect($this->aliasOrigins($expression->expr, $origins), $this->booleanInputs);
+        }
+
+        return $this->origins($expression, $origins);
     }
 
     /**
@@ -67,7 +106,7 @@ trait RecognizesModeParameters
      */
     private function booleanModes(Node $node, array $origins): array
     {
-        if ($this->booleanInputs === []) {
+        if ($this->parameterizedTest || $this->booleanInputs === []) {
             return [];
         }
 
@@ -75,8 +114,7 @@ trait RecognizesModeParameters
             return [];
         }
 
-        $selector = $node->cond instanceof Expr\BooleanNot ? $node->cond->expr : $node->cond;
-        $flags = array_intersect($this->origins($selector, $origins), $this->booleanInputs);
+        $flags = array_intersect($this->aliasOrigins($node->cond, $origins), $this->booleanInputs);
         if ($flags === []) {
             return [];
         }
@@ -103,11 +141,23 @@ trait RecognizesModeParameters
     }
 
     /**
+     * Statement lists wrap standalone expressions. Nested calls expose them directly.
+     */
+    private function expression(?Node $node): ?Expr
+    {
+        if ($node instanceof Stmt\Expression) {
+            return $node->expr;
+        }
+
+        return $node instanceof Expr ? $node : null;
+    }
+
+    /**
      * A callable reference is data. Nested work and failure paths need separate review.
      */
     private function directOperation(?Node $node): ?string
     {
-        $expression = $node instanceof Stmt\Expression || $node instanceof Stmt\Return_ ? $node->expr : $node;
+        $expression = $node instanceof Stmt\Return_ ? $node->expr : $this->expression($node);
         if (! $expression instanceof Expr\CallLike) {
             return null;
         }
