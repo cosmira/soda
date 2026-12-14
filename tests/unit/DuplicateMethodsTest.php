@@ -51,6 +51,24 @@ final class DuplicateMethodsTest extends TestCase
         yield 'late binding' => [['Cart' => $static, 'Order' => $static], 'owner contract'];
     }
 
+    public function testValidationMayHaveNoReturnValueOrUnusedBranch(): void
+    {
+        $body = <<<'PHP'
+            public function validate(array $items): void {
+                foreach ($items as $item) {
+                    if (! $item->valid()) {
+                        throw new InvalidArgumentException();
+                    }
+                }
+            }
+            PHP;
+        $files = $this->files(['Cart' => $body, 'Order' => $body]);
+        $results = (new Runner)->check($files, [new DuplicateMethods(similarity: 100)])->violations;
+        self::assertCount(1, $results);
+        self::assertStringStartsWith('Minimum pairwise similarity: 100%. ', $results->first()->message);
+        self::assertStringNotContainsString('Remove unused branches', $results->first()->message);
+    }
+
     public function testGroupsAdaptedFieldsAndFiltersBeforeCounting(): void
     {
         $other = str_replace('user_id', 'team_id', self::LOOKUP);
@@ -58,7 +76,7 @@ final class DuplicateMethodsTest extends TestCase
         $runner = new Runner;
         $results = $runner->check($files, [new DuplicateMethods(minOccurrences: 3)])->violations;
         self::assertCount(1, $results);
-        self::assertStringContainsString('92%', $results->first()->message);
+        self::assertStringStartsWith('Minimum pairwise similarity: 92%. Differences: user_id → team_id. ', $results->first()->message);
         self::assertStringContainsString('user_id → team_id', $results->first()->message);
         self::assertSame($files[2], $results->first()->file);
         self::assertSame(1, $results->first()->threshold);

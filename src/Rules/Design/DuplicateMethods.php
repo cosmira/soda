@@ -121,10 +121,10 @@ final class DuplicateMethods extends Check
         }
 
         if (in_array(true, array_column($copies, 'usesOwner'), true)) {
-            return 'Check the owner contract before sharing a trait. Keep independent policies separate.';
+            return 'Compare the owner contracts before choosing a trait.';
         }
 
-        return 'Check which results each caller uses. Remove unused branches before extracting a shared operation.';
+        return 'Check which results each caller uses and which effects matter.';
     }
 
     /**

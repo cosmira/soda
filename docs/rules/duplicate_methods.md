@@ -46,7 +46,7 @@ Ask what the next change would touch. Adding BMP support to the decoder leaves t
 Soda uses the declarations to guide this review:
 
 - Within one class, consider a private method when both copies must change together.
-- Across classes, check what each caller uses before introducing a shared operation.
+- Across classes, check which results and side effects each caller relies on. For a validator that returns nothing, compare the failures it promises to report.
 - When a copy refers to `$this`, `self`, `static`, or `parent`, check the requirements it places on each owner. A trait makes sense when those owners promise the same behavior and provide the required state. Keep policies separate if they can evolve independently.
 
 These hints do not change the similarity score. Soda cannot infer future requirements or prove that two callers need the same results.
