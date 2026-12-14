@@ -10,7 +10,7 @@ use PhpParser\Node\Stmt;
 use PhpParser\NodeFinder;
 
 /**
- * Recognizes stream hooks on classes explicitly registered with their own __CLASS__.
+ * Recognizes hooks on stream wrappers explicitly registered in the same file.
  */
 final readonly class NativeStreamContract
 {
@@ -20,23 +20,49 @@ final readonly class NativeStreamContract
     private const PARENT = 'parent';
 
     /**
+     * PHP passes these arguments even when the implementation comes from a trait.
+     */
+    private const HOOKS = [
+        'stream_open' => 4, 'stream_set_option' => 3, 'stream_metadata' => 3,
+        'url_stat'    => 2, 'stream_seek' => 2,
+    ];
+
+    /**
      * Index proven native hook signatures for metric checks in the same file.
      */
     public static function signatures(array $nodes): array
     {
         $signatures = [];
-        foreach ((new NodeFinder)->findInstanceOf($nodes, Stmt\ClassMethod::class) as $method) {
-            $arity = self::arity($method);
-            $owner = $method->getAttribute(self::PARENT);
-            if ($arity === 0 || ! $owner instanceof Stmt\Class_) {
-                continue;
+        $finder = new NodeFinder;
+        $calls = $finder->findInstanceOf($nodes, Expr\FuncCall::class);
+        foreach ($finder->findInstanceOf($nodes, Stmt\Class_::class) as $owner) {
+            foreach ($calls as $call) {
+                if (self::isRegistration($call, $owner)) {
+                    $signatures += self::hooks($owner);
+                    break;
+                }
             }
-
-            $identity = strtolower(($owner->namespacedName?->toString() ?? $owner->name?->toString()).'::'.$method->name->toString());
-            $signatures[$identity] = $arity;
         }
 
         return $signatures;
+    }
+
+    /**
+     * Only public instance methods can implement stream hooks.
+     */
+    private static function hooks(Stmt\Class_ $owner): array
+    {
+        $hooks = [];
+        foreach (self::HOOKS as $name => $arity) {
+            $method = $owner->getMethod($name);
+            if ($method instanceof Stmt\ClassMethod && (! $method->isPublic() || $method->isStatic())) {
+                continue;
+            }
+
+            $hooks[strtolower(CallableIdentity::type($owner)).'::'.$name] = $arity;
+        }
+
+        return $hooks;
     }
 
     /**
@@ -44,37 +70,12 @@ final readonly class NativeStreamContract
      */
     public static function arity(Node\FunctionLike $callable): int
     {
-        if (! $callable instanceof Stmt\ClassMethod || ! $callable->isPublic() || $callable->isStatic()) {
-            return 0;
-        }
-
-        $arity = self::hookArity($callable->name->toString());
         $owner = $callable->getAttribute(self::PARENT);
-        if ($arity === 0 || ! $owner instanceof Stmt\Class_) {
+        if (! $owner instanceof Stmt\Class_ || ! $callable instanceof Stmt\ClassMethod) {
             return 0;
         }
 
-        $calls = (new NodeFinder)->findInstanceOf($owner->stmts, Expr\FuncCall::class);
-        foreach ($calls as $call) {
-            if (self::isRegistration($call, $owner)) {
-                return $arity;
-            }
-        }
-
-        return 0;
-    }
-
-    /**
-     * Keep the supported PHP protocol positions explicit.
-     */
-    private static function hookArity(string $name): int
-    {
-        return match (strtolower($name)) {
-            'stream_open'       => 4,
-            'stream_set_option' => 3,
-            'url_stat'          => 2,
-            default             => 0,
-        };
+        return self::signatures([$owner])[strtolower(CallableIdentity::name($callable))] ?? 0;
     }
 
     /**
@@ -87,18 +88,49 @@ final readonly class NativeStreamContract
             return false;
         }
 
-        $arguments = $call->getArgs();
-        array_shift($arguments);
-        $classArgument = array_shift($arguments);
-        if (! $classArgument?->value instanceof Node\Scalar\MagicConst\Class_) {
+        $value = self::classArgument($call);
+        if ($value instanceof Node\Scalar\MagicConst\Class_) {
+            return self::declaringClass($call) === $owner;
+        }
+
+        if (! $value instanceof Expr\ClassConstFetch || ! $value->class instanceof Node\Name) {
             return false;
         }
 
+        if (! $value->name instanceof Node\Identifier || $value->name->toLowerString() !== 'class') {
+            return false;
+        }
+
+        $name = $value->class->toLowerString();
+
+        return $name === 'self' ? self::declaringClass($call) === $owner : $name === $owner->namespacedName?->toLowerString();
+    }
+
+    /**
+     * Named arguments can put the wrapper before the protocol.
+     */
+    private static function classArgument(Expr\FuncCall $call): ?Expr
+    {
+        foreach ($call->getArgs() as $position => $argument) {
+            $name = $argument->name?->toString();
+            if ($name === 'class' || ($name === null && $position === 1 && ! $argument->unpack)) {
+                return $argument->value;
+            }
+        }
+
+        return null;
+    }
+
+    /**
+     * __CLASS__ belongs to the nearest enclosing type, including anonymous classes.
+     */
+    private static function declaringClass(Expr\FuncCall $call): ?Stmt\ClassLike
+    {
         $parent = $call->getAttribute(self::PARENT);
         while ($parent instanceof Node && ! $parent instanceof Stmt\ClassLike) {
             $parent = $parent->getAttribute(self::PARENT);
         }
 
-        return $parent === $owner;
+        return $parent;
     }
 }

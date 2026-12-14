@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Cosmira\Soda\Rules\Usage;
 
+use Cosmira\Soda\Analysis\CallableIdentity;
 use Cosmira\Soda\Analysis\Composition\BehaviorComposition;
 use Cosmira\Soda\Analysis\Composition\ClassBehaviorFacts;
 use Cosmira\Soda\Analysis\Dependencies\ExternalParameterContracts;
@@ -105,18 +106,10 @@ final class NoUnusedParameters extends Check
     {
         $qualified = [];
         foreach ($types as $name => $type) {
-            $qualified[$this->contractKey($path, $name)] = $type;
+            $qualified[CallableIdentity::contractKey($path, $name)] = $type;
         }
 
         return $qualified;
-    }
-
-    /**
-     * A path digest keeps case-sensitive filenames distinct in a case-insensitive type index.
-     */
-    private function contractKey(string $path, string $name): string
-    {
-        return str_starts_with($name, '{anonymous}') ? hash('sha256', $path).'#'.$name : $name;
     }
 
     /**
@@ -128,7 +121,7 @@ final class NoUnusedParameters extends Check
         $unresolved = array_fill_keys(array_keys($signatures, null, true), true);
         foreach ($candidates as $candidate) {
             $identity = $candidate['identity'];
-            $owner = $this->contractKey($path, $candidate['contractClass'] ?? $candidate['class'] ?? '');
+            $owner = CallableIdentity::contractKey($path, $candidate['contractClass'] ?? $candidate['class'] ?? '');
             $arity = max($signatures[strtolower($identity)] ?? 0, $inherited->arity($owner, $candidate['method']));
             $registered = isset($middleware[strtolower($candidate['class'] ?? '')]);
             $terminate = $registered && strtolower($candidate['method'] ?? '') === 'terminate' && ($candidate['publicInstance'] ?? false);
@@ -157,6 +150,7 @@ final class NoUnusedParameters extends Check
      */
     private function composedSignatures(array $types, array $surfaces, InheritedParameterContracts $contracts, array $functions): array
     {
+        // A public input can still be passed through a subclass that inherits the same body.
         $signatures = [];
         foreach ($surfaces as $class => $surface) {
             foreach ($surface['methods'] as $name => $method) {

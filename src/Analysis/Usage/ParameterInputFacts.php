@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Cosmira\Soda\Analysis\Usage;
 
 use Cosmira\Soda\Analysis\CallableIdentity;
+use Cosmira\Soda\Analysis\Control\ParameterControlAnalysis;
 use Cosmira\Soda\Analysis\NativeStreamContract;
 use PhpParser\Node;
 use PhpParser\Node\Expr;
@@ -12,14 +13,55 @@ use PhpParser\Node\Stmt;
 use PhpParser\NodeFinder;
 
 /**
- * Stores unused incoming positions without retaining callable ASTs in project facts.
+ * Stores incoming positions without retaining callable ASTs in project facts.
  */
 final readonly class ParameterInputFacts
 {
     /**
+     * Lexical owner supplied by the parser.
+     */
+    private const PARENT = 'parent';
+
+    /**
+     * PHP supplies these inputs even when the implementation ignores them.
+     */
+    private const MAGIC = [
+        '__call' => 2, '__callstatic' => 2, '__set' => 2,
+        '__get'  => 1, '__isset' => 1, '__unset' => 1, '__set_state' => 1, '__unserialize' => 1,
+    ];
+
+    /**
+     * An alias can expose an ordinary trait method under a PHP protocol name.
+     *
+     * @internal
+     */
+    public static function nativeSignatures(string $owner, array $streams): array
+    {
+        $signatures = self::MAGIC;
+        foreach ($streams as $identity => $arity) {
+            [$class, $method] = explode('::', $identity);
+            if ($class === $owner) {
+                $signatures[$method] = $arity;
+            }
+        }
+
+        return $signatures;
+    }
+
+    /**
      * Collect scalar candidates while lexical reads and captures are available.
      */
     public static function collect(array $nodes): array
+    {
+        return self::unused($nodes, NativeStreamContract::signatures($nodes));
+    }
+
+    /**
+     * A registered stream receives its protocol parameters from PHP.
+     *
+     * @internal
+     */
+    public static function unused(array $nodes, array $streams): array
     {
         $candidates = [];
         $callables = (new NodeFinder)->find($nodes, static fn (Node $node): bool => $node instanceof Node\FunctionLike);
@@ -29,7 +71,8 @@ final readonly class ParameterInputFacts
             }
 
             [$class, $method, $identity, $contractClass] = self::identity($callable);
-            foreach (self::unusedInputs($callable) as $position => $parameter) {
+            $arity = max(self::MAGIC[strtolower($method ?? '')] ?? 0, $streams[strtolower($contractClass.'::'.$method)] ?? 0);
+            foreach (self::unusedInputs($callable, $arity) as $position => $parameter) {
                 $candidates[] = [
                     'class'          => $class, 'method' => $method, 'identity' => $identity,
                     'contractClass'  => $contractClass,
@@ -44,11 +87,81 @@ final readonly class ParameterInputFacts
     }
 
     /**
+     * Preserve the original parameter position when a selector is read through an alias.
+     *
+     * @internal
+     */
+    public static function modeSelections(array $nodes): array
+    {
+        $rows = [];
+        foreach ((new NodeFinder)->findInstanceOf($nodes, Node\FunctionLike::class) as $callable) {
+            if (self::isEventListener($callable)) {
+                continue;
+            }
+
+            $analysis = (new ParameterControlAnalysis)->analyze($callable);
+            $modes = $analysis['modes'];
+            if ($modes === []) {
+                continue;
+            }
+
+            [, $method, , $class] = self::identity($callable);
+            foreach ($callable->getParams() as $position => $parameter) {
+                $name = $parameter->var->name;
+                if (isset($modes[$name])) {
+                    $rows[] = [
+                        'class'   => $class, 'method' => $method, 'position' => $position,
+                        'name'    => $name, 'lines' => array_unique($modes[$name]),
+                        'boolean' => in_array($name, $analysis['flags'], true),
+                    ];
+                }
+            }
+        }
+
+        return $rows;
+    }
+
+    /**
+     * Laravel Prompts emits the pressed key. An arbitrary on() method could invoke the callback directly.
+     */
+    private static function isEventListener(Node\FunctionLike $callable): bool
+    {
+        $argument = $callable->getAttribute(self::PARENT);
+        if (! $argument instanceof Node\Arg) {
+            return false;
+        }
+
+        $call = $argument->getAttribute(self::PARENT);
+
+        if (! $call instanceof Expr\MethodCall || $call->name instanceof Expr || $call->name->toLowerString() !== 'on') {
+            return false;
+        }
+
+        if (count($call->args) !== 2 || $call->args[1] !== $argument) {
+            return false;
+        }
+
+        return self::isPromptKeyEvent($call);
+    }
+
+    /**
+     * The Prompts dispatcher stores the callback and supplies its data on emit().
+     */
+    private static function isPromptKeyEvent(Expr\MethodCall $call): bool
+    {
+        $event = $call->args[0];
+
+        return $call->var instanceof Expr\Variable && $call->var->name === 'this'
+            && $event instanceof Node\Arg && $event->value instanceof Node\Scalar\String_ && $event->value->value === 'key'
+            && str_starts_with(CallableIdentity::enclosingMethod($call) ?? '', 'Laravel\\Prompts\\');
+    }
+
+    /**
      * Preserve callable ownership for exact contracts and diagnostic locations.
      */
     private static function identity(Node\FunctionLike $callable): array
     {
-        $owner = $callable->getAttribute('parent');
+        $owner = $callable->getAttribute(self::PARENT);
         $class = $owner instanceof Stmt\ClassLike ? ($owner->namespacedName?->toString() ?? $owner->name?->toString()) : null;
         $method = $callable instanceof Stmt\ClassMethod ? $callable->name->toString() : null;
         $function = $callable instanceof Stmt\Function_ ? ($callable->namespacedName?->toString() ?? $callable->name->toString()) : '';
@@ -61,10 +174,9 @@ final readonly class ParameterInputFacts
     /**
      * Exclude promoted state and report only provably unused named inputs.
      */
-    private static function unusedInputs(Node\FunctionLike $callable): iterable
+    private static function unusedInputs(Node\FunctionLike $callable, int $nativeArity): iterable
     {
         $unused = [];
-        $nativeArity = self::nativeArity($callable);
         foreach ($callable->getParams() as $position => $parameter) {
             if ($position < $nativeArity) {
                 continue;
@@ -87,19 +199,5 @@ final readonly class ParameterInputFacts
         }
 
         yield from $unused;
-    }
-
-    /**
-     * PHP fixes magic method signatures even when their bodies ignore the supplied values.
-     */
-    private static function nativeArity(Node\FunctionLike $callable): int
-    {
-        $magic = $callable instanceof Stmt\ClassMethod ? match (strtolower($callable->name->toString())) {
-            '__call', '__callstatic', '__set'                             => 2,
-            '__get', '__isset', '__unset', '__set_state', '__unserialize' => 1,
-            default                                                       => 0,
-        } : 0;
-
-        return max($magic, NativeStreamContract::arity($callable));
     }
 }

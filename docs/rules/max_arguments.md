@@ -10,6 +10,8 @@ A long parameter list forces every caller to know the order and meaning of many 
 
 Signatures imposed by external APIs are exempt. These include native stream wrappers and framework overrides declared in `contracts`. A constructor forwarding to an inherited contract may match the parent arity. A readonly data constructor is accepted as a value object when its field count fits the configured `max_properties_per_class` policy.
 
+Soda recognizes `stream_wrapper_register('demo', Stream::class)` in the same file, including imported aliases. Inside the wrapper, `self::class` and `__CLASS__` also work. The registration fixes four positions for `stream_open`, three for `stream_set_option` and `stream_metadata`, and two for `stream_seek` and `url_stat`. An extra parameter belongs to the implementation. A matching method name alone grants no exception.
+
 ## Examples
 
 ```php

@@ -42,6 +42,33 @@ final class NoModeParametersTest extends TestCase
         }
     }
 
+    public function testBooleanVariadicsAreArraysEvenWhenOneFalseValueIsPassed(): void
+    {
+        $findings = FiveRuleFixture::findings(new NoModeParameters, <<<'PHP'
+            <?php
+            function run(bool ...$flags) {
+                $empty = ! $flags;
+                return $empty ? defaults() : combine($flags);
+            }
+            run(false);
+            PHP);
+
+        self::assertSame([], $findings);
+    }
+
+    public function testEachLineIsReportedOnceEvenWithTwoChoicesOnIt(): void
+    {
+        $findings = FiveRuleFixture::findings(new NoModeParameters, <<<'PHP'
+            <?php
+            function publish(bool $later) {
+                $later ? queue() : send(); $later ? deferLog() : logNow();
+                $later ? markQueued() : markSent();
+            }
+            PHP);
+        self::assertCount(1, $findings);
+        self::assertStringContainsString('at lines 3, 4.', $findings[0]->message);
+    }
+
     public static function booleanChoices(): iterable
     {
         yield 'two operations' => ['if ($queued) { enqueue(); } else { send(); }', 1];
@@ -50,6 +77,10 @@ final class NoModeParametersTest extends TestCase
         yield 'alias' => ['$later = $queued; return $later ? enqueue() : send();', 1];
         yield 'inverted alias' => ['$now = ! $queued; return $now ? send() : enqueue();', 1];
         yield 'inverted data' => ['$missing = ! $address; return $missing ? skip() : send();', 0];
+        yield 'independent policy overwrites both paths' => ['$now = ! $queued; audit($now); if (isLocal($address)) { $now = true; } else { $now = false; } return $now ? send() : enqueue();', 0];
+        yield 'direct input still selects overwritten flag' => ['$now = ! $queued; if ($queued) { $now = false; } else { $now = true; } return $now ? send() : enqueue();', 1];
+        yield 'dependent alias among other conditions' => ['$now = ! $queued; if ($address && $now) { $now = true; } else { $now = false; } return $now ? send() : enqueue();', 1];
+        yield 'only continuing path replaces inverted flag' => ['$now = ! $queued; if (isValid($address)) { $now = available(); } else { return; } return $now ? send() : enqueue();', 0];
         yield 'overwritten alias' => ['$now = ! $queued; $now = available(); return $now ? send() : enqueue();', 0];
         yield 'overwritten flag' => ['$queued = available(); return $queued ? enqueue() : send();', 0];
         yield 'data' => ['return $queued ? "later" : "now";', 0];
@@ -59,6 +90,8 @@ final class NoModeParametersTest extends TestCase
         yield 'one guard' => ['if ($queued) { enqueue(); }', 0];
         yield 'multiple statements' => ['if ($queued) { validate(); enqueue(); } else { send(); }', 0];
         yield 'callable data' => ['return $queued ? enqueue(...) : send(...);', 0];
+        yield 'only the failure differs' => ['throw $queued ? MissingSource::forDiff() : MissingSource::forFile();', 0];
+        yield 'returning a result still counts' => ['return $queued ? MissingSource::forDiff() : MissingSource::forFile();', 1];
         yield 'validation' => ['return $queued ? enqueue() : throw new InvalidArgumentException();', 0];
         yield 'callback contract' => ['return function (bool $queued) { return $queued ? enqueue() : send(); };', 0];
         yield 'nested scope' => ['return function ($queued) { return $queued ? enqueue() : send(); };', 0];
@@ -103,6 +136,23 @@ final class NoModeParametersTest extends TestCase
         $findings = FiveRuleFixture::findings(new NoModeParameters, $source);
         self::assertCount(1, $findings);
         self::assertStringContainsString('$operation', $findings[0]->message);
+    }
+
+    public function testAnInvertedScenarioStillSelectsExplicitLiteralOperations(): void
+    {
+        $findings = FiveRuleFixture::findings(new NoModeParameters, <<<'PHP'
+            <?php
+            class BalanceTest {
+                #[\PHPUnit\Framework\Attributes\TestWith([true])]
+                public function testBalance(bool $credit) {
+                    $debit = ! $credit;
+                    match ($debit) { true => debit(), false => credit() };
+                }
+            }
+            PHP);
+
+        self::assertCount(1, $findings);
+        self::assertStringContainsString('$credit', $findings[0]->message);
     }
 
     public function testStandardRunnerKeepsValidationSeparateFromWorkingOperations(): void
@@ -161,7 +211,7 @@ PHP);
                     self::assertSame(1, $genuine[0]->line);
                     self::assertSame(1, $genuine[0]->value);
                     self::assertSame(0, $genuine[0]->threshold);
-                    self::assertSame('Parameter $mode selects distinct operations at lines 1. Check the call sites. Give callers separate names for different actions. Keep a single entry point when input data determines the implementation.', $genuine[0]->message);
+                    self::assertSame('Parameter $mode selects distinct operations at lines 1. Check for callers that hard-code a choice. If each caller would need the same switch on input data, keep it here.', $genuine[0]->message);
                     $targets = $findings->filter(static fn ($row): bool => $row->file === $target)->values();
                     self::assertCount($expected, $targets);
                     self::assertCount($expected + 1, $findings);
@@ -229,7 +279,24 @@ PHP);
         yield 'unknown exception construction' => ['return match ($mode) { "valid" => create(), default => throw new UnknownFailure() };', 0];
         yield 'two operations and validation' => ['return match ($mode) { "new" => create(), "old" => update(), default => throw new InvalidArgumentException() };', 1];
         yield 'operation before failure' => ['if ($mode === "new") { create(); } else { update(); throw new InvalidArgumentException(); }', 1];
+        yield 'decreasing recursion budget' => ['--$mode; if ($mode == 1) { leaf(); } else { execute($mode); }', 0];
+        yield 'counter passed to a call' => ['logStep(++$mode); if ($mode === 1) { leaf(); } else { branch(); }', 0];
+        yield 'counter passed to a method' => ['$log->step(++$mode); if ($mode === 1) { leaf(); } else { branch(); }', 0];
+        yield 'a null receiver skips arguments' => ['$log?->step(++$mode); if ($mode === 1) { leaf(); } else { branch(); }', 1];
+        yield 'short circuit preserves a possible original' => ['ready() && logStep(++$mode); if ($mode === 1) { leaf(); } else { branch(); }', 1];
+        yield 'incremented alias' => ['$level = $mode; $level++; if ($level === 2) { leaf(); } else { branch(); }', 0];
+        yield 'computed offset' => ['$mode -= 1; if ($mode === 0) { leaf(); } else { branch(); }', 0];
+        yield 'copy retains input' => ['$original = $mode; $mode--; if ($original === 0) { leaf(); } else { branch(); }', 1];
+        yield 'conditional decrement' => ['if (isReady()) { --$mode; } if ($mode === 1) { leaf(); } else { branch(); }', 1];
+        yield 'fallback assignment can preserve the input' => ['$mode ??= "new"; if ($mode === "new") { create(); } else { update(); }', 1];
+        yield 'compound expression selects an operation' => ['$mode += match ($mode) { 0 => read(), default => write() };', 1];
+        yield 'formatted validation message' => ['if ($mode === "html") { render(); } else { throw new InvalidArgumentException(\sprintf("Bad format %s", $mode)); }', 0];
+        yield 'operation inside formatting' => ['return match ($mode) { "new" => create(), default => throw new InvalidArgumentException(\sprintf("%s", update())) };', 1];
+        yield 'formatting outside validation' => ['return match ($mode) { "text" => \sprintf("%s", $mode), default => generate() };', 1];
+        yield 'custom formatter can perform work' => ['return match ($mode) { "text" => render(), default => throw new RuntimeException(\App\sprintf("%s", $mode)) };', 1];
         yield 'failure constructor argument effect' => ['return match ($mode) { "new" => create(), default => throw new InvalidArgumentException(update()) };', 1];
+        yield 'choice of failure' => ['throw match ($mode) { 0 => missing(), default => unsupported() };', 0];
+        yield 'choice inside failure context' => ['throw failure(match ($mode) { 0 => read(), 1 => write() });', 1];
         yield 'failure factory invocation' => ['return match ($mode) { "new" => create(), default => throw failure() };', 1];
         yield 'returned construction is an operation' => ['return match ($mode) { "new" => create(), default => new UnknownFailure() };', 1];
         yield 'operation multiplicity is preserved' => ['if ($mode === "single") { charge(); } else { charge(); charge(); }', 1];

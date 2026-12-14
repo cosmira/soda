@@ -62,6 +62,7 @@ use PhpParser\Node;
  *   terminalOutcomes?: array{types: array<string,array>, callables: array<string,array>, catches: array<int,array>, returnedCatches?: array<int,true>},
  *   registeredMiddleware?: array<string, true>,
  *   parameterInputs?: list<array>, parameterContracts?: array<string, array>,
+ *   modeSelections?: list<array>, modeDeclarations?: array<string, array>,
  *   argumentContracts?: array<string, int>,
  *   methodFingerprints?: list<array{key: string, names: list<string>, size: int, usesOwner: bool, class: string, method: string, line: int}>,
  *   ownerDesign?: array{types: array<string, array>, decisions: list<array>, updates: list<array>, sequences: list<array>, invocations: list<array>},

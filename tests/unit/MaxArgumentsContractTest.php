@@ -56,6 +56,15 @@ PHP;
         self::assertCount(1, $this->findings('<?php class Stream { public function stream_open($path, $mode, $options, &$opened, $extra) {} '.$registration.' }'));
     }
 
+    public function testOnlyTheClassArgumentRegistersANativeHook(): void
+    {
+        $source = '<?php class Stream { public function stream_open($path, $mode, $options, &$opened) {} } ';
+        self::assertSame([], $this->findings($source.'stream_wrapper_register(class: Stream::class, protocol: "test");'));
+        self::assertCount(1, $this->findings($source.'stream_wrapper_register(class: Other::class, protocol: Stream::class);'));
+        self::assertCount(1, $this->findings($source.'stream_wrapper_register("test", Stream::NAME);'));
+        self::assertCount(1, $this->findings($source.'stream_wrapper_register(...);'));
+    }
+
     public function testForwardingConstructorRequiresTheActualParentContract(): void
     {
         $parent = 'class BaseRelation { function __construct($a, $b, $c, $d = null) {} }';

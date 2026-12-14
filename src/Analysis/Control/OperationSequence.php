@@ -42,6 +42,22 @@ final class OperationSequence
     }
 
     /**
+     * Formatting a validation message is part of the failure. Its arguments can still do work.
+     */
+    private function isExceptionMessage(Node\Arg $argument): bool
+    {
+        $call = $argument->value;
+        if (! $call instanceof Expr\FuncCall || ! $call->name instanceof Node\Name) {
+            return false;
+        }
+
+        $constructor = $argument->getAttribute('parent');
+
+        return $call->name->isFullyQualified() && $call->name->toLowerString() === 'sprintf'
+            && $constructor instanceof Expr\New_ && $constructor->getAttribute('parent') instanceof Expr\Throw_;
+    }
+
+    /**
      * Keep receiver identity in method dispatch; identical names on different receivers differ.
      */
     private function calledOperation(Node $expression): ?string
@@ -70,6 +86,10 @@ final class OperationSequence
     {
         if ($node instanceof Expr\Throw_ && $node->expr instanceof Expr\New_) {
             return $this->nested($node->expr);
+        }
+
+        if ($node instanceof Node\Arg && $this->isExceptionMessage($node)) {
+            return $this->nested($node->value);
         }
 
         $operations = [];

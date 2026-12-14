@@ -120,11 +120,10 @@ final readonly class InheritedParameterContracts
             return $class->extends;
         }
 
-        if ($class instanceof Stmt\Class_) {
-            return [...($class->extends instanceof Name ? [$class->extends] : []), ...$class->implements];
-        }
+        $interfaces = property_exists($class, 'implements') ? $class->implements : [];
 
-        return [];
+        return $class instanceof Stmt\Class_ && $class->extends instanceof Name
+            ? [$class->extends, ...$interfaces] : $interfaces;
     }
 
     /**
@@ -207,6 +206,39 @@ final readonly class InheritedParameterContracts
         $name = strtolower($method);
 
         return max($this->inherited($owner, $name, []), $this->traitRequirement($owner, $name));
+    }
+
+    /**
+     * A child can introduce an interface or a trait requirement. Simply inheriting
+     * an implementation does not make that implementation its own contract.
+     *
+     * @internal
+     *
+     * @return array<string, int>
+     */
+    public function originArities(array $surfaces): array
+    {
+        $arities = [];
+        foreach ($surfaces as $class => $surface) {
+            $declaration = $this->types[$class] ?? [];
+            $parent = $declaration['parentClass'] ?? null;
+            $base = $parent === null ? [] : $surfaces[$parent] ?? [];
+            $inherited = $base['methods'] ?? [];
+            $native = $surface['native'] ?? [];
+            foreach ($surface['methods'] as $name => $method) {
+                $origin = $method['origin'];
+                $previous = $inherited[$name] ?? [];
+                $inheritedFrom = ($previous['origin'] ?? null) === $origin ? $parent : null;
+                $arities[$origin] = max(
+                    $arities[$origin] ?? 0,
+                    $native[$name] ?? 0,
+                    $this->inherited($class, $name, [], $inheritedFrom),
+                    $this->traitRequirement($class, $name),
+                );
+            }
+        }
+
+        return $arities;
     }
 
     /**
@@ -450,7 +482,7 @@ final readonly class InheritedParameterContracts
     /**
      * Traverse inherited contracts with cycle protection for incomplete source.
      */
-    private function inherited(string $class, string $method, array $visited): int
+    private function inherited(string $class, string $method, array $visited, ?string $inheritedFrom = null): int
     {
         if (isset($visited[$class])) {
             return 0;
@@ -460,6 +492,10 @@ final readonly class InheritedParameterContracts
         $arity = 0;
         $declaration = $this->types[$class] ?? [];
         foreach ($declaration['parents'] ?? [] as $parent) {
+            if ($parent === $inheritedFrom) {
+                continue;
+            }
+
             $signature = $this->signature($parent, $method, []);
             $isContract = ! ($signature['private'] ?? true);
             if ($method === self::CONSTRUCTOR) {

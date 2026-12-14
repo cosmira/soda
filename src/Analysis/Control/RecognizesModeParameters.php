@@ -21,9 +21,9 @@ trait RecognizesModeParameters
     private function isBooleanInput(Node\FunctionLike $callable, Node\Param $parameter): bool
     {
         return ($callable instanceof Stmt\ClassMethod || $callable instanceof Stmt\Function_)
+            && ! $parameter->variadic
             && $parameter->type instanceof Node\Identifier
-            && $parameter->type->toLowerString() === 'bool'
-            && ! $this->isParameterizedTest($callable);
+            && $parameter->type->toLowerString() === 'bool';
     }
 
     /**
@@ -106,7 +106,7 @@ trait RecognizesModeParameters
      */
     private function booleanModes(Node $node, array $origins): array
     {
-        if ($this->booleanInputs === []) {
+        if ($this->parameterizedTest || $this->booleanInputs === []) {
             return [];
         }
 
