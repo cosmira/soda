@@ -24,6 +24,10 @@ In Laravel Prompts, `$this->on('key', fn ($key) => ...)` stores a listener. The 
 
 For a named function or method with a parameter declared as `bool`, Soda also checks a direct choice such as `$queued ? enqueue($message) : send($message)`. It follows direct aliases and negation, including `$now = ! $queued`. Negating a string tests whether it is truthy and does not turn it into a declared flag. A variadic parameter such as `bool ...$flags` receives an array. Testing whether that array is empty does not select on one boolean flag. Each side must call or return one identifiable operation. An `if` needs an `else` and one statement per branch.
 
+A handler that returns from a `catch` cannot carry the old flag into later statements. If it continues, the operation that failed may have left the original flag in place. A `break` ends a loop or switch and keeps the value assigned before it.
+
+Two different method names on a nullable receiver still express a choice. For example, `$later ? $service?->enqueue() : $service?->send()` selects two actions when the service exists. Changing only `->` to `?->` does not identify a different action.
+
 A guard with one exit, two calls to `send()` with different arguments and a choice between callable references all pass this check. Soda skips this direct flag check for closures and arrow functions because their caller may define the signature.
 
 ### Parameterized tests

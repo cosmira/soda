@@ -37,7 +37,7 @@ final class AssignmentSyntax
      * Incrementing a counter or combining it with another value breaks a direct alias.
      * A coalescing assignment can leave the original binding intact.
      */
-    public static function computedTarget(Node $node): ?string
+    public static function computedTarget(?Expr $node): ?string
     {
         if (! $node instanceof Expr || $node instanceof Expr\AssignOp\Coalesce || $node instanceof Expr\AssignRef || $node instanceof Expr\Assign) {
             return null;

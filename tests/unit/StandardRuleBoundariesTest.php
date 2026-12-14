@@ -75,9 +75,10 @@ final class StandardRuleBoundariesTest extends TestCase
             setlocale(LC_TIME, ['0', 'C']);
             setlocale(LC_TIME, [0 => '0', 0 => 'C']);
             setlocale();
+            setlocale(LC_TIME, []);
             CODE;
 
-        self::assertSame([3, 6, 7, 9, 10], $this->lines($code, 'no_process_configuration_mutation'));
+        self::assertSame([3, 6, 7, 9, 10, 11], $this->lines($code, 'no_process_configuration_mutation'));
     }
 
     public function testUnpackedLocaleListsCanSupplyAnEarlierCandidate(): void
@@ -172,13 +173,15 @@ final class StandardRuleBoundariesTest extends TestCase
             $parse->invoke($parser);
             (new ReflectionMethod($parser, 'parse'))->getParameters();
             (new ReflectionFunction($callback))->getFileName();
+            $function = new ReflectionFunction($callback);
             PHP);
 
-        self::assertCount(3, $findings);
+        self::assertCount(4, $findings);
         self::assertStringContainsString('method', $findings[0]->message);
         self::assertStringNotContainsString('parameter count', $findings[0]->message);
         self::assertStringContainsString('variadic', $findings[1]->message);
         self::assertStringContainsString('false', $findings[2]->message);
+        self::assertStringContainsString('callables', $findings[3]->message);
     }
 
     public function testFallbackAdviceKeepsOriginalInputsIntact(): void

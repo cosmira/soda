@@ -58,12 +58,12 @@ final class OperationSequence
     }
 
     /**
-     * Keep receiver identity in method dispatch; identical names on different receivers differ.
+     * A nullsafe call names the same operation when the receiver exists.
      */
-    private function calledOperation(Node $expression): ?string
+    private function calledOperation(Expr\CallLike $expression): ?string
     {
-        if ($expression instanceof Expr\MethodCall && $expression->name instanceof Node\Identifier) {
-            return 'method:'.(new Standard)->prettyPrintExpr($expression->var).'::'.strtolower($expression->name->toString());
+        if ($expression instanceof Expr\MethodCall || $expression instanceof Expr\NullsafeMethodCall) {
+            return $this->instanceMethod($expression);
         }
 
         if ($expression instanceof Expr\StaticCall && $expression->class instanceof Node\Name && $expression->name instanceof Node\Identifier) {
@@ -77,6 +77,20 @@ final class OperationSequence
         $isNamedConstruction = $expression instanceof Expr\New_ && $expression->class instanceof Node\Name;
 
         return $isNamedConstruction ? 'new:'.strtolower($expression->class->toString()) : null;
+    }
+
+    /**
+     * The same method name on two different receivers can identify different operations.
+     */
+    private function instanceMethod(Expr\MethodCall|Expr\NullsafeMethodCall $call): ?string
+    {
+        if (! $call->name instanceof Node\Identifier) {
+            return null;
+        }
+
+        $receiver = (new Standard)->prettyPrintExpr($call->var);
+
+        return 'method:'.$receiver.'::'.strtolower($call->name->toString());
     }
 
     /**

@@ -61,7 +61,7 @@ Without the external sources, PHPUnit still checks that each record points to a 
 
 The [18 Laravel changes](../laravel-changes/README.md) produced the same 3,413 diagnostic locations with multiplicity across both sides of the comparison. Six changes reduced the total, six increased it and six left it unchanged. The counts alone cannot tell a reviewer whether a trait clarifies ownership or a new argument makes the call site harder to read.
 
-To compare locations, follow the download instructions for the 18 changes. Use the same [comparison script](../laravel-changes/compare.php) in both checkouts. Copy it into the same directory in 2.2.0. Run the first command in 2.2.0 and the second in 2.3 using the same absolute path for `$pairs`.
+To compare locations, follow the download instructions for the 18 changes. Use the same [comparison script](../laravel-changes/compare.php) in both checkouts. Copy the entire `docs/research/laravel-changes` directory into 2.2.0 so the script can read `sources.csv`. Run the first command in 2.2.0 and the second in 2.3 using the same absolute path for `$pairs`.
 
 ```sh
 php docs/research/laravel-changes/compare.php "$pairs" --locations > "$pairs/old.csv"

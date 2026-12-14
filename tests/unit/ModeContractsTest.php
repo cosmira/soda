@@ -331,6 +331,26 @@ final class ModeContractsTest extends TestCase
         self::assertCount(2, (new Runner)->check($this->files, [new NoModeParameters])->violations);
     }
 
+    public function testOnlyThePromptsKeyListenerReceivesItsSelectorFromTheDispatcher(): void
+    {
+        $this->source(<<<'PHP'
+            namespace Laravel\Prompts;
+            class Input {
+                public function listen($router, $options) {
+                    $router->on('key', fn ($target) => match ($target) { 0 => save(), 1 => send() });
+                    $this->on('other', fn ($action) => match ($action) { 0 => save(), 1 => send() });
+                    $this->on('key', fn ($route) => match ($route) { 0 => save(), 1 => send() }, $options);
+                }
+            }
+            PHP);
+
+        $modes = (new Runner)->check($this->files, [new NoModeParameters])->violations;
+        self::assertCount(3, $modes);
+        self::assertStringContainsString('$target', $modes[0]->message);
+        self::assertStringContainsString('$action', $modes[1]->message);
+        self::assertStringContainsString('$route', $modes[2]->message);
+    }
+
     public function testStreamSeekIsBoundOnlyToTheRegisteredWrapper(): void
     {
         $this->source(<<<'PHP'

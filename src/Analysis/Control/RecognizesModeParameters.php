@@ -141,11 +141,23 @@ trait RecognizesModeParameters
     }
 
     /**
+     * Statement lists wrap standalone expressions. Nested calls expose them directly.
+     */
+    private function expression(?Node $node): ?Expr
+    {
+        if ($node instanceof Stmt\Expression) {
+            return $node->expr;
+        }
+
+        return $node instanceof Expr ? $node : null;
+    }
+
+    /**
      * A callable reference is data. Nested work and failure paths need separate review.
      */
     private function directOperation(?Node $node): ?string
     {
-        $expression = $node instanceof Stmt\Expression || $node instanceof Stmt\Return_ ? $node->expr : $node;
+        $expression = $node instanceof Stmt\Return_ ? $node->expr : $this->expression($node);
         if (! $expression instanceof Expr\CallLike) {
             return null;
         }

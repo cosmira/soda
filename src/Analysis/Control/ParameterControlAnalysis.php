@@ -100,6 +100,10 @@ final class ParameterControlAnalysis
             return $this->conditionalOrigins($node, $origins);
         }
 
+        if ($node instanceof Stmt\TryCatch && ! $node->finally instanceof Node) {
+            return $this->tryOrigins($node, $origins);
+        }
+
         $current = $origins;
         foreach ($node->getSubNodeNames() as $field) {
             $child = get_object_vars($node)[$field];
@@ -132,7 +136,7 @@ final class ParameterControlAnalysis
      */
     private function nextOrigins(Node $node, array $origins): ?array
     {
-        $assignment = $node instanceof Stmt\Expression ? $node->expr : $node;
+        $assignment = $this->expression($node);
         if (! $assignment instanceof Expr\Assign || ! $assignment->var instanceof Expr\Variable || ! is_string($assignment->var->name)) {
             $current = $this->branches($node, $origins);
             $target = AssignmentSyntax::computedTarget($assignment);
@@ -251,7 +255,7 @@ final class ParameterControlAnalysis
 
             $body = $bodies[$index];
             $statement = $body === [] ? null : $body[array_key_last($body)];
-            $assignment = $statement instanceof Stmt\Expression ? $statement->expr : null;
+            $assignment = $this->expression($statement);
             $value = (new LiteralDispatch)->literal(AssignmentSyntax::assignedScalar($assignment, $name));
             if ($value === null) {
                 return false;
@@ -284,11 +288,27 @@ final class ParameterControlAnalysis
     }
 
     /**
+     * A failure can precede a write. Only handlers that continue can preserve the old value.
+     */
+    private function tryOrigins(Stmt\TryCatch $node, array $origins): ?array
+    {
+        $success = $this->scan($node->stmts, $origins);
+        $failure = $this->joinedOrigins([$origins, $success]);
+        $paths = [$success];
+
+        foreach ($node->catches as $catch) {
+            $paths[] = $this->scan($catch->stmts, $failure);
+        }
+
+        return $this->joinedOrigins($paths);
+    }
+
+    /**
      * Terminal expressions are inspected for dispatch before ending their callable path.
      */
     private function isTerminating(Node $node): bool
     {
-        $expression = $node instanceof Stmt\Expression ? $node->expr : $node;
+        $expression = $this->expression($node);
 
         return $node instanceof Stmt\Return_ || $expression instanceof Expr\Throw_ || $expression instanceof Expr\Exit_;
     }
