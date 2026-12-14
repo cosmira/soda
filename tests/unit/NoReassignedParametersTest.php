@@ -19,6 +19,62 @@ final class NoReassignedParametersTest extends TestCase
         self::assertCount($count, FiveRuleFixture::findings(new NoReassignedParameters, '<?php function run($input) { '.$body.' }'));
     }
 
+    public function testRemovingABindingIsDifferentFromAssigningANewValue(): void
+    {
+        $findings = FiveRuleFixture::findings(new NoReassignedParameters, <<<'PHP'
+            <?php
+            function restore(array $data, string $label): void {
+                unset($data['key']);
+                unset($data);
+                $label = 'restored';
+            }
+            PHP);
+
+        self::assertCount(2, $findings);
+        self::assertSame(4, $findings[0]->line);
+        self::assertStringContainsString('Parameter $data is unset.', $findings[0]->message);
+        self::assertStringContainsString('reference cycle', $findings[0]->message);
+        self::assertStringNotContainsString('Keep the input available', $findings[0]->message);
+        self::assertStringContainsString('Parameter $label is rebound.', $findings[1]->message);
+    }
+
+    public function testRemovingACapturedReferenceOnlyDetachesTheLocalName(): void
+    {
+        $findings = FiveRuleFixture::findings(new NoReassignedParameters, <<<'PHP'
+            <?php
+            function restore($input) {
+                (function () use (&$input) {
+                    $input = read();
+                    unset($input);
+                    $input = localValue();
+                })();
+                unset($input);
+            }
+            PHP);
+
+        self::assertSame([4, 8], array_column($findings, 'line'));
+    }
+
+    public function testUnsetEvaluatesOffsetsBeforeDetachingALaterReference(): void
+    {
+        $findings = FiveRuleFixture::findings(new NoReassignedParameters, <<<'PHP'
+            <?php
+            function restore($position) {
+                (function () use (&$position) {
+                    $items = ['a', 'b'];
+                    unset($items[$position++], $position);
+                    $position = 100;
+                })();
+                (function () use (&$position) {
+                    unset($position, $items[$position++]);
+                })();
+            }
+            PHP);
+
+        self::assertSame([5], array_column($findings, 'line'));
+        self::assertStringContainsString('Parameter $position is rebound.', $findings[0]->message);
+    }
+
     public static function bodies(): array
     {
         return [
