@@ -48,9 +48,8 @@ final class NoUnusedPrivateState extends Check
             }
         }
 
-        foreach (array_intersect_key($resolved, $types) as $key => $class) {
-            $type = $types[$key];
-            if ($type['trait']) {
+        foreach ($resolved as $key => $class) {
+            if ($class['kind'] === 'trait') {
                 continue;
             }
 
@@ -64,10 +63,10 @@ final class NoUnusedPrivateState extends Check
 
                 yield new Violation(
                     rule: $this->id(), file: $declaration['file'], value: 1, threshold: 0,
-                    class: $type['name'], line: $declaration['line'],
+                    class: $class['name'], line: $declaration['line'],
                     message: $surface['missing'] === []
-                        ? sprintf('Private %s %s is never read by %s, including its traits.', $kind, $name, $type['name'])
-                        : sprintf('No read of private %s %s found in %s. Check unresolved traits before removal: %s.', $kind, $name, $type['name'], implode(', ', $surface['missing'])),
+                        ? sprintf('Private %s %s is never read by %s, including its traits.', $kind, $name, $class['name'])
+                        : sprintf('No read of private %s %s found in %s. Check unresolved traits before removal: %s.', $kind, $name, $class['name'], implode(', ', $surface['missing'])),
                 );
             }
         }
@@ -108,7 +107,7 @@ final class NoUnusedPrivateState extends Check
             $expanded->files[$path] = [
                 'privateState'  => ($existing['privateState'] ?? []) + ($facts['privateState'] ?? []),
                 'classBehavior' => ($existing['classBehavior'] ?? []) + ($facts['classBehavior'] ?? []),
-            ];
+            ] + $facts;
             array_push($pending, ...$nested);
         }
 

@@ -47,10 +47,10 @@ final class NoUnusedPrivateStateTest extends TestCase
         $root = sys_get_temp_dir().'/soda-traits-'.bin2hex(random_bytes(6));
         mkdir($root);
         $files = [
-            'composer.json' => json_encode(['autoload' => ['psr-4' => ['App\\' => '']]], JSON_THROW_ON_ERROR),
-            'Owner.php'     => '<?php namespace App; class Owner { use Bounds; private $min, $unused; }',
+            'composer.json' => json_encode(['autoload' => ['psr-4' => ['App\\' => '', 'Extra\\' => '']]], JSON_THROW_ON_ERROR),
+            'Owner.php'     => '<?php namespace App; class Owner { use Bounds, \Extra\Reads; private $min, $max, $unused; }',
             'Bounds.php'    => '<?php namespace App; trait Bounds { use Reads; private $external; }',
-            'Reads.php'     => '<?php namespace App; throw new \Exception; trait Reads { function min() { return $this->min; } }',
+            'Reads.php'     => '<?php namespace App; throw new \Exception; trait Reads { function min() { return $this->min; } } namespace Extra; trait Reads { function max() { return $this->max; } }',
         ];
 
         try {
