@@ -72,13 +72,8 @@ trait CallableScopes
             return ($node->namespacedName ?? null)?->toString();
         }
 
-        $isExcluded = $node->isAbstract() || AnonymousClassBoundary::isDirectMember($node);
-        if ($isExcluded) {
-            return null;
-        }
-
         $owner = $node->getAttribute('parent');
-        if ($owner instanceof Interface_) {
+        if ($node->isAbstract() || $owner instanceof Interface_) {
             return null;
         }
 
@@ -110,7 +105,7 @@ trait CallableScopes
 
             $nodes[] = $value;
             if ($value instanceof Node\Arg && $parent instanceof Node) {
-                $value->setAttribute('sodaReceiverEscapeAt', $parent->getEndFilePos());
+                $value->value->setAttribute('sodaReceiverEscapeAt', $parent->getEndFilePos());
             }
 
             if ($value instanceof Node\FunctionLike || $value instanceof ClassLike) {
@@ -124,5 +119,62 @@ trait CallableScopes
         }
 
         return $nodes;
+    }
+
+    /**
+     * Literal offsets partition a container. A computed key can overlap any of them.
+     */
+    private function receiverSlot(Node $node): ?string
+    {
+        if ($node instanceof Node\Expr\Variable && is_string($node->name)) {
+            return $node->name;
+        }
+
+        if ($node instanceof Node\Expr\PropertyFetch && $node->name instanceof Node\Identifier) {
+            $base = $this->receiverSlot($node->var);
+
+            return $base === null ? null : $base.'->'.$node->name->toString();
+        }
+
+        if (! $node instanceof Node\Expr\ArrayDimFetch) {
+            return null;
+        }
+
+        $base = $this->receiverSlot($node->var);
+        $key = $node->dim;
+        $literal = $key instanceof Node\Scalar\String_ || $key instanceof Node\Scalar\Int_;
+
+        return $base === null ? null : $base.'['.($literal ? var_export((string) $key->value, true) : '').']';
+    }
+
+    /**
+     * Destructuring writes each leaf, never the offset expressions that selected it.
+     *
+     * @param list<Node> $targets
+     *
+     * @return iterable<Node>
+     */
+    private function bindingTargets(array $targets): iterable
+    {
+        while ($targets !== []) {
+            $target = array_pop($targets);
+            if ($target instanceof Node\Expr\List_ || $target instanceof Node\Expr\Array_) {
+                foreach (array_filter($target->items) as $item) {
+                    $targets[] = $item->value;
+                }
+
+                continue;
+            }
+
+            yield $target;
+        }
+    }
+
+    /**
+     * A write to any offset can invalidate a lookup with an unknown key.
+     */
+    private function indexedContainer(?Node $node): ?string
+    {
+        return $node instanceof Node\Expr\ArrayDimFetch ? $this->receiverSlot($node->var) : null;
     }
 }

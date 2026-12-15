@@ -12,6 +12,11 @@ Soda skips parameters typed as loaded internal classes when the binding stays un
 
 The pattern is only reported when the question and the command target the same receiver; branching on one object to act on another is a different concern. Objects deciding on their own state (`$this->isStale()` then `$this->destroy()`) are accepted. Indexed services retain their keys, and factory results retain their method and selector arguments: querying a container does not query its service, and selecting two different services does not establish a shared receiver. Variable selectors must keep the same binding between the question and command; effectful selectors do not establish identity. Creating a first-class callable does not execute a query or a command.
 
+Replacing the receiver, its property or its selected array element breaks
+the match. For example, after a check on `$services[$key]`, assigning to
+`$services["backup"]` may change the selected service because the key is
+unknown. Two distinct literal keys remain independent.
+
 ## Examples
 
 ```php

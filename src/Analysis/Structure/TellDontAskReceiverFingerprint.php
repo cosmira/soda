@@ -31,6 +31,11 @@ final class TellDontAskReceiverFingerprint
     private const RECEIVER_BINDING = 'sodaReceiverBinding';
 
     /**
+     * A direct receiver can be compared within a loop iteration even when its key is unstable.
+     */
+    private const RECEIVER_VERSION = 'sodaReceiverVersion';
+
+    /**
      * Describe a call receiver in a form that can be compared with later expressions.
      */
     private function callExprFingerprint(Expr $expr): ?string
@@ -245,18 +250,14 @@ final class TellDontAskReceiverFingerprint
      */
     private function receiverBindings(Expr $expr, bool $indexed = false): ?array
     {
-        if ($expr instanceof Variable && $indexed) {
-            $binding = $expr->getAttribute(self::RECEIVER_BINDING);
+        if ($expr instanceof Variable) {
+            $binding = $expr->getAttribute($indexed ? self::RECEIVER_BINDING : self::RECEIVER_VERSION);
 
             return is_string($binding) ? [$binding] : null;
         }
 
-        if ($expr instanceof ArrayDimFetch) {
-            return $this->arrayBindings($expr);
-        }
-
-        if ($expr instanceof PropertyFetch) {
-            return $this->receiverBindings($expr->var, $indexed);
+        if ($expr instanceof ArrayDimFetch || $expr instanceof PropertyFetch) {
+            return $this->lookupBindings($expr, $indexed);
         }
 
         if ($expr instanceof MethodCall || $expr instanceof NullsafeMethodCall || $expr instanceof StaticCall) {
@@ -267,16 +268,32 @@ final class TellDontAskReceiverFingerprint
     }
 
     /**
-     * Both the selected key and its indexed base must retain their bindings.
+     * A lookup depends on its container, its selector and the last write to that slot.
      *
      * @return list<string>|null
      */
-    private function arrayBindings(ArrayDimFetch $expr): ?array
+    private function lookupBindings(ArrayDimFetch|PropertyFetch $expr, bool $indexed): ?array
     {
-        $bindings = $expr->dim instanceof Variable ? [$expr->dim->getAttribute(self::RECEIVER_BINDING)] : [];
-        $base = $this->receiverBindings($expr->var, true);
+        $base = $this->receiverBindings($expr->var, $indexed || $expr instanceof ArrayDimFetch);
+        if ($base === null) {
+            return null;
+        }
 
-        return $base === null ? null : [...$base, ...$bindings];
+        if ($expr instanceof ArrayDimFetch && $expr->dim instanceof Variable) {
+            $key = $expr->dim->getAttribute(self::RECEIVER_BINDING);
+            if (! is_string($key)) {
+                return null;
+            }
+
+            $base[] = $key;
+        }
+
+        $version = $expr->getAttribute(self::RECEIVER_VERSION);
+        if (is_string($version)) {
+            $base[] = $version;
+        }
+
+        return $base;
     }
 
     /**
@@ -292,9 +309,16 @@ final class TellDontAskReceiverFingerprint
 
         $bindings = [];
         foreach ($expr->getArgs() as $argument) {
-            if ($argument->value instanceof Variable) {
-                $bindings[] = $argument->value->getAttribute(self::RECEIVER_BINDING);
+            if (! $argument->value instanceof Variable) {
+                continue;
             }
+
+            $selector = $argument->value->getAttribute(self::RECEIVER_BINDING);
+            if (! is_string($selector)) {
+                return null;
+            }
+
+            $bindings[] = $selector;
         }
 
         if ($expr instanceof StaticCall) {

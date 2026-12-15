@@ -7,6 +7,7 @@ namespace Cosmira\Soda\Analysis\Structure;
 use function array_key_last;
 use function array_pop;
 
+use Cosmira\Soda\Analysis\CallableScopes;
 use Cosmira\Soda\Analysis\Usage\ParameterWriteTargets;
 use PhpParser\Node;
 use PhpParser\Node\Expr;
@@ -17,6 +18,8 @@ use PhpParser\Node\Stmt;
  */
 trait TellDontAskScopes
 {
+    use CallableScopes;
+
     /**
      * Nested variable-to-query alias maps used when resolving conditions.
      *
@@ -126,9 +129,11 @@ trait TellDontAskScopes
         }
 
         $this->markInternalReceivers($owner, $nodes, $writes);
+        $events = ['writes' => $writes, 'escapes' => $escapes, 'opaque' => $opaque];
         foreach ($nodes as $node) {
-            if ($node instanceof Expr\Variable && is_string($node->name)) {
-                $this->stampReceiverBinding($node, $owner->getStartFilePos(), ['writes' => $writes, 'escapes' => $escapes, 'opaque' => $opaque]);
+            $name = $this->receiverSlot($node);
+            if ($name !== null) {
+                $this->stampReceiverBinding($node, $name, $events);
             }
         }
     }
@@ -216,14 +221,15 @@ trait TellDontAskScopes
      */
     private function writtenReceiverBindings(Node $node, array &$writes, array &$escapes, array &$opaque): void
     {
-        foreach (ParameterWriteTargets::from($node) as $target) {
+        foreach ($this->bindingTargets(ParameterWriteTargets::from($node)) as $target) {
+            $position = $node instanceof Expr ? $node->getEndFilePos() : $target->getEndFilePos();
             if ($target instanceof Expr\Variable && ! is_string($target->name)) {
-                $opaque[] = $node->getEndFilePos();
+                $opaque[] = $position;
             }
 
-            $position = $node instanceof Expr ? $node->getEndFilePos() : $target->getEndFilePos();
-            foreach (ParameterWriteTargets::bindings($target) as $name => $line) {
-                $this->recordBindingEvent($writes, $name, $position);
+            $name = $this->receiverSlot($target);
+            if ($name !== null) {
+                $this->recordBindingEvent($writes, $name, $position, $target);
                 $this->unstableReceiverBinding($node, $name, $escapes);
             }
         }
@@ -255,12 +261,17 @@ trait TellDontAskScopes
      */
     private function escapedReceiverBindings(Node $node, array &$escapes): void
     {
-        if ($node instanceof Node\Arg && $node->value instanceof Expr\Variable && is_string($node->value->name)) {
-            $this->recordBindingEvent($escapes, $node->value->name, $node->getAttribute('sodaReceiverEscapeAt', $node->getEndFilePos()));
+        $at = $node->getAttribute('sodaReceiverEscapeAt');
+        if ($node instanceof Expr\AssignRef) {
+            $at = $node->getEndFilePos();
         }
 
-        if ($node instanceof Expr\AssignRef && $node->expr instanceof Expr\Variable && is_string($node->expr->name)) {
-            $this->recordBindingEvent($escapes, $node->expr->name, $node->getEndFilePos());
+        if (is_int($at)) {
+            $target = $node instanceof Expr\AssignRef ? $node->expr : $node;
+            $name = $this->receiverSlot($target);
+            if ($name !== null) {
+                $this->recordBindingEvent($escapes, $name, $at, $target);
+            }
         }
 
         $this->capturedReferenceBindings($node, $node->getStartFilePos(), $escapes);
@@ -283,9 +294,14 @@ trait TellDontAskScopes
      *
      * @param array<string,list<int>> $events
      */
-    private function recordBindingEvent(array &$events, string $name, int $position): void
+    private function recordBindingEvent(array &$events, string $name, int $position, ?Node $target = null): void
     {
         $events[$name] = [...($events[$name] ?? []), $position];
+        $base = $this->indexedContainer($target);
+        if ($base !== null) {
+            $group = $base.'[*]';
+            $events[$group] = [...($events[$group] ?? []), $position];
+        }
     }
 
     /**
@@ -293,14 +309,23 @@ trait TellDontAskScopes
      *
      * @param array{writes: array<string,list<int>>, escapes: array<string,list<int>>, opaque: list<int>} $events
      */
-    private function stampReceiverBinding(Expr\Variable $variable, int $owner, array $events): void
+    private function stampReceiverBinding(Node $node, string $name, array $events): void
     {
         ['writes' => $writes, 'escapes' => $escapes, 'opaque' => $opaque] = $events;
-        $name = $variable->name;
-        $position = $variable->getStartFilePos();
-        $unsafe = array_filter([...$opaque, ...($escapes[$name] ?? [])], static fn (int $event): bool => $event < $position);
-        $preceding = array_filter($writes[$name] ?? [], static fn (int $event): bool => $event < $position);
-        $version = $owner.':'.$name.':'.max([-1, ...$preceding]);
-        $variable->setAttribute('sodaReceiverBinding', $unsafe === [] || $name === 'this' ? $version : false);
+        $position = $node->getStartFilePos();
+        $changes = $writes[$name] ?? [];
+        $references = $escapes[$name] ?? [];
+        $base = $this->indexedContainer($node);
+        if ($base !== null) {
+            $overlap = $base.($name === $base.'[]' ? '[*]' : '[]');
+            array_push($changes, ...($writes[$overlap] ?? []));
+            array_push($references, ...($escapes[$overlap] ?? []));
+        }
+
+        $unsafe = array_filter([...$opaque, ...$references], static fn (int $event): bool => $event < $position);
+        $preceding = array_filter($changes, static fn (int $event): bool => $event < $position);
+        $version = $name.':'.max([-1, ...$preceding, ...$unsafe]);
+        $node->setAttribute('sodaReceiverVersion', $version);
+        $node->setAttribute('sodaReceiverBinding', $unsafe === [] || $name === 'this' ? $version : false);
     }
 }

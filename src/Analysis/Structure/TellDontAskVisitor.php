@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace Cosmira\Soda\Analysis\Structure;
 
 use Cosmira\Soda\Analysis\AnonymousClassBoundary;
-use Cosmira\Soda\Analysis\CallableScopes;
 use Cosmira\Soda\Analysis\FactVisitor;
 use Cosmira\Soda\Analysis\FileFacts;
 
@@ -30,7 +29,6 @@ use PhpParser\Node\Stmt\If_;
  */
 final class TellDontAskVisitor extends FactVisitor
 {
-    use CallableScopes;
     use TellDontAskScopes;
 
     /**
