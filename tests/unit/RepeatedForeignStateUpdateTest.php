@@ -18,6 +18,14 @@ use StateUpdateBefore\Wallet;
 
 final class RepeatedForeignStateUpdateTest extends TestCase
 {
+    public function testCommentsPreserveNumericAccessors(): void
+    {
+        $wallet = str_replace('; }', '; /* balance */ }', $this->wallet());
+        $rows = $this->findings([$wallet, ...$this->consumers('$wallet->setBalance($wallet->balance() - $amount);')]);
+
+        self::assertCount(1, $rows);
+    }
+
     public function testCrossFileUpdateReportsFieldExpressionAndAllConsumers(): void
     {
         $rows = $this->findings([$this->wallet(), ...$this->consumers('$wallet->setBalance($wallet->balance() - $amount);')]);

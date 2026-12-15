@@ -18,12 +18,13 @@ trait OwnerAccessors
     /**
      * Prove a numeric setter writes exactly one input to one field, optionally returning this.
      *
+     * @param list<Stmt> $statements
+     *
      * @return array{field: string, parameter: string}|null
      */
-    private function setter(Stmt\ClassMethod $method): ?array
+    private function setter(Stmt\ClassMethod $method, array $statements): ?array
     {
         $input = $this->numericSetterInput($method);
-        $statements = $method->stmts ?? [];
         $first = $statements[0] ?? null;
         $direct = $first instanceof Stmt\Expression && $first->expr instanceof Expr\Assign;
         if ($input === null || ! $direct || ! $this->hasValidSetterReturn($statements)) {
@@ -49,7 +50,7 @@ trait OwnerAccessors
             return null;
         }
 
-        return $this->numericType($method->params[0]->type) === null ? null : $parameters[0];
+        return $this->numericType(reset($parameters)) === null ? null : array_key_first($parameters);
     }
 
     /**
@@ -67,6 +68,8 @@ trait OwnerAccessors
 
     /**
      * Accept a single assignment or the same assignment followed by returning this.
+     *
+     * @param list<Stmt> $statements
      */
     private function hasValidSetterReturn(array $statements): bool
     {
@@ -108,12 +111,14 @@ trait OwnerAccessors
 
     /**
      * Prove a getter is a public direct read with no arguments or additional effects.
+     *
+     * @param list<Stmt> $body
      */
-    private function getter(Stmt\ClassMethod $method): ?string
+    private function getter(Stmt\ClassMethod $method, array $body): ?string
     {
         $simple = $method->isPublic() && ! $method->isStatic() && ! $method->byRef && $method->params === [];
-        $statement = $method->stmts[0] ?? null;
-        $singleReturn = count($method->stmts ?? []) === 1 && $statement instanceof Stmt\Return_;
+        $statement = $body[0] ?? null;
+        $singleReturn = count($body) === 1 && $statement instanceof Stmt\Return_;
         if (! $simple || ! $singleReturn || ! $statement->expr instanceof Expr) {
             return null;
         }
@@ -150,12 +155,14 @@ trait OwnerAccessors
 
     /**
      * Require a complete body of direct input-to-state assignments.
+     *
+     * @param list<Stmt> $body
      */
-    private function isConfiguration(Stmt\ClassMethod $method): bool
+    private function isConfiguration(Stmt\ClassMethod $method, array $body): bool
     {
         $void = $method->returnType instanceof Node\Identifier && strtolower($method->returnType->toString()) === 'void';
         $publicInstance = $method->isPublic() && ! $method->isStatic() && ! $method->byRef;
-        if (! $void || ! $publicInstance || ($method->stmts ?? []) === []) {
+        if (! $void || ! $publicInstance || $body === []) {
             return false;
         }
 
@@ -164,7 +171,7 @@ trait OwnerAccessors
             return false;
         }
 
-        foreach ($method->stmts as $statement) {
+        foreach ($body as $statement) {
             if (! $this->isInputAssignment($statement, $parameters)) {
                 return false;
             }
@@ -175,6 +182,8 @@ trait OwnerAccessors
 
     /**
      * Exclude reference and variadic inputs from a state-only setup contract.
+     *
+     * @return array<string, Node|null>|null
      */
     private function configurationParameters(Stmt\ClassMethod $method): ?array
     {
@@ -185,7 +194,7 @@ trait OwnerAccessors
                 return null;
             }
 
-            $parameters[] = $parameter->var->name;
+            $parameters[$parameter->var->name] = $parameter->type;
         }
 
         return $parameters;
@@ -193,6 +202,8 @@ trait OwnerAccessors
 
     /**
      * Recognize one direct assignment from a method input to the owner's declared state.
+     *
+     * @param array<string, Node|null> $parameters
      */
     private function isInputAssignment(Stmt $statement, array $parameters): bool
     {
@@ -208,7 +219,7 @@ trait OwnerAccessors
         }
 
         if ($assignment->expr instanceof Expr\Variable) {
-            return in_array($assignment->expr->name, $parameters, true);
+            return is_string($assignment->expr->name) && array_key_exists($assignment->expr->name, $parameters);
         }
 
         return $this->isSimpleConfigurationValue($assignment->expr, 'this');

@@ -64,6 +64,25 @@ PHP));
         self::assertCount($expected, $this->violations($source));
     }
 
+    public function testTrailingCommentDoesNotChangeFluentState(): void
+    {
+        $source = '<?php class Panel { public function visible(bool $value): self { $this->visible = $value; return $this; /* fluent */ } }';
+        self::assertSame([], $this->violations($source));
+    }
+
+    #[TestWith(['$f = function ($enabled) { return $enabled; };', 0])]
+    #[TestWith(['$f = fn ($enabled) => $enabled;', 0])]
+    #[TestWith(['$f = fn () => $enabled;', 1])]
+    #[TestWith(['$f = function () use ($enabled) {};', 1])]
+    #[TestWith(['$f = function () { $enabled = false; };', 0])]
+    #[TestWith(['$f = new class { public function run($enabled) { return $enabled; } };', 0])]
+    #[TestWith(['$f = fn () => fn ($enabled) => $enabled;', 0])]
+    public function testOnlyReferencesToTheConstructorInputCount(string $body, int $expected): void
+    {
+        $source = '<?php readonly class Panel { public function __construct(public bool $enabled) { '.$body.' } }';
+        self::assertCount($expected, $this->violations($source));
+    }
+
     public function testStillReportsBehavioralBooleanParameter(): void
     {
         self::assertCount(1, $this->violations(<<<'PHP'

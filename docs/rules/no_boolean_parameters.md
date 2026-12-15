@@ -15,6 +15,8 @@ Soda accepts two simple ways to store a value directly.
 - A constructor promotes the input to a readonly property or assigns it to a declared readonly property. A readonly class also qualifies. Using the input for another purpose can still trigger the check.
 - An instance method accepts one input, writes it unchanged to a property on `$this` or to a fixed string key on that property, then returns `$this`. Passing an input by reference, computing the key, forwarding the input or performing extra work falls outside this exception.
 
+A closure or arrow function can declare its own parameter with the same name. Only a capture of the constructor input counts as another use. Trailing comments do not change a fluent setter.
+
 ## Examples
 
 ```php

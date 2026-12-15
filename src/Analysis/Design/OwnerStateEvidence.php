@@ -215,9 +215,10 @@ trait OwnerStateEvidence
             $unknown = $unknown || $parameter->byRef || $parameter->variadic;
         }
 
-        $relations = $this->methodRelations($method->stmts ?? [], $state['properties']);
-        $getter = $this->getter($method);
-        $signature = $this->syntax([$method->attrGroups, $method->byRef, $method->params, $method->returnType, $method->stmts], $variables);
+        $body = array_values(array_filter($method->stmts ?? [], static fn (Stmt $statement): bool => $statement->getType() !== 'Stmt_Nop'));
+        $relations = $this->methodRelations($body, $state['properties']);
+        $getter = $this->getter($method, $body);
+        $signature = $this->syntax([$method->attrGroups, $method->byRef, $method->params, $method->returnType, $body], $variables);
 
         return [
             'name'           => $method->name->toString(), 'line' => $method->getStartLine(), 'order' => $order,
@@ -227,9 +228,9 @@ trait OwnerStateEvidence
             'public'         => $method->isPublic(), 'static' => $method->isStatic(), 'final' => $method->isFinal(), 'params' => $this->ownerParameters($method),
             'parameterCount' => count($method->params), ...$relations,
             'unknown'        => $unknown || $relations['unknown'], 'body' => hash('sha256', serialize($signature)),
-            'getter'         => $getter, 'configuration' => $this->isConfiguration($method),
+            'getter'         => $getter, 'configuration' => $this->isConfiguration($method, $body),
             'numericGetter'  => $this->isNumericGetter($method->returnType, $getter, $state['numericFields']),
-            'setter'         => $this->setter($method),
+            'setter'         => $this->setter($method, $body),
         ];
     }
 }

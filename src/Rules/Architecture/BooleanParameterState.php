@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace Cosmira\Soda\Rules\Architecture;
 
-use PhpParser\Modifiers;
 use PhpParser\Node;
 use PhpParser\Node\Expr\ArrayDimFetch;
 use PhpParser\Node\Expr\Assign;
@@ -41,12 +40,11 @@ trait BooleanParameterState
             return $this->isFluentState($input, $method);
         }
 
-        $promoted = $parameter->flags !== 0;
-        if ($promoted && ! $this->isReadonlyPromotion($parameter, $method)) {
+        if ($parameter->isPromoted() && ! $this->isReadonlyPromotion($parameter, $method)) {
             return false;
         }
 
-        return $this->isAssignedReadonlyState($input, $method, $promoted);
+        return $this->isAssignedReadonlyState($input, $parameter, $method);
     }
 
     /**
@@ -56,7 +54,7 @@ trait BooleanParameterState
     {
         $class = $method->getAttribute(self::PARENT_ATTRIBUTE);
 
-        return ($parameter->flags & Modifiers::READONLY) !== 0
+        return $parameter->isReadonly()
             || ($class instanceof Stmt\Class_ && $class->isReadonly());
     }
 
@@ -65,11 +63,13 @@ trait BooleanParameterState
      */
     private function isFluentState(Variable $input, Stmt\ClassMethod $method): bool
     {
-        if ($method->isStatic() || count($method->params) !== 1 || count($method->stmts ?? []) !== 2) {
+        $body = array_values(array_filter($method->stmts ?? [], static fn (Node $node): bool => $node->getType() !== 'Stmt_Nop'));
+        if ($method->isStatic() || count($method->params) !== 1 || count($body) !== 2) {
             return false;
         }
 
-        [$write, $return] = $method->stmts;
+        $write = reset($body);
+        $return = end($body);
         if (! $return instanceof Stmt\Return_ || ! $this->isReceiver($return->expr)) {
             return false;
         }
@@ -107,18 +107,54 @@ trait BooleanParameterState
     /**
      * Allow an explicit parameter only when every reference directly initializes readonly state.
      */
-    private function isAssignedReadonlyState(Variable $input, Stmt\ClassMethod $method, bool $promoted): bool
+    private function isAssignedReadonlyState(Variable $input, Node\Param $parameter, Stmt\ClassMethod $method): bool
     {
-        $references = (new NodeFinder)->find(
-            $method->stmts ?? [],
-            fn (Node $node): bool => $node instanceof Variable && $node->name === $input->name,
-        );
-        if ($references === [] && ! $promoted) {
-            return false;
+        $assigned = $parameter->isPromoted();
+        foreach ((new NodeFinder)->findInstanceOf($method->stmts ?? [], Variable::class) as $reference) {
+            if ($reference->name !== $input->name || ! $this->isConstructorInput($reference, $method)) {
+                continue;
+            }
+
+            if (! $this->isReadonlyAssignment($reference, $method)) {
+                return false;
+            }
+
+            $assigned = true;
         }
 
-        foreach ($references as $reference) {
-            if (! $this->isReadonlyAssignment($reference, $method)) {
+        return $assigned;
+    }
+
+    /**
+     * Closures capture through use. Arrows inherit only names their parameters do not shadow.
+     */
+    private function isConstructorInput(Variable $reference, Stmt\ClassMethod $method): bool
+    {
+        $child = $reference;
+        $parent = $child->getAttribute(self::PARENT_ATTRIBUTE);
+        while ($parent instanceof Node && $parent !== $method) {
+            if ($parent instanceof Node\FunctionLike && ! $this->doesCaptureInput($parent, $child, $reference)) {
+                return false;
+            }
+
+            $child = $parent;
+            $parent = $child->getAttribute(self::PARENT_ATTRIBUTE);
+        }
+
+        return $parent === $method;
+    }
+
+    /**
+     * The capture list is evaluated outside the closure's own variable table.
+     */
+    private function doesCaptureInput(Node\FunctionLike $scope, Node $child, Variable $reference): bool
+    {
+        if ($scope->getType() !== 'Expr_ArrowFunction') {
+            return $child->getType() === 'ClosureUse';
+        }
+
+        foreach ($scope->getParams() as $parameter) {
+            if ($parameter->var instanceof Variable && $parameter->var->name === $reference->name) {
                 return false;
             }
         }

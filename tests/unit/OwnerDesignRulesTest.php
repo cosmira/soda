@@ -325,6 +325,21 @@ PHP]));
         $this->assertStringContainsString('includeTotals() -> download()', (string) $findings[0]->message);
     }
 
+    #[TestWith(['$this->period = $value; /* stored */', 'deliver($this->period, $this->format);', 1])]
+    #[TestWith(['$this->period = $value;', 'return $this->format; /* getter */', 0])]
+    #[TestWith(['$this->period = $value;', '$this->format = "csv"; /* more setup */', 0])]
+    #[TestWith(['/* no setup */', 'deliver($this->period, $this->format);', 0])]
+    public function testCommentsPreserveSetupAndExecutionRoles(string $setup, string $last, int $count): void
+    {
+        $report = str_replace(['$this->period = $value;', 'deliver($this->period, $this->format);'], [$setup, $last], $this->report());
+        if (str_starts_with($last, 'return')) {
+            $report = str_replace('download(): void', 'download(): string', $report);
+        }
+        $sources = [$report, $this->reportScenario('first'), $this->reportScenario('second'), $this->reportScenario('third')];
+
+        self::assertCount($count, $this->findings(new RepeatedConfigurationSequence, $sources));
+    }
+
     public function testConfigurationDoesNotMistakeEffectfulSettersForSetup(): void
     {
         $report = str_replace('$this->period = $value;', 'notify($value); $this->period = $value;', $this->report());
