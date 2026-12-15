@@ -12,6 +12,24 @@ use PHPUnit\Framework\TestCase;
 
 final class NoDependencyCyclesTest extends TestCase
 {
+    public function testCycleAnalysisNeedsNoOwnerBehavior(): void
+    {
+        $path = tempnam(sys_get_temp_dir(), 'soda-cycle-');
+        file_put_contents($path, '<?php namespace App; final class Item { public function __construct(self $item) {} }');
+
+        try {
+            $rule = new NoDependencyCycles;
+            $facts = (new FactCollector)->collect($path, $rule->requiredAnalyses());
+            $project = new ProjectFacts;
+            $project->add($facts);
+            self::assertCount(1, iterator_to_array($rule->checkProject($project)));
+            self::assertSame([], $facts->metrics['ownerDesign']);
+            self::assertArrayNotHasKey('construction', iterator_to_array($facts->rows('class'))[0]);
+        } finally {
+            unlink($path);
+        }
+    }
+
     public function testCrossFileCycleHasEvidence(): void
     {
         $findings = $this->findings([

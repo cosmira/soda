@@ -28,7 +28,9 @@ use PhpParser\Node;
  *     types: array<string, TerminalType>, callables: array<string, TerminalCallable>,
  *     catches: array<int, CatchCall>, returnedCatches: array<int, true>
  * }
+ * @phpstan-type ConstructorInput array{target: string, parameter: string, line: int}
  * @phpstan-type ClassFacts array{
+ *   construction: list<ConstructorInput>|null,
  *   method_groups?: int, cohesion_methods?: int, cohesion_unknown?: int, tcc_pairs?: int, tcc_possible_pairs?: int,
  *   kind: 'class'|'trait', line: int, loc: int, methods: int, properties: int,
  *   public_methods: int, dependencies: int, efferent_coupling: int,
@@ -96,7 +98,7 @@ use PhpParser\Node;
  *   interfaceUsage?: InterfaceUsage|array{},
  *   methodUsage?: list<Declaration>,
  *   cohesion?: BehaviorTypes,
- *   file_loc: int, classes_count: int, cognitiveExtras?: array<string, CognitiveRow>,
+ *   typeDeclarations?: list<string>, file_loc: int, classes_count: int, cognitiveExtras?: array<string, CognitiveRow>,
  *   classes: array<string, ClassFacts>, methods: array<string, MethodFacts>,
  *   namespaces: array<string, int>, interfaceParents: array<string, list<string>>,
  *   naming?: NamingFacts|array{}, compoundVariableNames?: list<CompoundVariableNameOccurrence>,
@@ -149,7 +151,7 @@ final readonly class FileFacts
 
         $key = $scope === 'class' ? 'classes' : 'methods';
         foreach ($this->metrics[$key] as $name => $row) {
-            unset($row['trait_groups'], $row['trait_method_aliases'], $row['abstract_method_names']);
+            unset($row['construction'], $row['trait_groups'], $row['trait_method_aliases'], $row['abstract_method_names']);
             [$owner] = explode('::', $name);
             $separator = strrpos($owner, '\\');
             yield [

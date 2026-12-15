@@ -9,13 +9,19 @@ use function count;
 use function explode;
 use function implode;
 
+use PhpParser\Node\Expr;
+use PhpParser\Node\Expr\Variable;
+use PhpParser\Node\Identifier;
 use PhpParser\Node\Name;
+use PhpParser\Node\Param;
 use PhpParser\Node\Stmt\Class_;
+use PhpParser\Node\Stmt\ClassMethod;
 use PhpParser\Node\Stmt\Interface_;
 use PhpParser\Node\Stmt\Trait_;
 
 /**
  * @phpstan-import-type ClassFacts from FileFacts
+ * @phpstan-import-type ConstructorInput from FileFacts
  */
 final class ClassFactsExtractor
 {
@@ -32,6 +38,7 @@ final class ClassFactsExtractor
     public static function extract(Class_|Trait_ $node, ?LogicalLineMap $logicalLineMap = null): array
     {
         [$namespace, $depth] = self::extractNamespace($node);
+        $constructor = $node->getMethod('__construct');
 
         return [
             'kind'                => $node instanceof Trait_ ? 'trait' : 'class',
@@ -41,7 +48,8 @@ final class ClassFactsExtractor
             'methods'             => 0,
             'properties'          => self::countProperties($node),
             'public_methods'      => self::countPublicMethods($node),
-            'dependencies'        => self::countDependencies($node),
+            'dependencies'        => count($constructor->params ?? []),
+            'construction'        => self::construction($node, $constructor),
             'efferent_coupling'   => 0,
             'traits'              => self::countTraits($node),
             'interfaces'          => $node instanceof Class_ ? count($node->implements) : 0,
@@ -173,18 +181,51 @@ final class ClassFactsExtractor
     }
 
     /**
-     * Count dependencies in the supplied syntax.
+     * Only a final standalone class with a public constructor forces direct construction.
+     *
+     * @return list<ConstructorInput>|null
      */
-    private static function countDependencies(Class_|Trait_ $node): int
+    private static function construction(Class_|Trait_ $node, ?ClassMethod $constructor): ?array
     {
-        foreach ($node->getMethods() as $m) {
-            $isConstructor = $m->name->toLowerString() === '__construct';
-            if ($isConstructor) {
-                return count($m->params);
+        if (! $node instanceof Class_ || ! $node->isFinal() || $node->extends instanceof Name || $node->getTraitUses() !== []) {
+            return null;
+        }
+
+        if (! $node->name instanceof Identifier || ! $constructor instanceof ClassMethod || ! $constructor->isPublic()) {
+            return null;
+        }
+
+        $owner = ($node->namespacedName ?? $node->name)->toString();
+        $dependencies = [];
+        foreach ($constructor->params as $parameter) {
+            $dependency = self::constructionParameter($parameter, $owner);
+            if ($dependency !== null) {
+                $dependencies[] = $dependency;
             }
         }
 
-        return 0;
+        return $dependencies;
+    }
+
+    /**
+     * Optional, polymorphic and reference inputs do not force one concrete object to exist first.
+     *
+     * @return ConstructorInput|null
+     */
+    private static function constructionParameter(Param $parameter, string $owner): ?array
+    {
+        $isRequired = ! $parameter->default instanceof Expr && ! $parameter->variadic && ! $parameter->byRef;
+        if (! $isRequired || ! $parameter->type instanceof Name) {
+            return null;
+        }
+
+        if (! $parameter->var instanceof Variable || ! is_string($parameter->var->name)) {
+            return null;
+        }
+
+        $target = $parameter->type->isSpecialClassName() ? strtolower($owner) : $parameter->type->toLowerString();
+
+        return ['target' => $target, 'parameter' => $parameter->var->name, 'line' => $parameter->getStartLine()];
     }
 
     /**

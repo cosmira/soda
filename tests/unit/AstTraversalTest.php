@@ -68,6 +68,7 @@ final class AstTraversalTest extends TestCase
         (new NodeTraverser(new ParentConnectingVisitor, $structure, $metrics, $coupling, $naming))->traverse($nodes);
 
         self::assertSame([], $structure->metrics()['classes']);
+        self::assertSame([], $structure->metrics()['typeDeclarations']);
         self::assertSame([], $structure->metrics()['methods']);
         self::assertSame([], $metrics->returnsByMethod());
         self::assertSame([], $coupling->dependenciesByClass());

@@ -14,7 +14,6 @@ use PhpParser\Node\Stmt;
  * Captures declared state and rejects unresolved composition.
  *
  * @phpstan-type OwnerState array{properties: array<string, bool>, contracts: array, eligible: bool, numericFields: array<string, string>}
- * @phpstan-type ConstructorInput array{target: string, parameter: string, line: int}
  * @phpstan-type Accesses list<array{'method'|'property', string}>
  * @phpstan-type OwnerMethod array{
  *     name: string, line: int, public: bool, static: bool, parameterCount: int,
@@ -25,7 +24,7 @@ use PhpParser\Node\Stmt;
  * }
  * @phpstan-type OwnerType array{
  *     name: string, line: int, eligible: bool, final: bool,
- *     construction: list<ConstructorInput>|null, constructorEmpty: bool, properties: array<string, bool>,
+ *     constructorEmpty: bool, properties: array<string, bool>,
  *     propertyContracts: array, methods: array<string, OwnerMethod>, ...
  * }
  *
@@ -63,55 +62,8 @@ trait OwnerStateEvidence
 
         return [
             'name'             => $name, 'line' => $class->getStartLine(), 'eligible' => $eligible && $state['eligible'], 'final' => $class->isFinal(),
-            'construction'     => $this->construction($class, $name),
             'constructorEmpty' => $empty, 'properties' => $state['properties'], 'propertyContracts' => $state['contracts'], 'methods' => $methods,
         ];
-    }
-
-    /**
-     * Exact local construction excludes substitution, inherited signatures and composed constructors.
-     *
-     * @return list<ConstructorInput>|null
-     */
-    private function construction(Stmt\Class_ $class, string $name): ?array
-    {
-        $constructor = $class->getMethod(self::CONSTRUCTOR);
-        $isDirect = $class->isFinal() && ! $class->extends instanceof Name && $class->getTraitUses() === [];
-        $isPublic = $constructor instanceof Stmt\ClassMethod && $constructor->isPublic();
-        if (! $isDirect || ! $isPublic || ! $constructor instanceof Stmt\ClassMethod) {
-            return null;
-        }
-
-        $dependencies = [];
-        foreach ($constructor->params as $parameter) {
-            $dependency = $this->constructionParameter($parameter, $name);
-            if ($dependency !== null) {
-                $dependencies[] = $dependency;
-            }
-        }
-
-        return $dependencies;
-    }
-
-    /**
-     * Optional, polymorphic and reference inputs do not force one concrete object to exist first.
-     *
-     * @return ConstructorInput|null
-     */
-    private function constructionParameter(Param $parameter, string $owner): ?array
-    {
-        $isRequired = ! $parameter->default instanceof Expr && ! $parameter->variadic && ! $parameter->byRef;
-        if (! $isRequired || ! $parameter->type instanceof Name) {
-            return null;
-        }
-
-        if (! $parameter->var instanceof Expr\Variable || ! is_string($parameter->var->name)) {
-            return null;
-        }
-
-        $target = $parameter->type->isSpecialClassName() ? strtolower($owner) : $parameter->type->toLowerString();
-
-        return ['target' => $target, 'parameter' => $parameter->var->name, 'line' => $parameter->getStartLine()];
     }
 
     /**

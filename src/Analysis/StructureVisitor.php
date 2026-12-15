@@ -47,6 +47,13 @@ final class StructureVisitor extends FactVisitor
     ];
 
     /**
+     * Preserve collisions before class metrics are keyed by qualified name.
+     *
+     * @var list<string>
+     */
+    private array $typeDeclarations = [];
+
+    /**
      * Configure structural measurements with physical and logical file line information.
      *
      * @param ?LogicalLineMap $logicalLineMap Maps physical source lines to logical statement counts.
@@ -86,20 +93,17 @@ final class StructureVisitor extends FactVisitor
     #[\Override]
     protected function doLeaveNode(Node $node): void
     {
-        if (! $node instanceof Class_ && ! $node instanceof Trait_) {
-            return;
-        }
-
-        if ($node instanceof Class_ && $node->isAnonymous()) {
+        if (! $node instanceof ClassLike || ($node instanceof Class_ && $node->isAnonymous())) {
             return;
         }
 
         $name = ($node->namespacedName ?? null)?->toString();
-        $hasNoName = $name === null || $name === '';
-        /**
-         * @psalm-suppress TypeDoesNotContainType - Name::toString() can return '' for anonymous
-         */
-        if ($hasNoName) {
+        if ($name === null || $name === '') {
+            return;
+        }
+
+        $this->typeDeclarations[] = strtolower($name);
+        if (! $node instanceof Class_ && ! $node instanceof Trait_) {
             return;
         }
 
@@ -278,6 +282,7 @@ final class StructureVisitor extends FactVisitor
      */
     public function metrics(): array
     {
+        $this->result['typeDeclarations'] = $this->typeDeclarations;
         $this->result['file_loc'] = $this->fileLines;
 
         return $this->result;

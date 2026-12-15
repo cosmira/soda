@@ -19,7 +19,7 @@ use PhpParser\NodeFinder;
  * @phpstan-import-type OwnerType from OwnerStateEvidence
  *
  * @phpstan-type OwnerFacts array{
- *     declarations: list<string>, types: array<string, OwnerType>, decisions: list<Decision>, updates: list<Update>,
+ *     types: array<string, OwnerType>, decisions: list<Decision>, updates: list<Update>,
  *     sequences: list<Sequence>, invocations: list<Invocation>
  * }
  *
@@ -44,7 +44,16 @@ final class DesignEvidence
     public static function collect(array $nodes): array
     {
         $evidence = new self;
-        [$declarations, $types] = $evidence->declarations($nodes);
+        $types = [];
+        foreach ((new NodeFinder)->findInstanceOf($nodes, Stmt\Class_::class) as $class) {
+            if ($class->name === null) {
+                continue;
+            }
+
+            $name = ($class->namespacedName ?? $class->name)->toString();
+            $types[strtolower($name)] ??= $evidence->type($class, $name);
+        }
+
         $decisions = [];
         $updates = [];
         $sequences = [];
@@ -58,34 +67,7 @@ final class DesignEvidence
             array_push($invocations, ...$evidence->invocations($callable));
         }
 
-        return ['declarations' => $declarations, 'types' => $types, 'decisions' => $decisions, 'updates' => $updates, 'sequences' => $sequences, 'invocations' => $invocations];
-    }
-
-    /**
-     * Keep repeated names even when only one declaration can supply class behavior.
-     *
-     * @param list<Node> $nodes
-     *
-     * @return array{list<string>, array<string, OwnerType>}
-     */
-    private function declarations(array $nodes): array
-    {
-        $declarations = [];
-        $types = [];
-        foreach ((new NodeFinder)->findInstanceOf($nodes, Stmt\ClassLike::class) as $class) {
-            if ($class->name === null) {
-                continue;
-            }
-
-            $name = ($class->namespacedName ?? $class->name)->toString();
-            $key = strtolower($name);
-            $declarations[] = $key;
-            if ($class instanceof Stmt\Class_) {
-                $types[$key] ??= $this->type($class, $name);
-            }
-        }
-
-        return [$declarations, $types];
+        return ['types' => $types, 'decisions' => $decisions, 'updates' => $updates, 'sequences' => $sequences, 'invocations' => $invocations];
     }
 
     /**
@@ -144,7 +126,7 @@ final class DesignEvidence
     /**
      * Attach file provenance while building an unambiguous project type index.
      *
-     * @param array<string, array{ownerDesign?: OwnerFacts, ...}> $files
+     * @param array<string, array{ownerDesign?: OwnerFacts, typeDeclarations?: list<string>, ...}> $files
      *
      * @return array<string, OwnerType&array{file: string, ...}>
      */
@@ -154,7 +136,7 @@ final class DesignEvidence
         $names = [];
         foreach ($files as $file => $metrics) {
             $design = $metrics['ownerDesign'] ?? [];
-            array_push($names, ...($design['declarations'] ?? []));
+            array_push($names, ...($metrics['typeDeclarations'] ?? []));
             foreach ($design['types'] ?? [] as $key => $type) {
                 $types[$key] = [...$type, 'file' => $file];
             }

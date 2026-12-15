@@ -13,7 +13,7 @@ use Cosmira\Soda\Reporting\Violation;
 /**
  * Prohibits cycles between namespace modules, using actual resolved type dependencies.
  *
- * @phpstan-import-type ConstructorInput from \Cosmira\Soda\Analysis\Design\OwnerStateEvidence
+ * @phpstan-import-type ConstructorInput from \Cosmira\Soda\Analysis\FileFacts
  *
  * @phpstan-type ModuleType array{name: string, file: string, line: int, module: string|null, construction: list<ConstructorInput>|null, depends_on?: list<string>, ...}
  * @phpstan-type Constructible array{name: string, file: string, construction: list<ConstructorInput>, ...}
@@ -165,13 +165,10 @@ final class NoDependencyCycles extends Check
         $classes = [];
         $names = [];
         foreach ($project->files as $file => $facts) {
-            $design = $facts['ownerDesign'] ?? [];
-            array_push($names, ...($design['declarations'] ?? []));
-            $owners = $design['types'] ?? [];
+            array_push($names, ...($facts['typeDeclarations'] ?? []));
             foreach ($facts['classes'] as $name => $class) {
                 $key = strtolower($name);
-                $owner = $owners[$key] ?? null;
-                $classes[$key] = $class + ['construction' => $owner['construction'] ?? null, 'file' => $file, 'module' => $this->module($name), 'name' => $name];
+                $classes[$key] = $class + ['file' => $file, 'module' => $this->module($name), 'name' => $name];
             }
         }
 
@@ -300,6 +297,6 @@ final class NoDependencyCycles extends Check
      */
     public function requiredAnalyses(): array
     {
-        return ['structure', 'coupling', 'ownerDesign'];
+        return ['structure', 'coupling'];
     }
 }
