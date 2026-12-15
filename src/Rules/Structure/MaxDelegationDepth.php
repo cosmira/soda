@@ -13,9 +13,9 @@ use Cosmira\Soda\Reporting\Violation;
 /**
  * Limits consecutive calls forwarding unchanged arguments.
  *
- * @phpstan-import-type BehaviorTypes from BehaviorComposition
- * @phpstan-import-type Declaration from BehaviorComposition
- * @phpstan-import-type Method from BehaviorComposition
+ * @phpstan-import-type ProjectTypes from BehaviorComposition
+ * @phpstan-import-type ProjectDeclaration from BehaviorComposition
+ * @phpstan-import-type ProjectMethod from BehaviorComposition
  *
  * @phpstan-type Edges array<string, array{target: ?string, line: int, file: string, class: string, method: string}>
  */
@@ -27,6 +27,11 @@ use Cosmira\Soda\Reporting\Violation;
 )]
 final class MaxDelegationDepth extends Check
 {
+    /**
+     * Private members bind to the method's lexical class even on a child receiver.
+     */
+    private const PRIVATE_VISIBILITY = 'private';
+
     /**
      * Set the maximum number of consecutive forwarding methods.
      *
@@ -76,7 +81,7 @@ final class MaxDelegationDepth extends Check
     /**
      * Build one outgoing forwarding edge per composed method, retaining source locations.
      *
-     * @param BehaviorTypes $types
+     * @param ProjectTypes $types
      *
      * @return Edges
      */
@@ -124,9 +129,9 @@ final class MaxDelegationDepth extends Check
     /**
      * Resolve virtual receivers in the host class and private accesses in their lexical scope.
      *
-     * @param Method        $method
-     * @param Declaration   $host
-     * @param BehaviorTypes $types
+     * @param ProjectMethod      $method
+     * @param ProjectDeclaration $host
+     * @param ProjectTypes       $types
      */
     private function target(array $method, string $class, array $host, array $types): ?string
     {
@@ -141,7 +146,7 @@ final class MaxDelegationDepth extends Check
         if ($receiver === '@self') {
             $methods = $lexical['methods'];
             $target = $methods[$name] ?? [];
-            $receiver = ($target['visibility'] ?? null) === 'private' ? $scope : $class;
+            $receiver = ($target['visibility'] ?? null) === self::PRIVATE_VISIBILITY ? $scope : $class;
         }
 
         if ($receiver === '@scope') {
@@ -163,16 +168,21 @@ final class MaxDelegationDepth extends Check
     /**
      * Resolve a dependency field against its lexical private slot or effective public receiver.
      *
-     * @param Declaration $lexical
-     * @param Declaration $host
+     * @param ProjectDeclaration $lexical
+     * @param ProjectDeclaration $host
      */
     private function propertyReceiver(string $property, string $scope, array $lexical, array $host): ?string
     {
         $properties = $lexical['properties'];
         $origins = $lexical['propertyOrigins'];
-        $isPrivate = ($properties[$property] ?? null) === 'private' && ($origins[$property] ?? null) === $scope;
+        $isPrivate = ($properties[$property] ?? null) === self::PRIVATE_VISIBILITY && ($origins[$property] ?? null) === $scope;
         $owner = $isPrivate ? $lexical : $host;
-        $blocked = $owner['blockedReads'] ?? [];
+        $visibility = $owner['properties'];
+        $blocked = $owner['blockedReads'];
+        if (! $isPrivate && ($visibility[$property] ?? null) === self::PRIVATE_VISIBILITY) {
+            return null;
+        }
+
         if ($blocked[$property] ?? false) {
             return null;
         }

@@ -28,6 +28,18 @@ use Cosmira\Soda\Analysis\TraitAdaptations;
  * }
  * @phpstan-type Declaration Surface&array{name?: string, kind: 'class'|'trait', parent: ?string, uses: list<TraitGroup>, ...}
  * @phpstan-type BehaviorTypes array<string, Declaration>
+ * @phpstan-type ProjectMethod array{
+ *   name: string, origin: string, abstract: bool, visibility: string, scope: ?string,
+ *   file: string, line: int, target: ?string, conditions: list<Condition>, ...
+ * }
+ * @phpstan-type ProjectDeclaration array{
+ *   name: string, file: string, line: int, kind: 'class'|'trait', parent: ?string, uses: list<TraitGroup>,
+ *   methods: array<string, ProjectMethod>, properties: array<string, string>, unknown: list<string>,
+ *   propertyOrigins: array<string, string>, blockedReads: array<string, bool>, propertyTypes: array<string, string>,
+ *   contracts: list<string>, untypedProperties: array<string, bool>, readonly: bool,
+ *   readonlyProperties: array<string, bool>, ambiguousProperties: array<string, true>, ...
+ * }
+ * @phpstan-type ProjectTypes array<string, ProjectDeclaration>
  */
 final class BehaviorComposition
 {
@@ -41,7 +53,7 @@ final class BehaviorComposition
     /**
      * Attach declaration provenance once before composing a complete analyzed project.
      *
-     * @return BehaviorTypes
+     * @return ProjectTypes
      */
     public function project(ProjectFacts $project): array
     {
@@ -59,7 +71,10 @@ final class BehaviorComposition
             }
         }
 
-        return $this->resolve($types);
+        /** @var ProjectTypes $resolved Trait selection preserves each method's original file and line. */
+        $resolved = $this->resolve($types);
+
+        return $resolved;
     }
 
     /**
@@ -315,17 +330,24 @@ final class BehaviorComposition
     {
         $unknown = [...$base['unknown'], ...$own['unknown']];
         $ambiguous = ($base['ambiguousProperties'] ?? []) + ($own['ambiguousProperties'] ?? []);
+        $inheritedReads = $base['blockedReads'] ?? [];
+        $inheritedTypes = $base['propertyTypes'] ?? [];
+        $visibility = $base['properties'];
         foreach ($this->redeclarations($base, $own) as $property) {
+            if ($visibility[$property] === 'private') {
+                unset($inheritedReads[$property], $inheritedTypes[$property]);
+            }
+
             $unknown[] = 'redeclared property '.$property;
             $ambiguous[$property] = true;
         }
 
         return [
             'contracts'           => array_values(array_unique([...($base['contracts'] ?? []), ...($own['contracts'] ?? [])])),
-            'propertyTypes'       => array_replace($base['propertyTypes'] ?? [], $own['propertyTypes'] ?? []),
+            'propertyTypes'       => ($own['propertyTypes'] ?? []) + $inheritedTypes,
             'untypedProperties'   => array_replace($base['untypedProperties'] ?? [], $own['untypedProperties'] ?? []),
             'readonlyProperties'  => array_replace($base['readonlyProperties'] ?? [], $own['readonlyProperties'] ?? []),
-            'blockedReads'        => ($base['blockedReads'] ?? []) + ($own['blockedReads'] ?? []),
+            'blockedReads'        => ($own['blockedReads'] ?? []) + $inheritedReads,
             'ambiguousProperties' => $ambiguous,
             'propertyOrigins'     => array_replace($base['propertyOrigins'] ?? [], $own['propertyOrigins'] ?? []),
             'methods'             => array_replace($base['methods'], $own['methods']),

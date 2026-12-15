@@ -21,9 +21,9 @@ use PhpParser\NodeFinder;
  *
  * @phpstan-type Occurrence array{name: string, file: string, lines: non-empty-list<int>}
  *
- * @phpstan-import-type Declaration from BehaviorComposition
- * @phpstan-import-type BehaviorTypes from BehaviorComposition
- * @phpstan-import-type Method from BehaviorComposition
+ * @phpstan-import-type ProjectDeclaration from BehaviorComposition
+ * @phpstan-import-type ProjectTypes from BehaviorComposition
+ * @phpstan-import-type ProjectMethod from BehaviorComposition
  */
 #[Rule(
     label: 'Methods repeating a compound condition:',
@@ -95,8 +95,8 @@ final class NoRepeatedCompoundConditions extends Check
     /**
      * Group composed method decisions by their expression and resolved lexical bindings.
      *
-     * @param Declaration   $type
-     * @param BehaviorTypes $resolved
+     * @param ProjectDeclaration $type
+     * @param ProjectTypes       $resolved
      *
      * @return array<string, non-empty-array<string, Occurrence>>
      */
@@ -133,10 +133,10 @@ final class NoRepeatedCompoundConditions extends Check
     /**
      * Bind private reads to their lexical owner and other reads to the effective receiver.
      *
-     * @param list<string>  $properties
-     * @param Method        $method
-     * @param Declaration   $type
-     * @param BehaviorTypes $resolved
+     * @param list<string>       $properties
+     * @param ProjectMethod      $method
+     * @param ProjectDeclaration $type
+     * @param ProjectTypes       $resolved
      *
      * @return array<string, string>|null
      */
@@ -151,14 +151,19 @@ final class NoRepeatedCompoundConditions extends Check
             $private = ($lexicalProperties[$property] ?? null) === 'private'
                 && ($lexicalOrigins[$property] ?? null) === $scope;
             $owner = $private ? $lexical : $type;
-            $ownerProperties = $owner['properties'];
-            $blockedReads = $owner['blockedReads'];
-            $ownerOrigins = $owner['propertyOrigins'];
-            if (! isset($ownerProperties[$property]) || isset($blockedReads[$property])) {
+            $origins = $owner['propertyOrigins'];
+            $blocked = $owner['blockedReads'];
+            $visibility = $owner['properties'];
+            $origin = $origins[$property] ?? null;
+            if ($origin === null || isset($blocked[$property])) {
                 return null;
             }
 
-            $bindings[$property] = $ownerOrigins[$property];
+            if (! $private && ($visibility[$property] ?? null) === 'private') {
+                return null;
+            }
+
+            $bindings[$property] = $origin;
         }
 
         ksort($bindings);

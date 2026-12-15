@@ -116,6 +116,44 @@ final class MaxDelegationDepthTest extends TestCase
         }
     }
 
+    public function testOnlyTheDeclaringScopeCanDelegateThroughPrivateState(): void
+    {
+        $base = '<?php class Base {
+            private Step $next;
+            function inherited($x) { return $this->next->send($x); }
+        }';
+        $step = '<?php class Step { function send($x) { return Terminal::run($x); } }';
+        foreach (['', 'private $next;', 'private Step|Other $next;'] as $field) {
+            $child = '<?php class Workflow extends Base { '.$field.' function run($x) { return $this->next->send($x); } }';
+            $findings = $this->findings([$base, $step, $child], 1);
+
+            self::assertSame(['inherited', 'inherited'], array_column($findings, 'method'), $field);
+            self::assertSame(['Base', 'Workflow'], array_column($findings, 'class'));
+            self::assertSame([3, 3], array_column($findings, 'line'));
+            self::assertSame($findings[0]->file, $findings[1]->file);
+        }
+    }
+
+    public function testPrivateStaticParentFieldCannotBlockAChildInstanceField(): void
+    {
+        $findings = $this->findings([
+            '<?php class Base { private static Step $next; }',
+            '<?php class Workflow extends Base { private Step $next; function run($x) { return $this->next->send($x); } }',
+            '<?php class Step { function send($x) { return Terminal::run($x); } }',
+        ], 1);
+
+        self::assertSame(['run'], array_column($findings, 'method'));
+    }
+
+    public function testRedeclaringAPublicFieldPreservesTheInheritedGetter(): void
+    {
+        self::assertSame([], $this->findings([
+            '<?php class Base { public Step $next { get { authorize(); return new Step; } } }',
+            '<?php class Workflow extends Base { public Step $next; function run($x) { return $this->next->send($x); } }',
+            '<?php class Step { function send($x) { return Terminal::run($x); } }',
+        ], 1));
+    }
+
     public function testPositiveLimitIsRequired(): void
     {
         $this->expectException(\InvalidArgumentException::class);

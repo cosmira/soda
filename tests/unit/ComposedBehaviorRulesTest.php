@@ -43,6 +43,17 @@ final class ComposedBehaviorRulesTest extends TestCase
         ]));
     }
 
+    public function testChildReadsCannotBindToInaccessibleParentState(): void
+    {
+        self::assertSame([], $this->findings(new NoRepeatedCompoundConditions, [
+            '<?php class BaseState { private bool $active; protected bool $paused; function first() { if ($this->active && !$this->paused) {} } }',
+            '<?php class Subscription extends BaseState {
+                function second() { if ($this->active && !$this->paused) {} }
+                function third() { if ($this->active && !$this->paused) {} }
+            }',
+        ]));
+    }
+
     public function testParentTraitAndOwnConditionsAreCountedTogether(): void
     {
         $findings = $this->findings(new NoRepeatedCompoundConditions, [
