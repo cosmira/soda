@@ -26,11 +26,6 @@ trait FactoryParameterDispatch
     use FactoryReceiverBinding, FactorySignatures;
 
     /**
-     * PHP reserves this variable name for the current instance.
-     */
-    private const THIS_VARIABLE = 'this';
-
-    /**
      * Keep literal or bounded method names only when dispatched on the declaring receiver.
      */
     private static function factoryPatterns(Stmt\ClassLike $class): array

@@ -19,9 +19,35 @@ use PhpParser\NodeFinder;
 trait FactoryDispatchPatterns
 {
     /**
+     * Lexical owners and captures are linked through parser parent attributes.
+     */
+    private const PARENT_ATTRIBUTE = 'parent';
+
+    /**
      * PHP method names ignore case and must match through the selector's final byte.
      */
     private const PATTERN_END = '$/iD';
+
+    /**
+     * A nested callable owns independent local variables and receiver bindings.
+     */
+    private static function isOwnedBy(Node $node, Stmt\ClassMethod $method): bool
+    {
+        return self::bindingOwner($node) === $method;
+    }
+
+    /**
+     * Closures can relay a reference through multiple enclosing scopes.
+     */
+    private static function bindingOwner(Node $node): ?Node
+    {
+        $owner = $node->getAttribute(self::PARENT_ATTRIBUTE);
+        while ($owner instanceof Node && ! $owner instanceof Node\FunctionLike) {
+            $owner = $owner->getAttribute(self::PARENT_ATTRIBUTE);
+        }
+
+        return $owner instanceof Node ? $owner : null;
+    }
 
     /**
      * Native strings constrain names even when an embedded formatter's behavior is unknown.
@@ -209,14 +235,9 @@ trait FactoryDispatchPatterns
      */
     private static function hasEagerTaskExit(Node $expression, Stmt\ClassMethod $method): bool
     {
-        $finder = new NodeFinder;
-        $exits = [...$finder->findInstanceOf($expression, Expr\Exit_::class), ...$finder->findInstanceOf($expression, Expr\Throw_::class)];
-        foreach ($exits as $exit) {
-            if (self::isOwnedBy($exit, $method)) {
-                return true;
-            }
-        }
-
-        return false;
+        return (new NodeFinder)->findFirst($expression, static fn (Node $node): bool => match ($node->getType()) {
+            'Expr_Exit', 'Expr_Throw' => self::isOwnedBy($node, $method),
+            default                   => false,
+        }) instanceof Node;
     }
 }

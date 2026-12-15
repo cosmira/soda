@@ -7,7 +7,6 @@ namespace Cosmira\Soda\Analysis\Usage;
 use PhpParser\Node;
 use PhpParser\Node\Expr;
 use PhpParser\Node\Expr\MethodCall;
-use PhpParser\Node\Name;
 use PhpParser\Node\Stmt;
 use PhpParser\NodeFinder;
 
@@ -23,9 +22,18 @@ trait FactoryReceiverBinding
     use NativeBindingGuards;
 
     /**
-     * Lexical owners and captures are linked through parser parent attributes.
+     * Nonlocal jumps can bypass an earlier lexical assignment.
      */
-    private const PARENT_ATTRIBUTE = 'parent';
+    private static function hasBindingJump(Stmt\ClassMethod $method): bool
+    {
+        foreach ((new NodeFinder)->findInstanceOf($method->stmts ?? [], Stmt\Goto_::class) as $jump) {
+            if (self::isOwnedBy($jump, $method)) {
+                return true;
+            }
+        }
+
+        return false;
+    }
 
     /**
      * Escaping receivers may be rebound by reference; native guard fallbacks retain their names.
@@ -72,14 +80,11 @@ trait FactoryReceiverBinding
      */
     private static function doesCaptureOuterBinding(Expr\ClosureUse $use, Stmt\ClassMethod $method): bool
     {
+        /** @var Expr\Closure $closure */
         $closure = $use->getAttribute(self::PARENT_ATTRIBUTE);
-        if (self::isOwnedBy($closure, $method)) {
+        $owner = self::bindingOwner($closure);
+        if ($owner === $method) {
             return true;
-        }
-
-        $owner = $closure->getAttribute(self::PARENT_ATTRIBUTE);
-        while ($owner instanceof Node && ! $owner instanceof Node\FunctionLike) {
-            $owner = $owner->getAttribute(self::PARENT_ATTRIBUTE);
         }
 
         if (! $owner instanceof Expr\Closure) {
@@ -122,19 +127,6 @@ trait FactoryReceiverBinding
     }
 
     /**
-     * A nested callable owns independent local variables and receiver bindings.
-     */
-    private static function isOwnedBy(Node $node, Stmt\ClassMethod $method): bool
-    {
-        $owner = $node->getAttribute(self::PARENT_ATTRIBUTE);
-        while ($owner instanceof Node && ! $owner instanceof Node\FunctionLike) {
-            $owner = $owner->getAttribute(self::PARENT_ATTRIBUTE);
-        }
-
-        return $owner === $method;
-    }
-
-    /**
      * Local aliases and overwritten caller inputs do not establish an open class selection.
      */
     private static function isIncomingArgument(Node\Arg $argument, Stmt\ClassMethod $method): bool
@@ -168,24 +160,6 @@ trait FactoryReceiverBinding
     private static function doesEscapeInput(Expr\Variable $variable): bool
     {
         return self::isBindingWrite($variable, null) || $variable->getAttribute(self::PARENT_ATTRIBUTE) instanceof Node\Arg;
-    }
-
-    /**
-     * Only the body of the condition containing the assignment inherits its selected name.
-     */
-    private static function isInsideCondition(Node $node, Node $condition): bool
-    {
-        $fields = get_object_vars($condition);
-        $child = $node;
-        for ($owner = $node->getAttribute(self::PARENT_ATTRIBUTE); $owner instanceof Node; $owner = $owner->getAttribute(self::PARENT_ATTRIBUTE)) {
-            if ($owner === $condition) {
-                return in_array($child, $fields['stmts'] ?? [], true);
-            }
-
-            $child = $owner;
-        }
-
-        return false;
     }
 
     /**

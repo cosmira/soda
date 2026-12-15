@@ -53,7 +53,9 @@ is constructed or that its body reads the argument.
 
 Concrete factories, finite or aliased class selections, receiver reassignment,
 reference escapes, and writes through local symbol tables do not establish this
-family protocol. Nested callable scopes stay separate. Named and unpacked calls,
+family protocol. Calling `extract($values)` can overwrite a receiver regardless of
+function name casing. Creating a callable with `extract(...)` leaves it intact.
+Nested callable scopes stay separate. Named and unpacked calls,
 first-class callable references, union return types, and namespace-prefix formatter
 chains alone are not used to infer positional contracts. Native `method_exists`
 guards are accepted only when their namespace fallback is not shadowed by an

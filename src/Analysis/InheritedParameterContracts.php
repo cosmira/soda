@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace Cosmira\Soda\Analysis;
 
 use Cosmira\Soda\Analysis\Composition\BehaviorComposition;
-use Cosmira\Soda\Analysis\Composition\FactoryDispatchPatterns;
 use Cosmira\Soda\Analysis\Usage\FactoryParameterDispatch;
 use Cosmira\Soda\Analysis\Usage\ParameterUseAnalysis;
 use PhpParser\Node;
@@ -40,7 +39,6 @@ use PhpParser\NodeFinder;
  */
 final readonly class InheritedParameterContracts
 {
-    use FactoryDispatchPatterns;
     use FactoryParameterDispatch;
 
     /**

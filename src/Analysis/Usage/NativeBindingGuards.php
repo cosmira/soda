@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Cosmira\Soda\Analysis\Usage;
 
+use Cosmira\Soda\Analysis\Composition\FactoryDispatchPatterns;
 use PhpParser\Node;
 use PhpParser\Node\Expr;
 use PhpParser\Node\Expr\FuncCall;
@@ -18,6 +19,13 @@ use PhpParser\NodeFinder;
  */
 trait NativeBindingGuards
 {
+    use FactoryDispatchPatterns;
+
+    /**
+     * PHP reserves this variable name for the current instance.
+     */
+    private const THIS_VARIABLE = 'this';
+
     /**
      * Native existence checks short-circuit their fallback for every declared target.
      */
@@ -52,7 +60,18 @@ trait NativeBindingGuards
             return null;
         }
 
-        return $call->name->getAttribute(self::NAMESPACED_NAME)?->toLowerString() ?? '';
+        return self::guardShadow($call->name);
+    }
+
+    /**
+     * NameResolver only sets namespacedName for an unqualified fallback.
+     */
+    private static function guardShadow(Name $name): string
+    {
+        /** @var Name|null $shadow */
+        $shadow = $name->getAttribute(self::NAMESPACED_NAME);
+
+        return $shadow?->toLowerString() ?? '';
     }
 
     /**
@@ -69,7 +88,7 @@ trait NativeBindingGuards
             if ($owner instanceof Expr\BinaryOp\BooleanOr && $owner->right === $child) {
                 $guard = self::matchingExistenceFallback($owner, $invocation);
                 if ($guard instanceof Node) {
-                    return $guard->name->getAttribute(self::NAMESPACED_NAME)?->toLowerString() ?? '';
+                    return self::guardShadow($guard->name);
                 }
             }
 
@@ -77,6 +96,24 @@ trait NativeBindingGuards
         }
 
         return null;
+    }
+
+    /**
+     * Only the body of the condition containing the assignment inherits its selected name.
+     */
+    private static function isInsideCondition(Node $node, Node $condition): bool
+    {
+        $fields = get_object_vars($condition);
+        $child = $node;
+        for ($owner = $node->getAttribute(self::PARENT_ATTRIBUTE); $owner instanceof Node; $owner = $owner->getAttribute(self::PARENT_ATTRIBUTE)) {
+            if ($owner === $condition) {
+                return in_array($child, $fields['stmts'] ?? [], true);
+            }
+
+            $child = $owner;
+        }
+
+        return false;
     }
 
     /**
@@ -117,12 +154,12 @@ trait NativeBindingGuards
      */
     private static function isExistenceTarget(FuncCall $guard, Expr\MethodCall $invocation): bool
     {
-        $selector = $guard->args[1]->value;
+        $selector = $guard->getArgs()[1]->value;
         if (! $selector instanceof Expr\Variable || ! $invocation->name instanceof Expr\Variable || $selector->name !== $invocation->name->name) {
             return false;
         }
 
-        $receiver = $guard->args[0]->value;
+        $receiver = $guard->getArgs()[0]->value;
         $field = self::ownProperty($receiver);
         if ($field !== null) {
             return $field === self::ownProperty($invocation->var);
@@ -146,12 +183,11 @@ trait NativeBindingGuards
         }
 
         $condition = $call->getAttribute(self::PARENT_ATTRIBUTE);
-        $fields = $condition instanceof Node ? get_object_vars($condition) : [];
-        if (($fields['cond'] ?? null) !== $call) {
+        if (! $condition instanceof Node || (get_object_vars($condition)['cond'] ?? null) !== $call) {
             return null;
         }
 
-        return ['condition' => $condition, 'shadow' => $call->name->getAttribute(self::NAMESPACED_NAME)?->toLowerString() ?? ''];
+        return ['condition' => $condition, 'shadow' => self::guardShadow($call->name)];
     }
 
     /**
@@ -165,7 +201,7 @@ trait NativeBindingGuards
 
         $unsafe = (new NodeFinder)->find($method->stmts ?? [], static fn (Node $node): bool => $node instanceof Expr\Include_
             || $node instanceof Expr\Eval_ || ($node instanceof Expr\Variable && ! is_string($node->name))
-            || ($node instanceof FuncCall && $node->name instanceof Name && $node->name->getLast() === 'extract'));
+            || ($node instanceof FuncCall && ! $node->isFirstClassCallable() && $node->name instanceof Name && strtolower($node->name->getLast()) === 'extract'));
         foreach ($unsafe as $node) {
             if (self::isOwnedBy($node, $method)) {
                 return true;
@@ -184,20 +220,6 @@ trait NativeBindingGuards
 
         return ! $argument->name instanceof Node && ! $argument->unpack && ! $argument->byRef && $isVariable
             ? $argument->value->name : null;
-    }
-
-    /**
-     * Nonlocal jumps can bypass an earlier lexical assignment.
-     */
-    private static function hasBindingJump(Stmt\ClassMethod $method): bool
-    {
-        foreach ((new NodeFinder)->findInstanceOf($method->stmts ?? [], Stmt\Goto_::class) as $jump) {
-            if (self::isOwnedBy($jump, $method)) {
-                return true;
-            }
-        }
-
-        return false;
     }
 
     /**
