@@ -39,12 +39,12 @@ final class NoNestedArrayAccess extends Check
      * @return iterable<Violation>
      */
     #[\Override]
-    public function checkFile(FileFacts $facts): iterable
+    public function checkFile(FileFacts $file): iterable
     {
-        foreach ((new NodeFinder)->findInstanceOf($facts->nodes, ArrayDimFetch::class) as $fetch) {
+        foreach ((new NodeFinder)->findInstanceOf($file->nodes, ArrayDimFetch::class) as $fetch) {
             $shouldReport = $this->chainDepth($fetch) > $this->maxDepth && $fetch->getStartLine() > 0;
             if ($shouldReport) {
-                yield new Violation(rule: $this->id(), file: $facts->path, value: 1, threshold: 0, line: $fetch->getStartLine(), message: self::MESSAGE);
+                yield new Violation(rule: $this->id(), file: $file->path, value: 1, threshold: 0, line: $fetch->getStartLine(), message: self::MESSAGE);
             }
         }
     }

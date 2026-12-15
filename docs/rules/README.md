@@ -199,6 +199,7 @@ for `RuleCatalog::checks()`. Its sections are `structural`, `complexity`, and
 | [no_redundant_array_keys](no_redundant_array_keys.md) | Explicit keys repeating implicit list positions | yes | yes |
 | [max_variable_name_words](max_variable_name_words.md) | Limits words in local variable names | no | yes |
 | [no_nested_array_access](no_nested_array_access.md) | Reports array access deeper than the selected limit | no | yes |
+| [no_renamed_parameters](no_renamed_parameters.md) | Renamed parameters in overrides | no | yes |
 | [no_reassigned_parameters](no_reassigned_parameters.md) | Rebound input parameters | yes | yes |
 | [no_temporary_return_variable](no_temporary_return_variable.md) | Temporary return variables | yes | yes |
 | [no_unused_imports](no_unused_imports.md) | Unused imports | yes | yes |

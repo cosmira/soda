@@ -38,18 +38,18 @@ final class PreferCombinedGuards extends Check
      * @return iterable<Violation>
      */
     #[\Override]
-    public function checkFile(FileFacts $facts): iterable
+    public function checkFile(FileFacts $file): iterable
     {
         $finder = new NodeFinder;
         $lists = new StatementLists;
-        foreach ($finder->findInstanceOf($facts->nodes, FunctionLike::class) as $scope) {
+        foreach ($finder->findInstanceOf($file->nodes, FunctionLike::class) as $scope) {
             $statements = $scope->getStmts();
             if ($statements === null || $statements === []) {
                 continue;
             }
 
             foreach ([$statements, ...$lists->within($scope)] as $list) {
-                yield from $this->combinablePairs($list, $facts);
+                yield from $this->combinablePairs($list, $file);
             }
         }
     }

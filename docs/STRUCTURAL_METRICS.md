@@ -459,6 +459,10 @@ Keep sibling modules private except for their exported namespaces. The root name
 
 Enforce directed namespace boundaries: namespaces declared as source may not depend on the target namespaces you forbid. Read [examples, options, and analysis boundaries](rules/forbidden_dependencies.md).
 
+### no_renamed_parameters
+
+This optional rule checks named argument compatibility across parent and interface declarations. See [examples and limits](rules/no_renamed_parameters.md).
+
 ### no_reassigned_parameters
 
 Rejects direct rebinding of by-value input parameters. Read [examples, options, and analysis boundaries](rules/no_reassigned_parameters.md).

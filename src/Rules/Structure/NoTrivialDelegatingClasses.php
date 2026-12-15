@@ -90,14 +90,13 @@ final class NoTrivialDelegatingClasses extends Check
      * @return iterable<Violation>
      */
     #[\Override]
-    public function checkFile(FileFacts $facts): iterable
+    public function checkFile(FileFacts $file): iterable
     {
-        $file = $facts->path;
-        $findings = (new TrivialDelegatingClassAnalyzer)->analyze($facts->nodes);
+        $findings = (new TrivialDelegatingClassAnalyzer)->analyze($file->nodes);
         $violations = [];
 
         foreach ($findings as $finding) {
-            $declarations = $facts->metrics['classBehavior'] ?? [];
+            $declarations = $file->metrics['classBehavior'] ?? [];
             $type = $declarations[strtolower($finding->class)] ?? ['name' => $finding->class];
             if ($this->isContract($type)) {
                 continue;
@@ -107,7 +106,7 @@ final class NoTrivialDelegatingClasses extends Check
             $isSingleMethod = count($finding->methods) === 1;
             $violations[] = new Violation(
                 rule: $this->id(),
-                file: $file,
+                file: $file->path,
                 value: 1,
                 threshold: 0,
                 method: $isSingleMethod ? current($finding->methods) : null,

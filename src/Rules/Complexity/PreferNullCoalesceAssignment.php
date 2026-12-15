@@ -46,10 +46,10 @@ final class PreferNullCoalesceAssignment extends Check
      * @return iterable<Violation>
      */
     #[\Override]
-    public function checkFile(FileFacts $facts): iterable
+    public function checkFile(FileFacts $file): iterable
     {
         $printer = new Standard;
-        foreach ((new NodeFinder)->findInstanceOf($facts->nodes, Assign::class) as $assign) {
+        foreach ((new NodeFinder)->findInstanceOf($file->nodes, Assign::class) as $assign) {
             if (! $assign->expr instanceof Coalesce) {
                 continue;
             }
@@ -73,7 +73,7 @@ final class PreferNullCoalesceAssignment extends Check
 
             yield new Violation(
                 rule: $this->id(),
-                file: $facts->path,
+                file: $file->path,
                 value: 1,
                 threshold: 0,
                 line: $assign->getStartLine(),

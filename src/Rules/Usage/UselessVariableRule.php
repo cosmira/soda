@@ -44,10 +44,10 @@ final class UselessVariableRule extends Check
      * Convert matching facts into violations with their source locations.
      */
     #[\Override]
-    public function checkFile(FileFacts $facts): iterable
+    public function checkFile(FileFacts $file): iterable
     {
-        foreach ((new UselessVariableAnalyzer)->analyze($facts->nodes) as $finding) {
-            yield new Violation(rule: $this->id(), file: $facts->path, value: 1, threshold: 0, line: $finding['line']);
+        foreach ((new UselessVariableAnalyzer)->analyze($file->nodes) as $finding) {
+            yield new Violation(rule: $this->id(), file: $file->path, value: 1, threshold: 0, line: $finding['line']);
         }
     }
 }

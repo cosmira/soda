@@ -41,15 +41,15 @@ final class NoTemporaryReturnVariable extends Check
      * @return iterable<Violation>
      */
     #[\Override]
-    public function checkFile(FileFacts $facts): iterable
+    public function checkFile(FileFacts $file): iterable
     {
         $finder = new NodeFinder;
-        foreach ($finder->findInstanceOf($facts->nodes, FunctionLike::class) as $scope) {
+        foreach ($finder->findInstanceOf($file->nodes, FunctionLike::class) as $scope) {
             if ($scope->returnsByRef()) {
                 continue;
             }
 
-            yield from $this->checkScope($scope, $facts, $finder);
+            yield from $this->checkScope($scope, $file, $finder);
         }
     }
 

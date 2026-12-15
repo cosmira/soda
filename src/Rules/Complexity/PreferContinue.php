@@ -38,9 +38,9 @@ final class PreferContinue extends Check
      * @return iterable<Violation>
      */
     #[\Override]
-    public function checkFile(FileFacts $facts): iterable
+    public function checkFile(FileFacts $file): iterable
     {
-        $loops = (new NodeFinder)->find($facts->nodes, static fn (Node $node): bool => in_array($node->getType(), [
+        $loops = (new NodeFinder)->find($file->nodes, static fn (Node $node): bool => in_array($node->getType(), [
             'Stmt_For', 'Stmt_Foreach', 'Stmt_While', 'Stmt_Do',
         ], true));
         foreach ($loops as $loop) {
@@ -60,7 +60,7 @@ final class PreferContinue extends Check
 
             yield new Violation(
                 rule: $this->id(),
-                file: $facts->path,
+                file: $file->path,
                 value: 1,
                 threshold: 0,
                 line: $last->getStartLine(),

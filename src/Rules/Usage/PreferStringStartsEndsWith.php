@@ -41,14 +41,14 @@ final class PreferStringStartsEndsWith extends Check
      * @return iterable<Violation>
      */
     #[\Override]
-    public function checkFile(FileFacts $facts): iterable
+    public function checkFile(FileFacts $file): iterable
     {
-        foreach ((new NodeFinder)->findInstanceOf($facts->nodes, BinaryOp::class) as $comparison) {
+        foreach ((new NodeFinder)->findInstanceOf($file->nodes, BinaryOp::class) as $comparison) {
             if (! in_array($comparison->getOperatorSigil(), ['===', '!==', '==', '!='], true)) {
                 continue;
             }
 
-            [$call, $literal] = $this->substrSide($comparison, $facts);
+            [$call, $literal] = $this->substrSide($comparison, $file);
             if (! $call instanceof FuncCall || ! $literal instanceof String_) {
                 continue;
             }
@@ -61,7 +61,7 @@ final class PreferStringStartsEndsWith extends Check
             $negated = $comparison instanceof BinaryOp\NotIdentical || $comparison instanceof BinaryOp\NotEqual;
             yield new Violation(
                 rule: $this->id(),
-                file: $facts->path,
+                file: $file->path,
                 value: 1,
                 threshold: 0,
                 line: $comparison->getStartLine(),

@@ -47,16 +47,16 @@ final class NoElseBranches extends Check
      * @return iterable<Violation>
      */
     #[\Override]
-    public function checkFile(FileFacts $facts): iterable
+    public function checkFile(FileFacts $file): iterable
     {
-        $metrics = $facts->metrics;
+        $metrics = $file->metrics;
 
         foreach ($metrics['elseBranches'] ?? [] as $occurrence) {
             $message = $occurrence['kind'] === 'elseif'
                 ? 'Avoid elseif after an unconditional exit. Use a separate if.'
                 : 'Avoid else after an unconditional exit. Keep the remaining path unindented.';
 
-            yield new Violation(rule: $this->id(), file: $facts->path, value: 1, threshold: 0, line: $occurrence['line'], message: $message);
+            yield new Violation(rule: $this->id(), file: $file->path, value: 1, threshold: 0, line: $occurrence['line'], message: $message);
         }
     }
 }

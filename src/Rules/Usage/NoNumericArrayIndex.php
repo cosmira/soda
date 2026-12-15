@@ -43,10 +43,10 @@ final class NoNumericArrayIndex extends Check
     /**
      * Review fixed tuple fields within each independently documented callable.
      */
-    public function checkFile(FileFacts $facts): iterable
+    public function checkFile(FileFacts $file): iterable
     {
         $finder = new NodeFinder;
-        $callables = $finder->find($facts->nodes, static fn (Node $node): bool => $node instanceof FunctionLike);
+        $callables = $finder->find($file->nodes, static fn (Node $node): bool => $node instanceof FunctionLike);
         foreach ($callables as $callable) {
             if (! $callable instanceof FunctionLike) {
                 continue;
@@ -59,13 +59,13 @@ final class NoNumericArrayIndex extends Check
                     continue;
                 }
 
-                yield $this->violation($facts->path, $name, min($reads));
+                yield $this->violation($file->path, $name, min($reads));
             }
         }
 
-        foreach ($finder->findInstanceOf($facts->nodes, Class_::class) as $class) {
+        foreach ($finder->findInstanceOf($file->nodes, Class_::class) as $class) {
             foreach ($class->getMethods() as $method) {
-                yield from $this->checkLocalTuple($facts->path, $class, $method);
+                yield from $this->checkLocalTuple($file->path, $class, $method);
             }
         }
     }

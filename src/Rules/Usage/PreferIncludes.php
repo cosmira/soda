@@ -40,9 +40,9 @@ final class PreferIncludes extends Check
      * @return iterable<Violation>
      */
     #[\Override]
-    public function checkFile(FileFacts $facts): iterable
+    public function checkFile(FileFacts $file): iterable
     {
-        foreach ((new NodeFinder)->findInstanceOf($facts->nodes, BinaryOp::class) as $comparison) {
+        foreach ((new NodeFinder)->findInstanceOf($file->nodes, BinaryOp::class) as $comparison) {
             $message = $this->advice($comparison);
             if ($message === null) {
                 continue;
@@ -50,7 +50,7 @@ final class PreferIncludes extends Check
 
             yield new Violation(
                 rule: $this->id(),
-                file: $facts->path,
+                file: $file->path,
                 value: 1,
                 threshold: 0,
                 line: $comparison->getStartLine(),

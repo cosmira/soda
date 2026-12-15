@@ -19,7 +19,7 @@ use PhpParser\NodeFinder;
  * @phpstan-import-type BehaviorTypes from BehaviorComposition
  *
  * @phpstan-type Signature array{arity: int, private: bool, constructorContract: bool, abstract?: bool, origin?: string, ...}
- * @phpstan-type MethodSignature Signature&array{required: int, forwardsParent: bool, positional: bool, reads: list<int>, ...}
+ * @phpstan-type MethodSignature Signature&array{name: string, parameters: array<int, array{name: string, line: int}>, required: int, forwardsParent: bool, positional: bool, reads: list<int>, ...}
  * @phpstan-type TraitImport array{method: string, traits: array<int, string>, modifier?: ?int, renamed?: bool, excluded?: array<string, true>}
  * @phpstan-type TaskLoop array{names: list<string>, property: ?string, arity: int}
  * @phpstan-type TaskCall array{names: list<string>, property: ?string, arity: int, caller: string}
@@ -29,7 +29,7 @@ use PhpParser\NodeFinder;
  * @phpstan-type FieldStore array{source: ?FieldSource, constructor: bool, setter: bool, prefix: array<string, string>, origin?: string}
  * @phpstan-type FieldFlow array{return: ?string, writes: array<string, list<FieldStore>>, blocked: array<string, true>, guards: list<string>, receiverEscapes: bool}
  * @phpstan-type ParameterType array{
- *   isInterface: bool, isTrait: bool, ambiguous?: bool, parentClass: ?string,
+ *   name: string, isInterface: bool, isTrait: bool, ambiguous?: bool, parentClass: ?string,
  *   parentNames: list<string>, parents: list<string>, traitNames: list<string>,
  *   traitAliases: array<string, list<TraitImport>>, traitExclusions: array<string, array<string, true>>,
  *   taskDispatch: list<TaskCall>, taskLists: array<string, list<string>>,
@@ -63,9 +63,9 @@ final readonly class InheritedParameterContracts
     {
         $types = [];
         foreach ((new NodeFinder)->findInstanceOf($nodes, Stmt\ClassLike::class) as $class) {
-            $name = $class->name === null ? CallableIdentity::type($class) : ($class->namespacedName?->toString() ?? $class->name->toString());
-            $name = strtolower($name);
-            $types[$name] = self::declaration($class, $nodes) + ['ambiguous' => isset($types[$name])];
+            $type = self::declaration($class, $nodes);
+            $name = strtolower($type['name']);
+            $types[$name] = $type + ['ambiguous' => array_key_exists($name, $types)];
         }
 
         return $types;
@@ -88,6 +88,7 @@ final readonly class InheritedParameterContracts
         $parentNames = array_map(static fn (Name $parent): string => $parent->toString(), self::parents($class));
 
         return [
+            'name'              => CallableIdentity::type($class),
             'isInterface'       => $class instanceof Stmt\Interface_,
             'isTrait'           => $class instanceof Stmt\Trait_,
             'traitAliases'      => self::traitAliases($class),
@@ -163,7 +164,18 @@ final readonly class InheritedParameterContracts
      */
     private static function methodSignature(Stmt\ClassLike $class, Stmt\ClassMethod $method): array
     {
+        $parameters = [];
+        foreach ($method->params as $position => $parameter) {
+            if ($parameter->variadic || ! is_string($parameter->var->name ?? null)) {
+                continue;
+            }
+
+            $parameters[$position] = ['name' => $parameter->var->name, 'line' => $parameter->var->getStartLine()];
+        }
+
         return [
+            'name'                => $method->name->toString(),
+            'parameters'          => $parameters,
             'arity'               => count($method->params),
             'required'            => count(array_filter($method->params, static fn (Node\Param $input): bool => ! $input->default instanceof Node && ! $input->variadic)),
             'private'             => $method->isPrivate(),

@@ -42,11 +42,11 @@ final class NoDeclarationsBeforeEarlyExit extends Check
      * @return iterable<Violation>
      */
     #[\Override]
-    public function checkFile(FileFacts $facts): iterable
+    public function checkFile(FileFacts $file): iterable
     {
         $finder = new NodeFinder;
         $lists = new StatementLists;
-        foreach ($finder->findInstanceOf($facts->nodes, FunctionLike::class) as $scope) {
+        foreach ($finder->findInstanceOf($file->nodes, FunctionLike::class) as $scope) {
             $statements = $scope->getStmts();
             if ($statements === null || $statements === []) {
                 continue;
@@ -57,7 +57,7 @@ final class NoDeclarationsBeforeEarlyExit extends Check
             }
 
             foreach ([$statements, ...$lists->within($scope)] as $list) {
-                yield from $this->declarationsBehindGuards($list, $facts, $finder);
+                yield from $this->declarationsBehindGuards($list, $file, $finder);
             }
         }
     }

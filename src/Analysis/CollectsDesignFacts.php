@@ -37,6 +37,10 @@ trait CollectsDesignFacts
     {
         $measured = self::isRequired($required, 'cognitive') ? self::cognitiveMetrics($metrics, $nodes) : $metrics;
 
+        if (self::isRequired($required, 'parameterContracts', 'parameterInputs', 'modeSelections', 'factoryConstruction')) {
+            $measured['parameterContracts'] = InheritedParameterContracts::collect($nodes);
+        }
+
         $measured = self::parameterMetrics($measured, $nodes, $required);
 
         $measured['ownerDesign'] = self::isRequired($required, 'ownerDesign') ? DesignEvidence::collect($nodes) : [];
@@ -77,10 +81,6 @@ trait CollectsDesignFacts
             $measured['argumentContracts'] = $streams;
         }
 
-        if ($inputs || $modes) {
-            $measured['parameterContracts'] = InheritedParameterContracts::collect($nodes);
-        }
-
         if ($inputs) {
             $measured['parameterInputs'] = ParameterInputFacts::unused($nodes, $streams);
             $measured['registeredMiddleware'] = LaravelMiddlewareContracts::collect($nodes);
@@ -107,7 +107,6 @@ trait CollectsDesignFacts
     {
         if (self::isRequired($required, 'factoryConstruction')) {
             $metrics['factoryConstruction'] = self::factoryConstruction($nodes);
-            $metrics['parameterContracts'] ??= InheritedParameterContracts::collect($nodes);
         }
 
         return $metrics;

@@ -93,20 +93,20 @@ final class OnlyListArraysAllowed extends Check
      * @return iterable<Violation>
      */
     #[\Override]
-    public function checkFile(FileFacts $facts): iterable
+    public function checkFile(FileFacts $file): iterable
     {
-        if ($this->pathExclusion->isExcludedPath($facts->path)) {
+        if ($this->pathExclusion->isExcludedPath($file->path)) {
             return;
         }
 
         $visitor = new ListOnlyArrayCollectingVisitor($this->strictness);
-        (new NodeTraverser(new ParentConnectingVisitor(), $visitor))->traverse($facts->nodes);
+        (new NodeTraverser(new ParentConnectingVisitor(), $visitor))->traverse($file->nodes);
         $message = $this->strictness === ListOnlyArrayStrictness::Strict
             ? self::MESSAGE_STRICT
             : self::MESSAGE_PRAGMATIC;
 
         foreach ($visitor->lines() as $line) {
-            yield new Violation(rule: $this->id(), file: $facts->path, value: 1, threshold: 0, line: $line, message: $message);
+            yield new Violation(rule: $this->id(), file: $file->path, value: 1, threshold: 0, line: $line, message: $message);
         }
     }
 }

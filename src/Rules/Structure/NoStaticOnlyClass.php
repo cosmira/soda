@@ -39,16 +39,16 @@ final class NoStaticOnlyClass extends Check
      * @return iterable<Violation>
      */
     #[\Override]
-    public function checkFile(FileFacts $facts): iterable
+    public function checkFile(FileFacts $file): iterable
     {
-        foreach ((new NodeFinder)->findInstanceOf($facts->nodes, Class_::class) as $class) {
+        foreach ((new NodeFinder)->findInstanceOf($file->nodes, Class_::class) as $class) {
             if (! $this->isStaticOnly($class)) {
                 continue;
             }
 
             yield new Violation(
                 rule: $this->id(),
-                file: $facts->path,
+                file: $file->path,
                 value: 1,
                 threshold: 0,
                 class: $class->name?->toString(),

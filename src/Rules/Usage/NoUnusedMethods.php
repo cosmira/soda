@@ -78,9 +78,9 @@ final class NoUnusedMethods extends Check
      * Resolve project usage and convert matching facts into violations with their source locations.
      */
     #[\Override]
-    public function checkProject(ProjectFacts $facts): iterable
+    public function checkProject(ProjectFacts $project): iterable
     {
-        foreach ((new UnusedMethodAnalyzer)->analyze($facts) as $finding) {
+        foreach ((new UnusedMethodAnalyzer)->analyze($project) as $finding) {
             $method = strtolower($finding['method']);
             if (in_array($method, $this->ignore, true)) {
                 continue;

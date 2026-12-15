@@ -1,5 +1,14 @@
 # Changelog
 
+## Unreleased
+
+- Check named argument compatibility with the optional
+  [no_renamed_parameters](docs/rules/no_renamed_parameters.md) rule.
+- The built-in checks now use the same parameter names as `Check`.
+  Replace `checkFile(facts: ...)` with `checkFile(file: ...)` and
+  `checkProject(facts: ...)` with `checkProject(project: ...)`.
+  Positional calls are unchanged.
+
 ## 2.3.0 - 2026-12-14
 
 - Check who supplies a [mode parameter](docs/rules/no_mode_parameters.md).
