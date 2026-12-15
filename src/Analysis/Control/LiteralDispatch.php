@@ -37,7 +37,31 @@ final class LiteralDispatch
             return [$node->cond, $arms];
         }
 
+        if ($node instanceof Expr\Ternary && $node->if instanceof Expr) {
+            return $this->choice($node->cond, [$node->if], [$node->else]);
+        }
+
         return $node instanceof Stmt\If_ ? $this->ifChain($node) : null;
+    }
+
+    /**
+     * Inequality swaps the literal and default branches only for a two-way choice.
+     *
+     * @param Node[] $yes
+     * @param Node[] $no
+     *
+     * @return Dispatch|null
+     */
+    private function choice(Expr $condition, array $yes, array $no): ?array
+    {
+        $comparison = $this->comparison($condition);
+        if ($comparison === null) {
+            return null;
+        }
+
+        [$selector, $literal, $inverted] = $comparison;
+
+        return [$selector, [[$literal, $inverted ? $no : $yes], [null, $inverted ? $yes : $no]]];
     }
 
     /**
@@ -47,6 +71,11 @@ final class LiteralDispatch
      */
     private function ifChain(Stmt\If_ $node): ?array
     {
+        $defaultStatements = $node->else?->stmts;
+        if ($node->elseifs === [] && $defaultStatements !== null) {
+            return $this->choice($node->cond, $node->stmts, $defaultStatements);
+        }
+
         $selector = null;
         $arms = [];
         foreach ([$node, ...$node->elseifs] as $branch) {
@@ -55,8 +84,8 @@ final class LiteralDispatch
                 return null;
             }
 
-            [$left, $right] = $comparison;
-            if ($selector !== null && $selector->name !== $left->name) {
+            [$left, $right, $inverted] = $comparison;
+            if ($inverted || ($selector !== null && $selector->name !== $left->name)) {
                 return null;
             }
 
@@ -64,7 +93,6 @@ final class LiteralDispatch
             $arms[] = [$right, $branch->stmts];
         }
 
-        $defaultStatements = $node->else?->stmts;
         if ($defaultStatements !== null) {
             $arms[] = [null, $defaultStatements];
         }
@@ -73,13 +101,13 @@ final class LiteralDispatch
     }
 
     /**
-     * Normalize a literal equality to a variable selector and its selected value.
+     * Normalize both operand orders and retain the polarity of the comparison.
      *
-     * @return array{Expr\Variable, Expr}|null
+     * @return array{Expr\Variable, Expr, bool}|null
      */
     private function comparison(Expr $condition): ?array
     {
-        if (! $condition instanceof Expr\BinaryOp\Identical && ! $condition instanceof Expr\BinaryOp\Equal) {
+        if (! $condition instanceof Expr\BinaryOp || ! in_array($condition->getOperatorSigil(), ['==', '===', '!=', '!=='], true)) {
             return null;
         }
 
@@ -89,9 +117,11 @@ final class LiteralDispatch
             [$left, $right] = [$right, $left];
         }
 
-        $isNamedVariable = $left instanceof Expr\Variable && is_string($left->name);
+        if (! $left instanceof Expr\Variable || ! is_string($left->name) || $this->literal($right) === null) {
+            return null;
+        }
 
-        return $isNamedVariable ? [$left, $right] : null;
+        return [$left, $right, str_starts_with($condition->getOperatorSigil(), '!')];
     }
 
     /**
@@ -108,7 +138,7 @@ final class LiteralDispatch
         }
 
         if ($node instanceof Expr\ConstFetch) {
-            return $node->name->toString();
+            return $node->name->toLowerString() === 'null' ? 'null' : $node->name->toString();
         }
 
         return null;

@@ -95,7 +95,7 @@ final class ClassBehaviorFacts
             'propertyTypes'      => array_filter($native, static fn (?string $type): bool => $type !== null),
             'untypedProperties'  => array_map(static fn (array $field): bool => $field['untyped'], $fields),
             'readonlyProperties' => array_map(static fn (array $field): bool => $field['readonly'], $fields),
-            'blockedReads'       => array_filter(array_map(static fn (array $field): bool => $field['blocked'], $fields), static fn (bool $blocked): bool => $blocked),
+            'blockedReads'       => array_filter(array_map(static fn (array $field): bool => $field['blocked'], $fields)),
         ];
     }
 

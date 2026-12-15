@@ -105,14 +105,44 @@ trait RecognizesModeParameters
         $operations = [];
         foreach ($arms as [$value, $body]) {
             $literal = $value === null ? 'default' : (new LiteralDispatch)->literal($value);
-            $operation = (new OperationSequence)->encode($body);
-            if ($literal !== null && $operation !== null) {
-                $values[$literal] = true;
-                $operations[$operation] = true;
+            $steps = $this->operationSteps($body);
+            if ($literal === null || $steps === []) {
+                continue;
+            }
+
+            $values[$literal] = true;
+            $operations[serialize($steps)] = count($steps);
+        }
+
+        if (count($values) < 2 || count($operations) < 2) {
+            return [];
+        }
+
+        $optionalDefault = count($values) === 2 && array_key_exists('null', $values) && max($operations) === 1;
+
+        return $optionalDefault ? [] : $this->origins($selector, $origins);
+    }
+
+    /**
+     * A fallback becomes a workflow when several statements perform work.
+     * A trailing break or comment contributes no step.
+     *
+     * @param Node[] $body
+     *
+     * @return list<string>
+     */
+    private function operationSteps(array $body): array
+    {
+        $sequence = new OperationSequence;
+        $steps = [];
+        foreach ($body as $statement) {
+            $step = $sequence->encode([$statement]);
+            if ($step !== null) {
+                $steps[] = $step;
             }
         }
 
-        return count($values) >= 2 && count($operations) >= 2 ? $this->origins($selector, $origins) : [];
+        return $steps;
     }
 
     /**
