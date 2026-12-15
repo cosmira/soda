@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Cosmira\Soda\Analysis\Usage;
 
 use Cosmira\Soda\Analysis\CallableIdentity;
+use Cosmira\Soda\Analysis\Composition\BehaviorComposition;
 use PhpParser\Modifiers;
 use PhpParser\Node;
 use PhpParser\Node\Stmt;
@@ -13,10 +14,11 @@ use PhpParser\NodeFinder;
 /**
  * Compact declarations belong to the usage rule and never retain AST or source text.
  *
+ * @phpstan-import-type TraitGroup from BehaviorComposition
  * @phpstan-import-type MethodCall from UnusedMethodCalls
  *
- * @phpstan-type Method array{name: string, line: int, visibility: string, candidate: bool, calls: list<MethodCall>}
- * @phpstan-type Declaration array{name: string, kind: string, abstract: bool, parent: string|null, interfaces: list<string>, methods: array<string, Method>, uses: list<array>}
+ * @phpstan-type Method array{name: string, line: int, visibility: string, abstract: bool, candidate: bool, calls: list<MethodCall>}
+ * @phpstan-type Declaration array{name: string, kind: 'class'|'trait', abstract: bool, parent: string|null, interfaces: list<string>, methods: array<string, Method>, uses: list<TraitGroup>}
  */
 final class UnusedMethodDeclarations
 {
@@ -74,6 +76,7 @@ final class UnusedMethodDeclarations
             $methods[strtolower($method->name->toString())] = [
                 'name'       => $method->name->toString(), 'line' => $method->getStartLine(),
                 'visibility' => self::visibility($method->flags),
+                'abstract'   => $method->isAbstract(),
                 'candidate'  => $eligibleType && self::isCandidate($method, $type),
                 'calls'      => UnusedMethodCalls::collect($method->stmts ?? [], ! $method->isStatic(), UnusedMethodCalls::parameters($method->params)),
             ];
@@ -136,7 +139,7 @@ final class UnusedMethodDeclarations
     /**
      * Keep aliases and precedence choices attached to their original use group.
      *
-     * @return list<array>
+     * @return list<TraitGroup>
      */
     private static function uses(Stmt\ClassLike $type): array
     {

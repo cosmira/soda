@@ -46,6 +46,30 @@ class ImporterTest extends TestCase
 
 Calls from any configured project file count as usage, so a method used only from tests inside the configured paths is not reported.
 
+## Trait methods
+
+Soda reports an unused private trait method once, at its declaration. If two
+traits import the same method, a call through either path counts. A public
+alias also exposes the method, even when another alias is private.
+
+```php
+trait SavesOrders
+{
+    private function save(): void {}
+}
+
+class Checkout
+{
+    use SavesOrders {
+        save as public submit;
+        save as private backup;
+    }
+}
+```
+
+Here, callers can use `$checkout->submit()`, so Soda keeps `SavesOrders::save()`
+out of the report.
+
 ## Options
 
 | Argument | Type | Default | Description |

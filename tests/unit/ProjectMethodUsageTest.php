@@ -48,6 +48,16 @@ final class ProjectMethodUsageTest extends TestCase
         yield 'nested concern' => [
             ['namespace App; trait Inner { private function save() {} }', 'namespace App; trait Outer { use Inner; public function run() { $this->save(); } }', 'namespace App; class Owner { use Outer; }'], [],
         ];
+        $diamond = ['trait Shared { private function save() {} }', 'trait A { use Shared; }', 'trait B { use Shared; }'];
+        yield 'shared body reported once' => [[...$diamond, 'class Owner { use A, B; }'], ['Shared::save']];
+        yield 'separate imports preserve owner candidates' => [[...$diamond, 'class Owner { use A; use B; private function extra() {} }'], ['Shared::save', 'Owner::extra']];
+        yield 'qualified alias reaches the shared body' => [[...$diamond, 'class Owner { use A, B { A::save as store; } function run() { $this->store(); } private function extra() {} }'], ['Owner::extra']];
+        yield 'unused alias reports original spelling' => [['trait T { private function Save() {} }', 'class Owner { use T { Save as store; } }'], ['T::Save']];
+        yield 'public alias survives later private alias' => [['trait T { private function save() {} }', 'class Owner { use T { save as public store; save as private backup; } }'], []];
+        yield 'same line does not merge unrelated declarations' => [['class A { private function save() {} function run() { $this->save(); } } class B { private function save() {} }'], ['B::save']];
+        yield 'overridden body can dispatch to child' => [['class Base { function run() { $this->save(); } }', 'class Child extends Base { function run() { parent::run(); } protected function save() {} }'], []];
+        yield 'abstract requirement keeps concrete trait body' => [['trait Requirement { abstract protected function send(); }', 'trait Delivery { protected function send() { $this->save(); } }', 'class Owner { use Requirement, Delivery; private function save() {} private function extra() {} }'], ['Owner::extra']];
+        yield 'unbound protected trait receiver stays isolated' => [['trait T { protected static function save() {} }', 'class Owner { function run() { T::save(); } private function extra() {} }'], ['Owner::extra']];
         yield 'one violation at trait origin' => [
             ['trait Concern { private function save() {} }', 'class First { use Concern; }', 'class Second { use Concern; }'], ['Concern::save'],
         ];
