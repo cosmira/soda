@@ -32,6 +32,18 @@ final class RuleCatalogTest extends TestCase
         }
     }
 
+    public function testSelfCheckUsesStandardSizeAndNameLimits(): void
+    {
+        $config = require __DIR__.'/../../soda.php';
+        $limits = ['max_method_length', 'max_class_length', 'max_file_loc', 'method_name_length', 'class_name_length'];
+        $byId = static fn (Check $check): string => $check->id();
+        $standard = collect(RuleCatalog::standard())->keyBy($byId)->only($limits);
+        $local = collect($config->checks())->keyBy($byId)->only($limits);
+
+        self::assertCount(count($limits), $local);
+        self::assertEquals($standard->all(), $local->all());
+    }
+
     public function testDiscoveryIncludesPreviouslyUnregisteredChecksWithoutEnablingThem(): void
     {
         $definitions = RuleCatalog::definitions();

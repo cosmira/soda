@@ -14,17 +14,12 @@ use Cosmira\Soda\Rules\Documentation\MultilineMethodPhpDoc;
 use Cosmira\Soda\Rules\Documentation\MultilinePropertyPhpDoc;
 use Cosmira\Soda\Rules\Documentation\NoVacuousDocblocks;
 use Cosmira\Soda\Rules\Naming\BooleanMethodPrefix;
-use Cosmira\Soda\Rules\Naming\ClassNameLength;
 use Cosmira\Soda\Rules\Naming\MaxVariableNameWords;
-use Cosmira\Soda\Rules\Naming\MethodNameLength;
 use Cosmira\Soda\Rules\Naming\NoDumpsterSuffixes;
 use Cosmira\Soda\Rules\Naming\VariableNameLength;
 use Cosmira\Soda\Rules\Structure\MaxArguments;
 use Cosmira\Soda\Rules\Structure\MaxClassesPerNamespace;
-use Cosmira\Soda\Rules\Structure\MaxClassLength;
-use Cosmira\Soda\Rules\Structure\MaxFileLoc;
 use Cosmira\Soda\Rules\Structure\MaxLineLength;
-use Cosmira\Soda\Rules\Structure\MaxMethodLength;
 use Cosmira\Soda\Rules\Structure\MaxNamespaceDepth;
 use Cosmira\Soda\Rules\Structure\MaxPropertiesPerClass;
 use Cosmira\Soda\Rules\Structure\NoTrivialFactories;
@@ -63,10 +58,7 @@ $checks['no_reflection']->exclude([
 
 $properties = new MaxPropertiesPerClass(10);
 foreach ([
-    new MaxFileLoc(2000),
     new MaxLineLength(240),
-    new MaxMethodLength(300),
-    new MaxClassLength(2000),
     new MaxArguments(5, $properties),
     $properties,
     new NoDeprecatedClassConstants(),
@@ -96,8 +88,6 @@ foreach ([
     new MaxCyclomaticComplexity(10),
     new VariableNameLength(min: 1, max: 32),
     new MaxVariableNameWords(maxWords: 3),
-    new MethodNameLength(min: 2, max: 64),
-    new ClassNameLength(min: 2, max: 64),
     new BooleanMethodPrefix(
         ignore: ['runningUnitTests'],
         prefix: ['check'],
