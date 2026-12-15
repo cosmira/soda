@@ -127,7 +127,7 @@ final class PreferNullCoalesceAssignment extends Check
             return false;
         }
 
-        return ($scope->getStmts()[0] ?? null) === $statement && $this->isArrayInput($name, $scope);
+        return (array_values($scope->getStmts() ?? [])[0] ?? null) === $statement && $this->isArrayInput($name, $scope);
     }
 
     /**

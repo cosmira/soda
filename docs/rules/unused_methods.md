@@ -8,6 +8,8 @@
 
 A method that no code calls is dead code: it still has to be read, tested, and kept consistent with the rest of the class, but contributes nothing. The rule analyses method usage across all configured project files, including calls through inheritance and trait composition, and reports private and protected methods that are never invoked. Protected methods that clearly belong to a supertype contract are exempt, as are magic methods. The advice is to delete the method; if it is an intended extension point, express that contract explicitly instead of leaving it as uncallable code.
 
+For literal callback arrays, PHP reads the receiver at key `0` and the method at key `1`. Both `[$this, "load"]` and `[1 => "load", 0 => $this]` reference `load()`. An associative array such as `["owner" => $this, "method" => "load"]` does not.
+
 ## Examples
 
 ```php

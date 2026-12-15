@@ -7,13 +7,17 @@ namespace Cosmira\Soda;
 use Cosmira\Soda\Analysis\FactCollector;
 use Cosmira\Soda\Analysis\ParserException;
 use Cosmira\Soda\Analysis\Runner;
+use Cosmira\Soda\Config\RuleCatalog;
 use Cosmira\Soda\Config\Soda;
 use Cosmira\Soda\Rules\Structure\MaxArguments;
 use Cosmira\Soda\Rules\Structure\MaxFileLoc;
 use Cosmira\Soda\Rules\Usage\NoUnusedMethods;
+use PhpParser\Node;
 use PhpParser\Node\Stmt\Nop;
+use PhpParser\NodeFinder;
 use PhpParser\Parser;
 use PhpParser\ParserFactory;
+use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
 
 final class FactCollectorTest extends TestCase
@@ -113,6 +117,44 @@ PHP);
 
         try {
             self::assertSame([$node], (new FactCollector($parser))->collect($file, [])->nodes);
+        } finally {
+            unlink($file);
+        }
+    }
+
+    #[TestWith(['function deliver(bool $fast) { if ($fast) { enqueue(); } else { send(); } }'])]
+    #[TestWith(['function read($a, $b) { return func_get_arg(0); }'])]
+    #[TestWith(['function retry($keys) { foreach ((array) $keys as $key) { try { return run($key); } catch (Exception $e) {} } throw $e; }'])]
+    #[TestWith(['function report() { try { run(); } catch (Exception $e) { Logger::log($e); } }'])]
+    #[TestWith(['class Screen { function listen() { $this->on("key", function ($key) { if ($key) { run(); } }); } }'])]
+    #[TestWith(['function check($s) { return substr($s, 0, 2) === "ab" || strpos($s, "a", 3) !== false; }'])]
+    #[TestWith(['function locale() { return setlocale(LC_ALL, ["0"]); }'])]
+    #[TestWith(['function fill(array $data) { $data["key"] = $data["key"] ?? 1; }'])]
+    #[TestWith(['class Job { private static function run() {} function handle() { call_user_func("Job::run"); } }'])]
+    #[TestWith(['class Job { private function run($x) { return $x; } function handler() { return [$this, "run"]; } }'])]
+    #[TestWith(['class Job { private function run($x) { return $x; } function handler() { return fn ($x) => $this->run($x); } }'])]
+    public function testNestedParserKeysDoNotChangeStandardFindings(string $body): void
+    {
+        $source = '<?php '.$body;
+        $nodes = (new ParserFactory)->createForNewestSupportedVersion()->parse($source);
+        self::assertNotNull($nodes);
+        foreach ((new NodeFinder)->findInstanceOf($nodes, Node::class) as $node) {
+            foreach ($node->getSubNodeNames() as $field) {
+                $values = $node->$field;
+                if (is_array($values) && $values !== []) {
+                    $node->$field = array_combine(range(7, 6 + count($values)), $values);
+                }
+            }
+        }
+
+        $parser = $this->createStub(Parser::class);
+        $parser->method('parse')->willReturn($nodes);
+        $file = $this->tempFile($source);
+
+        try {
+            $expected = (new Runner)->check([$file], RuleCatalog::standard());
+            $actual = (new Runner(new FactCollector($parser)))->check([$file], RuleCatalog::standard());
+            self::assertEquals($expected->violations->all(), $actual->violations->all());
         } finally {
             unlink($file);
         }

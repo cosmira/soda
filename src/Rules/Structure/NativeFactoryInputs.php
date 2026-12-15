@@ -44,7 +44,7 @@ trait NativeFactoryInputs
      */
     private static function firstFactoryCall(Stmt\ClassMethod $method): ?array
     {
-        $first = $method->stmts[0] ?? null;
+        $first = array_values($method->stmts ?? [])[0] ?? null;
         $expression = $first instanceof Stmt\Return_ || $first instanceof Stmt\Expression ? $first->expr : null;
         $assignment = $expression instanceof Assign ? $expression : null;
         $call = $assignment->expr ?? $expression;

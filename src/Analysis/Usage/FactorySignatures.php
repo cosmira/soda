@@ -134,7 +134,7 @@ trait FactorySignatures
                 && is_string($parameter->var->name) ? $parameter->var->name : null;
         }
 
-        $arguments = array_map(self::argument(...), $call->args);
+        $arguments = array_map(self::argument(...), array_values($call->args));
 
         return ! in_array(null, $parameters, true) && $parameters === $arguments;
     }

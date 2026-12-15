@@ -180,7 +180,7 @@ final readonly class ParameterInputFacts
         return $call?->getType() === 'Expr_StaticCall' && count($call->args) === 1
             && ! $call->class instanceof Expr && $call->class->toLowerString() === 'illuminate\\support\\facades\\event'
             && ! $call->name instanceof Expr && $call->name->toLowerString() === 'listen'
-            && ($callable->getParams()[0]->type ?? null)?->getType() === 'Name_FullyQualified';
+            && (array_values($callable->getParams())[0]->type ?? null)?->getType() === 'Name_FullyQualified';
     }
 
     /**
@@ -199,20 +199,19 @@ final readonly class ParameterInputFacts
             return false;
         }
 
-        if (count($call->args) !== 2 || $call->args[1] !== $argument) {
+        $args = array_values($call->args);
+        if (count($args) !== 2 || $args[1] !== $argument) {
             return false;
         }
 
-        return self::isPromptKeyEvent($call);
+        return self::isPromptKeyEvent($call, $args[0]);
     }
 
     /**
      * The Prompts dispatcher stores the callback and supplies its data on emit().
      */
-    private static function isPromptKeyEvent(Expr\MethodCall $call): bool
+    private static function isPromptKeyEvent(Expr\MethodCall $call, Node $event): bool
     {
-        $event = $call->args[0];
-
         return $call->var instanceof Expr\Variable && $call->var->name === 'this'
             && $event instanceof Node\Arg && $event->value instanceof Node\Scalar\String_ && $event->value->value === 'key'
             && str_starts_with(CallableIdentity::enclosingMethod($call) ?? '', 'Laravel\\Prompts\\');

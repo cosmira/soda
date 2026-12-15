@@ -171,6 +171,12 @@ final class ProjectMethodUsageTest extends TestCase
         yield 'untyped closure parameter shadows typed receiver' => [['class Owner { private function save() {} public function run(self $other) { return function ($other) { $other->save(); }; } }'], ['Owner::save']];
         yield 'class literal factory retains local uncertainty' => [['class Owner { private function save() {} public static function run($factory) { $result = $factory->create(self::class); $result->save(); } }', 'class Foreign { private function save() {} }'], ['Foreign::save']];
         yield 'fresh instance alias retains local uncertainty' => [['class Owner { private function save() {} public function run() { $result = new self; $result->save(); } }'], []];
+        yield 'reversed callback' => [['class Owner { private function save() {} public function run() { return [1 => "save", 0 => $this]; } }'], []];
+        yield 'numeric string callback' => [['class Owner { private function save() {} public function run() { return ["0" => $this, "save"]; } }'], []];
+        yield 'implicit key after one' => [['class Owner { private function save() {} public function run() { return [1 => $this, "save"]; } }'], ['Owner::save']];
+        yield 'named data' => [['class Owner { private function save() {} public function run() { return ["owner" => $this, "method" => "save"]; } }'], ['Owner::save']];
+        yield 'overwritten receiver' => [['class Owner { private function save() {} public function run() { return [0 => $this, 0 => "save"]; } }'], ['Owner::save']];
+        yield 'overwritten method' => [['class Owner { private function save() {} private function send() {} public function run() { return [$this, "save", 1 => "send"]; } }'], ['Owner::save']];
         yield 'foreign callback does not use local method' => [['class Owner { private function save() {} public function run($other) { return [$other, "save"]; } }'], ['Owner::save']];
         yield 'dynamic foreign callback does not suppress owner' => [['class Owner { private function save() {} public function run($other, $method) { return [$other, $method]; } }'], ['Owner::save']];
         yield 'enum retains candidate categories' => [['enum Status { case Pending; private function save() {} }'], []];

@@ -55,13 +55,13 @@ final readonly class ParameterRead
      */
     private static function doesReadArgument(Expr\FuncCall $call, Node\Param $parameter): bool
     {
-        $position = $call->getArgs()[0]->value ?? null;
+        $position = array_values($call->getArgs())[0]->value ?? null;
         $scope = self::scope($parameter);
         if (! $position instanceof Node\Scalar\Int_ || ! $scope instanceof Node\FunctionLike) {
             return true;
         }
 
-        return ($scope->getParams()[$position->value] ?? null) === $parameter;
+        return (array_values($scope->getParams())[$position->value] ?? null) === $parameter;
     }
 
     /**

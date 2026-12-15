@@ -117,7 +117,7 @@ final readonly class NativeStreamContract
      */
     private static function classArgument(Expr\FuncCall $call): ?Expr
     {
-        foreach ($call->getArgs() as $position => $argument) {
+        foreach (array_values($call->getArgs()) as $position => $argument) {
             $name = $argument->name?->toString();
             if ($name === 'class' || ($name === null && $position === 1 && ! $argument->unpack)) {
                 return $argument->value;

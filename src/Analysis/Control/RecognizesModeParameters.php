@@ -187,7 +187,7 @@ trait RecognizesModeParameters
             return [null, null];
         }
 
-        return [$this->directOperation($node->stmts[0]), $this->directOperation($node->else->stmts[0])];
+        return [$this->directOperation(array_values($node->stmts)[0]), $this->directOperation(array_values($node->else->stmts)[0])];
     }
 
     /**

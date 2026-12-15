@@ -58,7 +58,7 @@ final class NoProcessConfigurationMutation extends Check
      */
     private function isLocaleQuery(Expr\FuncCall $call): bool
     {
-        $arguments = $call->getArgs();
+        $arguments = array_values($call->getArgs());
         $locale = ($arguments[0]->unpack ?? false) ? null : ($arguments[1]->value ?? null);
         foreach ($arguments as $argument) {
             if ($argument->name?->toString() === 'locales') {
@@ -86,7 +86,7 @@ final class NoProcessConfigurationMutation extends Check
             }
         }
 
-        $first = $locales->items[0] ?? null;
+        $first = array_values($locales->items)[0] ?? null;
 
         return $first?->unpack ? null : $first?->value;
     }

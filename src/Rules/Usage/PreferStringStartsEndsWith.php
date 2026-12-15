@@ -118,7 +118,7 @@ final class PreferStringStartsEndsWith extends Check
      */
     private function replacement(FuncCall $call, String_ $literal): ?string
     {
-        $args = $call->getArgs();
+        $args = array_values($call->getArgs());
         if (! $this->hasPositionalSlice($args)) {
             return null;
         }

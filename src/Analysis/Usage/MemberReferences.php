@@ -176,7 +176,7 @@ trait MemberReferences
      */
     private function doesForwardInput(Node\Param $input, Expr\MethodCall|Expr\StaticCall $call): bool
     {
-        $argument = count($call->args) === 1 ? ($call->args[0] ?? null) : null;
+        $argument = count($call->args) === 1 ? array_values($call->args)[0] : null;
         if (! $argument instanceof Node\Arg || $argument->name instanceof Node\Identifier || $argument->unpack || $argument->byRef) {
             return false;
         }
@@ -189,7 +189,7 @@ trait MemberReferences
      */
     private function plainInput(Expr\ArrowFunction|Stmt\ClassMethod $method): ?Node\Param
     {
-        $parameter = $method->params[0] ?? null;
+        $parameter = array_values($method->params)[0] ?? null;
         if (! $parameter instanceof Node\Param || $method->byRef || count($method->params) !== 1) {
             return null;
         }

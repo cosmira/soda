@@ -66,14 +66,44 @@ final class UnusedMethodCalls
             return self::reference(self::receiver($node->class, $hasThis, $bindings), $node->name);
         }
 
-        if ($node instanceof Expr\Array_ && count($node->items) === 2) {
-            [$receiver, $method] = $node->items;
+        if ($node instanceof Expr\Array_ && count($node->items) >= 2) {
+            $slots = self::callbackSlots($node);
 
-            return $receiver instanceof Node\ArrayItem && $method instanceof Node\ArrayItem
-                ? self::reference(self::receiver($receiver->value, $hasThis, $bindings), $method->value) : null;
+            return isset($slots[0], $slots[1])
+                ? self::reference(self::receiver($slots[0], $hasThis, $bindings), $slots[1]) : null;
         }
 
         return self::uncertainCall($node, $hasThis, $bindings);
+    }
+
+    /**
+     * PHP appends after the highest integer key, even when key zero is still free.
+     *
+     * @return array<int, Expr>
+     */
+    private static function callbackSlots(Expr\Array_ $array): array
+    {
+        $slots = [];
+        foreach ($array->items as $item) {
+            if ($item->unpack) {
+                return [];
+            }
+
+            $key = $item->key;
+            if ($key === null) {
+                if (isset($slots[1])) {
+                    return [];
+                }
+
+                $slots[] = $item->value;
+            } elseif (($key instanceof Node\Scalar\Int_ || $key instanceof Node\Scalar\String_) && in_array($key->value, [0, 1, '0', '1'], true)) {
+                $slots[$key->value] = $item->value;
+            } else {
+                return [];
+            }
+        }
+
+        return $slots;
     }
 
     /**
@@ -121,7 +151,8 @@ final class UnusedMethodCalls
             return null;
         }
 
-        [$argument] = array_pad($node->args, 1, null);
+        $args = $node->args;
+        $argument = reset($args);
         $value = $argument instanceof Node\Arg ? $argument->value : null;
         $parts = $value instanceof Node\Scalar\String_ ? explode('::', $value->value, 2) : [];
         [$receiver, $method] = array_pad($parts, 2, null);

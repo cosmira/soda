@@ -133,7 +133,7 @@ trait NativeBindingGuards
         }
 
         /** @var array{Node\Arg, Node\Arg} $arguments */
-        $arguments = $guard->getArgs();
+        $arguments = array_values($guard->getArgs());
         [$object, $method] = $arguments;
         if (! self::isPositionalValue($object)) {
             return null;

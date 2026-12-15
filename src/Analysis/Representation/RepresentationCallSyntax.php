@@ -194,11 +194,12 @@ trait RepresentationCallSyntax
      */
     private static function catchCall(Stmt\Catch_ $catch): ?array
     {
-        if (count($catch->stmts) !== 1 || ! $catch->stmts[0] instanceof Stmt\Expression) {
+        $body = array_values($catch->stmts);
+        if (count($body) !== 1 || ! $body[0] instanceof Stmt\Expression) {
             return null;
         }
 
-        $call = $catch->stmts[0]->expr;
+        $call = $body[0]->expr;
         if (! $call instanceof Expr\StaticCall || ! $call->class instanceof Name || ! $call->name instanceof Node\Identifier) {
             return null;
         }

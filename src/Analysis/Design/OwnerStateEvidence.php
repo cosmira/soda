@@ -207,7 +207,7 @@ trait OwnerStateEvidence
     {
         $variables = ['this' => 'owner'];
         $unknown = $method->byRef;
-        foreach ($method->params as $index => $parameter) {
+        foreach (array_values($method->params) as $index => $parameter) {
             if ($parameter->var instanceof Expr\Variable && is_string($parameter->var->name)) {
                 $variables[$parameter->var->name] = 'parameter:'.$index;
             }

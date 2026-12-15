@@ -165,7 +165,7 @@ final readonly class InheritedParameterContracts
     private static function methodSignature(Stmt\ClassLike $class, Stmt\ClassMethod $method): array
     {
         $parameters = [];
-        foreach ($method->params as $position => $parameter) {
+        foreach (array_values($method->params) as $position => $parameter) {
             if ($parameter->variadic || ! is_string($parameter->var->name ?? null)) {
                 continue;
             }

@@ -111,7 +111,7 @@ final class PreferIncludes extends Check
      */
     private function hasZeroOffset(FuncCall $call): bool
     {
-        foreach ($call->getArgs() as $index => $argument) {
+        foreach (array_values($call->getArgs()) as $index => $argument) {
             if ($argument->unpack) {
                 return false;
             }

@@ -151,7 +151,7 @@ final class RepresentationFacts
         $failure = self::retryThrow($loop, $scope);
 
         return $name !== null && $failure instanceof Node && self::hasRetryValues($try, $loop, $failure, $name)
-            ? $try->catches[0]->getStartFilePos() : null;
+            ? array_values($try->catches)[0]->getStartFilePos() : null;
     }
 
     /**
@@ -159,7 +159,7 @@ final class RepresentationFacts
      */
     private static function hasRetryLoop(Stmt\TryCatch $try, Stmt\Foreach_ $loop): bool
     {
-        if ($try->finally instanceof Node || count($try->catches) !== 1 || $loop->stmts !== [$try]) {
+        if ($try->finally instanceof Node || count($try->catches) !== 1 || array_values($loop->stmts) !== [$try]) {
             return false;
         }
 
@@ -167,7 +167,7 @@ final class RepresentationFacts
             return false;
         }
 
-        $attempt = $try->stmts[0] ?? null;
+        $attempt = array_values($try->stmts)[0] ?? null;
 
         return count($try->stmts) === 1 && $attempt instanceof Return_ && $attempt->expr instanceof Node;
     }
@@ -177,7 +177,7 @@ final class RepresentationFacts
      */
     private static function retryLocal(Stmt\TryCatch $try, Stmt\ClassMethod|Stmt\Function_ $scope): ?string
     {
-        $catch = $try->catches[0];
+        $catch = array_values($try->catches)[0];
         $name = $catch->var?->name;
         $body = array_filter($catch->stmts, static fn (Node $node): bool => ! $node instanceof Stmt\Nop);
         if (! is_string($name) || $body !== []) {
@@ -217,7 +217,7 @@ final class RepresentationFacts
         $input = $iterable['value'] ?? [];
         $selector = self::expression($loop->valueVar, null, $remaining);
         $error = self::expression($failure->expr, null, $remaining);
-        $value = self::statement($try->stmts[0], null, $remaining);
+        $value = self::statement(array_values($try->stmts)[0], null, $remaining);
         if (($iterable['op'] ?? null) !== 'cast' || $iterable['type'] !== 'array' || ($input['op'] ?? null) !== self::VALUE_VARIABLE) {
             return false;
         }
