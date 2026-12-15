@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+## 3.0.2 - 2026-12-16
+
+- Resolve literal property and constant names in braces. A read of one private
+  member no longer hides unused members. The optional deprecated constant
+  check now catches the same reads as direct constant access.
+
 ## 3.0.1 - 2026-12-16
 
 - Reject dangling report symlinks before loading configuration so one report cannot overwrite the other.

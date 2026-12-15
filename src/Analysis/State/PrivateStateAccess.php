@@ -20,9 +20,7 @@ final class PrivateStateAccess
     public static function member(Node $node, string $owner, array $receivers): ?string
     {
         if ($node instanceof Expr\ClassConstFetch && StateReceivers::isOwnerType($node->class, $owner)) {
-            $constant = $node->name instanceof Node\Identifier ? $node->name->toString() : '*';
-
-            return 'constant:'.$constant;
+            return 'constant:'.self::memberName($node->name);
         }
 
         $isProperty = $node instanceof Expr\PropertyFetch || $node instanceof Expr\NullsafePropertyFetch || $node instanceof Expr\StaticPropertyFetch;
@@ -43,9 +41,20 @@ final class PrivateStateAccess
         $isOwner = $node instanceof Expr\StaticPropertyFetch
             ? StateReceivers::isOwnerType($node->class, $owner)
             : StateReceivers::isReceiver($node->var, $owner, $receivers);
-        $property = $node->name instanceof Node\Identifier ? $node->name->toString() : '*';
 
-        return $isOwner ? 'property:'.$property : null;
+        return $isOwner ? 'property:'.self::memberName($node->name) : null;
+    }
+
+    /**
+     * Only a computed name can refer to every private slot.
+     */
+    private static function memberName(Node $name): string
+    {
+        return match (true) {
+            $name instanceof Node\Identifier     => $name->toString(),
+            $name instanceof Node\Scalar\String_ => $name->value,
+            default                              => '*',
+        };
     }
 
     /**

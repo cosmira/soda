@@ -14,6 +14,9 @@ use PHPUnit\Framework\TestCase;
 final class NoDeprecatedClassConstantsTest extends TestCase
 {
     #[TestWith(['Legacy::OLD', 1])]
+    #[TestWith(['Legacy::{"OLD"}', 1])]
+    #[TestWith(['Legacy::{"old"}', 0])]
+    #[TestWith(['Legacy::{$name}', 0])]
     #[TestWith(['\Demo\legacy::OLD', 1])]
     #[TestWith(['Legacy::OTHER', 1])]
     #[TestWith(['Legacy::old', 0])]

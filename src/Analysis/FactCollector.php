@@ -79,13 +79,18 @@ final readonly class FactCollector
     {
         $reads = [];
         foreach ((new NodeFinder)->findInstanceOf($nodes, Node\Expr\ClassConstFetch::class) as $fetch) {
-            if (! $fetch->class instanceof Node\Name || ! $fetch->name instanceof Node\Identifier || $fetch->name->toLowerString() === 'class') {
+            $name = match (true) {
+                $fetch->name instanceof Node\Identifier     => $fetch->name->toString(),
+                $fetch->name instanceof Node\Scalar\String_ => $fetch->name->value,
+                default                                     => null,
+            };
+            if (! $fetch->class instanceof Node\Name || $name === null || strtolower($name) === 'class') {
                 continue;
             }
 
             $class = $this->referencedClass($fetch->class);
             if ($class !== null) {
-                $reads[] = ['class' => $class, 'name' => $fetch->name->toString(), 'line' => $fetch->getStartLine()];
+                $reads[] = ['class' => $class, 'name' => $name, 'line' => $fetch->getStartLine()];
             }
         }
 

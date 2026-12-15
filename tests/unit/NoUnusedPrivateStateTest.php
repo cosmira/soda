@@ -34,6 +34,17 @@ final class NoUnusedPrivateStateTest extends TestCase
         self::assertCount($count, $this->findings([$source]));
     }
 
+    #[TestWith(['$this->{"used"}', 'private $used, $unused;'])]
+    #[TestWith(['$this?->{"used"}', 'private $used, $unused;'])]
+    #[TestWith(['self::${"used"}', 'private static $used, $unused;'])]
+    #[TestWith(['self::{"used"}', 'private const used = 1, unused = 2;'])]
+    public function testLiteralMemberNamesProtectOnlyTheSelectedSlot(string $read, string $members): void
+    {
+        $hits = $this->findings(['<?php class Owner { '.$members.' function run() { return '.$read.'; } }']);
+        self::assertCount(1, $hits);
+        self::assertStringContainsString(' unused is never read', $hits[0]->message);
+    }
+
     public function testMissingNestedTraitLimitsTheClaim(): void
     {
         $hits = $this->findings(['<?php trait A { use Missing; } class Owner { use A; private $number; }']);
