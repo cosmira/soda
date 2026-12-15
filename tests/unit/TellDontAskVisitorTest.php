@@ -24,6 +24,20 @@ final class TellDontAskVisitorTest extends TestCase
         return $visitor->violations();
     }
 
+    public function testInternalReceiversDoNotOwnApplicationPolicy(): void
+    {
+        $hits = $this->parseAndCollect('<?php
+            function run(\ReflectionProperty $native, Field $field) {
+                $properties = (new \ReflectionClass($field))->getProperties();
+                foreach ($properties as $property) {
+                    if ($property->getAttributes()) { $property->setValue(null, 1); }
+                }
+                if ($native->getAttributes()) { $native->setValue(null, 1); }
+                if ($field->getAttributes()) { $field->setValue(null, 1); }
+            }');
+        self::assertSame(['$field'], array_column($hits, 'receiver'));
+    }
+
     public function testCollectsAskThenTellPattern(): void
     {
         $code = <<<'PHP'

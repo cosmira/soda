@@ -10,8 +10,8 @@ Arrays that carry domain meaning — chained lookups like `$cfg['db']['host']`, 
 
 Two strictness levels are available:
 
-- `Pragmatic` (default) — reports chained array access only (`$x[$a][$b]`, `$cfg['a']['b']`). Single-level `$row['id']` and `array{...}` PHPDoc shapes are allowed.
-- `Strict` — also reports single string-literal keys at any depth and `array{...}` shapes in docblocks.
+- `Pragmatic` (default) — reports chained array access only (`$x[$a][$b]`, `$cfg['a']['b']`). A grouped append such as `$groups[$key][] = $item` is allowed. Single-level `$row['id']` and `array{...}` PHPDoc shapes are allowed.
+- `Strict` — also reports grouped appends, single string-literal keys at any depth and `array{...}` shapes in docblocks.
 
 ## Examples
 

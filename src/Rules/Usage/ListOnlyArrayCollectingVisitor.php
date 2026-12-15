@@ -6,6 +6,7 @@ namespace Cosmira\Soda\Rules\Usage;
 
 use PhpParser\Comment\Doc;
 use PhpParser\Node;
+use PhpParser\Node\Expr;
 use PhpParser\Node\Expr\ArrayDimFetch;
 use PhpParser\Node\Scalar\String_;
 use PhpParser\NodeVisitorAbstract;
@@ -66,6 +67,10 @@ final class ListOnlyArrayCollectingVisitor extends NodeVisitorAbstract
      */
     private function captureArrayDimFetch(ArrayDimFetch $fetch): void
     {
+        if (! $fetch->dim instanceof Expr && $this->strictness === ListOnlyArrayStrictness::Pragmatic) {
+            return;
+        }
+
         $isNested = $fetch->var instanceof ArrayDimFetch;
         $isStrictKey = $this->strictness === ListOnlyArrayStrictness::Strict && $fetch->dim instanceof String_;
         if ($isNested || $isStrictKey) {

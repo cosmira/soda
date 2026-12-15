@@ -7,10 +7,19 @@ namespace Cosmira\Soda;
 use Cosmira\Soda\Rules\Usage\ListOnlyArrayStrictness;
 use Cosmira\Soda\Rules\Usage\OnlyListArraysAllowed;
 use Cosmira\Soda\Tests\CheckFixture;
+use Cosmira\Soda\Tests\FiveRuleFixture;
 use PHPUnit\Framework\TestCase;
 
 final class OnlyListArraysAllowedTest extends TestCase
 {
+    public function testGroupedAppendIsStrictOnly(): void
+    {
+        $source = '<?php $groups[$key][] = $item;';
+        self::assertSame([], FiveRuleFixture::findings(new OnlyListArraysAllowed, $source));
+        $strict = new OnlyListArraysAllowed(strictness: ListOnlyArrayStrictness::Strict);
+        self::assertCount(1, FiveRuleFixture::findings($strict, $source));
+    }
+
     public function testPragmaticReportsNestedAccess(): void
     {
         $file = $this->tempFile("<?php\n\$x = \$row['a']['b'];\n");

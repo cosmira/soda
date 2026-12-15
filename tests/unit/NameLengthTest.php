@@ -12,12 +12,24 @@ use PHPUnit\Framework\TestCase;
 
 final class NameLengthTest extends TestCase
 {
+    public function testReportsEachBindingAtItsFirstOccurrence(): void
+    {
+        $source = <<<'PHP'
+            <?php
+            function first($longParameterName) {
+                return $longParameterName;
+            }
+            function second($longParameterName) {}
+            PHP;
+        self::assertSame([2, 5], array_column(FiveRuleFixture::findings(new VariableNameLength, $source), 'line'));
+    }
+
     public function testShortApiNamesNeedNoPaddingUnderDefaultPolicy(): void
     {
         $file = $this->writeFixture('<?php class User { public function me() {} public function id() {} public function to() {} public function x() {} }');
 
         try {
-            $entry = CheckFixture::standardDefinitions()['method_name_length'];
+            $entry = CheckFixture::definitions()['method_name_length'];
             foreach ([new MethodNameLength, new MethodNameLength(...$entry['arguments'])] as $rule) {
                 self::assertCount(0, CheckFixture::forRule($rule, $this->context($file)));
             }
@@ -39,7 +51,7 @@ final class NameLengthTest extends TestCase
                 self::assertSame('Name "x" has length 1.', $violations->first()->message);
                 self::assertSame(2, $violations->first()->threshold);
             }
-            self::assertCount(5, CheckFixture::forRule(new VariableNameLength(min: 3), $this->context($file)));
+            self::assertCount(4, CheckFixture::forRule(new VariableNameLength(min: 3), $this->context($file)));
         } finally {
             unlink($file);
         }

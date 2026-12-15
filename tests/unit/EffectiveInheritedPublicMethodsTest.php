@@ -54,6 +54,7 @@ PHP,
         ]);
 
         self::assertCount(1, $violations);
+        self::assertSame('4 public methods (max 3). Declared here: 1. Added by parents and traits: 3.', $violations[0]->message);
         self::assertSame(4, ['value' => $violations[0]->value, 'threshold' => $violations[0]->threshold]['value']);
     }
 

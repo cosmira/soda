@@ -6,7 +6,6 @@ namespace Cosmira\Soda\Tests;
 
 use Cosmira\Soda\Analysis\FileFacts;
 use Cosmira\Soda\Analysis\Runner;
-use Cosmira\Soda\Config\RuleCatalog;
 use Cosmira\Soda\Rules\Documentation\MultilinePropertyPhpDoc;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
@@ -55,7 +54,7 @@ final class PromotedPropertyPhpDocTest extends TestCase
         yield 'later parameter tag remains separate' => ["array{\n * stop: bool,\n *} \$config\n * @param int \$count", 'public array $config, public int $count, public int $missing', ['missing']];
     }
 
-    public function testStandardRunnerAcceptsAMultilineConstructorTagOnlyForItsOwnProperty(): void
+    public function testConfiguredRunnerAcceptsAMultilineConstructorTagOnlyForItsOwnProperty(): void
     {
         $path = tempnam(sys_get_temp_dir(), 'soda-promoted-shape-');
         self::assertIsString($path);
@@ -77,7 +76,7 @@ class Options {
 PHP);
 
         try {
-            $result = (new Runner)->check([$path], RuleCatalog::standard());
+            $result = (new Runner)->check([$path], [new MultilinePropertyPhpDoc(['private'])]);
             $findings = $result->violations->filter(static fn ($row): bool => $row->rule === 'multiline_property_phpdoc')->values();
             self::assertCount(1, $findings);
             self::assertSame($path, $findings[0]->file);

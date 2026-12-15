@@ -2,7 +2,7 @@
 
 📝 Reports classes declaring more than two public constants and recommends an enum.
 
-💼 This rule is enabled in the ✅ `standard` config.
+This rule is **opt-in**.
 
 ## Why
 

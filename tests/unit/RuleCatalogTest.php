@@ -47,9 +47,25 @@ final class RuleCatalogTest extends TestCase
         $this->assertNotContains(ExpressionCheck::class, array_column($definitions, 'class'));
     }
 
-    public function testArchitecturalQuotasRequireExplicitSelection(): void
+    public function testOptionalRulesRequireExplicitSelection(): void
     {
-        foreach (['max_properties_per_class', 'max_arguments', 'no_boolean_parameters', 'no_service_locator_calls', 'no_runtime_contract_probes', 'no_static_mutable_properties', 'boolean_methods_without_prefix'] as $id) {
+        foreach ([
+            'multiline_method_phpdoc',
+            'multiline_property_phpdoc',
+            'multiline_constant_phpdoc',
+            'max_line_length',
+            'max_classes_per_namespace',
+            'prefer_enum_for_public_constants',
+            'method_name_length',
+            'class_name_length',
+            'max_properties_per_class',
+            'max_arguments',
+            'no_boolean_parameters',
+            'no_service_locator_calls',
+            'no_runtime_contract_probes',
+            'no_static_mutable_properties',
+            'boolean_methods_without_prefix',
+        ] as $id) {
             $definition = CheckFixture::definitions()[$id];
             self::assertArrayNotHasKey($id, CheckFixture::standardDefinitions());
             $class = $definition['class'];
@@ -173,7 +189,7 @@ final class RuleCatalogTest extends TestCase
         $expected = array_column(CheckFixture::standardDefinitions(), 'class');
         $actual = array_map(fn ($check) => $check::class, RuleCatalog::standard());
         $this->assertSame($expected, $actual);
-        $this->assertCount(110, $actual);
+        $this->assertCount(102, $actual);
         $ids = array_map(fn ($check) => $check->id(), RuleCatalog::standard());
         $this->assertContains('max_cognitive_complexity', $ids);
         $this->assertNotContains('no_redundant_rethrow', $ids);

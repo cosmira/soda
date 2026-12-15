@@ -72,6 +72,14 @@ final readonly class ParameterInputFacts
 
             [$class, $method, $identity, $contractClass] = self::identity($callable);
             $arity = max(self::MAGIC[strtolower($method ?? '')] ?? 0, $streams[strtolower($contractClass.'::'.$method)] ?? 0);
+            if (self::isEmptyHook($callable)) {
+                continue;
+            }
+
+            if (self::isTypedListener($callable)) {
+                $arity = 1;
+            }
+
             foreach (self::unusedInputs($callable, $arity) as $position => $parameter) {
                 $candidates[] = [
                     'class'          => $class, 'method' => $method, 'identity' => $identity,
@@ -119,6 +127,36 @@ final readonly class ParameterInputFacts
         }
 
         return $rows;
+    }
+
+    /**
+     * An abstract base can supply an empty hook for subclasses outside the scan.
+     */
+    private static function isEmptyHook(Node\FunctionLike $callable): bool
+    {
+        if (! $callable instanceof Stmt\ClassMethod || $callable->isPrivate() || $callable->isFinal() || $callable->isStatic()) {
+            return false;
+        }
+
+        $owner = $callable->getAttribute(self::PARENT);
+
+        return $owner?->getType() === 'Stmt_Class' && $owner->isAbstract()
+            && strtolower($callable->name->toString()) !== '__construct'
+            && array_filter($callable->stmts ?? [], static fn (Node $node): bool => $node->getType() !== 'Stmt_Nop') === [];
+    }
+
+    /**
+     * Laravel infers the subscribed event from the first closure parameter.
+     */
+    private static function isTypedListener(Node\FunctionLike $callable): bool
+    {
+        $argument = $callable->getAttribute(self::PARENT);
+        $call = $argument instanceof Node\Arg ? $argument->getAttribute(self::PARENT) : null;
+
+        return $call?->getType() === 'Expr_StaticCall' && count($call->args) === 1
+            && ! $call->class instanceof Expr && $call->class->toLowerString() === 'illuminate\\support\\facades\\event'
+            && ! $call->name instanceof Expr && $call->name->toLowerString() === 'listen'
+            && ($callable->getParams()[0]->type ?? null)?->getType() === 'Name_FullyQualified';
     }
 
     /**

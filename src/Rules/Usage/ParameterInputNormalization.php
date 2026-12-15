@@ -6,7 +6,6 @@ namespace Cosmira\Soda\Rules\Usage;
 
 use PhpParser\Node;
 use PhpParser\Node\Expr;
-use PhpParser\Node\Identifier;
 use PhpParser\Node\Stmt;
 
 /**
@@ -52,8 +51,19 @@ final readonly class ParameterInputNormalization
         $allowed = [];
         foreach ($callable->getStmts() ?? [] as $statement) {
             $assignment = $statement instanceof Stmt\Expression ? $statement->expr : null;
-            $name = $assignment instanceof Expr\Assign && $assignment->var instanceof Expr\Variable ? $assignment->var->name : null;
-            if (! is_string($name) || ! isset($parameters[$name]) || ! $this->isNormalization($assignment->expr, $name)) {
+            if (! $assignment instanceof Expr\Assign && ! $assignment instanceof Expr\AssignOp\Coalesce) {
+                break;
+            }
+
+            $name = $assignment->var instanceof Expr\Variable ? $assignment->var->name : null;
+            if (! is_string($name) || ! isset($parameters[$name])) {
+                break;
+            }
+
+            $accepted = $assignment instanceof Expr\Assign
+                ? $this->isNormalization($assignment->expr, $name)
+                : $this->hasNullDefault($callable, $name);
+            if (! $accepted) {
                 break;
             }
 
@@ -62,6 +72,20 @@ final readonly class ParameterInputNormalization
         }
 
         return $allowed;
+    }
+
+    /**
+     * Only a null default makes coalescing an optional input initialization.
+     */
+    private function hasNullDefault(Node\FunctionLike $callable, string $name): bool
+    {
+        foreach ($callable->getParams() as $param) {
+            if ($param->var instanceof Expr\Variable && $param->var->name === $name) {
+                return $param->default instanceof Expr\ConstFetch && $param->default->name->toLowerString() === 'null';
+            }
+        }
+
+        return false;
     }
 
     /**
@@ -161,7 +185,8 @@ final readonly class ParameterInputNormalization
     private function isNormalizationOption(Node\Arg $argument, int $subject): bool
     {
         $options = $subject === 2 ? ['search', 'replace'] : ['characters'];
-        if ($argument->name instanceof Identifier && ! in_array($argument->name->toString(), $options, true)) {
+        $option = $argument->name?->toString();
+        if ($option !== null && ! in_array($option, $options, true)) {
             return false;
         }
 

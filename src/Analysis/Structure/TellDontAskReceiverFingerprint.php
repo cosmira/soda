@@ -82,6 +82,10 @@ final class TellDontAskReceiverFingerprint
             return $expr->class instanceof Name ? $expr->class->toString() : null;
         }
 
+        if ($expr->var->getAttribute('sodaInternalReceiver') === true) {
+            return null;
+        }
+
         $receiver = $this->fromExpr($expr->var);
         if ($receiver === null) {
             return null;

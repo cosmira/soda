@@ -125,11 +125,85 @@ trait TellDontAskScopes
             }
         }
 
+        $this->markInternalReceivers($owner, $nodes, $writes);
         foreach ($nodes as $node) {
             if ($node instanceof Expr\Variable && is_string($node->name)) {
                 $this->stampReceiverBinding($node, $owner->getStartFilePos(), ['writes' => $writes, 'escapes' => $escapes, 'opaque' => $opaque]);
             }
         }
+    }
+
+    /**
+     * A native parameter type only identifies the receiver until its binding changes.
+     */
+    private function markInternalReceivers(Node\FunctionLike $owner, array $nodes, array $writes): void
+    {
+        $internal = [];
+        foreach ($owner->getParams() as $parameter) {
+            $type = $parameter->type;
+            if ($type instanceof Node\Name && class_exists($type->toString(), false) && (new \ReflectionClass($type->toString()))->isInternal()) {
+                $internal[$parameter->var->name] = true;
+            }
+        }
+
+        $this->markReflectedProperties($owner->getStmts() ?? [], $writes);
+        $this->markVariables($nodes, array_diff_key($internal, $writes));
+    }
+
+    /**
+     * Only the exact receiver expression inherits the native type.
+     */
+    private function markVariables(array $nodes, array $names): void
+    {
+        foreach ($nodes as $node) {
+            if ($node instanceof Expr\Variable && is_string($node->name) && isset($names[$node->name])) {
+                $node->setAttribute('sodaInternalReceiver', true);
+            }
+        }
+    }
+
+    /**
+     * ReflectionClass::getProperties() yields ReflectionProperty instances.
+     */
+    private function markReflectedProperties(array $statements, array $writes): void
+    {
+        $previous = null;
+        foreach ($statements as $statement) {
+            $assignment = $previous instanceof Stmt\Expression ? $previous->expr : null;
+            $previous = $statement;
+            if (! $statement instanceof Stmt\Foreach_ || ! $statement->valueVar instanceof Expr\Variable) {
+                continue;
+            }
+
+            $name = $statement->valueVar->name;
+            if (is_string($name) && count($writes[$name] ?? []) === 1 && $this->isReflectedPropertyList($statement->expr, $assignment)) {
+                $this->markVariables($this->bindingNodes($statement->stmts), [$name => true]);
+            }
+        }
+    }
+
+    /**
+     * Accept a direct call or the immediately preceding assignment to the loop input.
+     */
+    private function isReflectedPropertyList(Expr $source, ?Expr $assignment): bool
+    {
+        if ($source instanceof Expr\Variable && $assignment instanceof Expr\Assign
+            && $assignment->var instanceof Expr\Variable && $assignment->var->name === $source->name) {
+            return $this->isReflectionCall($assignment->expr);
+        }
+
+        return $this->isReflectionCall($source);
+    }
+
+    /**
+     * A project class with a getProperties method can expose its own domain objects.
+     */
+    private function isReflectionCall(Expr $source): bool
+    {
+        return $source instanceof Expr\MethodCall && ! $source->name instanceof Expr
+            && $source->name->toLowerString() === 'getproperties'
+            && $source->var instanceof Expr\New_ && $source->var->class instanceof Node\Name
+            && in_array($source->var->class->toLowerString(), ['reflectionclass', 'reflectionobject'], true);
     }
 
     /**
@@ -168,7 +242,7 @@ trait TellDontAskScopes
             return;
         }
 
-        if ($node instanceof Stmt\Global_ || $node instanceof Stmt\Static_ || $node instanceof Expr\AssignRef) {
+        if (in_array($node->getType(), ['Stmt_Global', 'Stmt_Static', 'Expr_AssignRef'], true)) {
             $this->recordBindingEvent($escapes, $name, $node->getEndFilePos());
         }
     }
@@ -196,7 +270,7 @@ trait TellDontAskScopes
      */
     private function hasOpaqueReceiverBindings(Node $node): bool
     {
-        if ($node instanceof Expr\Eval_ || $node instanceof Expr\Include_ || $node instanceof Stmt\Goto_) {
+        if (in_array($node->getType(), ['Expr_Eval', 'Expr_Include', 'Stmt_Goto'], true)) {
             return true;
         }
 

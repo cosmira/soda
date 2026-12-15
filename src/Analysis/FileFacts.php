@@ -73,7 +73,7 @@ use PhpParser\Node;
  *       name: string, line: int, isInterface: bool, hasProperties: bool,
  *       parentNames: list<string>, methods: list<string>, parents: list<string>
  *     }>,
- *     references?: array<string, true>, dependencies?: array<string, array<string, true>>
+ *     typeTests?: array<string, true>, references?: array<string, true>, dependencies?: array<string, array<string, true>>
  *   },
  *   methodUsage?: list<Declaration>,
  *   cohesion?: array<string, array>,

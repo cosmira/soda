@@ -11,6 +11,9 @@ use Cosmira\Soda\Rules\Complexity\MaxCyclomaticComplexity as MethodRules;
 use Cosmira\Soda\Rules\Complexity\NoAssignmentInCondition;
 use Cosmira\Soda\Rules\Complexity\NoComplexControlConditions;
 use Cosmira\Soda\Rules\Complexity\NoElseBranches;
+use Cosmira\Soda\Rules\Documentation\MultilineConstantPhpDoc;
+use Cosmira\Soda\Rules\Documentation\MultilineMethodPhpDoc;
+use Cosmira\Soda\Rules\Documentation\MultilinePropertyPhpDoc;
 use Cosmira\Soda\Rules\Naming\AvoidRedundantNaming as RedundantNamingChecker;
 use Cosmira\Soda\Rules\Naming\BooleanMethodPrefix as BooleanMethodPrefixChecker;
 use Cosmira\Soda\Rules\Naming\ClassNameLength as NameLengthChecker;
@@ -36,7 +39,7 @@ final class CatalogPresetsTest extends TestCase
         $this->assertContains(MethodRules::class, $classNames);
         $this->assertContains(RedundantNamingChecker::class, $classNames);
         $this->assertNotContains(BooleanMethodPrefixChecker::class, $classNames);
-        $this->assertContains(NameLengthChecker::class, $classNames);
+        $this->assertNotContains(NameLengthChecker::class, $classNames);
         $this->assertContains(OnlyListArraysAllowed::class, $classNames);
         $this->assertContains(NoNumericArrayIndex::class, $classNames);
         $this->assertContains(NoAssignmentInCondition::class, $classNames);
@@ -47,7 +50,7 @@ final class CatalogPresetsTest extends TestCase
         $this->assertContains(UselessVariableRule::class, $classNames);
     }
 
-    public function testStandardPhpDocRulesCoverAllVisibilities(): void
+    public function testExplicitPhpDocRulesCoverAllVisibilities(): void
     {
         $temporary = tempnam(sys_get_temp_dir(), 'soda-standard-phpdoc-');
         self::assertIsString($temporary);
@@ -71,10 +74,12 @@ final class DocumentedMembers
 }
 PHP);
 
-        $rules = array_filter(
-            RuleCatalog::standard(),
-            static fn (RuleChecker $rule): bool => str_starts_with($rule->id(), 'multiline_'),
-        );
+        $visibilities = ['public', 'protected', 'private'];
+        $rules = [
+            new MultilineMethodPhpDoc($visibilities),
+            new MultilinePropertyPhpDoc($visibilities),
+            new MultilineConstantPhpDoc($visibilities),
+        ];
 
         try {
             $violations = CheckFixture::collect($file, $rules)['violations'];
@@ -99,7 +104,7 @@ PHP);
     {
         $classNames = array_map(fn (RuleChecker $c) => $c::class, RuleCatalog::checks('structural'));
         $this->assertContains(ClassRules::class, $classNames);
-        $this->assertContains(LineLengthChecker::class, $classNames);
+        $this->assertNotContains(LineLengthChecker::class, $classNames);
         $this->assertContains(NoTrivialDelegatingClasses::class, $classNames);
     }
 
@@ -121,7 +126,7 @@ PHP);
         $classNames = array_map(fn (RuleChecker $c) => $c::class, RuleCatalog::checks('naming'));
         $this->assertContains(RedundantNamingChecker::class, $classNames);
         $this->assertNotContains(BooleanMethodPrefixChecker::class, $classNames);
-        $this->assertContains(NameLengthChecker::class, $classNames);
+        $this->assertNotContains(NameLengthChecker::class, $classNames);
     }
 
     // --- section selection via with() ---
