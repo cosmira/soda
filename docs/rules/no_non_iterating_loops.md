@@ -11,7 +11,9 @@ A loop suggests that processing can reach another item. An unconditional
 `if` also qualifies when every branch exits, including the else branch.
 
 Soda checks `foreach`, `for`, `while` and `do-while`. It skips explicit
-`do ... while (false)` blocks and bodies containing `continue` or `goto`, even in nested scopes.
+`do ... while (false)` blocks and bodies containing `continue` or `goto`, including nested loops in the same scope.
+Jumps inside a closure or another function belong to that callable.
+Trailing comments and empty statements do not change the result.
 A `foreach` whose only statement is `break;`, `return true;` or `return false;`
 can start a generator or check for the first item. Soda accepts these forms.
 Preserve the empty case, keys and side effects when simplifying. Index zero

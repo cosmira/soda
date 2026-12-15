@@ -54,8 +54,8 @@ final class NoNonIteratingLoops extends Check
                 continue;
             }
 
-            $jump = $finder->findFirst($loop->stmts, static fn (Node $node): bool => $node instanceof Stmt\Continue_ || $node instanceof Stmt\Goto_);
-            if ($jump instanceof Node) {
+            $statements = array_merge($loop->stmts, ...(new StatementLists)->within($loop));
+            if ($this->hasJump($statements)) {
                 continue;
             }
 
@@ -68,15 +68,32 @@ final class NoNonIteratingLoops extends Check
     }
 
     /**
+     * A jump in a nested callable cannot change the enclosing iteration.
+     *
+     * @param Node[] $statements
+     */
+    private function hasJump(array $statements): bool
+    {
+        foreach ($statements as $statement) {
+            if ($statement instanceof Stmt\Continue_ || $statement instanceof Stmt\Goto_) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /**
      * Starting a lazy iterable can be the entire operation.
      */
     private function isExistenceCheck(Stmt\Foreach_ $loop): bool
     {
-        if (count($loop->stmts) !== 1) {
+        $statements = array_filter($loop->stmts, static fn (Node $node): bool => $node->getType() !== 'Stmt_Nop');
+        if (count($statements) !== 1) {
             return false;
         }
 
-        $statement = $loop->stmts[array_key_first($loop->stmts)];
+        $statement = reset($statements);
         if ($statement instanceof Stmt\Break_) {
             return ! $statement->num instanceof Node;
         }

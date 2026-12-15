@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace Cosmira\Soda\Rules\Complexity;
 
-use Cosmira\Soda\Analysis\Complexity\StatementLists;
 use PhpParser\Node\Expr;
 use PhpParser\Node\Stmt;
 use PhpParser\Node\Stmt\Break_;
@@ -64,11 +63,12 @@ final readonly class GuardExitKey
             return null;
         }
 
-        if (count($statement->stmts) !== 1 || ! StatementLists::isExit($statement->stmts[0])) {
+        $body = array_filter($statement->stmts, static fn (Stmt $node): bool => ! $node instanceof Stmt\Nop);
+        if (count($body) !== 1) {
             return null;
         }
 
-        $only = $statement->stmts[0];
+        $only = reset($body);
 
         return $only instanceof Expression ? $only->expr : $only;
     }

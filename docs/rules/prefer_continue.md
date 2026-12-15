@@ -13,6 +13,8 @@ one call or several. Multiline calls and callback bodies do not add nesting here
 Branches that already exit on all proven paths need no extra guard. Ambiguous
 `goto` and `finally` cases are left alone.
 
+A trailing comment or empty statement does not hide a final condition or an exit.
+
 Keep preceding statements before the new guard. Preserve evaluation order and
 `break`/`continue` levels. An `if` does not introduce a loop or switch level.
 

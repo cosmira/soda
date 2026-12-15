@@ -26,9 +26,10 @@ final class StatementLists
                 continue;
             }
 
-            $statements = self::statements($node);
+            /** @var Stmt[] $statements */
+            $statements = get_object_vars($node)['stmts'] ?? [];
             if ($statements !== []) {
-                $bodies[] = $statements;
+                $bodies[] = array_values($statements);
             }
 
             array_push($bodies, ...$this->within($node));
@@ -38,47 +39,38 @@ final class StatementLists
     }
 
     /**
-     * Return the statement list held by a known control body.
+     * Expressions cannot contain statements in the current execution scope.
      *
-     * @return list<Stmt>
-     */
-    private static function statements(Node $node): array
-    {
-        $hasBody = in_array($node->getType(), [
-            'Stmt_If', 'Stmt_ElseIf', 'Stmt_Else', 'Stmt_For', 'Stmt_Foreach',
-            'Stmt_While', 'Stmt_Do', 'Stmt_TryCatch', 'Stmt_Catch', 'Stmt_Case',
-        ], true);
-
-        return $hasBody ? get_object_vars($node)['stmts'] : [];
-    }
-
-    /**
-     * Yield direct AST children without traversing their execution scopes.
-     *
-     * @return iterable<Node>
+     * @return iterable<Stmt>
      */
     private function children(Node $node): iterable
     {
-        foreach ($node->getSubNodeNames() as $field) {
-            $child = get_object_vars($node)[$field];
+        foreach (get_object_vars($node) as $child) {
             foreach (is_array($child) ? $child : [$child] as $value) {
-                if ($value instanceof Node) {
-                    yield $value;
+                if (! $value instanceof Stmt) {
+                    continue;
                 }
+
+                yield $value;
             }
         }
     }
 
     /**
-     * Report whether the last statement ends the enclosing path.
+     * Report whether the last executable statement ends the enclosing path.
      *
      * @param array<array-key, Stmt> $statements
      */
     public static function doesEndWithExit(array $statements): bool
     {
-        $last = $statements === [] ? null : $statements[array_key_last($statements)];
+        while ($statements !== []) {
+            $last = array_pop($statements);
+            if (! $last instanceof Stmt\Nop) {
+                return self::isExit($last);
+            }
+        }
 
-        return $last !== null && self::isExit($last);
+        return false;
     }
 
     /**

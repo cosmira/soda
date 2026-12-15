@@ -115,6 +115,10 @@ PHP);
 
     public static function pipelineRegressions(): iterable
     {
+        yield 'comments do not change whether a branch exits' => [
+            'function label($x) { if ($x) { mark(); /* recorded */ } else { skip(); } }',
+            'function label($x) { if ($x) { return true; /* found */ } else { return false; } }',
+        ];
         yield 'Strict policy: exhaustive branches still forbid else' => [
             'function label(bool $enabled): string { if ($enabled) { return "on"; } return "off"; }',
             'function label(bool $enabled): string { if ($enabled) { return "on"; } else { return "off"; } }',

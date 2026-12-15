@@ -23,6 +23,11 @@ final class PreferCombinedGuardsTest extends TestCase
 
     public static function bodies(): iterable
     {
+        yield 'comments after returns' => ['function check($a, $b) { if ($a) { return false; /* invalid */ } if ($b) { return false; /* missing */ } }', 1];
+        yield 'comments only' => ['function check($a, $b) { if ($a) { /* invalid */ } if ($b) { /* missing */ } }', 0];
+        yield 'guards in an explicit block' => ['function check($a, $b) { { if ($a) { return; } if ($b) { return; } } }', 1];
+        yield 'guards in finally' => ['function check($a, $b) { try { work(); } finally { if ($a) { throw new Error; } if ($b) { throw new Error; } } }', 1];
+        yield 'guards in separate lists' => ['function check($a, $b) { try { if ($a) { return; } } finally { if ($b) { return; } } }', 0];
         yield 'nested closure checked once' => ['function outer() { register(function ($items) { foreach ($items as $item) { if ($item->hidden) { continue; } if ($item->gone) { continue; } work($item); } }); }', 1];
         yield 'nested named function checked once' => ['function outer() { function inner($items) { foreach ($items as $item) { if ($item->hidden) { continue; } if ($item->gone) { continue; } work($item); } } }', 1];
         yield 'anonymous class method checked once' => ['function outer() { return new class { function run($items) { foreach ($items as $item) { if ($item->hidden) { continue; } if ($item->gone) { continue; } work($item); } } }; }', 1];

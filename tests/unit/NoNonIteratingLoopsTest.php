@@ -27,6 +27,13 @@ final class NoNonIteratingLoopsTest extends TestCase
     #[TestWith(['foreach (globPaths($path, $resource) as $_) { break; }', 0])]
     #[TestWith(['foreach ($items as $item) { process($item); break; }', 1])]
     #[TestWith(['foreach ($items as $item) { return check($item); }', 1])]
+    #[TestWith(['while (ready()) { work(); break; /* complete */ }', 1])]
+    #[TestWith(['foreach ($items as $item) { return true; /* found */ }', 0])]
+    #[TestWith(['foreach ($items as $item) { break; /* probe */ }', 0])]
+    #[TestWith(['foreach ($items as $item) { /* nothing */ }', 0])]
+    #[TestWith(['while (ready()) { $f = function () { while (more()) { continue; } }; break; }', 1])]
+    #[TestWith(['while (ready()) { $f = function () { goto done; done: trace(); }; break; }', 1])]
+    #[TestWith(['while (ready()) { foreach (items() as $item) { continue 2; } break; }', 0])]
     public function testFindings(string $code, int $count): void
     {
         $findings = FiveRuleFixture::findings(new NoNonIteratingLoops, '<?php'.PHP_EOL.$code);

@@ -40,12 +40,13 @@ final class PreferContinue extends Check
     #[\Override]
     public function checkFile(FileFacts $file): iterable
     {
+        /** @var list<Stmt\Foreach_|Stmt\For_|Stmt\While_|Stmt\Do_> $loops */
         $loops = (new NodeFinder)->find($file->nodes, static fn (Node $node): bool => in_array($node->getType(), [
             'Stmt_For', 'Stmt_Foreach', 'Stmt_While', 'Stmt_Do',
         ], true));
         foreach ($loops as $loop) {
-            $statements = get_object_vars($loop)['stmts'];
-            $last = $statements === [] ? null : $statements[count($statements) - 1];
+            $statements = array_filter($loop->stmts, static fn (Node $node): bool => $node->getType() !== 'Stmt_Nop');
+            $last = end($statements);
             if (! $last instanceof Stmt\If_) {
                 continue;
             }
@@ -78,7 +79,8 @@ final class PreferContinue extends Check
     private function hasNestedControlFlow(Stmt\If_ $branch): bool
     {
         $nested = false;
-        foreach ($this->flowNodes($branch->stmts) as $node) {
+        $statements = array_merge($branch->stmts, ...(new StatementLists)->within($branch));
+        foreach ($statements as $node) {
             if ($node instanceof Stmt\Goto_ || ($node instanceof Stmt\TryCatch && $node->finally instanceof Stmt\Finally_)) {
                 return false;
             }
@@ -89,28 +91,5 @@ final class PreferContinue extends Check
         }
 
         return $nested;
-    }
-
-    /**
-     * Inspect executable children without borrowing complexity from another scope.
-     *
-     * @param array<Node> $nodes
-     *
-     * @return iterable<Node>
-     */
-    private function flowNodes(array $nodes): iterable
-    {
-        foreach ($nodes as $node) {
-            if ($node instanceof Node\FunctionLike || $node instanceof Stmt\ClassLike) {
-                continue;
-            }
-
-            yield $node;
-            foreach ($node->getSubNodeNames() as $name) {
-                $value = get_object_vars($node)[$name];
-                $children = array_filter(is_array($value) ? $value : [$value], static fn ($child): bool => $child instanceof Node);
-                yield from $this->flowNodes($children);
-            }
-        }
     }
 }
