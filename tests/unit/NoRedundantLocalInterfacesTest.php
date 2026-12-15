@@ -261,6 +261,11 @@ final class NoRedundantLocalInterfacesTest extends TestCase
         yield 'second parameter after a default' => ['/** @method static void replace(string $text = "literal", ?\\Contracts\\Subject $subject = null) */ class Delegation {}', 0];
         yield 'return type does not consume a default expression' => ['/** @method static \\Contracts\\Subject resolve(string $type = \\Contracts\\Unused::class) */ class Delegation {}', 0];
         yield 'return type does not consume its description' => ['/** @method static \\Contracts\\Subject resolve() Describes \\Contracts\\Unused here. */ class Delegation {}', 0];
+        yield 'description after implicit void' => ['/** @method lookup() see(\\Contracts\\Subject) */ class Delegation {}', 1];
+        yield 'method name is not a return type' => ['use Contracts\\Subject; /** @method static Subject() see() */ class Delegation {}', 1];
+        yield 'implicit void keeps parameter types' => ['/** @method lookup(\\Contracts\\Subject $entry) see() */ class Delegation {}', 0];
+        yield 'closure method without return' => ['/** @method closure(\\Contracts\\Subject $entry) */ class Delegation {}', 0];
+        yield 'callable return keeps parameter types' => ['/** @method callable(\\Contracts\\Subject): void lookup() */ class Delegation {}', 0];
         yield 'return description is not a signature type' => ['/** @method static void resolve() Describes \\Contracts\\Subject here. */ class Delegation {}', 1];
         yield 'quoted default is not a parameter type' => ['/** @method static void resolve(string $type = "\\Contracts\\Subject") */ class Delegation {}', 1];
         yield 'computed default is not a parameter type' => ['/** @method static void resolve(string $type = \\Contracts\\Subject::class) */ class Delegation {}', 1];

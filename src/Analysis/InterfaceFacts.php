@@ -163,6 +163,8 @@ final class InterfaceFacts
      * @param array<string, true>                $references
      * @param array<string, array<string, true>> $dependencies
      *
+     * @throws ParserException
+     *
      * @return array{0: array<string, true>, 1: array<string, array<string, true>>}
      */
     private static function documentedReferences(array $nodes, array $references, array $dependencies): array
@@ -218,6 +220,8 @@ final class InterfaceFacts
     /**
      * Preserve explicit class types in signatures, properties and delegation annotations.
      *
+     * @throws ParserException
+     *
      * @return array<string, true>
      */
     private static function documentedTypes(Node $node, NameContext $context): array
@@ -227,7 +231,10 @@ final class InterfaceFacts
             return [];
         }
 
-        self::matches(preg_match_all('/^[ \t]*@([a-z][a-z0-9_-]*)(?=[ \t\r\n]|$)[ \t]*([\s\S]*?)(?=^[ \t]*@[a-z][a-z0-9_-]*(?=[ \t\r\n]|$)|\z)/mi', self::annotationText($comment->getText()), $annotations, PREG_SET_ORDER));
+        if (preg_match_all('/^[ \t]*@([a-z][a-z0-9_-]*)(?=[ \t\r\n]|$)[ \t]*([\s\S]*?)(?=^[ \t]*@[a-z][a-z0-9_-]*(?=[ \t\r\n]|$)|\z)/mi', self::annotationText($comment->getText()), $annotations, PREG_SET_ORDER) === false) {
+            self::failDocblock();
+        }
+
         $references = [];
         $bindings = self::typeBindings($node);
         foreach ($annotations as [, $tag, $payload]) {
@@ -238,7 +245,10 @@ final class InterfaceFacts
             $type = self::typeExpression($tag, $payload);
             $type = preg_replace('/(?<![\w\x80-\xff])int<\s*(?:min|-?[0-9]+)\s*,\s*(?:max|-?[0-9]+)\s*>/i', '', $type) ?? self::failDocblock();
             $type = preg_replace('/\'(?:[^\'\\\\]|\\\\.)*\'|"(?:[^"\\\\]|\\\\.)*"/s', '', $type) ?? self::failDocblock();
-            self::matches(preg_match_all('/(?<![\w\x80-\xff$\\\\-])\\\\?[A-Za-z_\x80-\xff][\w\x80-\xff-]*(?:\\\\'.self::IDENTIFIER.')*(?![\w\x80-\xff\\\\-]|\??\s*:)/', $type, $classes));
+            if (preg_match_all('/(?<![\w\x80-\xff$\\\\-])\\\\?[A-Za-z_\x80-\xff][\w\x80-\xff-]*(?:\\\\'.self::IDENTIFIER.')*(?![\w\x80-\xff\\\\-]|\??\s*:)/', $type, $classes) === false) {
+                self::failDocblock();
+            }
+
             foreach ($classes[0] as $class) {
                 $resolved = self::documentedName($class, $context, $bindings);
                 if ($resolved !== null) {
@@ -265,13 +275,19 @@ final class InterfaceFacts
      *
      * @throws ParserException
      */
-    private static function matches(int|false $count): int
+    private static function prefix(string $pattern, string $text): string
     {
-        return $count === false ? self::failDocblock() : $count;
+        if (preg_match($pattern, $text, $match) === false) {
+            self::failDocblock();
+        }
+
+        return $match[0] ?? '';
     }
 
     /**
      * Docblock line decoration separates comment syntax from multiline annotation payloads.
+     *
+     * @throws ParserException
      */
     private static function annotationText(string $comment): string
     {
@@ -284,6 +300,8 @@ final class InterfaceFacts
 
     /**
      * Read the declared type or generic bound, excluding descriptions and default values.
+     *
+     * @throws ParserException
      */
     private static function typeExpression(string $tag, string $text): string
     {
@@ -291,44 +309,49 @@ final class InterfaceFacts
             return self::methodTypes(trim($text));
         }
 
-        if (str_starts_with($tag, 'template') && self::matches(preg_match('/^'.self::IDENTIFIER.'\s+(?:of|as)\s+(.+)$/s', trim($text), $bound)) !== 1) {
-            return '';
-        }
+        $type = str_starts_with($tag, 'template')
+            ? self::prefix('/^'.self::IDENTIFIER.'\s+(?:of|as)\s+\K.+$/s', trim($text))
+            : $text;
 
-        return self::typePrefix($bound[1] ?? $text);
+        return self::typePrefix($type);
     }
 
     /**
      * A malformed delimiter or trailing operator cannot leave a shorter valid prefix.
+     *
+     * @throws ParserException
      */
     private static function typePrefix(string $text): string
     {
-        self::matches(preg_match(self::TYPE_PATTERN, trim($text), $match));
-
-        return $match[0] ?? '';
+        return self::prefix(self::TYPE_PATTERN, trim($text));
     }
 
     /**
      * Method descriptions follow the closing parameter list, outside the declared signature.
+     *
+     * @throws ParserException
      */
     private static function methodTypes(string $text): string
     {
         $declaration = preg_replace('/^static\s+/', '', $text) ?? self::failDocblock();
-        $returnType = self::typePrefix($declaration);
-        $afterType = ltrim(substr($declaration, strlen($returnType)));
-        if (self::matches(preg_match('/^'.self::IDENTIFIER.'\s*\(/', $afterType, $signature)) !== 1) {
-            [$afterType, $returnType] = [$declaration, ''];
+        $method = '/^'.self::IDENTIFIER.'\s*\(/';
+        $implicit = self::prefix($method, $declaration);
+        if ($implicit === '' || in_array(strtolower(trim(substr($implicit, 0, -1))), ['callable', 'closure'], true)) {
+            $returnType = self::typePrefix($declaration);
+            $afterType = ltrim(substr($declaration, strlen($returnType)));
+            $signature = self::prefix($method, $afterType);
+            if ($signature !== '') {
+                return self::methodParameterTypes(substr($afterType, strlen($signature)), $returnType);
+            }
         }
 
-        if (self::matches(preg_match('/^'.self::IDENTIFIER.'\s*\(/', $afterType, $signature)) !== 1) {
-            return '';
-        }
-
-        return self::methodParameterTypes(substr($afterType, strlen($signature[0])), $returnType);
+        return $implicit === '' ? '' : self::methodParameterTypes(substr($declaration, strlen($implicit)), '');
     }
 
     /**
      * Parameter names end their type region; defaults can contain nested calls and quoted delimiters.
+     *
+     * @throws ParserException
      */
     private static function methodParameterTypes(string $text, string $returnType): string
     {
@@ -406,6 +429,8 @@ final class InterfaceFacts
     /**
      * Lexical PHPDoc bindings take precedence over class imports with the same spelling.
      *
+     * @throws ParserException
+     *
      * @return array<string, true>
      */
     private static function typeBindings(Node $node): array
@@ -430,19 +455,27 @@ final class InterfaceFacts
     /**
      * Unresolved local and imported type aliases cannot become native class consumers.
      *
+     * @throws ParserException
+     *
      * @return array<string, true>
      */
     private static function declaredBindings(Node $owner): array
     {
         $tags = $owner instanceof Stmt\ClassLike ? 'template(?:-covariant|-contravariant)?|(?:phpstan|psalm)-type' : 'template(?:-covariant|-contravariant)?';
         $comment = self::annotationText($owner->getDocComment()?->getText() ?? '');
-        self::matches(preg_match_all('/^[ \t]*@(?:'.$tags.')\s+('.self::IDENTIFIER.')/m', $comment, $bindings));
+        if (preg_match_all('/^[ \t]*@(?:'.$tags.')\s+('.self::IDENTIFIER.')/m', $comment, $bindings) === false) {
+            self::failDocblock();
+        }
+
         $names = array_fill_keys($bindings[1], true);
         if (! $owner instanceof Stmt\ClassLike) {
             return $names;
         }
 
-        self::matches(preg_match_all('/^[ \t]*@(?:phpstan|psalm)-import-type\s+('.self::IDENTIFIER.')\s+from\s+\\\\?[A-Za-z_\x80-\xff][\w\x80-\xff\\\\]*(?:\s+as\s+('.self::IDENTIFIER.'))?/m', $comment, $imports, PREG_SET_ORDER));
+        if (preg_match_all('/^[ \t]*@(?:phpstan|psalm)-import-type\s+('.self::IDENTIFIER.')\s+from\s+\\\\?[A-Za-z_\x80-\xff][\w\x80-\xff\\\\]*(?:\s+as\s+('.self::IDENTIFIER.'))?/m', $comment, $imports, PREG_SET_ORDER) === false) {
+            self::failDocblock();
+        }
+
         foreach ($imports as $import) {
             $names[$import[2] ?? $import[1]] = true;
         }
@@ -461,7 +494,10 @@ final class InterfaceFacts
             return null;
         }
 
-        if (self::matches(preg_match('/^(?:int|integer|string|bool|boolean|float|double|number|numeric|scalar|resource|mixed|array|iterable|list|null|true|false|void|never|empty|object|callable)$/i', $class)) === 1) {
+        if (in_array(strtolower($class), [
+            'int', 'integer', 'string', 'bool', 'boolean', 'float', 'double', 'number', 'numeric', 'scalar',
+            'resource', 'mixed', 'array', 'iterable', 'list', 'null', 'true', 'false', 'void', 'never', 'empty', 'object', 'callable',
+        ], true)) {
             return null;
         }
 
