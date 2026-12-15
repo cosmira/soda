@@ -47,6 +47,20 @@ final class PreferStringStartsEndsWithTest extends TestCase
         yield 'first-class callable' => ['substr(...)', 0];
     }
 
+    public function testOnlyNativeSubstrHasTheExpectedSliceContract(): void
+    {
+        $source = <<<'PHP'
+<?php
+namespace App;
+function substr($text, $offset, $width) { return 'sku'; }
+echo substr($text, 0, 3) === 'sku';
+echo \substr($text, 0, 3) === 'sku';
+PHP;
+        $findings = Tests\FiveRuleFixture::findings(new PreferStringStartsEndsWith, $source);
+
+        self::assertSame([5], array_column($findings, 'line'));
+    }
+
     public function testNamesTheSuffixQuestionWithEvidence(): void
     {
         $findings = $this->findings('<?php $answer = substr($text, -4, 4) === ".php";');

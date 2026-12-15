@@ -44,8 +44,7 @@ final class NoTemporaryReturnVariable extends Check
     public function checkFile(FileFacts $facts): iterable
     {
         $finder = new NodeFinder;
-        foreach ($finder->find($facts->nodes, static fn (Node $node): bool => $node instanceof FunctionLike) as $scope) {
-            assert($scope instanceof FunctionLike);
+        foreach ($finder->findInstanceOf($facts->nodes, FunctionLike::class) as $scope) {
             if ($scope->returnsByRef()) {
                 continue;
             }
@@ -140,7 +139,7 @@ final class NoTemporaryReturnVariable extends Check
     /**
      * Collect statement lists within the current callable.
      *
-     * @return iterable<array<Node>>
+     * @return iterable<list<Node>>
      */
     private function statementLists(Node $node): iterable
     {
@@ -151,6 +150,7 @@ final class NoTemporaryReturnVariable extends Check
         foreach (get_object_vars($node) as $name => $value) {
             if (is_array($value)) {
                 if ($name === 'stmts') {
+                    /** @var list<Node> $value */
                     yield $value;
                 }
 
@@ -168,7 +168,9 @@ final class NoTemporaryReturnVariable extends Check
     /**
      * Visit children without crossing callable boundaries.
      *
-     * @return iterable<array<Node>>
+     * @param array<array-key, mixed> $children
+     *
+     * @return iterable<list<Node>>
      */
     private function childLists(array $children): iterable
     {

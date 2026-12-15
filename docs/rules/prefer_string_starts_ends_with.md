@@ -10,7 +10,7 @@ Use `str_starts_with($text, 'sku')` for `substr($text, 0, 3) === 'sku'`. Use `st
 
 The slice must match the literal's byte length. For example, `substr('abcdef', -4, 2)` returns `cd`. The string ends in `ef`, so a suffix test would change the result.
 
-Soda skips loose comparisons with numeric strings, named or unpacked arguments, dynamic lengths and `mb_substr()`. Keep encoding choices explicit when working with multibyte strings.
+Soda skips same-file namespace overrides of the native function, loose comparisons with numeric strings, named or unpacked arguments, dynamic lengths and `mb_substr()`. Keep encoding choices explicit when working with multibyte strings.
 
 ## Examples
 

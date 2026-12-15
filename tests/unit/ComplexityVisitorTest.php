@@ -21,6 +21,23 @@ final class ComplexityVisitorTest extends TestCase
         return $visitor->complexity();
     }
 
+    public function testOnlyBodiesContributeScoresUnderTheirResolvedNames(): void
+    {
+        $result = $this->parseAndCollect(<<<'PHP'
+<?php
+namespace App;
+abstract class Task {
+    abstract public function dispatch();
+    public function run() {
+        function retry($ready) { if ($ready) return true; }
+    }
+}
+function emptyBody() {}
+PHP);
+
+        self::assertSame(['App\Task::run' => 1, 'App\retry' => 2, 'App\emptyBody' => 1], $result);
+    }
+
     /**
      * @group enum-workaround
      * sebastian/complexity падает с AssertionError на Enum методах.

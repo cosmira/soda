@@ -8,7 +8,6 @@ use Cosmira\Soda\Analysis\FileFacts;
 use Cosmira\Soda\Contracts\Check;
 use Cosmira\Soda\Reporting\Rule;
 use Cosmira\Soda\Reporting\Violation;
-use PhpParser\Node;
 use PhpParser\Node\Expr;
 use PhpParser\Node\Expr\ArrowFunction;
 use PhpParser\Node\FunctionLike;
@@ -29,12 +28,13 @@ final class NoUselessReturn extends Check
     #[\Override]
     public function checkFile(FileFacts $file): iterable
     {
-        $callables = (new NodeFinder)->find($file->nodes, static fn (Node $node): bool => $node instanceof FunctionLike && ! $node instanceof ArrowFunction);
+        foreach ((new NodeFinder)->findInstanceOf($file->nodes, FunctionLike::class) as $callable) {
+            if ($callable instanceof ArrowFunction || $callable->returnsByRef()) {
+                continue;
+            }
 
-        foreach ($callables as $callable) {
-            assert($callable instanceof FunctionLike);
             $statements = $callable->getStmts();
-            if ($statements === null || $statements === [] || $callable->returnsByRef()) {
+            if ($statements === null || $statements === []) {
                 continue;
             }
 

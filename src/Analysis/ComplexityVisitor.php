@@ -4,18 +4,10 @@ declare(strict_types=1);
 
 namespace Cosmira\Soda\Analysis;
 
-use function assert;
-use function is_array;
-
 use PhpParser\Node;
-use PhpParser\Node\Expr\New_;
 use PhpParser\Node\Stmt;
-use PhpParser\Node\Stmt\Class_;
 use PhpParser\Node\Stmt\ClassMethod;
-use PhpParser\Node\Stmt\Enum_;
 use PhpParser\Node\Stmt\Function_;
-use PhpParser\Node\Stmt\Interface_;
-use PhpParser\Node\Stmt\Trait_;
 use PhpParser\NodeTraverser;
 use PhpParser\NodeVisitor;
 use PhpParser\NodeVisitorAbstract;
@@ -27,11 +19,6 @@ use SebastianBergmann\Complexity\CyclomaticComplexityCalculatingVisitor;
  */
 final class ComplexityVisitor extends FactVisitor
 {
-    /**
-     * Attribute key under which the parser stores the syntactic parent node.
-     */
-    private const PARENT = 'parent';
-
     /**
      * Cyclomatic complexity scores indexed by callable name.
      *
@@ -45,26 +32,16 @@ final class ComplexityVisitor extends FactVisitor
     #[\Override]
     protected function doEnterNode(Node $node): void
     {
-        $isNonCallable = ! $node instanceof ClassMethod && ! $node instanceof Function_;
-        if ($isNonCallable) {
+        if (! $node instanceof ClassMethod && ! $node instanceof Function_) {
             return;
         }
 
-        if ($node instanceof ClassMethod) {
-            $isDeclaration = $node->getAttribute(self::PARENT) instanceof Interface_ || $node->isAbstract();
-            if ($isDeclaration) {
-                return;
-            }
-
-            $name = $this->methodName($node);
-        }
-
-        if ($node instanceof Function_) {
-            $name = $this->functionName($node);
-        }
-
         $statements = $node->getStmts();
-        assert(is_array($statements));
+        if ($statements === null) {
+            return;
+        }
+
+        $name = AnonymousClassBoundary::isDirectMember($node) ? 'anonymous class' : CallableIdentity::name($node);
         $this->result[$name] = $this->measure($statements);
     }
 
@@ -76,43 +53,6 @@ final class ComplexityVisitor extends FactVisitor
     public function complexity(): array
     {
         return $this->result;
-    }
-
-    /**
-     * Identify the declaring class and method, retaining anonymous-class ownership.
-     *
-     * @return non-empty-string
-     */
-    private function methodName(ClassMethod $node): string
-    {
-        $parent = $node->getAttribute(self::PARENT);
-
-        assert($parent instanceof Class_ || $parent instanceof Trait_ || $parent instanceof Enum_);
-        $isAnonymousClass = $parent->getAttribute(self::PARENT) instanceof New_;
-
-        if ($isAnonymousClass) {
-            return 'anonymous class';
-        }
-
-        assert(isset($parent->namespacedName));
-
-        return $parent->namespacedName->toString().'::'.$node->name->toString();
-    }
-
-    /**
-     * Return the resolved qualified name of a named function.
-     *
-     * @return non-empty-string
-     */
-    private function functionName(Function_ $node): string
-    {
-        assert(isset($node->namespacedName));
-
-        $functionName = $node->namespacedName->toString();
-
-        assert($functionName !== '');
-
-        return $functionName;
     }
 
     /**

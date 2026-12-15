@@ -8,7 +8,6 @@ use Cosmira\Soda\Analysis\FileFacts;
 use Cosmira\Soda\Contracts\Check;
 use Cosmira\Soda\Reporting\Rule;
 use Cosmira\Soda\Reporting\Violation;
-use PhpParser\Node;
 use PhpParser\Node\Expr;
 use PhpParser\NodeFinder;
 
@@ -26,9 +25,11 @@ final class NoRedundantBooleanComparisons extends Check
     #[\Override]
     public function checkFile(FileFacts $file): iterable
     {
-        $comparisons = (new NodeFinder)->find($file->nodes, fn (Node $node): bool => $node instanceof Expr\BinaryOp && $this->isComparison($node));
-        foreach ($comparisons as $comparison) {
-            assert($comparison instanceof Expr\BinaryOp);
+        foreach ((new NodeFinder)->findInstanceOf($file->nodes, Expr\BinaryOp::class) as $comparison) {
+            if (! $this->isComparison($comparison)) {
+                continue;
+            }
+
             $literal = $this->tryBooleanLiteral($comparison->right);
             $subject = $comparison->left;
             if ($literal === null) {

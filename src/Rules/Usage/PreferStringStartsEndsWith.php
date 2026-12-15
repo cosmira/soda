@@ -8,6 +8,7 @@ use Cosmira\Soda\Analysis\FileFacts;
 use Cosmira\Soda\Contracts\Check;
 use Cosmira\Soda\Reporting\Rule;
 use Cosmira\Soda\Reporting\Violation;
+use PhpParser\Node\Arg;
 use PhpParser\Node\Expr;
 use PhpParser\Node\Expr\BinaryOp;
 use PhpParser\Node\Expr\FuncCall;
@@ -42,10 +43,12 @@ final class PreferStringStartsEndsWith extends Check
     #[\Override]
     public function checkFile(FileFacts $facts): iterable
     {
-        $comparisons = (new NodeFinder)->find($facts->nodes, static fn ($node): bool => $node instanceof BinaryOp && in_array($node->getOperatorSigil(), ['===', '!==', '==', '!='], true));
-        foreach ($comparisons as $comparison) {
-            assert($comparison instanceof BinaryOp);
-            [$call, $literal] = $this->substrSide($comparison);
+        foreach ((new NodeFinder)->findInstanceOf($facts->nodes, BinaryOp::class) as $comparison) {
+            if (! in_array($comparison->getOperatorSigil(), ['===', '!==', '==', '!='], true)) {
+                continue;
+            }
+
+            [$call, $literal] = $this->substrSide($comparison, $facts);
             if (! $call instanceof FuncCall || ! $literal instanceof String_) {
                 continue;
             }
@@ -72,7 +75,7 @@ final class PreferStringStartsEndsWith extends Check
      *
      * @return array{FuncCall|null, String_|null}
      */
-    private function substrSide(BinaryOp $comparison): array
+    private function substrSide(BinaryOp $comparison, FileFacts $facts): array
     {
         foreach ([$comparison->left, $comparison->right] as $side) {
             $other = $comparison->left === $side ? $comparison->right : $comparison->left;
@@ -80,7 +83,7 @@ final class PreferStringStartsEndsWith extends Check
                 continue;
             }
 
-            if (! $side->name instanceof Name || $side->name->toLowerString() !== 'substr') {
+            if (! $this->isNativeSubstr($side, $facts)) {
                 continue;
             }
 
@@ -92,6 +95,21 @@ final class PreferStringStartsEndsWith extends Check
         }
 
         return [null, null];
+    }
+
+    /**
+     * A same-file namespace function takes precedence over PHP's fallback.
+     */
+    private function isNativeSubstr(FuncCall $call, FileFacts $facts): bool
+    {
+        if (! $call->name instanceof Name || $call->name->toLowerString() !== 'substr') {
+            return false;
+        }
+
+        /** @var Name|null $local */
+        $local = $call->name->getAttribute('namespacedName');
+
+        return ! $local instanceof Name || ! array_key_exists($local->toLowerString(), array_change_key_case($facts->metrics['methods']));
     }
 
     /**
@@ -120,6 +138,8 @@ final class PreferStringStartsEndsWith extends Check
 
     /**
      * Named or unpacked arguments can place the offset in a different position.
+     *
+     * @param array<Arg> $args
      */
     private function hasPositionalSlice(array $args): bool
     {
