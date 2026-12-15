@@ -18,6 +18,8 @@ use PhpParser\NodeFinder;
  * @phpstan-import-type TaskCall from \Cosmira\Soda\Analysis\InheritedParameterContracts
  * @phpstan-import-type Dispatch from \Cosmira\Soda\Analysis\InheritedParameterContracts
  * @phpstan-import-type FieldFlow from \Cosmira\Soda\Analysis\InheritedParameterContracts
+ * @phpstan-import-type FieldStore from \Cosmira\Soda\Analysis\InheritedParameterContracts
+ * @phpstan-import-type FieldSource from \Cosmira\Soda\Analysis\InheritedParameterContracts
  *
  * @internal
  */
@@ -437,13 +439,15 @@ trait FactoryParameterDispatch
             }
 
             foreach ($method->params as $parameter) {
-                if ($parameter->isPromoted()) {
-                    $source = self::parameterSource($parameter->var, $method);
-                    self::recordFieldWrite($flow, $parameter->var->name, ['source' => $source, 'constructor' => true, 'setter' => $statements === [] && $source !== null, 'prefix' => []]);
+                $variable = $parameter->var;
+                if ($parameter->isPromoted() && $variable instanceof Expr\Variable && is_string($variable->name)) {
+                    $field = $variable->name;
+                    $source = self::parameterSource($variable, $method);
+                    self::recordFieldWrite($flow, $field, ['source' => $source, 'constructor' => true, 'setter' => $statements === [] && $source !== null, 'prefix' => []]);
                 }
             }
 
-            if (array_filter($flow, static fn ($value): bool => (bool) $value) !== []) {
+            if (array_filter($flow, static fn (string|bool|array|null $value): bool => (bool) $value) !== []) {
                 $flows[$method->name->toLowerString()] = $flow;
             }
         }
@@ -479,6 +483,8 @@ trait FactoryParameterDispatch
 
     /**
      * Unknown reference calls and nested field writes cannot preserve an earlier receiver binding.
+     *
+     * @param FieldFlow $flow
      */
     private static function fieldReference(Expr\PropertyFetch $property, ClassMethod $method, array &$flow): void
     {
@@ -498,7 +504,7 @@ trait FactoryParameterDispatch
         if ($guard === null) {
             $flow['blocked'] += [$field => true];
         } elseif ($guard !== '') {
-            $flow['guards'] = [...$flow['guards'], $guard];
+            $flow['guards'][] = $guard;
         }
     }
 
@@ -517,6 +523,8 @@ trait FactoryParameterDispatch
 
     /**
      * Public construction can wire an incoming object before any conditional initialization.
+     *
+     * @return FieldStore
      */
     private static function fieldStore(Assign $assignment, ClassMethod $method): array
     {
@@ -532,6 +540,8 @@ trait FactoryParameterDispatch
 
     /**
      * Prior wiring must be a plain parameter store; effects cannot establish the input's original state.
+     *
+     * @return array<string, string>|null
      */
     private static function fieldPrefix(Assign $assignment, ClassMethod $method): ?array
     {
@@ -564,6 +574,8 @@ trait FactoryParameterDispatch
 
     /**
      * A preceding plain input store preserves the incoming dependency's identity.
+     *
+     * @return FieldSource|null
      */
     private static function prefixSource(Assign $assignment, ClassMethod $method): ?array
     {
@@ -572,6 +584,9 @@ trait FactoryParameterDispatch
 
     /**
      * Keep writes grouped by their declared field instead of conflating same-named methods.
+     *
+     * @param FieldFlow  $flow
+     * @param FieldStore $write
      */
     private static function recordFieldWrite(array &$flow, string $field, array $write): void
     {
@@ -582,6 +597,8 @@ trait FactoryParameterDispatch
 
     /**
      * A dependency getter must be called on the unchanged incoming native object.
+     *
+     * @return FieldSource|null
      */
     private static function fieldSource(Node $value, ClassMethod $method): ?array
     {
@@ -589,17 +606,20 @@ trait FactoryParameterDispatch
             return self::parameterSource($value, $method);
         }
 
-        if (! $value instanceof Expr\MethodCall || ! $value->var instanceof Expr\Variable || ! $value->name instanceof Identifier) {
+        if (! $value instanceof Expr\MethodCall || ! $value->var instanceof Expr\Variable || ! $value->name instanceof Identifier || $value->args !== []) {
             return null;
         }
 
+        $getter = $value->name->toLowerString();
         $source = self::parameterSource($value->var, $method);
 
-        return $source !== null && $value->args === [] && ! $value->isFirstClassCallable() ? $source + ['getter' => $value->name->toLowerString()] : null;
+        return $source === null ? null : $source + ['getter' => $getter];
     }
 
     /**
      * Only original native parameters establish an open object input.
+     *
+     * @return array{type: string}|null
      */
     private static function parameterSource(Expr\Variable $value, ClassMethod $method): ?array
     {
@@ -608,8 +628,12 @@ trait FactoryParameterDispatch
         }
 
         foreach ($method->params as $parameter) {
+            if ($parameter->variadic || $parameter->byRef) {
+                continue;
+            }
+
             $bound = self::nativeClass($parameter->type);
-            if ($parameter->var->name === $value->name && ! $parameter->byRef && $bound !== null) {
+            if ($bound !== null && $parameter->var instanceof Expr\Variable && $parameter->var->name === $value->name) {
                 return ['type' => $bound];
             }
         }

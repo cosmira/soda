@@ -77,8 +77,9 @@ A computed call through a native instance field can also establish a public
 receiver protocol. The selected public constructor must store its original typed
 input, or read a pure zero-argument getter on an original typed dependency. That
 getter must return the same storage slot written by a selected public setter from
-its original native input. The setter's actual input family bounds the positions;
-a broader field type does not extend the protocol to unrelated siblings.
+its original native input. A variadic parameter supplies an array of values, so it
+cannot establish a single receiver. The setter's declared input type limits which
+methods share argument positions, even when the field accepts a broader type.
 
 Private field ownership follows the selected method's lexical scope, including
 inherited methods and traits. Additional writes, unknown reference escapes,
