@@ -28,7 +28,6 @@ use PhpParser\NodeVisitor\ParentConnectingVisitor;
  *   callables: CallableMetricsVisitor|null,
  *   conditions: ComplexControlConditionVisitor|null,
  *   elseBranches: ElseBranchVisitor|null,
- *   tellDontAsk: TellDontAskVisitor|null,
  *   coupling: EfferentCouplingVisitor|null,
  *   naming: NamingVisitor|null,
  *   compoundNames: CompoundVariableNameVisitor|null
@@ -54,6 +53,18 @@ final class AstFacts
 
         $metrics = self::scannedMetrics($scans);
 
+        $functions = $metrics['namespaceFunctions'] ?? [];
+        unset($metrics['namespaceFunctions']);
+        if ($functions !== []) {
+            self::resolveLocalCalls($nodes, $functions);
+        }
+
+        if (self::isRequired($required, 'askThenTell')) {
+            $visitor = new TellDontAskVisitor;
+            (new NodeTraverser($visitor))->traverse($nodes);
+            $metrics['askThenTell'] = $visitor->violations();
+        }
+
         if (self::isRequired($required, 'methodFingerprints')) {
             $metrics['methodFingerprints'] = (new MethodFingerprints)->collect($nodes);
         }
@@ -78,7 +89,6 @@ final class AstFacts
                 ? new CallableMetricsVisitor() : null,
             'conditions'     => self::isRequired($required, 'conditions') ? new ComplexControlConditionVisitor($source) : null,
             'elseBranches'   => self::isRequired($required, 'elseBranches') ? new ElseBranchVisitor() : null,
-            'tellDontAsk'    => self::isRequired($required, 'askThenTell') ? new TellDontAskVisitor() : null,
             'coupling'       => self::isRequired($required, 'coupling') ? new EfferentCouplingVisitor() : null,
             'naming'         => self::isRequired($required, 'naming') ? new NamingVisitor() : null,
             'compoundNames'  => self::isRequired($required, 'naming') ? new CompoundVariableNameVisitor() : null,
@@ -106,10 +116,10 @@ final class AstFacts
 
         $metrics['naming'] = ($scans['naming']?->facts() ?? []);
         $metrics['compoundVariableNames'] = ($scans['compoundNames']?->occurrences() ?? []);
+        $metrics['askThenTell'] = [];
         $metrics['emptyCatches'] = ($scans['callables']?->emptyCatches() ?? []);
         $metrics['elseBranches'] = ($scans['elseBranches']?->occurrences() ?? []);
         $metrics['complexControlConditions'] = ($scans['conditions']?->occurrences() ?? []);
-        $metrics['askThenTell'] = ($scans['tellDontAsk']?->violations() ?? []);
 
         $metrics['methods'] = self::methodMetrics($metrics['methods'], $scans['complexity'], $scans['callables']);
 

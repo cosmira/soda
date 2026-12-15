@@ -24,6 +24,7 @@ reads the supplied argument immediately.
 PHP's fixed magic-method positions are also preserved; `__invoke` and ordinary
 constructors retain their own signatures. Reads through `func_get_args()`,
 `func_get_arg()`, `compact()` and included code count within their owning callable.
+Only native calls have this effect. A function named `App\compact` cannot read its caller’s locals by name, even when called without a namespace prefix in its own file.
 An exit in a `try` block, switch case or match arm does not hide reads in
 alternative paths or `finally`. Match conditions short-circuit within an arm;
 `default` is selected after the explicit conditions even when written first.

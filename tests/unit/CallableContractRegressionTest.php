@@ -23,6 +23,8 @@ use Cosmira\Soda\Rules\Architecture\NoServiceLocatorCalls;
 use Cosmira\Soda\Rules\Architecture\NoSubprocessExecution;
 use Cosmira\Soda\Rules\Architecture\NoSymbolTableMutation;
 use Cosmira\Soda\Rules\Structure\MaxArguments;
+use Cosmira\Soda\Rules\Structure\NoAskThenTellPatterns;
+use Cosmira\Soda\Rules\Usage\NoUnusedParameters;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
@@ -75,6 +77,40 @@ final class CallableContractRegressionTest extends TestCase
         } finally {
             unlink($path);
         }
+    }
+
+    #[TestWith(['compact("unused")', 1])]
+    #[TestWith(['\\compact("unused")', 0])]
+    #[TestWith(['get_defined_vars()', 1])]
+    #[TestWith(['func_get_args()', 1])]
+    public function testNamespaceSnapshot(string $expression, int $count): void
+    {
+        $source = '<?php namespace App;
+            function run($unused) { return '.$expression.'; }
+            function compact(...$names) { return $names; }
+            function get_defined_vars() { return []; }
+            function func_get_args() { return []; }';
+
+        self::assertCount($count, $this->findings([$source], new NoUnusedParameters));
+    }
+
+    #[TestWith(['extract([])', 1])]
+    #[TestWith(['\\Other\\extract([])', 1])]
+    #[TestWith(['\\extract($data)', 0])]
+    #[TestWith(['replace($data)', 0])]
+    #[TestWith(['\\extract(...)', 1])]
+    #[TestWith(['replace(...)', 1])]
+    public function testExtractBinding(string $expression, int $count): void
+    {
+        $source = '<?php namespace App; use function extract as replace;
+            function extract($values) { return $values; }
+            class Owner { function run($service, $data) {
+                $ready = $service->isReady();
+                '.$expression.';
+                if ($ready) { $service->notify(); }
+            } }';
+
+        self::assertCount($count, $this->findings([$source], new NoAskThenTellPatterns));
     }
 
     #[DataProvider('callbacks')]

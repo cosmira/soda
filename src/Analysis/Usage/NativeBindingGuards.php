@@ -193,7 +193,7 @@ trait NativeBindingGuards
         }
 
         $unsafe = (new NodeFinder)->find($method->stmts ?? [], static fn (Node $node): bool => in_array($node->getType(), ['Expr_Include', 'Expr_Eval'], true) || ($node instanceof Expr\Variable && ! is_string($node->name))
-            || ($node instanceof FuncCall && CallableIdentity::isInvocation($node) && $node->name instanceof Name && strtolower($node->name->getLast()) === 'extract'));
+            || ($node instanceof FuncCall && CallableIdentity::isInvocation($node) && $node->name instanceof Name && $node->name->toLowerString() === 'extract'));
         foreach ($unsafe as $node) {
             if (self::isOwnedBy($node, $method)) {
                 return true;
@@ -314,7 +314,7 @@ trait NativeBindingGuards
                 continue;
             }
 
-            if (strtolower($call->name->getLast()) === 'compact') {
+            if ($call->name->toLowerString() === 'compact') {
                 return true;
             }
         }

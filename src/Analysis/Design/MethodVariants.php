@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Cosmira\Soda\Analysis\Design;
 
+use Cosmira\Soda\Analysis\CallableIdentity;
 use PhpParser\Node;
 use PhpParser\Node\Expr;
 use PhpParser\Node\Stmt;
@@ -15,6 +16,15 @@ use PhpParser\Node\Stmt;
  */
 trait MethodVariants
 {
+    /**
+     * Creating a callable cannot inspect or overwrite local variables.
+     */
+    private function doesExposeLocalNames(Expr\FuncCall $call): bool
+    {
+        return CallableIdentity::isInvocation($call)
+            && (! $call->name instanceof Node\Name || in_array($call->name->toLowerString(), ['compact', 'extract', 'get_defined_vars'], true));
+    }
+
     /**
      * The same operation may work on a different model or fetch a different relation.
      *

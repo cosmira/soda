@@ -45,11 +45,6 @@ final readonly class FactCollector
         $lineMap = LogicalLineMap::fromSource($source);
 
         $metrics = AstFacts::collect($nodes, $lineMap, $required, $source);
-        $functions = $this->namespaceFunctions($nodes);
-        if ($functions !== []) {
-            $this->resolveLocalCalls($nodes, $functions);
-        }
-
         if ($required === null || in_array('classBehavior', $required, true)) {
             $metrics['staticAccessors'] = $this->staticAccessors($nodes);
         }
@@ -71,25 +66,6 @@ final readonly class FactCollector
         $metrics['commentedCode'] = $commentIssues['commentedCode'];
 
         return new FileFacts($file, $source, $nodes, $metrics);
-    }
-
-    /**
-     * PHP-Parser leaves a global fallback for unqualified calls. Unconditional declarations
-     * in this file take precedence even when the call precedes the declaration.
-     *
-     * @param list<Node>          $nodes
-     * @param array<string, true> $functions
-     */
-    private function resolveLocalCalls(array $nodes, array $functions): void
-    {
-        foreach ((new NodeFinder)->findInstanceOf($nodes, Node\Expr\FuncCall::class) as $call) {
-            /** @var Node\Name|null $local */
-            $local = $call->name->getAttribute('namespacedName');
-            if ($local instanceof Node\Name && array_key_exists($local->toLowerString(), $functions)) {
-                $local->setAttribute('parent', $call);
-                $call->name = $local;
-            }
-        }
     }
 
     /**

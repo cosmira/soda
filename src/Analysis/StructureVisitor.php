@@ -54,6 +54,13 @@ final class StructureVisitor extends FactVisitor
     private array $typeDeclarations = [];
 
     /**
+     * Unconditional functions shadow global fallbacks even before their declaration.
+     *
+     * @var array<string, true>
+     */
+    private array $namespaceFunctions = [];
+
+    /**
      * Configure structural measurements with physical and logical file line information.
      *
      * @param ?LogicalLineMap $logicalLineMap Maps physical source lines to logical statement counts.
@@ -269,6 +276,12 @@ final class StructureVisitor extends FactVisitor
             return;
         }
 
+        /** @var Node|null $parent */
+        $parent = $node->getAttribute(self::PARENT);
+        if ($parent instanceof Node && $parent->getType() === 'Stmt_Namespace' && str_contains($name, '\\')) {
+            $this->namespaceFunctions[strtolower($name)] = true;
+        }
+
         $loc = $this->linesBetween($node->getStartLine(), $node->getEndLine());
         $methods = $this->result['methods'];
         $methods[$name] = ['line' => $node->getStartLine(), 'loc' => $loc, 'args' => count($node->params)];
@@ -282,6 +295,7 @@ final class StructureVisitor extends FactVisitor
      */
     public function metrics(): array
     {
+        $this->result['namespaceFunctions'] = $this->namespaceFunctions;
         $this->result['typeDeclarations'] = $this->typeDeclarations;
         $this->result['file_loc'] = $this->fileLines;
 

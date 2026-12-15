@@ -6,6 +6,7 @@ namespace Cosmira\Soda\Analysis\Structure;
 
 use function array_key_last;
 
+use Cosmira\Soda\Analysis\CallableIdentity;
 use Cosmira\Soda\Analysis\CallableScopes;
 use Cosmira\Soda\Analysis\Usage\ParameterWriteTargets;
 use PhpParser\Node;
@@ -50,43 +51,6 @@ trait TellDontAskScopes
 
         $top[$variable] = $questions;
         $this->scopes[$scopeIndex] = $top;
-    }
-
-    /**
-     * Receiver keys retain lexical binding versions without keeping AST nodes in collected facts.
-     *
-     * @param array<string,int> $parameters
-     */
-    private function bindReceiverKeys(Node $owner, array $parameters = []): void
-    {
-        if (! $owner instanceof Node\FunctionLike) {
-            return;
-        }
-
-        $nodes = $this->bindingNodes($owner->getStmts() ?? []);
-        $writes = [];
-        $escapes = $this->incomingReferenceBindings($owner);
-        $opaque = [];
-        foreach ($nodes as $node) {
-            $this->writtenReceiverBindings($node, $writes, $escapes, $opaque);
-            $this->escapedReceiverBindings($node, $escapes);
-            if ($this->hasOpaqueReceiverBindings($node)) {
-                $opaque[] = $node->getEndFilePos();
-            }
-        }
-
-        $this->markInternalReceivers($owner, $nodes, $writes);
-        foreach ($parameters as $name => $position) {
-            $writes[$name][] = $position;
-        }
-
-        $events = ['writes' => $writes, 'escapes' => $escapes, 'opaque' => $opaque];
-        foreach ($nodes as $node) {
-            $name = $this->receiverSlot($node);
-            if ($name !== null) {
-                $this->stampReceiverBinding($node, $name, $events);
-            }
-        }
     }
 
     /**
@@ -206,29 +170,6 @@ trait TellDontAskScopes
     }
 
     /**
-     * Unknown callees may modify direct variable arguments after argument evaluation.
-     *
-     * @param array<string,list<int>> $escapes
-     */
-    private function escapedReceiverBindings(Node $node, array &$escapes): void
-    {
-        $at = $node->getAttribute('sodaReceiverEscapeAt');
-        if ($node instanceof Expr\AssignRef) {
-            $at = $node->getEndFilePos();
-        }
-
-        if (is_int($at)) {
-            $target = $node instanceof Expr\AssignRef ? $node->expr : $node;
-            $name = $this->receiverSlot($target);
-            if ($name !== null) {
-                $this->recordBindingEvent($escapes, $name, $at, $target);
-            }
-        }
-
-        $this->capturedReferenceBindings($node, $node->getStartFilePos(), $escapes);
-    }
-
-    /**
      * Dynamic execution can replace bindings without a direct assignment target.
      */
     private function hasOpaqueReceiverBindings(Node $node): bool
@@ -237,7 +178,7 @@ trait TellDontAskScopes
             return true;
         }
 
-        return $node instanceof Expr\FuncCall && (! $node->name instanceof Node\Name || strtolower($node->name->getLast()) === 'extract');
+        return $node instanceof Expr\FuncCall && CallableIdentity::isInvocation($node) && (! $node->name instanceof Node\Name || $node->name->toLowerString() === 'extract');
     }
 
     /**

@@ -14,6 +14,7 @@ use Cosmira\Soda\Analysis\Usage\ParameterInputFacts;
 use Cosmira\Soda\Analysis\Usage\UnusedMethodDeclarations;
 use Cosmira\Soda\Rules\Structure\ForwardedConstruction;
 use PhpParser\Node;
+use PhpParser\NodeFinder;
 
 /**
  * Collect optional design facts after names and ordinary structural metrics are resolved.
@@ -25,6 +26,25 @@ use PhpParser\Node;
 trait CollectsDesignFacts
 {
     use ForwardedConstruction;
+
+    /**
+     * PHP-Parser leaves a global fallback for unqualified calls. Unconditional declarations
+     * in this file take precedence even when the call precedes the declaration.
+     *
+     * @param list<Node>          $nodes
+     * @param array<string, true> $functions
+     */
+    private static function resolveLocalCalls(array $nodes, array $functions): void
+    {
+        foreach ((new NodeFinder)->findInstanceOf($nodes, Node\Expr\FuncCall::class) as $call) {
+            /** @var Node\Name|null $local */
+            $local = $call->name->getAttribute('namespacedName');
+            if ($local !== null && array_key_exists($local->toLowerString(), $functions)) {
+                $local->setAttribute('parent', $call);
+                $call->name = $local;
+            }
+        }
+    }
 
     /**
      * Collect optional design measurements without changing legacy structural counts.

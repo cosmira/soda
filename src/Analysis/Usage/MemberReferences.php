@@ -30,33 +30,6 @@ trait MemberReferences
     private const PARENT_ATTRIBUTE = 'parent';
 
     /**
-     * Only direct namespace declarations are available before execution reaches the call.
-     *
-     * @param list<Node> $nodes
-     *
-     * @return array<string, true>
-     */
-    private function namespaceFunctions(array $nodes): array
-    {
-        $functions = [];
-        foreach ($nodes as $namespace) {
-            if (! $namespace instanceof Stmt\Namespace_ || ! $namespace->name instanceof Node\Name) {
-                continue;
-            }
-
-            foreach ($namespace->stmts as $statement) {
-                if ($statement->getType() !== 'Stmt_Function') {
-                    continue;
-                }
-
-                $functions[strtolower(CallableIdentity::name($statement))] = true;
-            }
-        }
-
-        return $functions;
-    }
-
-    /**
      * Keep each declaration separate so duplicate class names remain ambiguous.
      *
      * @param list<Node> $nodes

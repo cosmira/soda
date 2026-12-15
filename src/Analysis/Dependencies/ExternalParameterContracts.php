@@ -4,13 +4,12 @@ declare(strict_types=1);
 
 namespace Cosmira\Soda\Analysis\Dependencies;
 
+use Cosmira\Soda\Analysis\AstFacts;
 use Cosmira\Soda\Analysis\InheritedParameterContracts;
+use Cosmira\Soda\Analysis\LogicalLineMap;
 use Cosmira\Soda\Analysis\ParserException;
 use Cosmira\Soda\Support\ConfigException;
 use PhpParser\Error;
-use PhpParser\NodeTraverser;
-use PhpParser\NodeVisitor\NameResolver;
-use PhpParser\NodeVisitor\ParentConnectingVisitor;
 use PhpParser\ParserFactory;
 
 /**
@@ -91,9 +90,9 @@ final readonly class ExternalParameterContracts
 
         try {
             $nodes = (new ParserFactory)->createForNewestSupportedVersion()->parse($source) ?? throw new ConfigException('Cannot parse '.$path);
-            $nodes = (new NodeTraverser(new NameResolver, new ParentConnectingVisitor))->traverse($nodes);
+            $facts = AstFacts::collect(array_values($nodes), LogicalLineMap::fromSource($source), ['parameterContracts'], $source);
 
-            return InheritedParameterContracts::collect($nodes);
+            return $facts['parameterContracts'] ?? throw new ConfigException('Missing parameter contracts for '.$path);
         } catch (Error|ParserException $error) {
             throw new ConfigException('Cannot parse '.$path.': '.$error->getMessage(), 0, $error);
         }

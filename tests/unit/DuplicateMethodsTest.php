@@ -7,6 +7,7 @@ namespace Cosmira\Soda\Tests;
 use Cosmira\Soda\Analysis\Runner;
 use Cosmira\Soda\Rules\Design\DuplicateMethods;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
 
 final class DuplicateMethodsTest extends TestCase
@@ -288,6 +289,15 @@ final class DuplicateMethodsTest extends TestCase
         yield 'call targets' => [str_replace('0', 'start()', self::METHOD), str_replace('0', 'end()', self::METHOD)];
         $guard = 'function skip($x) { if (!$x) { return; } send($x); }';
         yield 'single guard' => [$guard, $guard];
+    }
+
+    #[TestWith(['\\Library\\compact("item")'])]
+    #[TestWith(['compact(...)'])]
+    public function testQualifiedSnapshotOrCallableDoesNotExposeLocalVariables(string $expression): void
+    {
+        $method = str_replace('0', $expression, self::METHOD);
+        $files = $this->files(['First' => $method, 'Second' => $method]);
+        self::assertCount(1, (new Runner)->check($files, [new DuplicateMethods])->violations);
     }
 
     private function files(array $methods): array

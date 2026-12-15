@@ -271,6 +271,43 @@ final class TellDontAskVisitor extends FactVisitor
     }
 
     /**
+     * Receiver keys retain lexical binding versions without keeping AST nodes in collected facts.
+     *
+     * @param array<string,int> $parameters
+     */
+    private function bindReceiverKeys(Node $owner, array $parameters = []): void
+    {
+        if (! $owner instanceof Node\FunctionLike) {
+            return;
+        }
+
+        $nodes = $this->bindingNodes($owner->getStmts() ?? []);
+        $writes = [];
+        $escapes = $this->incomingReferenceBindings($owner);
+        $opaque = [];
+        foreach ($nodes as $node) {
+            $this->writtenReceiverBindings($node, $writes, $escapes, $opaque);
+            $this->escapedReceiverBindings($node, $escapes);
+            if ($this->hasOpaqueReceiverBindings($node)) {
+                $opaque[] = $node->getEndFilePos();
+            }
+        }
+
+        $this->markInternalReceivers($owner, $nodes, $writes);
+        foreach ($parameters as $name => $position) {
+            $writes[$name][] = $position;
+        }
+
+        $events = ['writes' => $writes, 'escapes' => $escapes, 'opaque' => $opaque];
+        foreach ($nodes as $node) {
+            $name = $this->receiverSlot($node);
+            if ($name !== null) {
+                $this->stampReceiverBinding($node, $name, $events);
+            }
+        }
+    }
+
+    /**
      * Reference parameters and captures can change through another lexical owner.
      *
      * @return array<string, list<int>>
@@ -287,6 +324,30 @@ final class TellDontAskVisitor extends FactVisitor
         $this->capturedReferenceBindings($owner, $owner->getStartFilePos(), $escapes);
 
         return $escapes;
+    }
+
+    /**
+     * Unknown callees may modify direct variable arguments after argument evaluation.
+     *
+     * @param array<string,list<int>> $escapes
+     */
+    private function escapedReceiverBindings(Node $node, array &$escapes): void
+    {
+        /** @var int|null $at */
+        $at = $node->getAttribute('sodaReceiverEscapeAt');
+        if ($node instanceof Expr\AssignRef) {
+            $at = $node->getEndFilePos();
+        }
+
+        if (is_int($at)) {
+            $target = $node instanceof Expr\AssignRef ? $node->expr : $node;
+            $name = $this->receiverSlot($target);
+            if ($name !== null) {
+                $this->recordBindingEvent($escapes, $name, $at, $target);
+            }
+        }
+
+        $this->capturedReferenceBindings($node, $node->getStartFilePos(), $escapes);
     }
 
     /**

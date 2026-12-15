@@ -148,7 +148,7 @@ final class MethodFingerprints
         }
 
         if ($node instanceof Expr\FuncCall) {
-            return ! $node->name instanceof Node\Name || in_array(strtolower($node->name->getLast()), ['compact', 'extract', 'get_defined_vars'], true);
+            return $this->doesExposeLocalNames($node);
         }
 
         return $node instanceof Node\FunctionLike || $node instanceof Stmt\ClassLike || $node instanceof Node\Scalar\MagicConst

@@ -743,6 +743,7 @@ PHP);
         yield 'nested value capture' => [$binding.' $later = function () use ($handler) { return function () use (&$handler) {}; };', $factory, $call, 1];
         yield 'nested reference capture chain' => [$binding.' $later = function () use (&$handler) { return function () use (&$handler) {}; };', $factory, $call, 2];
         yield 'variable variable write' => [$binding.' $name = "handler"; $$name = new Other;', $factory, $call, 2];
+        yield 'qualified extraction' => [$binding.' \Library\extract(["handler" => new Other]);', $factory, $call, 1];
         yield 'local symbol-table extraction' => [$binding.' extract(["handler" => new Other]);', $factory, $call, 2];
         yield 'mixed case extraction' => [$binding.' \ExTrAcT(["handler" => new Other]);', $factory, $call, 2];
         yield 'first class extract callable' => [$binding.' extract(...);', $factory, $call, 1];
