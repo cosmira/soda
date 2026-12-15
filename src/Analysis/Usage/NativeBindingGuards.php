@@ -134,6 +134,8 @@ trait NativeBindingGuards
 
     /**
      * Native method_exists evaluates the assignment without changing its selected name.
+     *
+     * @return array{condition: Node, shadow: string}|null
      */
     private static function assignmentGuard(Expr\Assign $assignment): ?array
     {

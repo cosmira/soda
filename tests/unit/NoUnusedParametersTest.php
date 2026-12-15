@@ -103,6 +103,9 @@ final class NoUnusedParametersTest extends TestCase
         $owned = ['install::trailing', 'install::username', 'write::username'];
         yield 'literal property task list' => ['class Tasks { '.$property.' public function run($username, $name) { '.$loop.' } '.$methods.' }', ['install::trailing']];
         yield 'inline task list' => ['class Tasks { public function run($username, $name) { foreach ('.$list.' as $task) { '.$call.' } } '.$methods.' }', ['install::trailing']];
+        $optional = 'class Tasks { public function run($username, $name) { foreach (["identify", "install"] as $task) { '.$call.' } } protected function identify($username, $name) { return $username.$name; } ';
+        yield 'default read after a supplied read' => [$optional.'protected function install($username, $name, $suffix = "") { return $name.$suffix; } }', []];
+        yield 'default read alone cannot justify supplied slots' => [$optional.'protected function install($username, $name, $suffix = "") { return $suffix; } }', ['install::name', 'install::username']];
         yield 'trailing slot remains owned' => ['class Tasks { public function run($username, $name) { foreach (["identify", "tail"] as $task) { '.$call.' } } '.$methods.' protected function tail($username, $unused) { return $username; } }', ['install::trailing', 'install::username', 'tail::unused', 'write::username']];
         yield 'direct fixed calls' => ['class Tasks { public function run($username, $name) { $this->install($username, $name); $this->write($username, $name); } '.$methods.' }', $owned];
         yield 'mutated property list' => ['class Tasks { '.$property.' public function run($username, $name) { $this->tasks = ["identify"]; '.$loop.' } '.$methods.' }', $owned];

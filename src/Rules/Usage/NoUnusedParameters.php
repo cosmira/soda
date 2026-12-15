@@ -22,9 +22,19 @@ use PhpParser\NodeFinder;
 /**
  * Reports unused inputs while preserving positions required by known parent contracts.
  *
+ * @phpstan-import-type Method from BehaviorComposition
+ * @phpstan-import-type Surface from BehaviorComposition
  * @phpstan-import-type BehaviorTypes from BehaviorComposition
+ * @phpstan-import-type MethodSignature from InheritedParameterContracts
+ * @phpstan-import-type TaskCall from InheritedParameterContracts
+ * @phpstan-import-type Dispatch from InheritedParameterContracts
+ * @phpstan-import-type FieldSource from InheritedParameterContracts
+ * @phpstan-import-type FieldStore from InheritedParameterContracts
+ * @phpstan-import-type FieldFlow from InheritedParameterContracts
  * @phpstan-import-type ParameterTypes from InheritedParameterContracts
  * @phpstan-import-type ParameterInput from ParameterInputFacts
+ *
+ * @phpstan-type TaskTargets array<string, MethodSignature>
  */
 #[Rule(
     label: 'Unused parameters:',
@@ -164,6 +174,8 @@ final class NoUnusedParameters extends Check
      *
      * @param ParameterTypes $types
      * @param BehaviorTypes  $surfaces
+     *
+     * @return array<string, int|null>
      */
     private function composedSignatures(array $types, array $surfaces, InheritedParameterContracts $contracts, array $functions): array
     {
@@ -193,6 +205,8 @@ final class NoUnusedParameters extends Check
      *
      * @param ParameterTypes $types
      * @param BehaviorTypes  $surfaces
+     *
+     * @return array<string, int>
      */
     private function taskSignatures(array $types, array $surfaces): array
     {
@@ -213,6 +227,8 @@ final class NoUnusedParameters extends Check
      * Ambiguous source owners cannot establish a finite dispatch registration.
      *
      * @param ParameterTypes $types
+     *
+     * @return iterable<TaskCall>
      */
     private function taskCalls(array $types): iterable
     {
@@ -221,23 +237,34 @@ final class NoUnusedParameters extends Check
                 continue;
             }
 
-            foreach ($type['taskDispatch'] ?? [] as $call) {
-                yield $call + ['lists' => $type['taskLists'] ?? []];
+            $lists = $type['taskLists'];
+            foreach ($type['taskDispatch'] as $call) {
+                $field = $call['property'];
+                if ($field !== null) {
+                    $call['names'] = $lists[$field] ?? [];
+                }
+
+                yield $call;
             }
         }
     }
 
     /**
      * Every protected prefix slot must be read somewhere in this shared positional protocol.
+     *
+     * @param TaskTargets $targets
+     *
+     * @return array<string, int>
      */
     private function taskReadSignatures(array $targets, int $supplied): array
     {
         $reads = array_merge([], ...array_column($targets, 'reads'));
         $signatures = [];
         foreach ($targets as $origin => $target) {
-            $arity = max([-1, ...$target['reads']]) + 1;
+            $suppliedReads = array_filter($target['reads'], static fn (int $position): bool => $position < $supplied);
+            $arity = max([-1, ...$suppliedReads]) + 1;
             $prefix = $arity === 0 ? [] : range(0, $arity - 1);
-            if ($arity <= $supplied && array_diff($prefix, $reads) === []) {
+            if (array_diff($prefix, $reads) === []) {
                 $signatures[$origin] = $arity;
             }
         }
@@ -247,6 +274,13 @@ final class NoUnusedParameters extends Check
 
     /**
      * A selected caller and the same unmodified property slot bind the literal task names.
+     *
+     * @param TaskCall       $call
+     * @param Surface        $surface
+     * @param ParameterTypes $types
+     * @param BehaviorTypes  $surfaces
+     *
+     * @return TaskTargets
      */
     private function sharedTasks(array $call, array $surface, array $types, array $surfaces): array
     {
@@ -260,7 +294,6 @@ final class NoUnusedParameters extends Check
             return [];
         }
 
-        $names = $call['names'];
         $field = $call['property'];
         if ($field !== null) {
             if (! $this->isKnownField($field, $surface, $caller) || ! $this->isUnwrittenTaskField($field, $surface, $types)) {
@@ -268,17 +301,26 @@ final class NoUnusedParameters extends Check
             }
 
             $origins = $surface['propertyOrigins'] ?? [];
-            $lists = $call['lists'];
-            $names = ($origins[$field] ?? null) === $caller['scope'] ? ($lists[$field] ?? []) : [];
+            if (($origins[$field] ?? null) !== $caller['scope']) {
+                return [];
+            }
         }
 
-        $targets = $this->selectedTasks($names, $surface, $types, $caller, $surfaces[$caller['scope']] ?? []);
+        $targets = $this->selectedTasks($call['names'], $surface, $types, $caller, $surfaces[$caller['scope']] ?? []);
 
         return array_filter($targets, static fn (array $target): bool => $target['required'] > $call['arity']) === [] ? $targets : [];
     }
 
     /**
      * Every listed body must have an accessible, unambiguous positional source signature.
+     *
+     * @param list<string>    $names
+     * @param Surface         $surface
+     * @param ParameterTypes  $types
+     * @param Method          $caller
+     * @param Surface|array{} $lexical
+     *
+     * @return TaskTargets
      */
     private function selectedTasks(array $names, array $surface, array $types, array $caller, array $lexical): array
     {
@@ -286,8 +328,8 @@ final class NoUnusedParameters extends Check
         $methods = $surface['methods'];
         $bound = $lexical['methods'] ?? [];
         foreach ($names as $name) {
-            $method = $methods[$name] ?? [];
-            if (! $this->isAccessibleTask($method, $bound[$name] ?? [], $caller)) {
+            $method = $methods[$name] ?? null;
+            if ($method === null || ! $this->isAccessibleTask($method, $bound[$name] ?? [], $caller)) {
                 return [];
             }
 
@@ -306,10 +348,14 @@ final class NoUnusedParameters extends Check
 
     /**
      * An inherited caller's private method remains lexical even when a child reuses its name.
+     *
+     * @param Method         $method
+     * @param Method|array{} $bound
+     * @param Method         $caller
      */
     private function isAccessibleTask(array $method, array $bound, array $caller): bool
     {
-        if ($method === [] || ($method['visibility'] === self::PRIVATE_VISIBILITY && $method['scope'] !== $caller['scope'])) {
+        if ($method['visibility'] === self::PRIVATE_VISIBILITY && $method['scope'] !== $caller['scope']) {
             return false;
         }
 
@@ -318,6 +364,9 @@ final class NoUnusedParameters extends Check
 
     /**
      * Writes or reference escapes anywhere on the composed receiver invalidate a default list.
+     *
+     * @param Surface        $surface
+     * @param ParameterTypes $types
      */
     private function isUnwrittenTaskField(string $field, array $surface, array $types): bool
     {
@@ -337,11 +386,13 @@ final class NoUnusedParameters extends Check
      *
      * @param ParameterTypes $types
      * @param BehaviorTypes  $surfaces
+     *
+     * @return array<string, int>
      */
     private function dispatchedSignatures(array $types, array $surfaces, array $functions): array
     {
         $signatures = [];
-        $calls = array_merge(...array_map(static fn (array $type): array => $type['parameterDispatch'] ?? [], array_values($types)));
+        $calls = array_merge(...array_column($types, 'parameterDispatch'));
         foreach ($this->propertyDispatches($calls, $types, $surfaces, $functions) as $call) {
             if (array_intersect_key($functions, array_flip($call['guards'])) !== []) {
                 continue;
@@ -360,6 +411,12 @@ final class NoUnusedParameters extends Check
 
     /**
      * Trait protocols apply only where their caller and target bodies were selected.
+     *
+     * @param Dispatch       $call
+     * @param Surface        $surface
+     * @param ParameterTypes $types
+     *
+     * @return array<array-key, Method>
      */
     private function dispatchTargets(array $call, string $class, array $surface, array $types): array
     {
@@ -376,8 +433,8 @@ final class NoUnusedParameters extends Check
             return array_filter($methods, static fn (array $method, string $name): bool => $method['visibility'] === self::PUBLIC_VISIBILITY && preg_match($call['method'], $name) === 1, ARRAY_FILTER_USE_BOTH);
         }
 
-        $method = $methods[$call['method']] ?? [];
-        if (($method['visibility'] ?? '') !== self::PUBLIC_VISIBILITY || ! $this->isReceiverFamily($class, $call['type'], $types, [])) {
+        $method = $methods[$call['method']] ?? null;
+        if ($method === null || $method['visibility'] !== self::PUBLIC_VISIBILITY || ! $this->isReceiverFamily($class, $call['type'], $types, [])) {
             return [];
         }
 
@@ -386,6 +443,12 @@ final class NoUnusedParameters extends Check
 
     /**
      * Native collaborator slots are resolved on the selected caller surface before matching receiver families.
+     *
+     * @param list<Dispatch> $calls
+     * @param ParameterTypes $types
+     * @param BehaviorTypes  $surfaces
+     *
+     * @return iterable<Dispatch>
      */
     private function propertyDispatches(array $calls, array $types, array $surfaces, array $functions): iterable
     {
@@ -418,6 +481,12 @@ final class NoUnusedParameters extends Check
 
     /**
      * One supported public constructor store must own the collaborator's native storage slot.
+     *
+     * @param Surface        $surface
+     * @param ParameterTypes $types
+     * @param Method         $caller
+     *
+     * @return array{type: string, source: FieldSource}|null
      */
     private function propertyBound(string $field, array $surface, array $types, array $functions, array $caller): ?array
     {
@@ -426,24 +495,31 @@ final class NoUnusedParameters extends Check
             return null;
         }
 
-        $store = $this->stableFieldStore($field, $surface, $types, $functions) ?? [];
         $methods = $surface['methods'];
-        $constructor = $methods['__construct'] ?? [];
-        $source = $store['source'] ?? null;
-
-        if (($constructor['visibility'] ?? '') !== self::PUBLIC_VISIBILITY || ($store['origin'] ?? null) !== ($constructor['origin'] ?? null) || ! ($store['constructor'] ?? false)) {
+        $constructor = $methods['__construct'] ?? null;
+        if ($constructor === null || $constructor['visibility'] !== self::PUBLIC_VISIBILITY) {
             return null;
         }
 
-        if (! $this->isWiringCompatible($store['prefix'] ?? [], $surface, $constructor, $types)) {
+        $store = $this->stableFieldStore($field, $surface, $types, $functions);
+        if ($store === null || ! $store['constructor'] || $store['origin'] !== $constructor['origin']) {
             return null;
         }
 
-        return $source === null ? null : ['type' => $bound, 'source' => $source];
+        if ($store['source'] === null || ! $this->isWiringCompatible($store['prefix'], $surface, $constructor, $types)) {
+            return null;
+        }
+
+        return ['type' => $bound, 'source' => $store['source']];
     }
 
     /**
      * Earlier field types must accept each original input family without narrowing its possible overrides.
+     *
+     * @param array<string, string> $prefix
+     * @param Surface               $surface
+     * @param Method                $constructor
+     * @param ParameterTypes        $types
      */
     private function isWiringCompatible(array $prefix, array $surface, array $constructor, array $types): bool
     {
@@ -459,6 +535,11 @@ final class NoUnusedParameters extends Check
 
     /**
      * Selected writers must identify one storage slot without unknown rebinding or reference escapes.
+     *
+     * @param Surface        $surface
+     * @param ParameterTypes $types
+     *
+     * @return FieldStore|null
      */
     private function stableFieldStore(string $field, array $surface, array $types, array $functions): ?array
     {
@@ -485,6 +566,9 @@ final class NoUnusedParameters extends Check
 
     /**
      * Static, intercepted or redeclared fields cannot supply a stable native receiver identity.
+     *
+     * @param Surface $surface
+     * @param Method  $method
      */
     private function isKnownField(string $field, array $surface, array $method): bool
     {
@@ -499,6 +583,11 @@ final class NoUnusedParameters extends Check
 
     /**
      * Selected method provenance indexes its original source facts, including trait aliases.
+     *
+     * @param Method         $method
+     * @param ParameterTypes $types
+     *
+     * @return FieldFlow|array{}
      */
     private function methodFlow(array $method, array $types): array
     {
@@ -510,6 +599,10 @@ final class NoUnusedParameters extends Check
 
     /**
      * A pure public getter can return a native input supplied by a selected public setter.
+     *
+     * @param FieldSource    $source
+     * @param BehaviorTypes  $surfaces
+     * @param ParameterTypes $types
      */
     private function openSourceBound(array $source, array $surfaces, array $types): ?string
     {
@@ -517,9 +610,14 @@ final class NoUnusedParameters extends Check
             return $source['type'];
         }
 
-        $surface = $surfaces[$source['type']] ?? [];
-        $getter = ($surface['methods'] ?? [])[$source['getter']] ?? [];
-        if (($getter['visibility'] ?? '') !== self::PUBLIC_VISIBILITY) {
+        $surface = $surfaces[$source['type']] ?? null;
+        if ($surface === null) {
+            return null;
+        }
+
+        $methods = $surface['methods'];
+        $getter = $methods[$source['getter']] ?? null;
+        if ($getter === null || $getter['visibility'] !== self::PUBLIC_VISIBILITY) {
             return null;
         }
 
@@ -534,6 +632,9 @@ final class NoUnusedParameters extends Check
 
     /**
      * A public setter retains only the native input family its selected body actually stores.
+     *
+     * @param Surface        $surface
+     * @param ParameterTypes $types
      */
     private function openSetterBound(string $field, array $surface, array $types): ?string
     {
@@ -544,8 +645,9 @@ final class NoUnusedParameters extends Check
 
             $flow = $this->methodFlow($method, $types);
             $writes = $flow['writes'] ?? [];
-            foreach ($writes[$field] ?? [] as $store) {
-                $input = $this->setterInput($store, $field, $surface, $types, count($writes[$field]) === 1);
+            $stores = $writes[$field] ?? [];
+            foreach ($stores as $store) {
+                $input = $this->setterInput($store, $field, $surface, $types, count($stores) === 1);
                 if ($input !== null) {
                     return $input;
                 }
@@ -557,6 +659,10 @@ final class NoUnusedParameters extends Check
 
     /**
      * A readonly slot accepts constructor injection, while later setters cannot replace its initialized value.
+     *
+     * @param FieldStore     $store
+     * @param Surface        $surface
+     * @param ParameterTypes $types
      */
     private function setterInput(array $store, string $field, array $surface, array $types, bool $singleWrite): ?string
     {
@@ -602,6 +708,8 @@ final class NoUnusedParameters extends Check
      *
      * @param ParameterTypes $types
      * @param BehaviorTypes  $surfaces
+     *
+     * @return array<string, null>
      */
     private function unresolvedSignatures(array $types, array $surfaces): array
     {

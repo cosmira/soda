@@ -156,14 +156,18 @@ return Soda::configure()
     ]);
 ```
 
-## Related rules
-
-- [unused_methods](unused_methods.md) — the method-level counterpart: private and protected methods that are never called.
-- [no_reassigned_parameters](no_reassigned_parameters.md) — flags inputs that are read but rebound instead of being kept stable.
+## Shared task arguments
 
 A separate finite protocol recognizes a lexical by-value `foreach` over an inline string list or an unmodified non-public instance property default. The loop must be a direct method statement after a supported continuing prefix. It must contain exactly one positional `$this->{$task}(...)` invocation. The selected caller, property slot, and every listed method must resolve to source declarations.
 
-Only positions before the target's last incoming-value read are preserved, bounded by the supplied arguments. Every position in that prefix must also be read by some selected task. Trailing unused parameters and ordinary fixed-method calls remain eligible. A parent's private target stays bound to its lexical scope when a child reuses its name.
+Only positions up to the last argument the loop supplies and the target reads are preserved. Every position in that prefix must also be read by some selected task. Trailing unused parameters and ordinary fixed-method calls remain eligible. A parent's private target stays bound to its lexical scope when a child reuses its name.
+
+For example, a loop passes two arguments to each task. One task reads both.
+Another declares `install($username, $name, $suffix = "")` and returns
+`$name.$suffix`. Removing `$username` would shift `$name` into the wrong
+position. Reading the default `$suffix` has no effect on that decision.
+If the method only reads `$suffix`, both supplied parameters remain eligible
+for diagnostics.
 
 The following conditions do not establish this protocol:
 
@@ -172,3 +176,8 @@ The following conditions do not establish this protocol:
 - Mutable or redeclared lists, ambiguous declarations, or unavailable bodies.
 - Eager terminal operands or indirect invocations in the prefix.
 - Variable-table receiver exposure, unsupported preceding control flow, or nested callable receivers.
+
+## Related rules
+
+- [unused_methods](unused_methods.md) — the method-level counterpart: private and protected methods that are never called.
+- [no_reassigned_parameters](no_reassigned_parameters.md) — flags inputs that are read but rebound instead of being kept stable.

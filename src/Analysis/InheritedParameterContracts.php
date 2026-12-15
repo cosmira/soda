@@ -21,10 +21,19 @@ use PhpParser\NodeFinder;
  * @phpstan-type Signature array{arity: int, private: bool, constructorContract: bool, abstract?: bool, origin?: string, ...}
  * @phpstan-type MethodSignature Signature&array{required: int, forwardsParent: bool, positional: bool, reads: list<int>, ...}
  * @phpstan-type TraitImport array{method: string, traits: array<int, string>, modifier?: ?int, renamed?: bool, excluded?: array<string, true>}
+ * @phpstan-type TaskLoop array{names: list<string>, property: ?string, arity: int}
+ * @phpstan-type TaskCall array{names: list<string>, property: ?string, arity: int, caller: string}
+ * @phpstan-type Dispatch array{method: string, arity: int, guards: list<string>, caller: string, property: ?string}
+ *   |array{method: string, arity: int, guards: list<string>, type: string, caller?: null, property?: string, pattern?: true}
+ * @phpstan-type FieldSource array{type: string, getter?: string}
+ * @phpstan-type FieldStore array{source: ?FieldSource, constructor: bool, setter: bool, prefix: array<string, string>, origin?: string}
+ * @phpstan-type FieldFlow array{return: ?string, writes: array<string, list<FieldStore>>, blocked: array<string, true>, guards: list<string>, receiverEscapes: bool}
  * @phpstan-type ParameterType array{
  *   isInterface: bool, isTrait: bool, ambiguous?: bool, parentClass: ?string,
  *   parentNames: list<string>, parents: list<string>, traitNames: list<string>,
  *   traitAliases: array<string, list<TraitImport>>, traitExclusions: array<string, array<string, true>>,
+ *   taskDispatch: list<TaskCall>, taskLists: array<string, list<string>>,
+ *   parameterDispatch: list<Dispatch>, fieldFlows: array<string, FieldFlow>,
  *   methods: array<string, MethodSignature>, ...
  * }
  * @phpstan-type ParameterTypes array<string, ParameterType>

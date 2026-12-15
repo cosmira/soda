@@ -164,6 +164,8 @@ trait FactoryDispatchPatterns
 
     /**
      * Only explicit string values establish a finite method list; keys never select targets.
+     *
+     * @return list<string>
      */
     private static function literalTasks(Node $expression): array
     {

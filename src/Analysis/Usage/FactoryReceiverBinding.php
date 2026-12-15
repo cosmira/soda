@@ -14,6 +14,8 @@ use PhpParser\NodeFinder;
 /**
  * Rejects receiver rebinding and records native guard fallback dependencies.
  *
+ * @phpstan-import-type TaskLoop from \Cosmira\Soda\Analysis\InheritedParameterContracts
+ *
  * @internal
  */
 trait FactoryReceiverBinding
@@ -27,6 +29,8 @@ trait FactoryReceiverBinding
 
     /**
      * Escaping receivers may be rebound by reference; native guard fallbacks retain their names.
+     *
+     * @return list<string>|null
      */
     private static function bindingGuards(Expr\Assign $assignment, Stmt\ClassMethod $method, ?Node $invocation = null): ?array
     {
@@ -186,6 +190,8 @@ trait FactoryReceiverBinding
 
     /**
      * A by-value foreach with one direct invocation shares the same positional arguments.
+     *
+     * @return list<TaskLoop>
      */
     private static function sharedTaskCalls(Stmt\ClassMethod $method): array
     {

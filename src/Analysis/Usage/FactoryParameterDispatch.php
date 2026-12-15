@@ -15,6 +15,10 @@ use PhpParser\NodeFinder;
 /**
  * Collects observed positional calls on locally constructed bounded receiver families.
  *
+ * @phpstan-import-type TaskCall from \Cosmira\Soda\Analysis\InheritedParameterContracts
+ * @phpstan-import-type Dispatch from \Cosmira\Soda\Analysis\InheritedParameterContracts
+ * @phpstan-import-type FieldFlow from \Cosmira\Soda\Analysis\InheritedParameterContracts
+ *
  * @internal
  */
 trait FactoryParameterDispatch
@@ -96,6 +100,8 @@ trait FactoryParameterDispatch
 
     /**
      * Each finite loop retains its declaring caller so composition can select the actual body.
+     *
+     * @return list<TaskCall>
      */
     private static function taskDispatch(Stmt\ClassLike $class): array
     {
@@ -116,6 +122,8 @@ trait FactoryParameterDispatch
 
     /**
      * A declared instance default can supply an observed task loop before any field writes.
+     *
+     * @return array<string, list<string>>
      */
     private static function taskLists(Stmt\ClassLike $class): array
     {
@@ -161,6 +169,8 @@ trait FactoryParameterDispatch
 
     /**
      * A top-level factory binding dominates later calls, including calls in conditional branches.
+     *
+     * @return list<Dispatch>
      */
     private static function parameterDispatch(Stmt\ClassLike $class, array $nodes): array
     {
@@ -174,6 +184,8 @@ trait FactoryParameterDispatch
 
     /**
      * Each receiver binding belongs to one lexical method body.
+     *
+     * @return list<Dispatch>
      */
     private static function methodDispatch(Stmt\ClassLike $class, ClassMethod $method, array $nodes): array
     {
@@ -189,7 +201,11 @@ trait FactoryParameterDispatch
             }
 
             $bound = self::factoryBinding($assignment, $class, $nodes, $method);
-            $guards = $bound === null ? null : self::bindingGuards($assignment, $method);
+            if ($bound === null) {
+                continue;
+            }
+
+            $guards = self::bindingGuards($assignment, $method);
             if ($guards === null) {
                 continue;
             }
@@ -206,6 +222,8 @@ trait FactoryParameterDispatch
 
     /**
      * Computed calls on this instance can require protected trait implementation slots.
+     *
+     * @return list<Dispatch>
      */
     private static function ownMethodDispatch(Stmt\ClassLike $class, ClassMethod $method): array
     {
@@ -259,6 +277,8 @@ trait FactoryParameterDispatch
 
     /**
      * An unconditional assignment or an evaluated native guard must dominate the invocation.
+     *
+     * @return list<string>|null
      */
     private static function selectorGuards(Assign $assignment, Expr\MethodCall $call, ClassMethod $method): ?array
     {
@@ -416,6 +436,8 @@ trait FactoryParameterDispatch
 
     /**
      * Field writers and pure getters remain scalar source facts until composition selects their bodies.
+     *
+     * @return array<string, FieldFlow>
      */
     private static function fieldFlows(Stmt\ClassLike $class): array
     {
