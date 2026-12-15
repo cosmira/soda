@@ -18,6 +18,7 @@ use PhpParser\Node\Stmt;
  * @phpstan-type Accesses list<array{'method'|'property', string}>
  * @phpstan-type OwnerMethod array{
  *     name: string, line: int, public: bool, static: bool, parameterCount: int,
+ *     fields: list<string>, writes: list<string>, order: int, visibility: string, body: string,
  *     setter: array{field: string, parameter: string}|null, final: bool,
  *     configuration: bool, getter: ?string, numericGetter: bool, unknown: bool, params: array<string, string>,
  *     foreign: array<string, Accesses>, calls: list<string>, meaningful: bool, foreignWrites: bool, ...
@@ -216,7 +217,7 @@ trait OwnerStateEvidence
 
         $relations = $this->methodRelations($method->stmts ?? [], $state['properties']);
         $getter = $this->getter($method);
-        $signature = $this->syntax([$method->params, $method->returnType, $method->stmts], $variables);
+        $signature = $this->syntax([$method->attrGroups, $method->byRef, $method->params, $method->returnType, $method->stmts], $variables);
 
         return [
             'name'           => $method->name->toString(), 'line' => $method->getStartLine(), 'order' => $order,

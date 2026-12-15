@@ -8,7 +8,7 @@
 
 When archive/restore/inspect behavior is copied across owners, a fix in one copy can diverge from the others. The rule reports copied stateful method groups for review. Extract a shared concern when the copies express one behavior contract, and document the fields each owner must declare.
 
-The rule groups methods within each owner by shared fields and resolved local calls. Its fingerprint requires matching method names, visibility, parameter and return contracts, bodies, field contracts and defaults, and declaration order. Local variable names are normalized.
+The rule groups methods within each owner by shared fields and resolved local calls. Its fingerprint requires matching method names, visibility, finality, method attributes, parameter and return contracts (including returns by reference), bodies, field contracts and defaults, and declaration order. Field contracts are compared separately from method names. Local variable and parameter names are normalized. Check named arguments before sharing an implementation.
 
 A group needs at least `minMethods` methods, at least two public methods, at least one state write, and at least one decision or calculation. Plain getters and setters are not a concern. Owners with inheritance, contracts, traits, or unresolved members are excluded. Already-shared traits are not reported.
 

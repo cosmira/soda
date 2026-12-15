@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Cosmira\Soda\Rules\Design;
 
 use Cosmira\Soda\Analysis\Design\DesignEvidence;
+use Cosmira\Soda\Analysis\Design\OwnerStateEvidence;
 use Cosmira\Soda\Analysis\ProjectFacts;
 use Cosmira\Soda\Contracts\Check;
 use Cosmira\Soda\Reporting\Rule;
@@ -13,6 +14,10 @@ use InvalidArgumentException;
 
 /**
  * Finds copied groups of stateful owner behavior and suggests a shared concern.
+ *
+ * @phpstan-import-type OwnerType from OwnerStateEvidence
+ * @phpstan-import-type Group from OwnerGroups
+ * @phpstan-import-type Concern from OwnerGroups
  */
 #[Rule(
     label: 'Copied owner concerns:',
@@ -71,7 +76,7 @@ final class RepeatedOwnerConcern extends Check
     /**
      * Group owners that share an identical stateful member contract fingerprint.
      *
-     * @return array<string, array<string, array<string, mixed>>>
+     * @return array<string, non-empty-array<string, Concern>>
      */
     private function repeatedGroups(ProjectFacts $project): array
     {
@@ -93,24 +98,23 @@ final class RepeatedOwnerConcern extends Check
     /**
      * Register one owner under the fingerprint of its shared state and method contracts.
      *
-     * @param array<string, array<string, array<string, mixed>>> $repeated
-     * @param array<string, mixed>                               $type
-     * @param array<string, array<string, mixed>>                $members
-     * @param array<string, mixed>                               $evidence
+     * @param array<string, non-empty-array<string, Concern>> $repeated
+     * @param OwnerType                                       $type
+     * @param Group                                           $members
+     * @param Concern                                         $evidence
      *
-     * @return array<string, array<string, array<string, mixed>>>
+     * @return array<string, non-empty-array<string, Concern>>
      */
     private function registerGroupOwner(array $repeated, array $type, array $members, array $evidence): array
     {
         $state = array_intersect_key($type['propertyContracts'], array_fill_keys($evidence['fields'], true));
         ksort($state);
-        $contracts = ['state' => $state];
+        $contracts = [];
         foreach ($members as $name => $method) {
-            $contracts[$name] = [$method['visibility'], $method['body']];
+            $contracts[$name] = [$method['visibility'], $method['final'], $method['body']];
         }
 
-        ksort($contracts);
-        $key = hash('sha256', serialize($contracts));
+        $key = hash('sha256', serialize([$state, $contracts]));
         $owners = $repeated[$key] ?? [];
         $owners[$type['name']] = $evidence;
         $repeated[$key] = $owners;
@@ -121,7 +125,7 @@ final class RepeatedOwnerConcern extends Check
     /**
      * Report one duplicated owner group with its locations and required owner fields.
      *
-     * @param array<string, array<string, mixed>> $owners
+     * @param non-empty-array<string, Concern> $owners
      */
     private function ownerViolation(array $owners): Violation
     {

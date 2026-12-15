@@ -4,8 +4,16 @@ declare(strict_types=1);
 
 namespace Cosmira\Soda\Rules\Design;
 
+use Cosmira\Soda\Analysis\Design\OwnerStateEvidence;
+
 /**
  * Groups proved local relationships without interpreting components as responsibilities.
+ *
+ * @phpstan-import-type OwnerMethod from OwnerStateEvidence
+ * @phpstan-import-type OwnerType from OwnerStateEvidence
+ *
+ * @phpstan-type Group array<string, OwnerMethod>
+ * @phpstan-type Concern array{fields: list<string>, rows: list<array{name: string, file: string, line: int}>}
  *
  * @internal
  */
@@ -13,32 +21,36 @@ trait OwnerGroups
 {
     /**
      * Return groups only when all declared instance relationships are known.
+     *
+     * @param OwnerType $type
+     *
+     * @return list<Group>
      */
     private function groups(array $type): array
     {
-        $edges = $this->ownerEdges($type);
-        if ($edges === null) {
+        $remaining = $this->ownerEdges($type);
+        if ($remaining === null) {
             return [];
         }
 
         $methods = $type['methods'];
-        $remaining = array_fill_keys(array_keys($methods), true);
         $groups = [];
         while ($remaining !== []) {
             $pending = [array_key_first($remaining)];
             $members = [];
             while ($pending !== []) {
                 $name = array_pop($pending);
-                if (! isset($remaining[$name])) {
+                $neighbors = $remaining[$name] ?? null;
+                if ($neighbors === null) {
                     continue;
                 }
 
                 unset($remaining[$name]);
-                $members[$name] = $methods[$name];
-                array_push($pending, ...$edges[$name]);
+                $members[$name] = true;
+                array_push($pending, ...array_keys($neighbors));
             }
 
-            $groups[] = $members;
+            $groups[] = array_intersect_key($methods, $members);
         }
 
         return $groups;
@@ -46,6 +58,10 @@ trait OwnerGroups
 
     /**
      * Prove connections through shared fields and resolved direct local calls.
+     *
+     * @param OwnerType $type
+     *
+     * @return array<string, array<string, true>>|null
      */
     private function ownerEdges(array $type): ?array
     {
@@ -54,6 +70,7 @@ trait OwnerGroups
         }
 
         $methods = $type['methods'];
+        $firstReader = [];
         $edges = array_fill_keys(array_keys($methods), []);
         foreach ($methods as $name => $method) {
             if ($method['unknown'] || $method['static']) {
@@ -61,17 +78,20 @@ trait OwnerGroups
             }
 
             foreach ($method['calls'] as $target) {
-                if (! isset($methods[$target])) {
+                if (! array_key_exists($target, $methods)) {
                     return null;
                 }
 
-                $edges = $this->connectOwners($edges, $name, $target);
+                $edges[$name] += [$target => true];
+                $edges[$target] += [$name => true];
             }
 
-            foreach ($methods as $other => $candidate) {
-                if (array_intersect($method['fields'], $candidate['fields']) !== []) {
-                    $edges = $this->connectOwners($edges, $name, $other);
-                }
+            // One link to the first reader connects every method sharing this field.
+            foreach ($method['fields'] as $field) {
+                $firstReader[$field] ??= $name;
+                $first = $firstReader[$field];
+                $edges[$name] += [$first => true];
+                $edges[$first] += [$name => true];
             }
         }
 
@@ -79,30 +99,17 @@ trait OwnerGroups
     }
 
     /**
-     * Preserve undirected local relationships without multiplying duplicate edges.
-     */
-    private function connectOwners(array $edges, string $left, string $right): array
-    {
-        $neighbors = $edges[$left];
-        $neighbors[] = $right;
-        $edges[$left] = array_values(array_unique($neighbors));
-        $neighbors = $edges[$right];
-        $neighbors[] = $left;
-        $edges[$right] = array_values(array_unique($neighbors));
-
-        return $edges;
-    }
-
-    /**
      * Require state-changing behavior and a decision, not a group of trivial accessors.
+     *
+     * @param Group $methods
      */
     private function isConcern(array $methods, int $minimum): bool
     {
-        $writes = [];
+        $writes = false;
         $decisions = 0;
         $public = 0;
         foreach ($methods as $method) {
-            array_push($writes, ...$method['writes']);
+            $writes = $writes || $method['writes'] !== [];
             $decisions += (int) $method['meaningful'];
             $public += (int) $method['public'];
             if ($method['foreign'] !== []) {
@@ -110,11 +117,16 @@ trait OwnerGroups
             }
         }
 
-        return count($methods) >= $minimum && $writes !== [] && $decisions > 0 && $public >= 2;
+        return count($methods) >= $minimum && $writes && $decisions > 0 && $public >= 2;
     }
 
     /**
      * Preserve all participating member locations and required owner fields.
+     *
+     * @param OwnerType&array{file: string, ...} $type
+     * @param Group                              $methods
+     *
+     * @return Concern
      */
     private function concernEvidence(array $type, array $methods): array
     {

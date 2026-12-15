@@ -368,6 +368,35 @@ PHP]));
         $this->assertSame([], $this->findings(new RepeatedOwnerConcern, [$this->archive('Post'), $second]));
     }
 
+    #[TestWith(['bool $archived = false', 'bool $archived = true', 0])]
+    #[TestWith(['public function restore', 'final public function restore', 0])]
+    #[TestWith(['public function restore', '#[Deprecated] public function restore', 0])]
+    #[TestWith(['public function restore', 'public function restore', 1])]
+    public function testMethodNamedStatePreservesOwnerContracts(string $from, string $to, int $expected): void
+    {
+        $first = str_replace('isActive', 'state', $this->archive('Post'));
+        $second = str_replace(['isActive', $from], ['state', $to], $this->archive('Comment'));
+
+        $this->assertCount($expected, $this->findings(new RepeatedOwnerConcern, [$first, $second]));
+    }
+
+    public function testReturningStateByReferenceChangesTheContract(): void
+    {
+        $getter = 'public function archived(): bool { return $this->archived; }';
+        $first = str_replace('public function restore', $getter.' public function restore', $this->archive('Post'));
+        $second = str_replace(['Post', 'function archived'], ['Comment', 'function &archived'], $first);
+
+        $this->assertSame([], $this->findings(new RepeatedOwnerConcern, [$first, $second]));
+    }
+
+    public function testReorderedMethodsAreNotExactCopies(): void
+    {
+        $lines = explode("\n", $this->archive('Comment'));
+        [$lines[2], $lines[3]] = [$lines[3], $lines[2]];
+
+        $this->assertSame([], $this->findings(new RepeatedOwnerConcern, [$this->archive('Post'), implode("\n", $lines)]));
+    }
+
     public function testGettersAndSettersAloneDoNotJustifyAConcern(): void
     {
         $source = '<?php class OWNER { private bool $value = false; public function set(bool $value): void { $this->value = $value; } public function get(): bool { return $this->value; } public function clear(): void { $this->value = false; } }';
