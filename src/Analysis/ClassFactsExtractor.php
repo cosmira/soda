@@ -9,6 +9,7 @@ use function count;
 use function explode;
 use function implode;
 
+use PhpParser\Node;
 use PhpParser\Node\Expr;
 use PhpParser\Node\Expr\Variable;
 use PhpParser\Node\Identifier;
@@ -64,6 +65,27 @@ final class ClassFactsExtractor
     private static function countProperties(Class_|Trait_ $node): int
     {
         return count(PropertyMetrics::keys($node));
+    }
+
+    /**
+     * A nullable receiver still names one class, regardless of the position of null.
+     *
+     * @internal
+     */
+    public static function namedType(?Node $type): ?string
+    {
+        if ($type instanceof Node\UnionType) {
+            $members = array_values(array_filter(
+                $type->types,
+                static fn (Node $part): bool => ! $part instanceof Identifier || $part->toLowerString() !== 'null',
+            ));
+
+            return count($members) === 1 ? self::namedType($members[0]) : null;
+        }
+
+        $name = $type instanceof Node\NullableType ? $type->type : $type;
+
+        return $name instanceof Name ? $name->toLowerString() : null;
     }
 
     /**

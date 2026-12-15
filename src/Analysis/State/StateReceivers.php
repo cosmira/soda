@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Cosmira\Soda\Analysis\State;
 
 use Cosmira\Soda\Analysis\CallableIdentity;
+use Cosmira\Soda\Analysis\ClassFactsExtractor;
 use PhpParser\Node;
 use PhpParser\Node\Expr;
 use PhpParser\Node\Stmt;
@@ -58,17 +59,7 @@ final class StateReceivers
      */
     public static function isOwnerType(Node $type, string $owner): bool
     {
-        if ($type instanceof Node\UnionType) {
-            $members = array_filter($type->types, static fn (Node $part): bool => ! $part instanceof Node\Identifier || $part->toLowerString() !== 'null');
-
-            return count($members) === 1 && self::isOwnerType(array_values($members)[0], $owner);
-        }
-
-        if ($type instanceof Node\NullableType) {
-            return self::isOwnerType($type->type, $owner);
-        }
-
-        return $type instanceof Node\Name && in_array(strtolower($type->toString()), ['self', 'static', strtolower($owner)], true);
+        return in_array(ClassFactsExtractor::namedType($type), ['self', 'static', strtolower($owner)], true);
     }
 
     /**

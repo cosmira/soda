@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Cosmira\Soda\Analysis\Composition;
 
 use Cosmira\Soda\Analysis\Architecture\Cohesion;
+use Cosmira\Soda\Analysis\ClassFactsExtractor;
 use PhpParser\Node;
 use PhpParser\Node\Expr;
 use PhpParser\Node\Expr\ConstFetch;
@@ -115,7 +116,7 @@ final class ClassBehaviorFacts
         foreach ($class->getProperties() as $property) {
             $metadata = [
                 'visibility' => $property->isPrivate() ? 'private' : 'public',
-                'type'       => self::typeName($property->type),
+                'type'       => ClassFactsExtractor::namedType($property->type),
                 'untyped'    => $property->type === null,
                 'readonly'   => $property->isReadonly(),
                 'blocked'    => $property->hooks !== [] || $property->isStatic(),
@@ -135,29 +136,13 @@ final class ClassBehaviorFacts
 
             yield $parameter->var->name => [
                 'visibility'  => $parameter->isPrivate() ? 'private' : 'public',
-                'type'        => self::typeName($parameter->type),
+                'type'        => ClassFactsExtractor::namedType($parameter->type),
                 'untyped'     => $parameter->type === null,
                 'readonly'    => $parameter->isReadonly(),
                 'blocked'     => $parameter->hooks !== [],
                 'objectCache' => false,
             ];
         }
-    }
-
-    /**
-     * A nullable named dependency still has one statically known receiver type.
-     */
-    private static function typeName(?Node $type): ?string
-    {
-        if ($type instanceof Node\UnionType) {
-            $members = array_filter($type->types, static fn (Node $part): bool => ! $part instanceof Node\Identifier || $part->toLowerString() !== 'null');
-
-            return count($members) === 1 ? self::typeName(array_values($members)[0]) : null;
-        }
-
-        $resolved = $type instanceof Node\NullableType ? $type->type : $type;
-
-        return $resolved instanceof Node\Name ? strtolower($resolved->toString()) : null;
     }
 
     /**

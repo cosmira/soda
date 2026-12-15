@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Cosmira\Soda\Analysis\Usage;
 
+use Cosmira\Soda\Analysis\ClassFactsExtractor;
 use PhpParser\Node;
 use PhpParser\Node\Expr;
 
@@ -66,27 +67,11 @@ trait UnusedMethodReceivers
         $bindings = [];
         foreach ($params as $parameter) {
             if ($parameter->var instanceof Expr\Variable && is_string($parameter->var->name)) {
-                $bindings[$parameter->var->name] = self::typeName($parameter->type);
+                $bindings[$parameter->var->name] = ClassFactsExtractor::namedType($parameter->type);
             }
         }
 
         return $bindings;
-    }
-
-    /**
-     * A nullable named dependency still has one statically known receiver type.
-     */
-    private static function typeName(?Node $type): ?string
-    {
-        if ($type instanceof Node\UnionType) {
-            $members = array_filter($type->types, static fn (Node $part): bool => ! $part instanceof Node\Identifier || $part->toLowerString() !== 'null');
-
-            return count($members) === 1 ? self::typeName(array_values($members)[0]) : null;
-        }
-
-        $resolved = $type instanceof Node\NullableType ? $type->type : $type;
-
-        return $resolved instanceof Node\Name ? strtolower($resolved->toString()) : null;
     }
 
     /**
