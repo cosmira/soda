@@ -295,6 +295,60 @@ final class QualityCommandTest extends TestCase
         }
     }
 
+    #[TestWith(['--report-file', 'source'])]
+    #[TestWith(['--research-json', 'config'])]
+    #[TestWith(['--report-file', 'suffix'])]
+    #[TestWith(['--research-json', 'symlink'])]
+    #[TestWith(['--report-file', 'hardlink'])]
+    public function testReportsCannotReplaceInputs(string $option, string $kind): void
+    {
+        $project = $this->minimalConfiguredProject('soda-report-input');
+        $dir = $project['dir'];
+        mkdir($dir.'/src');
+        $source = $dir.'/src/Example.'.($kind === 'suffix' ? 'inc' : 'php');
+        $alias = $dir.'/report.json';
+        $original = '<?php final class Example {}';
+        file_put_contents($source, $original);
+        $config = file_get_contents($project['soda']);
+
+        try {
+            if ($kind === 'hardlink') {
+                self::assertTrue(link($source, $alias));
+            } elseif ($kind === 'symlink') {
+                self::assertTrue(symlink($source, $alias));
+            }
+
+            $container = new Application();
+            $artisan = new ConsoleApplication($container, new Dispatcher($container), '8.0');
+            $artisan->setAutoExit(false);
+            $artisan->add($container->make(QualityCommand::class));
+            $input = new ArrayInput([
+                'command'       => 'quality',
+                'path'          => [$dir.'/src'],
+                '--suffix'      => '.inc',
+                '--report-type' => 'json',
+                $option         => match ($kind) {
+                    'config'              => $project['soda'],
+                    'symlink', 'hardlink' => $alias,
+                    default               => $source,
+                },
+            ]);
+            $output = new BufferedOutput();
+
+            self::assertSame(1, $artisan->run($input, new OutputStyle($input, $output)));
+            self::assertStringContainsString('Cannot overwrite input', $output->fetch());
+            self::assertSame($original, file_get_contents($source));
+            self::assertSame($config, file_get_contents($project['soda']));
+        } finally {
+            if (is_file($alias)) {
+                unlink($alias);
+            }
+            unlink($source);
+            rmdir($dir.'/src');
+            $this->cleanupMinimalConfiguredProject($project);
+        }
+    }
+
     public function testHardLinkedReportsCannotOverwriteEachOther(): void
     {
         $project = $this->minimalConfiguredProject('soda-linked-reports');

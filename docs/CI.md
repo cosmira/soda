@@ -72,7 +72,9 @@ CI provider to collect it even when the quality check fails.
 
 `--report-file` requires `--report-type`. Choose distinct file paths for quality
 and research reports. Soda checks the destinations before loading the project
-configuration. If it cannot encode or fully write a requested report, the command
+configuration. Before analysis, Soda also rejects reports that would overwrite
+a discovered source file or a loaded PHP file, including the project configuration.
+If it cannot encode or fully write a requested report, the command
 exits with status 1 even when no rule found a violation.
 
 See [JSON reports](QUALITY_REPORT_JSON.md) for the schema. Configuration and input

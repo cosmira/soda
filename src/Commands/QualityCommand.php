@@ -88,7 +88,7 @@ final class QualityCommand extends Command
             $file = $this->reportPath('report-file');
             $research = $this->reportPath('research-json');
             $this->validateReports($file, $research);
-            $result = $this->analyze($directories, $root);
+            $result = $this->analyze($directories, $root, [$file, $research]);
             $metadata = new RuleMetadata(RuleCatalog::definitions());
             $report = $this->writeReports($result, $metadata, $file, $research);
         } catch (ConfigException $configException) {
@@ -131,10 +131,11 @@ final class QualityCommand extends Command
      *
      * @param list<non-empty-string> $requested
      * @param non-empty-string       $root
+     * @param list<string|null>      $reports
      *
      * @throws ConfigException
      */
-    private function analyze(array $requested, string $root): QualityResult
+    private function analyze(array $requested, string $root, array $reports): QualityResult
     {
         $option = $this->option('config');
         $configPath = is_string($option) && $option !== '' ? $option : null;
@@ -149,6 +150,7 @@ final class QualityCommand extends Command
         $suffixes = is_string($suffix) && $suffix !== '' ? ['.php', $suffix] : ['.php'];
         $files = $this->sourceFiles($directories, $suffixes, $paths);
         $config ??= (new ConfigLoader)->resolve($files, $configPath);
+        $this->protectInputs($reports, $files);
         if ($config->excludedPaths() !== []) {
             $files = $this->withoutExcludedFiles($files, $directories, $config->excludedPaths(), $suffixes);
         }
@@ -156,6 +158,36 @@ final class QualityCommand extends Command
         throw_if($files === [], ConfigException::class, 'No files found to scan');
 
         return $this->runner->check($files, $config->checks());
+    }
+
+    /**
+     * Discovery and report paths are canonical. Hard links can still share an inode.
+     *
+     * @param list<string|null> $reports
+     * @param list<string>      $files
+     *
+     * @throws ConfigException
+     */
+    private function protectInputs(array $reports, array $files): void
+    {
+        foreach ($reports as $report) {
+            if ($report === null || ! is_file($report)) {
+                continue;
+            }
+
+            $inputs = [...$files, ...get_included_files()];
+            throw_if(in_array($report, $inputs, true), ConfigException::class, 'Cannot overwrite input: '.$report);
+            $target = stat($report);
+            throw_if($target === false, ConfigException::class, 'Cannot inspect report: '.$report);
+
+            if ($target['nlink'] <= 1) {
+                continue;
+            }
+
+            foreach ($inputs as $input) {
+                throw_if(is_file($input) && stat($input) === $target, ConfigException::class, 'Cannot overwrite input: '.$input);
+            }
+        }
     }
 
     /**
