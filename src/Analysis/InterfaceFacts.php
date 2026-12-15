@@ -59,7 +59,7 @@ final class InterfaceFacts
                 ) (?: \[\] )*
             )
         )
-        ^ (?<prefix> (?&type) ) (?= \s | $ ) (?! \s* (?: [|<\[({] | & (?! \s* (?:\.\.\.\s*)? \$ ) ) )
+        ^ (?&type) (?= \s | $ ) (?! \s* (?: [|<\[({] | & (?! \s* (?:\.\.\.\s*)? \$ ) ) )
     ~ix
     REGEX;
 
@@ -67,6 +67,8 @@ final class InterfaceFacts
      * Separate outside consumers from references that become useful with their interface owner.
      *
      * @param list<Node> $nodes
+     *
+     * @throws ParserException
      *
      * @return InterfaceUsage
      */
@@ -181,12 +183,12 @@ final class InterfaceFacts
     private static function isTypeReference(Node\Name $reference): bool
     {
         $parent = $reference->getAttribute(self::PARENT_ATTRIBUTE);
-        if ($parent instanceof Stmt\Class_ && in_array($reference, $parent->implements, true)) {
+        if (in_array($reference, $parent->implements ?? [], true)) {
             return false;
         }
 
         return ! in_array($parent?->getType(), [
-            'Expr_FuncCall', 'Expr_ConstFetch', 'UseItem', 'Stmt_Use', 'Stmt_GroupUse', 'Stmt_Namespace', 'Stmt_Enum',
+            'Expr_FuncCall', 'Expr_ConstFetch', 'UseItem', 'Stmt_Use', 'Stmt_GroupUse', 'Stmt_Namespace',
         ], true);
     }
 
@@ -219,20 +221,18 @@ final class InterfaceFacts
             return [];
         }
 
-        preg_match_all('/^[ \t]*@([a-z][a-z0-9_-]*)(?=[ \t\r\n]|$)[ \t]*([\s\S]*?)(?=^[ \t]*@[a-z][a-z0-9_-]*(?=[ \t\r\n]|$)|\z)/mi', self::annotationText($comment->getText()), $annotations, PREG_SET_ORDER);
+        self::matches(preg_match_all('/^[ \t]*@([a-z][a-z0-9_-]*)(?=[ \t\r\n]|$)[ \t]*([\s\S]*?)(?=^[ \t]*@[a-z][a-z0-9_-]*(?=[ \t\r\n]|$)|\z)/mi', self::annotationText($comment->getText()), $annotations, PREG_SET_ORDER));
         $references = [];
         $bindings = self::typeBindings($node);
-        foreach ($annotations as $annotation) {
-            array_shift($annotation);
-            $tag = array_shift($annotation);
+        foreach ($annotations as [, $tag, $payload]) {
             if (! self::isDeclarationTag($node, $tag)) {
                 continue;
             }
 
-            $type = self::typeExpression($tag, array_shift($annotation));
-            $type = preg_replace('/\bint<\s*(?:min|-?[0-9]+)\s*,\s*(?:max|-?[0-9]+)\s*>/i', '', $type);
-            $type = preg_replace('/\'(?:[^\'\\\\]|\\\\.)*\'|"(?:[^"\\\\]|\\\\.)*"/s', '', $type);
-            preg_match_all('/(?<![A-Za-z0-9_$\\\\-])\\\\?[A-Za-z_][A-Za-z0-9_-]*(?:\\\\[A-Za-z_][A-Za-z0-9_]*)*(?![A-Za-z0-9_\\\\-]|\??\s*:)/', $type, $classes);
+            $type = self::typeExpression($tag, $payload);
+            $type = preg_replace('/\bint<\s*(?:min|-?[0-9]+)\s*,\s*(?:max|-?[0-9]+)\s*>/i', '', $type) ?? self::failDocblock();
+            $type = preg_replace('/\'(?:[^\'\\\\]|\\\\.)*\'|"(?:[^"\\\\]|\\\\.)*"/s', '', $type) ?? self::failDocblock();
+            self::matches(preg_match_all('/(?<![A-Za-z0-9_$\\\\-])\\\\?[A-Za-z_][A-Za-z0-9_-]*(?:\\\\[A-Za-z_][A-Za-z0-9_]*)*(?![A-Za-z0-9_\\\\-]|\??\s*:)/', $type, $classes));
             foreach ($classes[0] as $class) {
                 $resolved = self::documentedName($class, $context, $bindings);
                 if ($resolved !== null) {
@@ -245,15 +245,35 @@ final class InterfaceFacts
     }
 
     /**
+     * Report the PCRE error before another pattern can overwrite it.
+     *
+     * @throws ParserException
+     */
+    private static function failDocblock(): never
+    {
+        throw new ParserException('Cannot parse PHPDoc: '.preg_last_error_msg());
+    }
+
+    /**
+     * Zero matches are valid. A failed search would silently drop type references.
+     *
+     * @throws ParserException
+     */
+    private static function matches(int|false $count): int
+    {
+        return $count === false ? self::failDocblock() : $count;
+    }
+
+    /**
      * Docblock line decoration separates comment syntax from multiline annotation payloads.
      */
     private static function annotationText(string $comment): string
     {
-        $body = preg_replace('~^/\*\*|\*/$~', '', trim($comment));
-
-        $body = preg_replace('/^[ \t]*\*[ \t]?/m', '', $body);
-
-        return preg_replace('/^[ \t]*@(?:phpstan|psalm)-(?=param|return|var|method|property|template|mixin)/m', '@', $body);
+        return preg_replace([
+            '~^/\*\*|\*/$~',
+            '/^[ \t]*\*[ \t]?/m',
+            '/^[ \t]*@(?:phpstan|psalm)-(?=param|return|var|method|property|template|mixin)/m',
+        ], ['', '', '@'], trim($comment)) ?? self::failDocblock();
     }
 
     /**
@@ -265,7 +285,7 @@ final class InterfaceFacts
             return self::methodTypes(trim($text));
         }
 
-        if (str_starts_with($tag, 'template') && preg_match('/^[A-Za-z_][A-Za-z0-9_]*\s+(?:of|as)\s+(.+)$/s', trim($text), $bound) !== 1) {
+        if (str_starts_with($tag, 'template') && self::matches(preg_match('/^[A-Za-z_][A-Za-z0-9_]*\s+(?:of|as)\s+(.+)$/s', trim($text), $bound)) !== 1) {
             return '';
         }
 
@@ -277,7 +297,9 @@ final class InterfaceFacts
      */
     private static function typePrefix(string $text): string
     {
-        return preg_match(self::TYPE_PATTERN, trim($text), $match) === 1 ? $match['prefix'] : '';
+        self::matches(preg_match(self::TYPE_PATTERN, trim($text), $match));
+
+        return $match[0] ?? '';
     }
 
     /**
@@ -285,14 +307,14 @@ final class InterfaceFacts
      */
     private static function methodTypes(string $text): string
     {
-        $declaration = preg_replace('/^static\s+/', '', $text);
+        $declaration = preg_replace('/^static\s+/', '', $text) ?? self::failDocblock();
         $returnType = self::typePrefix($declaration);
         $afterType = ltrim(substr($declaration, strlen($returnType)));
-        if (preg_match('/^[A-Za-z_][A-Za-z0-9_]*\s*\(/', $afterType, $signature) !== 1) {
+        if (self::matches(preg_match('/^[A-Za-z_][A-Za-z0-9_]*\s*\(/', $afterType, $signature)) !== 1) {
             [$afterType, $returnType] = [$declaration, ''];
         }
 
-        if (preg_match('/^[A-Za-z_][A-Za-z0-9_]*\s*\(/', $afterType, $signature) !== 1) {
+        if (self::matches(preg_match('/^[A-Za-z_][A-Za-z0-9_]*\s*\(/', $afterType, $signature)) !== 1) {
             return '';
         }
 
@@ -322,7 +344,7 @@ final class InterfaceFacts
             }
 
             if ($depth === 0 && $token->id === T_VARIABLE) {
-                $parameter = preg_replace('/(?:&\s*)?(?:\.\.\.\s*)?$/', '', $parameter);
+                $parameter = preg_replace('/(?:&\s*)?(?:\.\.\.\s*)?$/', '', $parameter) ?? self::failDocblock();
                 $readingType = false;
             }
 
@@ -408,13 +430,13 @@ final class InterfaceFacts
     {
         $tags = $owner instanceof Stmt\ClassLike ? 'template(?:-covariant|-contravariant)?|(?:phpstan|psalm)-type' : 'template(?:-covariant|-contravariant)?';
         $comment = self::annotationText($owner->getDocComment()?->getText() ?? '');
-        preg_match_all('/^[ \t]*@(?:'.$tags.')\s+([A-Za-z_][A-Za-z0-9_]*)\b/m', $comment, $bindings);
+        self::matches(preg_match_all('/^[ \t]*@(?:'.$tags.')\s+([A-Za-z_][A-Za-z0-9_]*)\b/m', $comment, $bindings));
         $names = array_fill_keys($bindings[1], true);
         if (! $owner instanceof Stmt\ClassLike) {
             return $names;
         }
 
-        preg_match_all('/^[ \t]*@(?:phpstan|psalm)-import-type\s+([A-Za-z_][A-Za-z0-9_]*)\s+from\s+\\\\?[A-Za-z_][A-Za-z0-9_\\\\]*(?:\s+as\s+([A-Za-z_][A-Za-z0-9_]*))?/m', $comment, $imports, PREG_SET_ORDER);
+        self::matches(preg_match_all('/^[ \t]*@(?:phpstan|psalm)-import-type\s+([A-Za-z_][A-Za-z0-9_]*)\s+from\s+\\\\?[A-Za-z_][A-Za-z0-9_\\\\]*(?:\s+as\s+([A-Za-z_][A-Za-z0-9_]*))?/m', $comment, $imports, PREG_SET_ORDER));
         foreach ($imports as $import) {
             $names[$import[2] ?? $import[1]] = true;
         }
@@ -433,7 +455,7 @@ final class InterfaceFacts
             return null;
         }
 
-        if (preg_match('/^(?:int|integer|string|bool|boolean|float|double|number|numeric|scalar|resource|mixed|array|iterable|list|null|true|false|void|never|empty|object|callable)$/i', $class) === 1) {
+        if (self::matches(preg_match('/^(?:int|integer|string|bool|boolean|float|double|number|numeric|scalar|resource|mixed|array|iterable|list|null|true|false|void|never|empty|object|callable)$/i', $class)) === 1) {
             return null;
         }
 

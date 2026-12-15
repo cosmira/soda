@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Cosmira\Soda\Analysis\Usage;
 
+use Cosmira\Soda\Analysis\ParserException;
 use PhpParser\ErrorHandler\Throwing;
 use PhpParser\NameContext;
 use PhpParser\Node;
@@ -65,28 +66,52 @@ trait FactorySignatures
     }
 
     /**
+     * Report the PCRE error before another pattern can overwrite it.
+     *
+     * @throws ParserException
+     */
+    private static function failDocblock(): never
+    {
+        throw new ParserException('Cannot parse PHPDoc: '.preg_last_error_msg());
+    }
+
+    /**
      * Only a single declared class type bounds the factory's receiver family.
      */
     private static function returnedClass(Stmt\ClassMethod $method, Stmt\ClassLike $class, array $nodes): ?string
     {
-        if ($method->returnType instanceof Name) {
-            return $method->returnType->isSpecialClassName() ? null : $method->returnType->toLowerString();
+        if ($method->returnType instanceof Node) {
+            return self::nativeClass($method->returnType);
         }
 
         $doc = $method->getDocComment()?->getText() ?? '';
-        if ($method->returnType instanceof Node || preg_match_all('/@(?:phpstan-|psalm-)?return\s+/i', $doc) !== 1) {
+
+        $count = preg_match_all('/@(?:phpstan-|psalm-)?return\s+/i', $doc);
+        if ($count === false) {
+            self::failDocblock();
+        }
+
+        if ($count !== 1) {
             return null;
         }
 
-        $doc = preg_replace('~^\h*\*\h?~m', '', $doc) ?? '';
-        if (! preg_match('~^\h*(?:/\*\*\h*)?@(?:phpstan-|psalm-)?return\s+(\\\\?[a-z_][a-z0-9_\\\\]*)(?=\s|\*/)(?!\s*[|&<\[])~mi', $doc, $match)) {
+        $doc = preg_replace('~^\h*\*\h?~m', '', $doc) ?? self::failDocblock();
+        $found = preg_match('~^\h*(?:/\*\*\h*)?@(?:phpstan-|psalm-)?return\s+(\\\\?[a-z_][a-z0-9_\\\\]*)(?=\s|\*/)(?!\s*[|&<\[])~mi', $doc, $match);
+        if ($found === false) {
+            self::failDocblock();
+        }
+
+        if ($found === 0) {
             return null;
         }
 
-        $context = self::nameContext($class, $nodes);
-        $name = str_starts_with($match[1], '\\') ? new Name\FullyQualified(substr($match[1], 1)) : new Name($match[1]);
+        $absolute = str_starts_with($match[1], '\\');
+        $name = new Name($absolute ? substr($match[1], 1) : $match[1]);
+        if ($name->isSpecialClassName()) {
+            return null;
+        }
 
-        return $name->isSpecialClassName() ? null : $context->getResolvedClassName($name)->toLowerString();
+        return $absolute ? $name->toLowerString() : self::nameContext($class, $nodes)->getResolvedClassName($name)->toLowerString();
     }
 
     /**

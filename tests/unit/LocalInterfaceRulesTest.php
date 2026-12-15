@@ -5,10 +5,14 @@ declare(strict_types=1);
 namespace Cosmira\Soda;
 
 use Cosmira\Soda\Analysis\FactCollector;
+use Cosmira\Soda\Analysis\InterfaceFacts;
+use Cosmira\Soda\Analysis\ParserException;
 use Cosmira\Soda\Analysis\ProjectFacts;
 use Cosmira\Soda\Contracts\Check;
 use Cosmira\Soda\Rules\Architecture\NoEmptyLocalInterfaces;
 use Cosmira\Soda\Rules\Architecture\NoRedundantLocalInterfaces;
+use PhpParser\ParserFactory;
+use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
 
 final class LocalInterfaceRulesTest extends TestCase
@@ -130,6 +134,24 @@ final class LocalInterfaceRulesTest extends TestCase
         self::assertSame([], $this->findings(new NoRedundantLocalInterfaces, [$contract, '<?php /** @template TToken of \\App\\Abilities */ trait Tokens {}']));
         self::assertCount(1, $this->findings(new NoRedundantLocalInterfaces, ['<?php namespace App; /** @template T of \\App\\Recursive */ interface Recursive {}']));
         self::assertCount(1, $this->findings(new NoRedundantLocalInterfaces, [$contract, '<?php /** @template T Documents \\App\\Abilities */ trait Tokens {}']));
+    }
+
+    #[TestWith([20, 1])]
+    #[TestWith([1600, 100])]
+    public function testRegexExhaustionCannotDiscardAnInterfaceReference(int $limit, int $depth): void
+    {
+        $type = str_repeat('array<', $depth).'Contract'.str_repeat('>', $depth);
+        $nodes = (new ParserFactory)->createForNewestSupportedVersion()->parse('<?php /** @return '.$type.' */ function items() {}');
+        self::assertNotNull($nodes);
+        $this->expectException(ParserException::class);
+        $this->expectExceptionMessage('Cannot parse PHPDoc');
+        $previous = ini_set('pcre.backtrack_limit', (string) $limit);
+
+        try {
+            InterfaceFacts::collect($nodes);
+        } finally {
+            ini_set('pcre.backtrack_limit', $previous);
+        }
     }
 
     private function findings(Check $rule, array $sources): array
