@@ -14,6 +14,10 @@ use Cosmira\Soda\Reporting\Violation;
 
 /**
  * Reports methods that only forward construction arguments, regardless of decorative metadata.
+ *
+ * @phpstan-import-type FactoryFacts from ForwardedConstruction
+ * @phpstan-import-type FactoryType from ForwardedConstruction
+ * @phpstan-import-type ParameterTypes from InheritedParameterContracts
  */
 #[Rule(
     label: 'Trivial factories:',
@@ -32,6 +36,8 @@ final class NoTrivialFactories extends Check
 
     /**
      * Direct file consumers retain local behavior; the Runner defers to project facts.
+     *
+     * @return iterable<Violation>
      */
     public function checkFile(FileFacts $file): iterable
     {
@@ -39,11 +45,15 @@ final class NoTrivialFactories extends Check
             return;
         }
 
-        yield from $this->violations($file->path, self::factoryConstruction($file->nodes), $this->hookTypes($file), []);
+        $types = InheritedParameterContracts::collect($file->nodes);
+        $hooks = ExternalParameterContracts::resolve($types, [$file->path]);
+        yield from $this->violations($file->path, self::factoryConstruction($file->nodes), $hooks, [], []);
     }
 
     /**
      * Match observed native inputs against the selected open declaration in this project.
+     *
+     * @return iterable<Violation>
      */
     public function checkProject(ProjectFacts $project): iterable
     {
@@ -52,7 +62,7 @@ final class NoTrivialFactories extends Check
         foreach ($project->files as $facts) {
             $construction = $facts['factoryConstruction'] ?? [];
             foreach ($construction['types'] ?? [] as $name => $type) {
-                $types[$name] = isset($types[$name]) ? ['open' => false, 'methods' => [], 'parent' => null, 'traits' => true] : $type;
+                $types[$name] = array_key_exists($name, $types) ? ['open' => false, 'methods' => [], 'parent' => null, 'traits' => true] : $type;
             }
 
             array_push($calls, ...($construction['calls'] ?? []));
@@ -66,19 +76,43 @@ final class NoTrivialFactories extends Check
             }
         }
 
+        $declared = $this->projectDeclarations($project);
         foreach ($project->files as $file => $facts) {
-            $construction = $facts['factoryConstruction'] ?? [];
-            if (($construction['candidates'] ?? []) === []) {
+            $construction = $facts['factoryConstruction'] ?? null;
+            if ($construction === null || $construction['candidates'] === []) {
                 continue;
             }
 
             $hooks = ExternalParameterContracts::resolve($facts['parameterContracts'] ?? [], [$file]);
-            yield from $this->violations($file, $construction, $hooks, $observed);
+            yield from $this->violations($file, $construction, $hooks, $observed, $declared);
         }
     }
 
     /**
+     * Only unique project declarations can fill gaps in a file's Composer ancestry.
+     *
+     * @return ParameterTypes
+     */
+    private function projectDeclarations(ProjectFacts $project): array
+    {
+        $declared = [];
+        foreach ($project->files as $facts) {
+            foreach ($facts['parameterContracts'] ?? [] as $name => $type) {
+                if (array_key_exists($name, $declared)) {
+                    $type['ambiguous'] = true;
+                }
+
+                $declared[$name] = $type;
+            }
+        }
+
+        return $declared;
+    }
+
+    /**
      * Trait adaptations and unresolved ancestry do not establish an incoming dispatch target.
+     *
+     * @param array<string, FactoryType> $types
      */
     private function incomingFactoryOrigin(array $types, string $receiver, string $method, int $arity): ?string
     {
@@ -89,7 +123,7 @@ final class NoTrivialFactories extends Check
 
         $seen = [];
         $current = $receiver;
-        while (isset($types[$current]) && ! isset($seen[$current])) {
+        while (array_key_exists($current, $types) && ! array_key_exists($current, $seen)) {
             $seen[$current] = true;
             $type = $types[$current];
             if ($type['traits']) {
@@ -97,7 +131,7 @@ final class NoTrivialFactories extends Check
             }
 
             $methods = $type['methods'];
-            if (isset($methods[$method])) {
+            if (array_key_exists($method, $methods)) {
                 $selected = $methods[$method];
 
                 return $selected['open'] && $selected['arity'] === $arity ? $selected['origin'] : null;
@@ -111,13 +145,20 @@ final class NoTrivialFactories extends Check
 
     /**
      * Preserve diagnostic provenance and existing declared hook contracts for every candidate.
+     *
+     * @param FactoryFacts        $construction
+     * @param ParameterTypes      $hooks
+     * @param array<string, true> $observed
+     * @param ParameterTypes      $declared
+     *
+     * @return iterable<Violation>
      */
-    private function violations(string $file, array $construction, array $hooks, array $observed): iterable
+    private function violations(string $file, array $construction, array $hooks, array $observed, array $declared): iterable
     {
         $contracts = array_fill_keys(array_map(strtolower(...), $this->contracts), true);
-        foreach ($construction['candidates'] ?? [] as $candidate) {
-            if (isset($contracts[$candidate['identity']]) || isset($observed[$candidate['identity']])
-                || $this->isRequired($hooks, $candidate['class'], $candidate['method'])) {
+        foreach ($construction['candidates'] as $candidate) {
+            if (array_key_exists($candidate['identity'], $contracts) || array_key_exists($candidate['identity'], $observed)
+                || $this->isRequired($hooks, $declared, $candidate['class'], $candidate['method'])) {
                 continue;
             }
 
@@ -149,19 +190,12 @@ final class NoTrivialFactories extends Check
     }
 
     /**
-     * Use source declarations only; no application class is instantiated or autoloaded.
-     */
-    private function hookTypes(FileFacts $file): array
-    {
-        $types = InheritedParameterContracts::collect($file->nodes);
-
-        return ExternalParameterContracts::resolve($types, [$file->path]);
-    }
-
-    /**
      * A hook requires positive contract evidence, not a conventional method name alone.
+     *
+     * @param ParameterTypes $types
+     * @param ParameterTypes $declared
      */
-    private function isRequired(array $types, string $class, string $method): bool
+    private function isRequired(array $types, array $declared, string $class, string $method): bool
     {
         $class = strtolower($class);
         $method = strtolower($method);
@@ -169,20 +203,24 @@ final class NoTrivialFactories extends Check
         $visited = [];
         while ($pending !== []) {
             $name = array_pop($pending);
-            if (isset($visited[$name])) {
+            if (array_key_exists($name, $visited)) {
                 continue;
             }
 
             $visited[$name] = true;
-            $type = $types[$name] ?? [];
-            $methods = $type['methods'] ?? [];
+            $type = $types[$name] ?? $declared[$name] ?? null;
+            if ($type === null || ($type['ambiguous'] ?? false)) {
+                continue;
+            }
+
+            $methods = $type['methods'];
             $signature = $methods[$method] ?? [];
             $isInherited = $name !== $class && ! ($signature['private'] ?? true);
-            if ($isInherited || $this->isDispatchMatch($type['factoryDispatch'] ?? [], $method)) {
+            if ($isInherited || $this->isDispatchMatch($type['factoryDispatch'], $method)) {
                 return true;
             }
 
-            array_push($pending, ...($type['parents'] ?? []), ...array_map(strtolower(...), $type['traitNames'] ?? []));
+            array_push($pending, ...$type['parents'], ...array_map(strtolower(...), $type['traitNames']));
         }
 
         return false;
@@ -190,6 +228,8 @@ final class NoTrivialFactories extends Check
 
     /**
      * Match method names proved by calls on the declaring receiver.
+     *
+     * @param list<string> $patterns
      */
     private function isDispatchMatch(array $patterns, string $method): bool
     {

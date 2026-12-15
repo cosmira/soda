@@ -15,6 +15,15 @@ use PhpParser\NodeFinder;
 /**
  * Recognizes transparent construction and direct calls through native incoming receivers.
  *
+ * @phpstan-import-type FactoryCall from NativeFactoryInputs
+ *
+ * @phpstan-type FactoryCandidate array{class: string, method: string, creation: string, identity: string, line: int}
+ * @phpstan-type FactoryType array{
+ *   parent: ?string, open: bool, traits: bool,
+ *   methods: array<string, array{origin: string, arity: int, open: bool}>
+ * }
+ * @phpstan-type FactoryFacts array{types: array<string, FactoryType>, calls: list<FactoryCall>, candidates: list<FactoryCandidate>}
+ *
  * @internal
  */
 trait ForwardedConstruction
@@ -23,6 +32,10 @@ trait ForwardedConstruction
 
     /**
      * Retain declarations and direct incoming calls without keeping their ASTs.
+     *
+     * @param list<Node> $nodes
+     *
+     * @return FactoryFacts
      */
     private static function factoryConstruction(array $nodes): array
     {
@@ -34,10 +47,10 @@ trait ForwardedConstruction
                 continue;
             }
 
-            $name = isset($class->namespacedName) ? $class->namespacedName->toString() : $class->name->toString();
+            $name = $class->namespacedName?->toString() ?? $class->name->toString();
             $declaration = self::factoryDeclaration($class, $name);
             $key = strtolower($name);
-            $types[$key] = isset($types[$key])
+            $types[$key] = array_key_exists($key, $types)
                 ? ['open' => false, 'methods' => [], 'parent' => null, 'traits' => true]
                 : $declaration['type'];
             array_push($calls, ...$declaration['calls']);
@@ -49,6 +62,8 @@ trait ForwardedConstruction
 
     /**
      * Keep original candidate provenance separate from effective native receiver selection.
+     *
+     * @return array{type: FactoryType, calls: list<FactoryCall>, candidates: list<FactoryCandidate>}
      */
     private static function factoryDeclaration(Stmt\ClassLike $class, string $name): array
     {
@@ -62,9 +77,9 @@ trait ForwardedConstruction
                 'open'   => $method->isPublic() && ! $method->isFinal() && ! $method->isStatic(),
             ];
             $creation = self::fromMethod($method);
-            if ($creation instanceof New_) {
+            if ($creation !== null) {
                 $candidates[] = ['class' => $name, 'method' => $method->name->toString(),
-                    'line'               => $method->getStartLine(), 'creation' => $creation->class->toString(), 'identity' => $identity];
+                    'line'               => $method->getStartLine(), 'creation' => $creation, 'identity' => $identity];
             }
 
             if ($class instanceof Stmt\Class_) {
@@ -83,40 +98,31 @@ trait ForwardedConstruction
     /**
      * Return construction evidence only when the entire method is a transparent factory.
      */
-    private static function fromMethod(ClassMethod $method): ?New_
+    private static function fromMethod(ClassMethod $method): ?string
     {
-        $creation = self::construction($method);
-        if ($method->byRef || ! $creation instanceof New_ || ! self::doesForwardParameters($method, $creation)) {
-            return null;
-        }
-
-        return $creation;
-    }
-
-    /**
-     * Resolve a literal concrete class construction in the return statement.
-     */
-    private static function construction(ClassMethod $method): ?New_
-    {
-        $statements = $method->stmts ?? [];
+        $statements = array_filter($method->stmts ?? [], static fn (Stmt $statement): bool => $statement->getType() !== 'Stmt_Nop');
         $last = array_pop($statements);
-        $returned = $last instanceof Stmt\Return_ ? $last->expr : null;
-        $creation = self::returnedExpression($returned, $statements);
-        if (! $creation instanceof New_ || ! $creation->class instanceof Name) {
+        if (! $last instanceof Stmt\Return_ || $method->byRef) {
             return null;
         }
 
-        $isRelative = in_array(strtolower($creation->class->toString()), ['self', 'static', 'parent'], true);
-        $aliases = self::aliases($statements);
-        if ($isRelative || $aliases === null) {
+        $creation = self::returnedExpression($last->expr, $statements);
+        if (! $creation instanceof New_) {
             return null;
         }
 
-        return self::normalize($creation, $aliases);
+        $class = $creation->class;
+        if (! $class instanceof Name || $class->isSpecialClassName()) {
+            return null;
+        }
+
+        return self::doesForwardParameters($method, $creation, $statements) ? $class->toString() : null;
     }
 
     /**
      * A returned local result and its direct aliases do not add construction behavior.
+     *
+     * @param array<array-key, Stmt> $statements
      */
     private static function returnedExpression(?Expr $expression, array &$statements): ?Expr
     {
@@ -124,8 +130,7 @@ trait ForwardedConstruction
         while ($returned instanceof Expr\Variable && $statements !== []) {
             $last = end($statements);
             $assignment = $last instanceof Stmt\Expression ? $last->expr : null;
-            $isLocal = $assignment instanceof Expr\Assign && $assignment->var instanceof Expr\Variable;
-            if (! $isLocal || $assignment->var->name !== $returned->name) {
+            if (! $assignment instanceof Expr\Assign || self::localName($assignment->var) !== $returned->name) {
                 break;
             }
 
@@ -137,62 +142,80 @@ trait ForwardedConstruction
     }
 
     /**
-     * Recognize only assignments that preserve an existing variable value.
+     * A superglobal assignment can be observed after the factory returns.
      */
-    private static function aliases(array $statements): ?array
+    private static function localName(Expr $variable): ?string
     {
-        $aliases = [];
+        if (! $variable instanceof Expr\Variable || ! is_string($variable->name)) {
+            return null;
+        }
+
+        $external = ['this', 'GLOBALS', '_SERVER', '_GET', '_POST', '_FILES', '_COOKIE', '_SESSION', '_REQUEST', '_ENV'];
+
+        return in_array($variable->name, $external, true) ? null : $variable->name;
+    }
+
+    /**
+     * A copy keeps its original input even after the source variable is rebound.
+     *
+     * @param array<array-key, Stmt> $statements
+     * @param array<string, string>  $origins
+     *
+     * @return array<string, string>|null
+     */
+    private static function aliases(array $statements, array $origins): ?array
+    {
         foreach ($statements as $statement) {
-            $assignment = $statement instanceof Stmt\Expression ? $statement->expr : null;
-            if (! $assignment instanceof Expr\Assign) {
+            if (! $statement instanceof Stmt\Expression || ! $statement->expr instanceof Expr\Assign) {
                 return null;
             }
 
-            $isTarget = $assignment->var instanceof Expr\Variable && is_string($assignment->var->name);
-            $isSource = $assignment->expr instanceof Expr\Variable && is_string($assignment->expr->name);
-            if (! $isTarget || ! $isSource) {
+            $assignment = $statement->expr;
+            $target = self::localName($assignment->var);
+            $source = self::localName($assignment->expr);
+            if ($target === null || $source === null || ! array_key_exists($source, $origins)) {
                 return null;
             }
 
-            $aliases[$assignment->var->name] = $aliases[$assignment->expr->name] ?? $assignment->expr->name;
+            $origins[$target] = $origins[$source];
         }
 
-        return $aliases;
+        return $origins;
     }
 
     /**
-     * Normalize argument aliases in a copy, retaining named binding and source metadata.
+     * Compare the input sequence directly, without rewriting the constructor AST.
+     *
+     * @param array<array-key, Stmt> $statements
      */
-    private static function normalize(New_ $creation, array $aliases): ?New_
+    private static function doesForwardParameters(ClassMethod $method, New_ $creation, array $statements): bool
     {
-        $normalized = clone $creation;
-        $normalized->args = [];
+        $parameters = [];
+        foreach ($method->params as $parameter) {
+            $name = self::parameterName($parameter);
+            if ($name === null || array_key_exists($name, $parameters)) {
+                return false;
+            }
+
+            $parameters[$name] = $name;
+        }
+
+        $origins = self::aliases($statements, $parameters);
+        if ($origins === null) {
+            return false;
+        }
+
+        $arguments = [];
         foreach ($creation->args as $argument) {
-            if (! $argument instanceof Node\Arg) {
-                return null;
+            $name = $argument instanceof Node\Arg ? self::argumentName($argument) : null;
+            if ($name === null || ! array_key_exists($name, $origins)) {
+                return false;
             }
 
-            $copy = clone $argument;
-            if ($copy->value instanceof Expr\Variable && is_string($copy->value->name)) {
-                $copy->value = new Expr\Variable($aliases[$copy->value->name] ?? $copy->value->name);
-            }
-
-            $normalized->args[] = $copy;
+            $arguments[] = $origins[$name];
         }
 
-        return $normalized;
-    }
-
-    /**
-     * Compare the parameter and argument sequences without reordering or duplication.
-     */
-    private static function doesForwardParameters(ClassMethod $method, New_ $creation): bool
-    {
-        $parameters = array_map(self::parameterName(...), $method->params);
-        $arguments = array_map(self::argumentName(...), $creation->args);
-        $invalid = in_array(null, $parameters, true) || in_array(null, $arguments, true);
-
-        return ! $invalid && $parameters === $arguments && count(array_unique($parameters)) === count($parameters);
+        return array_values($parameters) === $arguments;
     }
 
     /**
@@ -206,7 +229,7 @@ trait ForwardedConstruction
             return null;
         }
 
-        return is_string($parameter->var->name) ? $parameter->var->name : null;
+        return self::localName($parameter->var);
     }
 
     /**
@@ -215,10 +238,10 @@ trait ForwardedConstruction
     private static function argumentName(Node\Arg $argument): ?string
     {
         $hasBinding = $argument->unpack || $argument->byRef;
-        if ($hasBinding || ! $argument->value instanceof Expr\Variable) {
+        if ($hasBinding) {
             return null;
         }
 
-        return is_string($argument->value->name) ? $argument->value->name : null;
+        return self::localName($argument->value);
     }
 }

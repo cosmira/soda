@@ -52,6 +52,11 @@ final class ReceiptFactory
 
 ## Scope and exceptions
 
+Local copies preserve the original parameter value even after reassignment.
+A write to a superglobal such as `$_SESSION` changes external state. A read
+from an unbound local can emit a warning. Neither is transparent forwarding.
+A trailing comment does not change the result.
+
 Observed virtual dispatch preserves a creation hook: another method calls the
 factory through `$this` or `static`, and a descendant can replace its behavior.
 A trait's methods can also be replaced by its consuming class, including calls
@@ -61,12 +66,18 @@ are recognized from declarations and call sites, without relying on factory name
 An actual call through an unchanged native class parameter can also establish a
 creation hook across analyzed files. The initial call must resolve to an open
 public instance method; its arguments must preserve the receiver binding. Callable
-references, untyped receivers and a factory name alone do not establish this contract.
+references, partial applications, untyped receivers and a factory name alone
+do not establish this contract.
 
 Final classes and final methods in ordinary classes close this extension point.
 Ordinary private instance methods and fixed `self::` calls in classes do not
 establish virtual dispatch. Late-static lookup can select a descendant's
 same-named method even when the original declaration is private.
+
+A unique parent, interface or trait in the analyzed files can establish a
+contract even without an autoload mapping. Duplicate declarations in other
+files cannot establish one. A nullsafe call on a non-nullable factory input
+dispatches just like an ordinary call.
 
 Package-local parent and trait declarations are located through the closest
 `composer.json` PSR-4 mappings, including development mappings. An installed

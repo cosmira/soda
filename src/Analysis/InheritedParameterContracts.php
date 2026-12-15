@@ -32,7 +32,7 @@ use PhpParser\NodeFinder;
  *   name: string, isInterface: bool, isTrait: bool, ambiguous?: bool, parentClass: ?string,
  *   parentNames: list<string>, parents: list<string>, traitNames: list<string>,
  *   traitAliases: array<string, list<TraitImport>>, traitExclusions: array<string, array<string, true>>,
- *   taskDispatch: list<TaskCall>, taskLists: array<string, list<string>>,
+ *   factoryDispatch: list<string>, taskDispatch: list<TaskCall>, taskLists: array<string, list<string>>,
  *   parameterDispatch: list<Dispatch>, fieldFlows: array<string, FieldFlow>,
  *   methods: array<string, MethodSignature>, ...
  * }

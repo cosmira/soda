@@ -14,12 +14,16 @@ use PhpParser\NodeFinder;
 /**
  * Observes actual calls before local effects can replace an incoming native receiver.
  *
+ * @phpstan-type FactoryCall array{receiver: string, method: string, arity: int}
+ *
  * @internal
  */
 trait NativeFactoryInputs
 {
     /**
      * Only the first statement can observe the original input without a flow interpreter.
+     *
+     * @return list<FactoryCall>
      */
     private static function incomingFactoryCalls(Stmt\ClassMethod $method): array
     {
@@ -36,7 +40,7 @@ trait NativeFactoryInputs
     /**
      * A result assignment may store the value without overwriting the receiver itself.
      *
-     * @return array{call: Expr\MethodCall, receiver: string, method: string}|null
+     * @return array{call: Expr\MethodCall|Expr\NullsafeMethodCall, receiver: string, method: string}|null
      */
     private static function firstFactoryCall(Stmt\ClassMethod $method): ?array
     {
@@ -44,20 +48,22 @@ trait NativeFactoryInputs
         $expression = $first instanceof Stmt\Return_ || $first instanceof Stmt\Expression ? $first->expr : null;
         $assignment = $expression instanceof Assign ? $expression : null;
         $call = $assignment->expr ?? $expression;
-        if (! $call instanceof Expr\MethodCall || $call->isFirstClassCallable()) {
+        if (! $call instanceof Expr\MethodCall && ! $call instanceof Expr\NullsafeMethodCall) {
             return null;
         }
 
-        $isLiteral = $call->name instanceof Node\Identifier && $call->var instanceof Expr\Variable;
-        if (! $isLiteral || ! is_string($call->var->name)) {
+        $methodName = $call->name;
+        $variable = $call->var;
+        if (! $methodName instanceof Node\Identifier || ! $variable instanceof Expr\Variable) {
             return null;
         }
 
-        if (! self::isFactoryResult($assignment, $call->var->name)) {
+        $receiver = $variable->name;
+        if (! is_string($receiver) || ! self::isFactoryResult($assignment, $receiver)) {
             return null;
         }
 
-        return ['call' => $call, 'receiver' => $call->var->name, 'method' => strtolower($call->name->toString())];
+        return ['call' => $call, 'receiver' => $receiver, 'method' => $methodName->toLowerString()];
     }
 
     /**
@@ -95,11 +101,13 @@ trait NativeFactoryInputs
 
     /**
      * Argument evaluation must not expose or dynamically replace the local receiver binding.
+     *
+     * @param array<array-key, Node> $arguments
      */
     private static function areFactoryArgumentsSafe(array $arguments, string $receiver): bool
     {
         foreach ($arguments as $argument) {
-            if ($argument->name !== null || $argument->unpack || $argument->byRef) {
+            if (! $argument instanceof Node\Arg || $argument->name instanceof Node\Identifier || $argument->unpack || $argument->byRef) {
                 return false;
             }
         }
@@ -109,8 +117,9 @@ trait NativeFactoryInputs
                 return ! is_string($node->name) || $node->name === $receiver;
             }
 
-            return $node instanceof Expr\FuncCall || $node instanceof Expr\Eval_ || $node instanceof Expr\Include_
-                || $node instanceof Assign || $node instanceof Expr\AssignRef || $node instanceof Node\FunctionLike;
+            return $node instanceof Node\FunctionLike || in_array($node->getType(), [
+                'Expr_FuncCall', 'Expr_Eval', 'Expr_Include', 'Expr_Assign', 'Expr_AssignRef',
+            ], true);
         });
 
         return ! $unsafe instanceof Node;

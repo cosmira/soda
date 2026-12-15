@@ -7,6 +7,7 @@ namespace Cosmira\Soda\Tests;
 use Cosmira\Soda\Analysis\Runner;
 use Cosmira\Soda\Config\RuleCatalog;
 use Cosmira\Soda\Rules\Structure\NoTrivialFactories;
+use PhpParser\Node\ArgPlaceholder;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
@@ -22,6 +23,12 @@ final class NoTrivialFactoriesTest extends TestCase
 
     public static function creationHooks(): iterable
     {
+        yield 'trailing comment leaves a transparent factory' => ['class Builder { function make($a) { return new Product($a); /* done */ } }', 1];
+        yield 'assignment to a superglobal input changes external state' => ['class Builder { function make($a) { $_SESSION = $a; return new Product($_SESSION); } }', 0];
+        yield 'assignment to a superglobal result changes external state' => ['class Builder { function make($a) { $_ENV = new Product($a); return $_ENV; } }', 0];
+        yield 'an unbound alias can raise a warning' => ['class Builder { function make($a) { $copy = $missing; return new Product($a); } }', 0];
+        yield 'a local copy survives rebinding' => ['class Builder { function make($a, $b) { $copy = $a; $a = $b; return new Product($copy, $a); } }', 1];
+        yield 'an alias cannot restore a lost parameter' => ['class Builder { function make($a, $b) { $a = $b; $copy = $a; return new Product($copy, $b); } }', 0];
         yield 'later selector assignment cannot invalidate an earlier call' => ['class Builder { function build($driver) { $method = "create".$driver."Driver"; if (method_exists($this, $method)) { return $this->$method(); } $method = "fallback".$driver; return $this->$method(); } protected function createSyncDriver() { return new Product; } }', 0];
         yield 'multiple preceding assignments remain ambiguous' => ['class Builder { function build($driver) { $method = "create".$driver."Driver"; $method = input(); return $this->$method(); } protected function createSyncDriver() { return new Product; } }', 1];
         yield 'a future assignment cannot establish an earlier selector' => ['class Builder { function build() { $this->$method(); $method = "createSyncDriver"; } protected function createSyncDriver() { return new Product; } }', 1];
@@ -120,6 +127,7 @@ PHP;
     {
         $consumer = static fn (string $body, string $parameter = 'Factory $factory'): string => 'class Consumer { public function run('.$parameter.', $input) { '.$body.' } }';
         $call = '$factory->create($input)';
+        yield 'nullsafe invocation on a required receiver' => [$consumer('return $factory?->create($input);'), 2];
         yield 'direct first return' => [$consumer('return '.$call.';'), 2];
         yield 'first result assignment' => [$consumer('$product = '.$call.'; return $product;'), 2];
         yield 'first expression invocation' => [$consumer($call.';'), 2];
@@ -145,6 +153,9 @@ PHP;
         yield 'extra actual argument' => [$consumer('return $factory->create($input, $input);'), 3];
         yield 'named actual argument remains unsupported' => [$consumer('return $factory->create(input: $input);'), 3];
         yield 'unpacked actual argument remains unsupported' => [$consumer('return $factory->create(...[$input]);'), 3];
+        if (class_exists(ArgPlaceholder::class)) {
+            yield 'partial application is not an invocation' => [$consumer('return $factory->create(?);'), 3];
+        }
         yield 'first class method reference' => [$consumer('return $factory->create(...);'), 3];
         yield 'nested uncalled callback' => [$consumer('return function () use ($factory, $input) { return '.$call.'; };'), 3];
         yield 'receiver variable alias' => [$consumer('$other = $factory; return $other->create($input);'), 3];
@@ -177,6 +188,38 @@ PHP;
         yield 'unregistered namespace' => [['autoload' => ['psr-4' => ['Other\\' => 'src/']]], $parent, $child, 1];
         yield 'unrelated declaration' => [['autoload' => ['psr-4' => ['App\\' => 'src/']]], str_replace('namespace App;', 'namespace Other;', $parent), $child, 1];
         yield 'private parent method is fixed' => [['autoload' => ['psr-4' => ['App\\' => 'src/']]], str_replace('protected function product', 'private function product', $parent), $child, 1];
+    }
+
+    public function testExplicitSourceFilesSupplyFactoryContractsWithoutComposer(): void
+    {
+        $parent = 'namespace App; interface BaseBuilder { public function product($value); }';
+        $child = 'namespace App; class Builder implements BaseBuilder { public function product($value) { return new Product($value); } public function unused($value) { return new Product($value); } }';
+        $this->withLocalPackage([], $parent, $child, function (array $files): void {
+            foreach ([$files, array_reverse($files)] as $paths) {
+                $result = (new Runner)->check($paths, RuleCatalog::standard());
+                $findings = $result->violations->filter(static fn ($row): bool => $row->rule === 'no_trivial_factories');
+                self::assertSame(['unused'], $findings->pluck('method')->values()->all());
+            }
+        });
+    }
+
+    public function testConflictingSourceDeclarationsCannotEstablishAContract(): void
+    {
+        $parent = 'namespace App; class BaseBuilder { public function product($value) {} }';
+        $child = 'namespace App; class Builder extends BaseBuilder { public function product($value) { return new Product($value); } }';
+        $this->withLocalPackage([], $parent, $child, function (array $files, string $root): void {
+            $other = $root.'/Other.php';
+            file_put_contents($other, '<?php namespace App; class BaseBuilder {}');
+
+            try {
+                foreach ([[$other, ...$files], [...$files, $other]] as $paths) {
+                    $result = (new Runner)->check($paths, [new NoTrivialFactories]);
+                    self::assertSame(['product'], $result->violations->pluck('method')->values()->all());
+                }
+            } finally {
+                unlink($other);
+            }
+        });
     }
 
     public function testStandardRunnerResolvesPackageHooksInEitherFileOrder(): void

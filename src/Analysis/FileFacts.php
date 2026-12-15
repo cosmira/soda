@@ -13,6 +13,7 @@ use PhpParser\Node;
  * Relationship fields are optional while base metrics are being collected.
  *
  * @phpstan-import-type BehaviorTypes from \Cosmira\Soda\Analysis\Composition\BehaviorComposition
+ * @phpstan-import-type FactoryFacts from \Cosmira\Soda\Rules\Structure\ForwardedConstruction
  * @phpstan-import-type ParameterTypes from InheritedParameterContracts
  * @phpstan-import-type ParameterInput from ParameterInputFacts
  * @phpstan-import-type Collected from \Cosmira\Soda\Analysis\Representation\RepresentationFacts
@@ -87,7 +88,7 @@ use PhpParser\Node;
  *   argumentContracts?: array<string, int>,
  *   methodFingerprints?: list<array{key: string, names: list<string>, size: int, usesOwner: bool, class: string, method: string, line: int}>,
  *   ownerDesign?: OwnerFacts,
- *   classBehavior?: BehaviorTypes, factoryConstruction?: array,
+ *   classBehavior?: BehaviorTypes, factoryConstruction?: FactoryFacts,
  *   privateState?: array<string, PrivateState>,
  *   interfaceUsage?: array{
  *     declarations?: array<string, array{

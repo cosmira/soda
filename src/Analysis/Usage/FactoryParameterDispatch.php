@@ -29,6 +29,8 @@ trait FactoryParameterDispatch
 
     /**
      * Keep literal or bounded method names only when dispatched on the declaring receiver.
+     *
+     * @return list<string>
      */
     private static function factoryPatterns(Stmt\ClassLike $class): array
     {
@@ -64,6 +66,8 @@ trait FactoryParameterDispatch
 
     /**
      * Literal receiver calls establish exact hooks without a computed selector.
+     *
+     * @return list<string>
      */
     private static function directPatterns(Stmt\ClassLike $class): array
     {
@@ -159,6 +163,8 @@ trait FactoryParameterDispatch
     /**
      * A top-level factory binding dominates later calls, including calls in conditional branches.
      *
+     * @param Node[] $nodes
+     *
      * @return list<Dispatch>
      */
     private static function parameterDispatch(Stmt\ClassLike $class, array $nodes): array
@@ -173,6 +179,8 @@ trait FactoryParameterDispatch
 
     /**
      * Each receiver binding belongs to one lexical method body.
+     *
+     * @param Node[] $nodes
      *
      * @return list<Dispatch>
      */
@@ -327,6 +335,8 @@ trait FactoryParameterDispatch
 
     /**
      * Match the actual local factory declaration rather than an unrelated same-named method.
+     *
+     * @param Node[] $nodes
      */
     private static function factoryBinding(Assign $expression, Stmt\ClassLike $class, array $nodes, ClassMethod $method): ?string
     {
