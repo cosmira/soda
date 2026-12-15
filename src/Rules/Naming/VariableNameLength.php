@@ -9,6 +9,7 @@ use Cosmira\Soda\Contracts\Check;
 use Cosmira\Soda\Reporting\Rule;
 use Cosmira\Soda\Reporting\Violation;
 use PhpParser\Node\Expr\Variable;
+use PhpParser\Node\FunctionLike;
 use PhpParser\NodeFinder;
 
 #[Rule(
@@ -35,13 +36,26 @@ final class VariableNameLength extends Check
      */
     public function checkFile(FileFacts $file): iterable
     {
+        $seen = [];
         foreach ((new NodeFinder)->findInstanceOf($file->nodes, Variable::class) as $node) {
             $parent = $node->getAttribute('parent');
             $isDynamicName = $parent instanceof Variable && $parent->name === $node;
-            $isDeclaredName = is_string($node->name) && ! $isDynamicName;
-            if ($isDeclaredName) {
-                yield from $this->violationsForName($file->path, $node->name, $node->getLine());
+            if (! is_string($node->name) || $isDynamicName) {
+                continue;
             }
+
+            $scope = $parent;
+            while ($scope !== null && ! $scope instanceof FunctionLike) {
+                $scope = $scope->getAttribute('parent');
+            }
+
+            $key = spl_object_id($scope ?? $file).':'.$node->name;
+            if (isset($seen[$key])) {
+                continue;
+            }
+
+            $seen[$key] = true;
+            yield from $this->violationsForName($file->path, $node->name, $node->getLine());
         }
     }
 

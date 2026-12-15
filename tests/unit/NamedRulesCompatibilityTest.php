@@ -9,6 +9,10 @@ use Cosmira\Soda\Config\RuleCatalog;
 use Cosmira\Soda\Config\Soda;
 use Cosmira\Soda\Reporting\QualityJsonReportFormatter;
 use Cosmira\Soda\Reporting\RuleMetadata;
+use Cosmira\Soda\Rules\Documentation\MultilineConstantPhpDoc;
+use Cosmira\Soda\Rules\Documentation\MultilineMethodPhpDoc;
+use Cosmira\Soda\Rules\Documentation\MultilinePropertyPhpDoc;
+use Cosmira\Soda\Rules\Structure\MaxLineLength;
 use PHPUnit\Framework\TestCase;
 use SebastianBergmann\FileIterator\Facade;
 
@@ -26,7 +30,15 @@ final class NamedRulesCompatibilityTest extends TestCase
     {
         $root = dirname(__DIR__, 2);
         $files = (new Facade)->getFilesAsArray([$root.'/demo-app'], ['.php']);
-        $result = (new Runner)->check($files, Soda::configure()->with(RuleCatalog::standard())->checks());
+        $visibilities = ['public', 'protected', 'private'];
+        $checks = [
+            ...RuleCatalog::standard(),
+            new MaxLineLength(100),
+            new MultilineMethodPhpDoc($visibilities),
+            new MultilinePropertyPhpDoc($visibilities),
+            new MultilineConstantPhpDoc($visibilities),
+        ];
+        $result = (new Runner)->check($files, $checks);
         $report = (new QualityJsonReportFormatter(new RuleMetadata(RuleCatalog::definitions())))->format($result);
         $actual = $report['violations'];
         foreach ($actual as &$row) {

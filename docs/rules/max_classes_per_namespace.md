@@ -2,7 +2,7 @@
 
 📝 Limits the number of classes and traits that share one namespace.
 
-💼 This rule is enabled in the ✅ `standard` config.
+This rule is **opt-in**.
 
 ## Why
 

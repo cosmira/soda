@@ -20,6 +20,20 @@ final class NoUnusedParametersTest extends TestCase
 {
     use ParsesPhpSnippets;
 
+    public function testListenerTypeAndRequiredOverridePreserveOnlyTheirSlots(): void
+    {
+        $findings = $this->findings('<?php
+            use Illuminate\Support\Facades\Event as Bus;
+            Bus::listen(fn (Received $request) => flush());
+            Other::listen(fn (Received $unused) => flush());
+            abstract class Provider { public function routes(Router $router) { /* hook */ } }
+            class Base { public function routes(Router $router) {} }
+            class Child extends Base { public function routes(Router $router) {} }
+        ');
+        self::assertCount(1, $findings);
+        self::assertStringContainsString('$unused', $findings[0]->message);
+    }
+
     #[DataProvider('sharedTaskCases')]
     public function testSharedTaskListsPreserveOnlyReadPositions(string $source, array $expected): void
     {

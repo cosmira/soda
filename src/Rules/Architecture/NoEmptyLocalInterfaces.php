@@ -38,8 +38,10 @@ final class NoEmptyLocalInterfaces extends Check
     public function checkProject(ProjectFacts $project): iterable
     {
         $interfaces = [];
+        $tested = [];
         foreach ($project->files as $file => $facts) {
             $usage = $facts['interfaceUsage'] ?? [];
+            $tested += $usage['typeTests'] ?? [];
             foreach ($usage['declarations'] ?? [] as $key => $declaration) {
                 $interfaces[$key] = $declaration + ['file' => $file];
             }
@@ -48,7 +50,7 @@ final class NoEmptyLocalInterfaces extends Check
         $contracts = ExternalParameterContracts::resolve($interfaces, array_keys($project->files));
         $protocols = array_fill_keys(array_map(strtolower(...), $this->protocols), true);
         foreach ($interfaces as $key => $declaration) {
-            if (isset($protocols[$key]) || ! $this->isEmpty($key, $contracts)) {
+            if (isset($tested[$key]) || isset($protocols[$key]) || ! $this->isEmpty($key, $contracts)) {
                 continue;
             }
 

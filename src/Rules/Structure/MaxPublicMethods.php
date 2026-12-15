@@ -59,12 +59,16 @@ final class MaxPublicMethods extends ExpressionCheck
     #[\Override]
     protected function violation(FileFacts $file, array $row): Violation
     {
+        $total = (int) $row['public_methods'];
+        $local = count($row['public_method_names'] ?? []);
+
         return new Violation(
             rule: $this->id(),
             file: $file->path,
-            value: (int) $row['public_methods'],
+            value: $total,
             threshold: $this->limit,
             class: $row['name'],
+            message: isset($row['public_method_names']) ? sprintf('%d public methods (max %d). Declared here: %d. Added by parents and traits: %d.', $total, $this->limit, $local, $total - $local) : null,
         );
     }
 }

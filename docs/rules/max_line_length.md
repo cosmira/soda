@@ -2,7 +2,7 @@
 
 📝 Limits the length of physical source lines.
 
-💼 This rule is enabled in the ✅ `standard` config.
+This rule is **opt-in**.
 
 ## Why
 

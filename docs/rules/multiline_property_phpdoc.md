@@ -2,7 +2,7 @@
 
 📝 Requires properties — including promoted constructor parameters — to be documented with a multiline PHPDoc block that contains a written description before any tags.
 
-💼 This rule is enabled in the ✅ `standard` config.
+This rule is **opt-in**.
 
 ## Why
 

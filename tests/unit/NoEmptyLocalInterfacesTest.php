@@ -11,6 +11,15 @@ use PHPUnit\Framework\TestCase;
 
 final class NoEmptyLocalInterfacesTest extends TestCase
 {
+    public function testTypeTestConsumesOnlyTheNamedMarker(): void
+    {
+        $this->withProject(function (string $root): void {
+            $markers = $this->write($root, 'src/Markers.php', '<?php namespace App; interface Field {} interface Other {}');
+            $use = $this->write($root, 'src/Test.php', '<?php use App\Field as Marker; $field instanceof Marker;');
+            self::assertSame(['App\Other'], array_column($this->findings([$use, $markers]), 'class'));
+        });
+    }
+
     public function testUnknownAndNativeAncestorsAreNotEmptyContracts(): void
     {
         $this->withProject(function (string $root): void {

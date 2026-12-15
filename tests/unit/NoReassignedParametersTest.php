@@ -13,6 +13,13 @@ use PHPUnit\Framework\TestCase;
 
 final class NoReassignedParametersTest extends TestCase
 {
+    public function testOptionalInputMayBeInitializedOnceAtEntry(): void
+    {
+        $source = '<?php function run(?string $column = null) { $column ??= column(); $column ??= other(); }';
+        self::assertCount(1, FiveRuleFixture::findings(new NoReassignedParameters, $source));
+        self::assertCount(2, FiveRuleFixture::findings(new NoReassignedParameters(allowInputNormalization: false), $source));
+    }
+
     #[DataProvider('bodies')]
     public function testBindingWritesAndPermittedMutation(string $body, int $count): void
     {

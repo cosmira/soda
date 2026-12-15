@@ -68,17 +68,11 @@ use Cosmira\Soda\Rules\Design\RepeatedForeignStateUpdate;
 use Cosmira\Soda\Rules\Design\RepeatedOwnerConcern;
 use Cosmira\Soda\Rules\Design\RepresentationChurn;
 use Cosmira\Soda\Rules\Design\ScatteredOwnerConcern;
-use Cosmira\Soda\Rules\Documentation\MultilineConstantPhpDoc;
-use Cosmira\Soda\Rules\Documentation\MultilineMethodPhpDoc;
-use Cosmira\Soda\Rules\Documentation\MultilinePropertyPhpDoc;
 use Cosmira\Soda\Rules\Documentation\NoConsecutiveBlockComments;
 use Cosmira\Soda\Rules\Naming\AvoidRedundantNaming;
-use Cosmira\Soda\Rules\Naming\ClassNameLength;
-use Cosmira\Soda\Rules\Naming\MethodNameLength;
 use Cosmira\Soda\Rules\Naming\NamespaceNameLength;
 use Cosmira\Soda\Rules\Naming\VariableNameLength;
 use Cosmira\Soda\Rules\Structure\MaxClassesPerFile;
-use Cosmira\Soda\Rules\Structure\MaxClassesPerNamespace;
 use Cosmira\Soda\Rules\Structure\MaxClassesPerProject;
 use Cosmira\Soda\Rules\Structure\MaxClassLength;
 use Cosmira\Soda\Rules\Structure\MaxDelegationDepth;
@@ -89,7 +83,6 @@ use Cosmira\Soda\Rules\Structure\MaxEfferentCoupling;
 use Cosmira\Soda\Rules\Structure\MaxFileLoc;
 use Cosmira\Soda\Rules\Structure\MaxInterfacesPerClass;
 use Cosmira\Soda\Rules\Structure\MaxLayerDominancePercentage;
-use Cosmira\Soda\Rules\Structure\MaxLineLength;
 use Cosmira\Soda\Rules\Structure\MaxMethodLength;
 use Cosmira\Soda\Rules\Structure\MaxMethodsPerClass;
 use Cosmira\Soda\Rules\Structure\MaxNamespaceDepth;
@@ -102,7 +95,6 @@ use Cosmira\Soda\Rules\Structure\NoEmptyCatchBlocks;
 use Cosmira\Soda\Rules\Structure\NoTodoFixmeComments;
 use Cosmira\Soda\Rules\Structure\NoTrivialDelegatingClasses;
 use Cosmira\Soda\Rules\Structure\NoTrivialFactories;
-use Cosmira\Soda\Rules\Structure\PreferEnumForPublicConstants;
 use Cosmira\Soda\Rules\Usage\NoNullableCollections;
 use Cosmira\Soda\Rules\Usage\NoNumericArrayIndex;
 use Cosmira\Soda\Rules\Usage\NoReassignedParameters;
@@ -121,9 +113,6 @@ return Soda::configure()
     ->withPaths(['src/'])
     ->with([
         new RepresentationChurn(),
-        new MultilineMethodPhpDoc(['public', 'protected', 'private']),
-        new MultilinePropertyPhpDoc(['public', 'protected', 'private']),
-        new MultilineConstantPhpDoc(['public', 'protected', 'private']),
         new MaxDelegationDepth(3),
         new MaxEffectiveMethodsPerClass(40),
         new MaxEffectiveClassLength(500),
@@ -139,8 +128,6 @@ return Soda::configure()
         new MaxClassLength(500),
         new MaxMethodsPerClass(40),
         new MaxFileLoc(700),
-        new MaxLineLength(100),
-        new PreferEnumForPublicConstants(),
         new MaxPublicMethods(20),
         new MaxDependencies(8),
         new NoTodoFixmeComments(),
@@ -186,7 +173,6 @@ return Soda::configure()
         new MaxEfferentCoupling(15),
         new MaxClassesPerFile(1),
         new MaxNamespaceDepth(4),
-        new MaxClassesPerNamespace(15),
         new MaxLayerDominancePercentage(50, 4),
         new MaxTraitsPerClass(10),
         new MaxInterfacesPerClass(5),
@@ -198,8 +184,6 @@ return Soda::configure()
         new MaxTryCatchBlocks(2),
         new AvoidRedundantNaming(80),
         new VariableNameLength(min: 2, max: 16),
-        new MethodNameLength(min: 1, max: 32),
-        new ClassNameLength(min: 3, max: 32),
         new NamespaceNameLength(min: 3, max: 32),
         new NoEmptyFinallyBlocks(),
         new MaxCognitiveComplexity(15),

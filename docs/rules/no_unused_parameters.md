@@ -8,6 +8,8 @@
 
 An unused input is dead weight left by a changed implementation, or an undocumented contract. Readers must reason about a value that never matters, and callers provide arguments that do nothing. The rule reports unused parameters and advises removing them when the signature is owned locally.
 
+Laravel infers the event from the first class type in `Event::listen(fn (Received $event) => flush())`. Soda preserves that parameter when the facade receives a single closure. It also preserves positions required by a local override and empty overridable instance hooks on abstract classes. For hooks used only by external subclasses of a concrete class, list the method in `contracts`.
+
 Positions required by an implemented interface or parent method are preserved. Callback positions before the last used slot, promoted constructor properties, and explicitly configured external contracts are also preserved. This includes stream and array-callback signatures. A parameter overwritten before its first read counts as unused because the incoming value never reaches a read.
 
 PHP's fixed magic-method positions are also preserved; `__invoke` and ordinary

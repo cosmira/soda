@@ -289,8 +289,9 @@ final readonly class InheritedParameterContracts
 
         foreach ($this->types as $typeName => $type) {
             $signature = ($type['methods'] ?? [])[$name] ?? [];
-            $readsInput = ! ($signature['private'] ?? true) && in_array($position, $signature['reads'] ?? [], true);
-            if ($readsInput && $this->hasAncestor($typeName, $owner)) {
+            $required = $position < ($signature['required'] ?? 0);
+            $used = in_array($position, $signature['reads'] ?? [], true);
+            if (! ($signature['private'] ?? true) && ($required || $used) && $this->hasAncestor($typeName, $owner)) {
                 return true;
             }
         }

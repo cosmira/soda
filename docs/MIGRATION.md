@@ -1,5 +1,29 @@
 # Migrating to the simplified rule runtime
 
+## Standard rules after 2.3
+
+Projects using `RuleCatalog::standard()` or a fresh `soda init` now choose eight conventions explicitly. Existing configurations that list these checks keep their settings. To restore the previous selection, add these instances to the standard list.
+
+```php
+use Cosmira\Soda\Config\RuleCatalog;
+use Cosmira\Soda\Rules\Documentation;
+use Cosmira\Soda\Rules\Naming;
+use Cosmira\Soda\Rules\Structure;
+
+$visibilities = ['public', 'protected', 'private'];
+$checks = [
+    ...RuleCatalog::standard(),
+    new Documentation\MultilineMethodPhpDoc($visibilities),
+    new Documentation\MultilinePropertyPhpDoc($visibilities),
+    new Documentation\MultilineConstantPhpDoc($visibilities),
+    new Naming\ClassNameLength(min: 3, max: 32),
+    new Naming\MethodNameLength(min: 1, max: 32),
+    new Structure\MaxClassesPerNamespace(15),
+    new Structure\MaxLineLength(100),
+    new Structure\PreferEnumForPublicConstants(),
+];
+```
+
 ## Package and vendor
 
 The 1.0 package is `cosmira/soda`, hosted at

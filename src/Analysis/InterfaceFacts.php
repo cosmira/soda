@@ -62,10 +62,10 @@ final class InterfaceFacts
     public static function collect(array $nodes): array
     {
         $interfaces = self::declaredInterfaces($nodes);
-        [$references, $dependencies] = self::referencedNames($nodes);
+        [$references, $dependencies, $typeTests] = self::referencedNames($nodes);
         [$references, $dependencies] = self::documentedReferences($nodes, $references, $dependencies);
 
-        return ['declarations' => $interfaces, 'references' => $references, 'dependencies' => $dependencies];
+        return ['typeTests' => $typeTests, 'declarations' => $interfaces, 'references' => $references, 'dependencies' => $dependencies];
     }
 
     /**
@@ -102,11 +102,12 @@ final class InterfaceFacts
      *
      * @param list<Node> $nodes
      *
-     * @return array{0: array<string, true>, 1: array<string, array<string, true>>}
+     * @return array{0: array<string, true>, 1: array<string, array<string, true>>, 2: array<string, true>}
      */
     private static function referencedNames(array $nodes): array
     {
         $references = [];
+        $typeTests = [];
         $dependencies = [];
         foreach ((new NodeFinder)->findInstanceOf($nodes, Node\Name::class) as $reference) {
             if (! self::isTypeReference($reference)) {
@@ -114,6 +115,10 @@ final class InterfaceFacts
             }
 
             $target = strtolower($reference->toString());
+            if ($reference->getAttribute(self::PARENT_ATTRIBUTE)?->getType() === 'Expr_Instanceof') {
+                $typeTests[$target] = true;
+            }
+
             $owner = self::interfaceOwner($reference);
             if ($owner === null) {
                 $references[$target] = true;
@@ -126,7 +131,7 @@ final class InterfaceFacts
             $dependencies[$owner] = $outgoing;
         }
 
-        return [$references, $dependencies];
+        return [$references, $dependencies, $typeTests];
     }
 
     /**

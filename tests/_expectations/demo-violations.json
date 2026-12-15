@@ -4231,7 +4231,7 @@
         "line": null,
         "value": 22,
         "threshold": 20,
-        "message": null,
+        "message": "22 public methods (max 20). Declared here: 1. Added by parents and traits: 21.",
         "recommendation": "Review which operations callers need. Supporting behavior can remain private on its owner; preserve useful fluent operations and framework contracts."
     },
     {
@@ -4242,7 +4242,7 @@
         "line": null,
         "value": 21,
         "threshold": 20,
-        "message": null,
+        "message": "21 public methods (max 20). Declared here: 3. Added by parents and traits: 18.",
         "recommendation": "Review which operations callers need. Supporting behavior can remain private on its owner; preserve useful fluent operations and framework contracts."
     },
     {
@@ -4253,7 +4253,7 @@
         "line": null,
         "value": 21,
         "threshold": 20,
-        "message": null,
+        "message": "21 public methods (max 20). Declared here: 3. Added by parents and traits: 18.",
         "recommendation": "Review which operations callers need. Supporting behavior can remain private on its owner; preserve useful fluent operations and framework contracts."
     },
     {
@@ -4264,7 +4264,7 @@
         "line": null,
         "value": 21,
         "threshold": 20,
-        "message": null,
+        "message": "21 public methods (max 20). Declared here: 3. Added by parents and traits: 18.",
         "recommendation": "Review which operations callers need. Supporting behavior can remain private on its owner; preserve useful fluent operations and framework contracts."
     },
     {

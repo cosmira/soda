@@ -2,7 +2,7 @@
 
 📝 Keeps declared method names within inclusive length bounds so each method names one clear action.
 
-💼 This rule is enabled in the ✅ `standard` config.
+This rule is **opt-in**.
 
 ## Why
 

@@ -6,7 +6,7 @@
 
 ## Why
 
-A one-character name like `$x` forces the reader to reconstruct meaning from usage, while a sentence-length name like `$resultOfProcessingThePendingInvoiceRows` clutters every line it appears on. A concise domain name in between reads fastest. Soda measures each occurrence of a variable with a fixed name in bytes, excluding the dollar sign. It checks parameters, assignments and reads. In `$x = trim($x)`, both occurrences count. Rename the variable throughout its scope to fix both.
+A one-character name like `$x` forces the reader to reconstruct meaning from usage, while a sentence-length name like `$resultOfProcessingThePendingInvoiceRows` clutters every line it appears on. A concise domain name in between reads fastest. Soda measures the name in bytes, excluding the dollar sign. It reports each name once per callable or file scope, at its first occurrence. In `$x = trim($x)`, both occurrences share one finding.
 
 Soda skips `$this`, superglobals and dynamic names such as `$$name`.
 

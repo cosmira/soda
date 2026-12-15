@@ -15,15 +15,15 @@ use PHPUnit\Framework\TestCase;
 
 final class PreferEnumForPublicConstantsTest extends TestCase
 {
-    public function testEnabledInStandardAndGeneratedConfiguration(): void
+    public function testDisabledInStandardAndGeneratedConfiguration(): void
     {
-        $entry = RuleCatalog::standardDefinitions()['prefer_enum_for_public_constants'];
+        $entry = RuleCatalog::definitions()['prefer_enum_for_public_constants'];
         self::assertSame(PreferEnumForPublicConstants::class, $entry['class']);
-        self::assertContains(PreferEnumForPublicConstants::class, array_map(
+        self::assertNotContains(PreferEnumForPublicConstants::class, array_map(
             static fn ($rule): string => $rule::class,
             RuleCatalog::standard(),
         ));
-        self::assertStringContainsString('new PreferEnumForPublicConstants()', SodaInitFileEmitter::emit());
+        self::assertStringNotContainsString('new PreferEnumForPublicConstants()', SodaInitFileEmitter::emit());
         self::assertSame([], (new PreferEnumForPublicConstants())->requiredAnalyses());
     }
 
