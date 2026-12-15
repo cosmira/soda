@@ -33,9 +33,56 @@ final class NoRenamedParametersTest extends TestCase
     #[TestWith(['class Bag extends ArrayObject { function offsetGet($key): mixed {} }', 0])]
     #[TestWith(['class Bag extends ArrayObject { function __construct($items) {} }', 0])]
     #[TestWith(['interface Lookup { function offsetGet($key); } abstract class Bag implements ArrayAccess, Lookup { function offsetGet($index): mixed {} }', 0])]
+    #[TestWith(['interface A { function run($x); } trait T { function run($y) {} } class C implements A { use T; function run($x) {} }', 0])]
+    #[TestWith(['interface A { function run($x); } trait T { function run($y) {} } trait U { use T; } class C implements A { use U; }', 1])]
+    #[TestWith(['interface A { function run($x); } trait T { function work($y) {} } class C implements A { use T { work as run; } }', 1])]
+    #[TestWith(['interface A { function run($x); } trait T { function run($y) {} } trait U { function run($x) {} } class C implements A { use T, U { U::run insteadof T; } }', 0])]
+    #[TestWith(['interface A { function run($x); } interface B { function run($z); } trait T { function run($y) {} } class C implements A { use T; } class D implements B { use T; }', 0])]
+    #[TestWith(['interface A { function run($x); } trait T { function run(...$args) {} } class C implements A { use T; }', 0])]
+    #[TestWith(['interface A { function run($x); } trait T { private function work($y) {} } class C implements A { use T { work as public run; } }', 1])]
+    #[TestWith(['interface A { function run($x); } trait T { function run($y) {} } trait T { function run($z) {} } class C implements A { use T; }', 0])]
+    #[TestWith(['interface A { function run($x); } trait T { function run($y) {} } class C implements A { use T; function run($z) {} }', 1])]
     public function testOverrideBoundaries(string $code, int $count): void
     {
         self::assertCount($count, FiveRuleFixture::findings(new NoRenamedParameters, '<?php '.$code));
+    }
+
+    public function testSharedImplementationIsReportedOnceAtTheTraitParameter(): void
+    {
+        $contract = tempnam(sys_get_temp_dir(), 'soda-contract');
+        $trait = tempnam(sys_get_temp_dir(), 'soda-trait');
+
+        try {
+            file_put_contents($contract, <<<'PHP'
+                <?php
+                interface Enumerable { function pipeThrough($pipes); }
+                class Collection implements Enumerable { use Shared\Values; }
+                class LazyCollection implements Enumerable { use Shared\Values; }
+                PHP);
+            file_put_contents($trait, <<<'PHP'
+                <?php
+                namespace Shared;
+                trait Values {
+                    public function pipeThrough(
+                        $callbacks
+                    ) {}
+                }
+                PHP);
+            foreach ([[$trait, $contract], [$contract, $trait]] as $files) {
+                $result = (new Runner)->check($files, [new NoRenamedParameters]);
+                self::assertCount(1, $result->violations);
+                $issue = $result->violations->first();
+                self::assertSame($trait, $issue->file);
+                self::assertSame(5, $issue->line);
+                self::assertSame('Shared\\Values', $issue->class);
+                self::assertSame('pipeThrough', $issue->method);
+                self::assertStringContainsString('$pipes', $issue->message);
+                self::assertStringContainsString('$callbacks', $issue->message);
+            }
+        } finally {
+            unlink($trait);
+            unlink($contract);
+        }
     }
 
     public function testComposerInterfaceIsReadWithoutExecutingDependencyCode(): void

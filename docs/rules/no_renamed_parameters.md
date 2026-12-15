@@ -57,8 +57,11 @@ autoloads application classes to discover parameter names. Each finding points t
 Private methods, variadic slots, additional parameters and concrete parent
 constructors are skipped. Interface and abstract constructors can impose a
 contract. The rule skips ambiguous owners and positions with conflicting
-inherited names. It checks declarations written in classes, enums and
-interfaces. It does not expand trait methods or infer missing external contracts.
+inherited names. For a method imported from a project trait, Soda follows nested
+uses, aliases and precedence rules. It reports the original trait parameter
+once, even when several classes use the implementation. If those classes
+require different names for the same position, Soda skips that position.
+Missing external contracts are not inferred.
 
 ## Configuration
 

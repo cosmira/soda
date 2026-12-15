@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Cosmira\Soda\Rules\Usage;
 
 use Cosmira\Soda\Analysis\CallableIdentity;
+use Cosmira\Soda\Analysis\Composition\BehaviorComposition;
 use Cosmira\Soda\Analysis\Dependencies\ExternalParameterContracts;
 use Cosmira\Soda\Analysis\InheritedParameterContracts;
 use Cosmira\Soda\Analysis\ProjectFacts;
@@ -16,6 +17,7 @@ use Cosmira\Soda\Support\ConfigException;
 /**
  * A call by name uses the selected implementation's parameter names at runtime.
  *
+ * @phpstan-import-type Methods from BehaviorComposition
  * @phpstan-import-type ParameterTypes from InheritedParameterContracts
  * @phpstan-import-type ParameterType from InheritedParameterContracts
  * @phpstan-import-type MethodSignature from InheritedParameterContracts
@@ -43,7 +45,7 @@ final class NoRenamedParameters extends Check
     #[\Override]
     public function requiredAnalyses(): array
     {
-        return ['parameterContracts'];
+        return ['parameterContracts', 'classBehavior'];
     }
 
     /**
@@ -69,31 +71,64 @@ final class NoRenamedParameters extends Check
         }
 
         $contracts = ExternalParameterContracts::resolve($types, array_keys($project->files));
-        foreach ($types as $type) {
-            if (($type['ambiguous'] ?? false) || $type['isTrait'] || $type['parents'] === []) {
+        $surfaces = (new BehaviorComposition)->project($project);
+        $types = array_filter($types, static fn (array $type): bool => ! ($type['ambiguous'] ?? false));
+        $expected = [];
+        foreach ($types as $owner => $type) {
+            if ($type['isTrait'] || $type['parents'] === []) {
                 continue;
             }
 
-            yield from $this->overrides($type['file'], $type, $contracts);
+            $surface = $surfaces[$owner] ?? [];
+            foreach ($this->implementations($owner, $type, $surface['methods'] ?? []) as $method => $origin) {
+                $expected[$origin] = $this->inheritedNames($type['parents'], $method, $contracts, $expected[$origin] ?? []);
+            }
+        }
+
+        foreach ($types as $owner => $type) {
+            yield from $this->overrides($owner, $type['file'], $type, $expected);
+        }
+    }
+
+    /**
+     * A trait alias has its own contract name but shares the original parameter declaration.
+     *
+     * @param ParameterType $type
+     * @param Methods       $methods
+     *
+     * @return iterable<string, string>
+     */
+    private function implementations(string $owner, array $type, array $methods): iterable
+    {
+        foreach ($type['methods'] as $name => $signature) {
+            if ($signature['private'] || $signature['parameters'] === []) {
+                continue;
+            }
+
+            yield $name => $owner.'::'.$name;
+        }
+
+        foreach (array_diff_key($methods, $type['methods']) as $name => $body) {
+            if ($body['scope'] !== $owner || $body['abstract'] || $body['visibility'] === 'private') {
+                continue;
+            }
+
+            yield $name => $body['origin'];
         }
     }
 
     /**
      * Optional additions have no inherited name. A variadic slot collects arbitrary keys.
      *
-     * @param ParameterType  $type
-     * @param ParameterTypes $contracts
+     * @param ParameterType                          $type
+     * @param array<string, array<int, string|null>> $contracts
      *
      * @return iterable<Violation>
      */
-    private function overrides(string $file, array $type, array $contracts): iterable
+    private function overrides(string $owner, string $file, array $type, array $contracts): iterable
     {
         foreach ($type['methods'] as $method => $signature) {
-            if ($signature['private'] || $signature['parameters'] === []) {
-                continue;
-            }
-
-            $names = $this->inheritedNames($type['parents'], $method, $contracts);
+            $names = $contracts[$owner.'::'.$method] ?? [];
             foreach ($signature['parameters'] as $position => $parameter) {
                 $expected = $names[$position] ?? null;
                 if ($expected === null || $parameter['name'] === $expected) {
@@ -112,15 +147,15 @@ final class NoRenamedParameters extends Check
     /**
      * Follow each path to its nearest declaration. Conflicting contracts have no single safe spelling.
      *
-     * @param list<string>   $pending
-     * @param ParameterTypes $contracts
+     * @param array<int, string|null> $names
+     * @param list<string>            $pending
+     * @param ParameterTypes          $contracts
      *
      * @return array<int, string|null>
      */
-    private function inheritedNames(array $pending, string $method, array $contracts): array
+    private function inheritedNames(array $pending, string $method, array $contracts, array $names): array
     {
         $seen = [];
-        $names = [];
         while ($pending !== []) {
             $key = array_pop($pending);
             $type = $contracts[$key] ?? null;
