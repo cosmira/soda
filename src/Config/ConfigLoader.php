@@ -17,6 +17,8 @@ final class ConfigLoader
      * Find and load one configuration, or use the standard rules when none exists.
      *
      * @param list<non-empty-string> $files
+     *
+     * @throws ConfigException
      */
     public function resolve(array $files, ?string $explicitPath = null): SodaConfig
     {
@@ -30,35 +32,27 @@ final class ConfigLoader
      *
      * @param list<non-empty-string> $files
      *
+     * @throws ConfigException
+     *
      * @return non-empty-string|null
      */
     private function locate(array $files, ?string $explicitPath): ?string
     {
-        $hasExplicitPath = ($explicitPath ?? '') !== '';
-        if ($hasExplicitPath) {
-            return $explicitPath;
+        if ($explicitPath !== null) {
+            return $explicitPath === '' ? throw new ConfigException('--config requires a file path.') : $explicitPath;
         }
 
         $directories = array_unique(array_map(static fn (string $file) => is_dir($file) ? $file : dirname($file), $files));
-        $paths = [];
-        foreach ($directories as $directory) {
-            $path = $this->firstConfigInAncestors($directory);
-            if ($path !== null) {
-                $paths[] = $path;
-            }
-        }
-
-        $paths = array_unique($paths);
-        $hasMultipleConfigs = count($paths) > 1;
-        if ($hasMultipleConfigs) {
-            throw new ConfigException('Multiple soda.php configs found. Use --config to choose one: '.implode(', ', $paths));
-        }
+        $paths = array_unique(array_filter(array_map($this->firstConfigInAncestors(...), $directories), is_string(...)));
+        throw_if(count($paths) > 1, ConfigException::class, 'Multiple soda.php configs found. Use --config to choose one: '.implode(', ', $paths));
 
         return array_shift($paths);
     }
 
     /**
      * Walk project parents directly; no callback or traversal object is needed.
+     *
+     * @throws ConfigException
      *
      * @return non-empty-string|null
      */
@@ -67,8 +61,7 @@ final class ConfigLoader
         $current = $directory;
         for ($depth = 0; $depth < self::MAX_DEPTH; $depth++) {
             $path = $current.'/soda.php';
-            $isReadableConfig = is_readable($path) && $this->isExactFilename($current);
-            if ($isReadableConfig) {
+            if ((file_exists($path) || is_link($path)) && $this->isExactFilename($current)) {
                 return $path;
             }
 
@@ -85,16 +78,20 @@ final class ConfigLoader
 
     /**
      * Require exact casing even on case-insensitive filesystems.
+     *
+     * @throws ConfigException
      */
     private function isExactFilename(string $directory): bool
     {
         $entries = scandir($directory);
 
-        return $entries !== false && in_array('soda.php', $entries, true);
+        return $entries === false ? throw new ConfigException('Cannot list directory: '.$directory) : in_array('soda.php', $entries, true);
     }
 
     /**
      * Load the fluent configuration once and reject unsupported exports.
+     *
+     * @throws ConfigException
      */
     public function load(string $path): SodaConfig
     {
@@ -103,7 +100,7 @@ final class ConfigLoader
             throw new ConfigException(sprintf('Config must be a .php file; JSON is no longer supported (%s).', $path));
         }
 
-        $isReadable = is_readable($path);
+        $isReadable = is_file($path) && is_readable($path);
         throw_unless($isReadable, ConfigException::class, 'Config file not readable: '.$path);
 
         $config = require $path;
@@ -116,6 +113,8 @@ final class ConfigLoader
 
     /**
      * Use the standard bundle when no project configuration exists.
+     *
+     * @throws ConfigException
      */
     public function loadDefault(): SodaConfig
     {

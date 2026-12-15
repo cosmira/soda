@@ -136,8 +136,9 @@ final class QualityCommand extends Command
      */
     private function analyze(array $requested, string $root): QualityResult
     {
-        $configOption = $this->option('config');
-        $configPath = is_string($configOption) && $configOption !== '' ? $configOption : null;
+        $option = $this->option('config');
+        $configPath = is_string($option) && $option !== '' ? $option : null;
+        throw_if($configPath === null && $this->input->hasParameterOption('--config'), ConfigException::class, '--config requires a file path.');
         $config = $requested === [] ? (new ConfigLoader)->resolve([$root], $configPath) : null;
         $directories = $config?->paths() ?? $requested;
 
@@ -162,6 +163,8 @@ final class QualityCommand extends Command
      * @param list<non-empty-string> $directories
      * @param list<non-empty-string> $suffixes
      *
+     * @throws ConfigException
+     *
      * @return list<non-empty-string>
      */
     private function sourceFiles(array $directories, array $suffixes): array
@@ -177,7 +180,16 @@ final class QualityCommand extends Command
             $paths[] = $path;
         }
 
-        $files = (new Facade)->getFilesAsArray($directories, $suffixes);
+        $finder = new Facade;
+        $files = [];
+        foreach (array_unique($directories) as $directory) {
+            $matches = $finder->getFilesAsArray($directory, $suffixes);
+            throw_if($matches === [] && (! is_dir($directory) || ! is_readable($directory)), ConfigException::class, 'Cannot scan source directory: '.$directory);
+            array_push($files, ...$matches);
+        }
+
+        $files = array_unique($files);
+        sort($files);
 
         return $this->withoutExcludedFiles($files, $directories, $paths, $suffixes);
     }

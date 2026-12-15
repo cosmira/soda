@@ -212,6 +212,45 @@ final class QualityCommandTest extends TestCase
         }
     }
 
+    #[TestWith([true, 'missing'])]
+    #[TestWith([false, 'missing'])]
+    #[TestWith([true, 'Example.php'])]
+    #[TestWith([true, 'missing/*'])]
+    public function testInvalidSourceAlongsideValidDirectoryStopsAnalysis(bool $explicit, string $invalid): void
+    {
+        $project = $this->minimalConfiguredProject('soda-invalid-root');
+        $dir = $project['dir'];
+        $report = $dir.'/quality.json';
+        $paths = [$dir, $dir.'/'.$invalid];
+        $arguments = ['command' => 'quality', '--report-type' => 'json', '--report-file' => $report];
+        if ($explicit) {
+            $arguments['path'] = $paths;
+        } else {
+            file_put_contents($project['soda'], '<?php return \Cosmira\Soda\Config\Soda::configure()->withPaths('.var_export($paths, true).')->with([]);');
+            $arguments['--config'] = $project['soda'];
+        }
+
+        try {
+            $container = new Application;
+            $artisan = new ConsoleApplication($container, new Dispatcher($container), '8.0');
+            $artisan->setAutoExit(false);
+            $artisan->add($container->make(QualityCommand::class));
+            $input = new ArrayInput($arguments);
+            $output = new BufferedOutput;
+
+            self::assertSame(1, $artisan->run($input, new OutputStyle($input, $output)));
+            self::assertStringContainsString($dir.'/'.$invalid, $output->fetch());
+            self::assertFileDoesNotExist($report);
+        } finally {
+            if (is_file($report)) {
+                unlink($report);
+            }
+            $this->cleanupMinimalConfiguredProject($project);
+        }
+    }
+
+    #[TestWith([['--config' => ''], '--config'])]
+    #[TestWith([['--config' => null], '--config'])]
     #[TestWith([['--report-file' => 'quality.json'], '--report-type'])]
     #[TestWith([['--report-type' => 'json', '--report-file' => ''], '--report-file'])]
     #[TestWith([['--research-json' => ''], '--research-json'])]
@@ -219,7 +258,7 @@ final class QualityCommandTest extends TestCase
     #[TestWith([['--report-type' => 'teamcity', '--report-file' => '.'], '--report-file'])]
     #[TestWith([['--report-type' => 'json', '--report-file' => 'quality.json', '--research-json' => 'missing/research.json'], 'missing/research.json'])]
     #[TestWith([['--report-type' => 'json', '--report-file' => 'quality.json', '--research-json' => './quality.json'], '--research-json'])]
-    public function testInvalidReportDestinationsStopBeforeLoadingConfiguration(array $options, string $reason): void
+    public function testInvalidOptionsStopBeforeLoadingConfiguration(array $options, string $reason): void
     {
         $project = $this->minimalConfiguredProject('soda-invalid-report');
         $dir = $project['dir'];
@@ -604,7 +643,9 @@ final class QualityCommandTest extends TestCase
         }
     }
 
-    public function testQualityRunsOnMinimalTempProject(): void
+    #[TestWith([false])]
+    #[TestWith([true])]
+    public function testQualityRunsOnMinimalTempProject(bool $pattern): void
     {
         $dir = sys_get_temp_dir().'/soda-quality-e2e-'.uniqid();
         mkdir($dir, 0700, true);
@@ -631,7 +672,7 @@ PHP);
 
             $input = new ArrayInput([
                 'command'  => 'quality',
-                'path'     => [$dir],
+                'path'     => [$pattern ? substr($dir, 0, -1).'?' : $dir],
                 '--config' => $soda,
             ]);
             $output = new BufferedOutput();

@@ -64,6 +64,33 @@ final class QualityConfigTest extends TestCase
         (new ConfigLoader())->load('/nonexistent/soda.php');
     }
 
+    public function testEmptyExplicitPathDoesNotEnableDiscovery(): void
+    {
+        $this->expectException(ConfigException::class);
+        $this->expectExceptionMessage('--config');
+        (new ConfigLoader)->resolve([__FILE__], '');
+    }
+
+    public function testBrokenLocalConfigDoesNotFallBackToParent(): void
+    {
+        $dir = sys_get_temp_dir().'/soda-broken-config-'.uniqid();
+        mkdir($dir.'/src', 0700, true);
+        file_put_contents($dir.'/soda.php', $this->minimalSodaConfig());
+        $path = $dir.'/src/soda.php';
+        symlink($dir.'/missing.php', $path);
+
+        try {
+            $this->expectException(ConfigException::class);
+            $this->expectExceptionMessage($path);
+            (new ConfigLoader)->resolve([$dir.'/src']);
+        } finally {
+            unlink($path);
+            unlink($dir.'/soda.php');
+            rmdir($dir.'/src');
+            rmdir($dir);
+        }
+    }
+
     public function testResolveUsesExplicitPath(): void
     {
         $path = __DIR__.'/../config-fixtures/explicit-soda.php';

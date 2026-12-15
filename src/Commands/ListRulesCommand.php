@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Cosmira\Soda\Commands;
 
 use Cosmira\Soda\Config\RuleCatalog;
+use Cosmira\Soda\Support\ConfigException;
 use Illuminate\Console\Command;
 
 final class ListRulesCommand extends Command
@@ -21,19 +22,19 @@ final class ListRulesCommand extends Command
 
     /**
      * Execute the console command and return its exit status.
+     *
+     * @throws ConfigException
      */
     public function handle(): int
     {
         $rows = [];
 
         foreach (RuleCatalog::definitions() as $id => $row) {
-            $row['id'] = $id;
-
             $rows[] = [
-                $row['id'],
+                $id,
                 $row['section'],
                 $row['severity'],
-                ($row['standard'] ?? true) ? 'standard' : 'opt-in',
+                $row['standard'] ? 'standard' : 'opt-in',
                 $row['default'],
                 $row['label'],
                 $row['advice'],

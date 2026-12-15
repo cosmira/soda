@@ -6,6 +6,7 @@ namespace Cosmira\Soda\Config;
 
 use Cosmira\Soda\Contracts\Check;
 use Cosmira\Soda\Reporting\Rule;
+use Cosmira\Soda\Support\ConfigException;
 use LogicException;
 use ReflectionClass;
 use SebastianBergmann\FileIterator\Facade;
@@ -21,6 +22,8 @@ final class RuleCatalog
 {
     /**
      * Discover concrete checks and read their class attributes without constructing optional rules.
+     *
+     * @throws ConfigException
      *
      * @return array<string, Definition>
      */
@@ -63,6 +66,8 @@ final class RuleCatalog
     /**
      * Standard definitions follow the explicit configuration's execution order.
      *
+     * @throws ConfigException
+     *
      * @return array<string, Definition>
      */
     public static function standardDefinitions(): array
@@ -80,6 +85,8 @@ final class RuleCatalog
     /**
      * Load the same explicit configuration distributed by init.
      *
+     * @throws ConfigException
+     *
      * @return list<Check>
      */
     public static function standard(): array
@@ -89,6 +96,8 @@ final class RuleCatalog
 
     /**
      * Select standard sections, or all checks when a section is exclusively optional.
+     *
+     * @throws ConfigException
      *
      * @return list<Check>
      */

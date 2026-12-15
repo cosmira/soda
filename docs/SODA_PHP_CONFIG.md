@@ -70,6 +70,10 @@ Explicit command-line paths replace the configured paths for that run:
 vendor/bin/soda quality src/ tests/
 ```
 
+Every requested source directory must be readable. If a directory is missing
+or a source pattern finds no files, Soda stops before writing a partial report.
+An existing empty directory can accompany other source directories.
+
 The selected configuration still supplies the rules and exclusions. To choose a
 configuration explicitly, use:
 
@@ -81,6 +85,9 @@ Without `--config`, Soda looks for an exactly named `soda.php` in each source
 directory and its parents, up to ten directories including the starting one.
 Without source arguments, that search starts in your current directory. If the
 sources resolve to different configurations, select one with `--config`.
+
+An explicit `--config` requires a non-empty path. If Soda finds a broken symlink
+or an unreadable `soda.php`, it stops before loading any parent configuration.
 
 ## Rules
 
