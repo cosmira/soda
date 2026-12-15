@@ -63,6 +63,10 @@ return [
         'iteration' => 100,
         'attack'    => 'Forward one argument unchanged beside a callback that adapts it.',
     ],
+    'no_unused_imports' => [
+        'iteration' => 100,
+        'attack'    => 'Mention an unused group alias in prose beside a type used only in PHPDoc.',
+    ],
     'unused_methods'                     => ['iteration' => 4, 'attack' => 'Invoke dead-looking methods dynamically or only through framework convention.'],
     'no_temporary_return_variable'       => ['iteration' => 4, 'attack' => 'Annotate a temporary call result with @var before immediately returning it.'],
     'useless_variable'                   => ['iteration' => 4, 'attack' => 'Pass an alias through closure capture before returning it unchanged.'],

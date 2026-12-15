@@ -82,6 +82,7 @@ use Cosmira\Soda\Rules\Usage\NoNullableCollections;
 use Cosmira\Soda\Rules\Usage\NoNumericArrayIndex;
 use Cosmira\Soda\Rules\Usage\NoReassignedParameters;
 use Cosmira\Soda\Rules\Usage\NoRedundantArrayKeys;
+use Cosmira\Soda\Rules\Usage\NoUnusedImports;
 use Cosmira\Soda\Rules\Usage\NoUnusedMethods;
 use Cosmira\Soda\Rules\Usage\OnlyListArraysAllowed;
 use Cosmira\Soda\Rules\Usage\PreferFirstClassCallable;
@@ -121,6 +122,7 @@ return Soda::configure()
         new NoElseBranches(),
         new NoIdenticalBranches(),
         new NoNestedTernary(),
+        new NoUnusedImports(),
         new NoUnusedMethods(),
         new NoEmptyCatchBlocks(),
         new NoErrorSuppression(),

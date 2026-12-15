@@ -1,0 +1,90 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Cosmira\Soda\Tests;
+
+use Cosmira\Soda\Config\RuleCatalog;
+use Cosmira\Soda\Rules\Usage\NoUnusedImports;
+use PHPUnit\Framework\Attributes\TestWith;
+use PHPUnit\Framework\TestCase;
+
+final class NoUnusedImportsTest extends TestCase
+{
+    #[TestWith(['use Lib\Check; /** Check whether this limit applies. */ class Limit {}', 1])]
+    #[TestWith(['use Lib\Check; /** @Check() */ class Limit {}', 0])]
+    #[TestWith(['use Lib\Check; /** @return array{item: Check} */ function rows() {}', 0])]
+    #[TestWith(['use Lib\Check; class Limit extends ExpressionCheck {}', 1])]
+    #[TestWith(['use Lib\Check; new \Lib\Check;', 1])]
+    #[TestWith(['use Lib\Check; new namespace\Check;', 1])]
+    #[TestWith(['use Lib\Check; echo "Check"; // Check', 1])]
+    #[TestWith(['use Lib\Check; $x->Check();', 1])]
+    #[TestWith(['use Lib\Check; Check();', 1])]
+    #[TestWith(['use Lib\Check as Rule; new rULE;', 0])]
+    #[TestWith(['use Lib\Check as Rule; new Check;', 1])]
+    #[TestWith(['use Lib\Check; #[Check] class Limit {}', 0])]
+    #[TestWith(['use Lib\Check; class Limit { use Check; }', 0])]
+    #[TestWith(['use Lib\Check; /** @return list<Check> */ function rows() {}', 0])]
+    #[TestWith(['use Lib\Check as Rule; /** @phpstan-import-type Row from Rule */ class Limit {}', 0])]
+    #[TestWith(['use Lib\Check; /** @var OtherCheck */ $x = null;', 1])]
+    #[TestWith(['use Lib\Check; /** @var \Lib\Check */ $x = null;', 1])]
+    #[TestWith(['use Lib\Check; function f(?Check $input): Check {}', 0])]
+    #[TestWith(['use Lib\Tools; Tools\run(); echo Tools\VERSION;', 0])]
+    #[TestWith(['use function Lib\run as go; GO(...);', 0])]
+    #[TestWith(['use function Lib\run; new Run;', 1])]
+    #[TestWith(['use const Lib\KEY; echo key;', 1])]
+    #[TestWith(['use const Lib\KEY as ID; echo ID;', 0])]
+    #[TestWith(['use Lib\Check; $f = function () use ($Check) {};', 1])]
+    #[TestWith(['use Lib\Check, Lib\Other; new Other;', 1])]
+    #[TestWith(['use Lib\{Check, function Check, const Check}; Check();', 2])]
+    #[TestWith(['use function Lib\{run, stop}; run();', 1])]
+    #[TestWith(['new Check; use Lib\Check;', 1])]
+    public function testReferences(string $body, int $count): void
+    {
+        self::assertCount($count, FiveRuleFixture::findings(new NoUnusedImports, '<?php namespace Demo; '.$body));
+    }
+
+    public function testGlobalImportsWithMultilineTypes(): void
+    {
+        $source = <<<'PHP'
+<?php
+use Domain\{Product, Price};
+use Domain\Unused;
+/**
+ * @return array{
+ *     item: Product,
+ *     amount: Price
+ * }
+ */
+function order() {}
+PHP;
+        $findings = FiveRuleFixture::findings(new NoUnusedImports, $source);
+        self::assertCount(1, $findings);
+        self::assertSame(3, $findings[0]->line);
+    }
+
+    public function testGroupsKeepTheirOwnLinesAndNamespaceScopes(): void
+    {
+        $source = <<<'PHP'
+<?php
+namespace First {
+    use Lib\{
+        Kept,
+        Extra as Local,
+        function run,
+        const VERSION
+    };
+    run(new Kept, VERSION);
+}
+namespace Second {
+    use Other\Local;
+    new Local;
+}
+PHP;
+        $findings = FiveRuleFixture::findings(new NoUnusedImports, $source);
+        self::assertCount(1, $findings);
+        self::assertSame(5, $findings[0]->line);
+        self::assertStringContainsString('Local', $findings[0]->message);
+        self::assertSame(NoUnusedImports::class, RuleCatalog::standardDefinitions()['no_unused_imports']['class']);
+    }
+}

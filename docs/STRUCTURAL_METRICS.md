@@ -371,6 +371,10 @@ Centralize repeated dispatch on the same type or discriminator family behind one
 
 Declare a native type on every parameter, using `mixed` to preserve an untyped inherited contract. Read [examples, options, and analysis boundaries](rules/no_untyped_parameters.md).
 
+### no_unused_imports
+
+Reports unreferenced imports in each namespace block. See [examples and limits](rules/no_unused_imports.md).
+
 ### no_unused_parameters
 
 Reports function and method parameters that are never used. Read [examples, options, and analysis boundaries](rules/no_unused_parameters.md).

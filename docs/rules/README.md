@@ -200,6 +200,7 @@ for `RuleCatalog::checks()`. Its sections are `structural`, `complexity`, and
 | [no_nested_array_access](no_nested_array_access.md) | Reports array access deeper than the selected limit | no | yes |
 | [no_reassigned_parameters](no_reassigned_parameters.md) | Rebound input parameters | yes | yes |
 | [no_temporary_return_variable](no_temporary_return_variable.md) | Temporary return variables | yes | yes |
+| [no_unused_imports](no_unused_imports.md) | Unused imports | yes | yes |
 | [no_unused_parameters](no_unused_parameters.md) | Unused parameters | yes | yes |
 | [no_unused_private_state](no_unused_private_state.md) | Unread private state | yes | yes |
 | [only_list_arrays](only_list_arrays.md) | Nested array chains (list-only / strict opt-in) | yes | yes |

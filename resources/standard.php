@@ -104,6 +104,7 @@ use Cosmira\Soda\Rules\Usage\NoNumericArrayIndex;
 use Cosmira\Soda\Rules\Usage\NoReassignedParameters;
 use Cosmira\Soda\Rules\Usage\NoRedundantArrayKeys;
 use Cosmira\Soda\Rules\Usage\NoTemporaryReturnVariable;
+use Cosmira\Soda\Rules\Usage\NoUnusedImports;
 use Cosmira\Soda\Rules\Usage\NoUnusedMethods;
 use Cosmira\Soda\Rules\Usage\NoUnusedParameters;
 use Cosmira\Soda\Rules\Usage\NoUnusedPrivateState;
@@ -146,6 +147,7 @@ return Soda::configure()
         new NoRedundantArrayKeys(),
         new NoNullableCollections(),
         new PreferFirstClassCallable(),
+        new NoUnusedImports(),
         new NoUnusedMethods(),
         new NoTemporaryReturnVariable(),
         new UselessVariableRule(),
