@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+## 3.0.1 - 2026-12-16
+
+- Reject dangling report symlinks before loading configuration so one report cannot overwrite the other.
+
 ## 3.0.0 - 2026-12-16
 
 - Add four standard checks for [unused imports](docs/rules/no_unused_imports.md),

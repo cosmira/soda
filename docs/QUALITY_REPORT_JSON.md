@@ -2,6 +2,7 @@
 
 Use `--report-type=json` with `--report-file=` to write a machine-readable quality report. These examples
 use the paths and rules in your project's [configuration](SODA_PHP_CONFIG.md).
+Use separate files for the quality and research reports. If a report path is a symbolic link, its target must exist.
 Create the output directory before running the check:
 
 ```bash

@@ -137,9 +137,7 @@ final class QualityCommand extends Command
      */
     private function analyze(array $requested, string $root, array $reports): QualityResult
     {
-        $option = $this->option('config');
-        $configPath = is_string($option) && $option !== '' ? $option : null;
-        throw_if($configPath === null && $this->input->hasParameterOption('--config'), ConfigException::class, '--config requires a file path.');
+        $configPath = $this->pathOption('config');
         $paths = $this->cliExclusions();
         $config = $requested === [] ? (new ConfigLoader)->resolve([$root], $configPath) : null;
         $directories = $config?->paths() ?? $requested;
@@ -305,21 +303,37 @@ final class QualityCommand extends Command
     }
 
     /**
-     * Resolve the parent before analysis so equivalent paths cannot overwrite one another.
+     * A missing option uses the default. An explicit option needs a path.
      *
      * @throws ConfigException
      */
-    private function reportPath(string $option): ?string
+    private function pathOption(string $option): ?string
     {
         $value = $this->option($option);
         if ($value === null && ! $this->input->hasParameterOption('--'.$option)) {
             return null;
         }
 
-        $path = is_string($value) && $value !== '' ? $value : throw new ConfigException('--'.$option.' requires a file path.');
+        return is_string($value) && $value !== '' ? $value : throw new ConfigException('--'.$option.' requires a file path.');
+    }
+
+    /**
+     * Resolve the parent before analysis so equivalent paths cannot overwrite one another.
+     *
+     * @throws ConfigException
+     */
+    private function reportPath(string $option): ?string
+    {
+        $path = $this->pathOption($option);
+        if ($path === null) {
+            return null;
+        }
+
         $parent = realpath(dirname($path));
         $existing = realpath($path);
-        $writable = $existing === false ? is_writable(dirname($path)) : is_file($path) && is_writable($path);
+        $writable = $existing === false
+            ? ! is_link($path) && is_writable(dirname($path))
+            : is_file($path) && is_writable($path);
 
         return match (true) {
             $parent === false, ! is_dir($parent), ! $writable, str_ends_with($path, DIRECTORY_SEPARATOR) => throw new ConfigException('Cannot write --'.$option.' to '.$path),

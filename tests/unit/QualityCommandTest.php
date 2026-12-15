@@ -249,6 +249,8 @@ final class QualityCommandTest extends TestCase
         }
     }
 
+    #[TestWith([['--report-type' => 'json', '--report-file' => 'alias.json', '--research-json' => 'quality.json'], '--report-file', true])]
+    #[TestWith([['--report-type' => 'json', '--report-file' => 'quality.json', '--research-json' => 'alias.json'], '--research-json', true])]
     #[TestWith([['--exclude' => ["*\0.php"]], '--exclude'])]
     #[TestWith([['--config' => ''], '--config'])]
     #[TestWith([['--config' => null], '--config'])]
@@ -259,7 +261,7 @@ final class QualityCommandTest extends TestCase
     #[TestWith([['--report-type' => 'teamcity', '--report-file' => '.'], '--report-file'])]
     #[TestWith([['--report-type' => 'json', '--report-file' => 'quality.json', '--research-json' => 'missing/research.json'], 'missing/research.json'])]
     #[TestWith([['--report-type' => 'json', '--report-file' => 'quality.json', '--research-json' => './quality.json'], '--research-json'])]
-    public function testInvalidOptionsStopBeforeLoadingConfiguration(array $options, string $reason): void
+    public function testInvalidOptionsStopBeforeLoadingConfiguration(array $options, string $reason, bool $dangling = false): void
     {
         $project = $this->minimalConfiguredProject('soda-invalid-report');
         $dir = $project['dir'];
@@ -272,6 +274,13 @@ final class QualityCommandTest extends TestCase
         }
 
         try {
+            if ($dangling) {
+                $target = $dir.'/quality.json';
+                self::assertTrue(touch($target));
+                self::assertTrue(symlink(realpath($target), $dir.'/alias.json'));
+                self::assertTrue(unlink($target));
+            }
+
             $container = new Application();
             $artisan = new ConsoleApplication($container, new Dispatcher($container), '8.0');
             $artisan->setAutoExit(false);
@@ -286,6 +295,9 @@ final class QualityCommandTest extends TestCase
             self::assertFileDoesNotExist($marker);
             self::assertFileDoesNotExist($dir.'/quality.json');
         } finally {
+            if (is_link($dir.'/alias.json')) {
+                unlink($dir.'/alias.json');
+            }
             foreach ([$marker, $dir.'/quality.json'] as $path) {
                 if (is_file($path)) {
                     unlink($path);
