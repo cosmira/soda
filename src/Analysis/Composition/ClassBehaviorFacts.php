@@ -56,7 +56,7 @@ final class ClassBehaviorFacts
      */
     private static function declaration(Stmt\ClassLike $class, array $type, string $name): array
     {
-        $type['contracts'] = $class instanceof Stmt\Class_ ? array_map(static fn (Node\Name $contract): string => strtolower($contract->toString()), $class->implements) : [];
+        $type['contracts'] = $class instanceof Stmt\Class_ ? array_map(static fn (Node\Name $contract): string => strtolower($contract->toString()), array_values($class->implements)) : [];
         $type['abstract'] = $class instanceof Stmt\Class_ && $class->isAbstract();
         $type['readonly'] = $class instanceof Stmt\Class_ && $class->isReadonly();
         $fields = iterator_to_array(self::fields($class));
@@ -65,13 +65,12 @@ final class ClassBehaviorFacts
             $scope = $class instanceof Stmt\Trait_ ? null : strtolower($name);
             $slot = self::returnedSlot($method);
             $field = $slot === null ? null : $fields[$slot] ?? null;
-            $methods[$method->name->toLowerString()] = [
-                ...MethodBehaviorFacts::collect($method, $name, $scope),
+            $methods[$method->name->toLowerString()] = MethodBehaviorFacts::collect($method, $name, $scope) + [
                 'sharedReturn' => $field['objectCache'] ?? false,
             ];
         }
 
-        return array_replace($type, self::fieldState($fields, $name), ['methods' => $methods]);
+        return ['methods' => $methods] + self::fieldState($fields, $name) + $type;
     }
 
     /**

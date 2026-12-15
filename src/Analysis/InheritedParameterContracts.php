@@ -148,7 +148,7 @@ final readonly class InheritedParameterContracts
     private static function parents(Stmt\ClassLike $class): array
     {
         if ($class instanceof Stmt\Interface_) {
-            return $class->extends;
+            return array_values($class->extends);
         }
 
         $interfaces = property_exists($class, 'implements') ? $class->implements : [];

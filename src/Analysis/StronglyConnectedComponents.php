@@ -83,7 +83,8 @@ final class StronglyConnectedComponents
         $queue = [$start];
         $index = 0;
         while (array_key_exists($index, $queue)) {
-            $node = $queue[$index++];
+            $node = $queue[$index];
+            $index++;
             foreach ($graph[$node] ?? [] as $target) {
                 if (! array_key_exists($target, $members)) {
                     continue;
@@ -112,16 +113,14 @@ final class StronglyConnectedComponents
      */
     private static function closePath(array $parents, string $node, string $start): array
     {
-        $path = [$start];
+        $path = [];
         $current = $node;
-        while ($current !== $start) {
+        while ($current !== null) {
             $path[] = $current;
             $current = $parents[$current];
         }
 
-        $path[] = $start;
-
-        return array_reverse($path);
+        return [...array_reverse($path), $start];
     }
 
     /**

@@ -14,12 +14,11 @@ use PhpParser\NodeFinder;
 /**
  * Records exact call syntax and declared object storage for RepresentationFacts.
  *
- * The owner supplies expression, nativeType and unknown through
- * RepresentationValueSyntax. Argument expressions consume the same callable
- * budget as the enclosing statement. Object field contracts and implicit promotion
- * describe the storage an allocation can establish; this Concern has no persistent state.
+ * Calls and their nested operands consume the same per-routine budget.
  *
  * @phpstan-import-type Input from RepresentationFacts
+ * @phpstan-import-type Statement from RepresentationFacts
+ * @phpstan-import-type Expression from RepresentationFacts
  * @phpstan-import-type Declaration from RepresentationFacts
  *
  * @phpstan-type CatchCall array{types: list<string>, line: int, identity: ?string, class: string, method: string, arity: int}
@@ -28,13 +27,33 @@ use PhpParser\NodeFinder;
  */
 trait RepresentationCallSyntax
 {
+    use RepresentationValueSyntax;
+
     /**
      * Operation name marking resolved call syntax in the scalar IR.
      */
     private const CALL = 'call';
 
     /**
+     * Distinguish calls and allocation from value-producing operations.
+     *
+     * @return Expression
+     */
+    private static function composite(Node $node, ?string $class, int &$remaining): array
+    {
+        return match (true) {
+            $node instanceof Expr\MethodCall => self::methodCall($node, $class, $remaining),
+            $node instanceof Expr\StaticCall => self::staticCall($node, $class, $remaining),
+            $node instanceof Expr\FuncCall   => self::functionCall($node, $class, $remaining),
+            $node instanceof Expr\New_       => self::allocation($node, $class, $remaining),
+            default                          => self::operation($node, $class, $remaining),
+        };
+    }
+
+    /**
      * Retain exact method names and receiver expressions; dynamic invocation remains unknown.
+     *
+     * @return Expression
      */
     private static function methodCall(Expr\MethodCall $node, ?string $class, int &$remaining): array
     {
@@ -48,6 +67,8 @@ trait RepresentationCallSyntax
 
     /**
      * Preserve exact static call syntax without inventing dynamic class resolution.
+     *
+     * @return Expression
      */
     private static function staticCall(Expr\StaticCall $node, ?string $class, int &$remaining): array
     {
@@ -61,6 +82,8 @@ trait RepresentationCallSyntax
 
     /**
      * Resolve local namespace functions while keeping explicit global names exact.
+     *
+     * @return Expression
      */
     private static function functionCall(Expr\FuncCall $node, ?string $class, int &$remaining): array
     {
@@ -76,6 +99,8 @@ trait RepresentationCallSyntax
 
     /**
      * Preserve named allocation and argument binding; anonymous or dynamic classes are unknown.
+     *
+     * @return Expression
      */
     private static function allocation(Expr\New_ $node, ?string $class, int &$remaining): array
     {
@@ -188,7 +213,7 @@ trait RepresentationCallSyntax
             return null;
         }
 
-        return ['types' => array_map(static fn (Name $type): string => $type->toLowerString(), $catch->types),
+        return ['types' => array_map(static fn (Name $type): string => $type->toLowerString(), array_values($catch->types)),
             'line'      => $catch->getStartLine(), 'identity' => CallableIdentity::enclosingMethod($catch),
             'class'     => $class, 'method' => $method, 'arity' => count($call->args)];
     }
@@ -240,7 +265,7 @@ trait RepresentationCallSyntax
                 $eligible = false;
             }
 
-            $parameterName = self::parameterName($parameter);
+            $parameterName = self::parameterName($parameter->var);
             if ($parameter->flags !== 0 && $parameterName !== null) {
                 $properties[$parameterName] = self::nativeType($parameter->type, $class);
             }
@@ -251,25 +276,12 @@ trait RepresentationCallSyntax
 
     /**
      * Model PHP promotion before the explicit constructor body runs.
+     *
+     * @return Statement
      */
-    private static function promotion(Node\Param $parameter): array
+    private static function promotion(string $name, int $line): array
     {
-        $line = $parameter->getStartLine();
-        $name = self::parameterName($parameter);
-
         return ['op' => 'assign', 'target' => ['op' => 'property', 'receiver' => ['op' => 'variable', 'name' => 'this', 'line' => $line],
             'name'                                  => $name, 'line' => $line], 'value' => ['op' => 'variable', 'name' => $name, 'line' => $line], 'line' => $line];
-    }
-
-    /**
-     * Resolve a declared parameter name shared by signature and constructor promotion facts.
-     */
-    private static function parameterName(Node\Param $parameter): ?string
-    {
-        if (! $parameter->var instanceof Expr\Variable || ! is_string($parameter->var->name)) {
-            return null;
-        }
-
-        return $parameter->var->name;
     }
 }

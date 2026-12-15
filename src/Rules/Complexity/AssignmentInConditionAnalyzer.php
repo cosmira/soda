@@ -4,16 +4,14 @@ declare(strict_types=1);
 
 namespace Cosmira\Soda\Rules\Complexity;
 
+use Cosmira\Soda\Analysis\Usage\AssignmentSyntax;
 use PhpParser\Node;
-use PhpParser\Node\Expr\Assign;
-use PhpParser\Node\Expr\AssignOp;
 use PhpParser\Node\Expr\Ternary;
 use PhpParser\Node\Stmt\Do_;
 use PhpParser\Node\Stmt\ElseIf_;
 use PhpParser\Node\Stmt\For_;
 use PhpParser\Node\Stmt\If_;
 use PhpParser\Node\Stmt\While_;
-use PhpParser\NodeFinder;
 
 /**
  * Finds assignments hidden inside control-flow conditions.
@@ -25,19 +23,6 @@ use PhpParser\NodeFinder;
 final readonly class AssignmentInConditionAnalyzer
 {
     /**
-     * Locates assignments embedded in condition expressions across the tree.
-     */
-    private NodeFinder $finder;
-
-    /**
-     * Prepare the node finder used for every subsequent analysis.
-     */
-    public function __construct()
-    {
-        $this->finder = new NodeFinder;
-    }
-
-    /**
      * Locate assignments embedded in control-flow conditions throughout the syntax tree.
      *
      * @param Node[] $nodes
@@ -47,13 +32,17 @@ final readonly class AssignmentInConditionAnalyzer
     public function analyze(array $nodes): array
     {
         $lines = [];
+        $pending = array_map(static fn (Node $node): array => [$node, false], $nodes);
+        while ($pending !== []) {
+            [$node, $inside] = array_pop($pending);
+            $line = $node->getStartLine();
+            if ($inside && $line > 0 && AssignmentSyntax::isAssignment($node)) {
+                $lines[$line] = ['line' => $line];
+            }
 
-        foreach ($this->conditionExpressions($nodes) as $condition) {
-            foreach ($this->assignmentsIn($condition) as $assignment) {
-                $line = $assignment->getStartLine();
-                if ($line > 0) {
-                    $lines[$line] = ['line' => $line];
-                }
+            $inherited = $inside && ! $node instanceof Node\FunctionLike && ! $node instanceof Node\Stmt\ClassLike;
+            foreach ($this->children($node) as $name => $child) {
+                $pending[] = [$child, $inherited || ($name === 'cond' && $this->isConditionOwner($node))];
             }
         }
 
@@ -63,95 +52,29 @@ final readonly class AssignmentInConditionAnalyzer
     }
 
     /**
-     * Collect the expressions used as control-flow conditions.
+     * Keep the field name so only the condition of a loop starts a test.
      *
-     * @param Node[] $nodes
-     *
-     * @return list<Node\Expr>
+     * @return iterable<string, Node>
      */
-    private function conditionExpressions(array $nodes): array
+    private function children(Node $node): iterable
     {
-        $conditions = [];
-
-        foreach ($this->finder->find($nodes, $this->isConditionOwner(...)) as $node) {
-            array_push($conditions, ...$this->conditionsFrom($node));
-        }
-
-        return $conditions;
-    }
-
-    /**
-     * Determine whether condition owner applies to the supplied input.
-     */
-    private function isConditionOwner(Node $node): bool
-    {
-        if ($this->hasSingleCondition($node)) {
-            return true;
-        }
-
-        if ($node instanceof For_) {
-            return true;
-        }
-
-        return $node instanceof Ternary;
-    }
-
-    /**
-     * Check the supplied input for single condition.
-     */
-    private function hasSingleCondition(Node $node): bool
-    {
-        return $node instanceof If_
-            || $node instanceof ElseIf_
-            || $node instanceof While_
-            || $node instanceof Do_;
-    }
-
-    /**
-     * Extract the condition expressions belonging to one control-flow node.
-     *
-     * @return list<Node\Expr>
-     */
-    private function conditionsFrom(Node $node): array
-    {
-        $hasCondition = $node instanceof If_ || $node instanceof ElseIf_ || $node instanceof While_ || $node instanceof Do_;
-        if ($hasCondition) {
-            return [$node->cond];
-        }
-
-        if ($node instanceof For_) {
-            return $node->cond;
-        }
-
-        if ($node instanceof Ternary) {
-            return [$node->cond];
-        }
-
-        return [];
-    }
-
-    /**
-     * Find assignments nested within a condition expression.
-     *
-     * @return list<Assign|AssignOp>
-     */
-    private function assignmentsIn(Node $condition): array
-    {
-        if ($condition instanceof Node\FunctionLike || $condition instanceof Node\Stmt\ClassLike) {
-            return [];
-        }
-
-        $assignments = $condition instanceof Assign || $condition instanceof AssignOp ? [$condition] : [];
-        $properties = get_object_vars($condition);
-        foreach ($condition->getSubNodeNames() as $name) {
+        $properties = get_object_vars($node);
+        foreach ($node->getSubNodeNames() as $name) {
             $value = $properties[$name];
             foreach (is_array($value) ? $value : [$value] as $child) {
                 if ($child instanceof Node) {
-                    array_push($assignments, ...$this->assignmentsIn($child));
+                    yield $name => $child;
                 }
             }
         }
+    }
 
-        return $assignments;
+    /**
+     * Switch and match selectors do not test a condition for truth.
+     */
+    private function isConditionOwner(Node $node): bool
+    {
+        return $node instanceof If_ || $node instanceof ElseIf_ || $node instanceof While_
+            || $node instanceof Do_ || $node instanceof For_ || $node instanceof Ternary;
     }
 }

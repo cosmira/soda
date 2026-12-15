@@ -11,7 +11,8 @@ When two or more methods of the same class each dispatch on the same type set (`
 Scalar alternatives must also share a selector. Matching literals alone do not
 connect a computed collection size to a method's removal count, or two different
 properties to each other. Call-derived locals have no shared identity across
-methods. A parent's private field remains distinct from a same-named child field.
+methods. Two separate calls assigned to the same variable also produce distinct
+receivers, even on the same line. A parent's private field remains distinct from a same-named child field.
 
 ## Examples
 

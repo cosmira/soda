@@ -70,6 +70,13 @@ final class NoDependencyCyclesTest extends TestCase
         self::assertCount(1, $this->findings($sources, ['App\\Sales', 'App\\Sales\\Items']));
     }
 
+    public function testCyclePathClosesTheShortestRouteThroughTheStart(): void
+    {
+        $graph = ['a' => ['b', 'c'], 'b' => ['c'], 'c' => ['a']];
+        self::assertSame(['a', 'c', 'a'], StronglyConnectedComponents::cyclePath($graph, ['a', 'b', 'c']));
+        self::assertSame(['a', 'a'], StronglyConnectedComponents::cyclePath(['a' => ['a']], ['a']));
+    }
+
     public function testComponentFinderHandlesLongCycleAndResetsBetweenProjects(): void
     {
         $finder = new StronglyConnectedComponents;

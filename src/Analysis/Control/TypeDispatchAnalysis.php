@@ -10,6 +10,9 @@ use PhpParser\Node\Stmt;
 
 /**
  * Extracts the tested type/discriminator families of one lexical method.
+ *
+ * @phpstan-type Groups array<string, array<string, true>>
+ * @phpstan-type Decision array{types: list<string>, selector: ?string}
  */
 final class TypeDispatchAnalysis
 {
@@ -20,13 +23,15 @@ final class TypeDispatchAnalysis
 
     /**
      * Direct receiver aliases scoped to the method currently being scanned.
+     *
+     * @var array<string, string>
      */
     private array $aliases = [];
 
     /**
      * Keep separate receivers separate; collect each family once per method.
      *
-     * @return list<array{types: list<string>, selector: ?string}>
+     * @return list<Decision>
      */
     public function decisions(Stmt\ClassMethod $method): array
     {
@@ -56,11 +61,13 @@ final class TypeDispatchAnalysis
 
     /**
      * Gather decisions and update straightforward receiver aliases in source order.
+     *
+     * @param Groups $groups
      */
     private function record(Node $node, array &$groups): void
     {
         if ($node instanceof Expr\Assign && $node->var instanceof Expr\Variable && is_string($node->var->name)) {
-            $this->aliases[$node->var->name] = $this->receiver($node->expr) ?? '$'.$node->var->name.'@'.$node->getStartLine();
+            $this->aliases[$node->var->name] = $this->receiver($node->expr) ?? '$'.$node->var->name.'@'.spl_object_id($node);
         }
 
         $isComparison = in_array($node->getType(), ['Expr_BinaryOp_Identical', 'Expr_BinaryOp_Equal'], true);
@@ -98,6 +105,8 @@ final class TypeDispatchAnalysis
 
     /**
      * Equality-based discriminator branches contribute the same values as switch or match arms.
+     *
+     * @param Groups $groups
      */
     private function comparison(Expr\BinaryOp $comparison, array &$groups): void
     {
@@ -109,6 +118,8 @@ final class TypeDispatchAnalysis
 
     /**
      * Record each receiver/value pair once, independent of the spelling of its dispatch syntax.
+     *
+     * @param Groups $groups
      */
     private function add(array &$groups, ?string $receiver, ?string $value): void
     {
@@ -124,6 +135,8 @@ final class TypeDispatchAnalysis
 
     /**
      * Normalize switch and match arms into class or scalar discriminator families.
+     *
+     * @param Groups $groups
      */
     private function dispatch(Expr\Match_|Stmt\Switch_ $node, array &$groups): void
     {
@@ -142,6 +155,10 @@ final class TypeDispatchAnalysis
 
     /**
      * A single tested alternative is not a repeated type family.
+     *
+     * @param Groups $groups
+     *
+     * @return list<Decision>
      */
     private function families(array $groups): array
     {

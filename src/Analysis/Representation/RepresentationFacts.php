@@ -50,7 +50,6 @@ use PhpParser\NodeFinder;
 final class RepresentationFacts
 {
     use RepresentationCallSyntax;
-    use RepresentationValueSyntax;
 
     /**
      * Bound retained syntax facts for each callable independently.
@@ -186,7 +185,7 @@ final class RepresentationFacts
         }
 
         foreach ($scope->params as $parameter) {
-            if ($parameter->byRef && self::parameterName($parameter) === $name) {
+            if ($parameter->byRef && self::parameterName($parameter->var) === $name) {
                 return null;
             }
         }
@@ -550,7 +549,7 @@ final class RepresentationFacts
                 break;
             }
 
-            $parameterName = self::parameterName($parameter);
+            $parameterName = self::parameterName($parameter->var);
             if ($parameterName === null) {
                 $statements[] = self::barrier('dynamic parameter', $parameter->getStartLine());
 
@@ -564,7 +563,7 @@ final class RepresentationFacts
             }
 
             if ($constructor && $parameter->flags !== 0) {
-                $statements[] = self::promotion($parameter);
+                $statements[] = self::promotion($parameterName, $parameter->getStartLine());
                 $remaining -= 4;
             }
         }

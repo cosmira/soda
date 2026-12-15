@@ -51,6 +51,23 @@ PHP);
         }
     }
 
+    public function testReferenceAssignmentsFollowTheSameConditionBoundaries(): void
+    {
+        $file = $this->tempFile(<<<'PHP'
+<?php
+if ($copy =& $source) {}
+for ($item =& $first; ($next =& $source) !== null; $item =& $last) {}
+if (accept(function () { $local =& $other; })) {}
+PHP);
+
+        try {
+            $violations = CheckFixture::forRule(new NoAssignmentInCondition, $this->context([$file => $this->minimalMetrics()]));
+            self::assertSame([2, 3], array_column($violations->all(), 'line'));
+        } finally {
+            unlink($file);
+        }
+    }
+
     public function testCheckReportsAssignmentInsideIfCondition(): void
     {
         $file = $this->tempFile("<?php\nif (\$value = nextValue()) {\n    echo \$value;\n}\n");

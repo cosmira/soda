@@ -71,9 +71,11 @@ final class NoRepeatedTypeDispatchTest extends TestCase
         $parent = $directory.'/Parent.php';
         $child = $directory.'/Child.php';
         file_put_contents($parent, '<?php class PrivateBase { private $kind; function first() { return match ($this->kind) { "pdf" => 1, "csv" => 2 }; } }
+            class SeparateReads { function test() { $item = read(); if ($item instanceof A) {} $item = read(); if ($item instanceof B) {} } }
             class BaseCollection { function join() { $count = $this->count(); if ($count === 0) {} if ($count === 1) {} } }
             trait Printer { function print($item) { return match ($item->kind) { "pdf" => 1, "csv" => 2 }; } }');
         file_put_contents($child, '<?php class PrivateChild extends PrivateBase { private $kind; function second() { return match ($this->kind) { "pdf" => 1, "csv" => 2 }; } }
+            class Reads extends SeparateReads { function another($item) { return $item instanceof A || $item instanceof B; } }
             class Collection extends BaseCollection { function shift($count) { if ($count === 0) {} if ($count === 1) {} } }
             class Reports { use Printer; function save($item) { return match ($item->kind) { "csv" => 3, "pdf" => 4 }; } }');
 
@@ -121,6 +123,17 @@ final class NoRepeatedTypeDispatchTest extends TestCase
     {
         $this->expectException(\InvalidArgumentException::class);
         new NoRepeatedTypeDispatch(1);
+    }
+
+    public function testEachComputedAssignmentHasItsOwnReceiverEvenOnOneLine(): void
+    {
+        $source = '<?php class Handler {
+            function first() { $item = read(); if ($item instanceof A) {} $item = read(); if ($item instanceof B) {} }
+            function second($item) { return $item instanceof A || $item instanceof B; }
+        }';
+
+        self::assertSame([], $this->findings($source));
+        self::assertCount(1, $this->findings(str_replace('} $item = read();', '}', $source)));
     }
 
     public function testAliasesAndEqualityDiscriminators(): void

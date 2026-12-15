@@ -10,12 +10,11 @@ use PhpParser\Node\Expr;
 /**
  * Reduces native value syntax into bounded scalar facts for RepresentationFacts.
  *
- * The owner supplies methodCall, staticCall, functionCall, allocation and arguments
- * through RepresentationCallSyntax. All methods share the owner's callable budget;
- * this Concern retains neither parser nodes nor mutable state.
+ * The enclosing call syntax handles composite expressions under the same budget.
  *
  * @phpstan-import-type Expression from RepresentationFacts
  * @phpstan-import-type Item from RepresentationFacts
+ * @phpstan-import-type Statement from RepresentationFacts
  *
  * @internal
  */
@@ -149,6 +148,14 @@ trait RepresentationValueSyntax
     }
 
     /**
+     * Resolve a declared parameter name shared by signature and constructor promotion facts.
+     */
+    private static function parameterName(Node $variable): ?string
+    {
+        return $variable instanceof Expr\Variable && is_string($variable->name) ? $variable->name : null;
+    }
+
+    /**
      * Normalize native contracts after name resolution; leave late static binding unknown.
      */
     private static function nativeType(Node|string|null $type, ?string $class): ?string
@@ -172,6 +179,8 @@ trait RepresentationValueSyntax
 
     /**
      * An assignment statement binds its target; other expressions only produce a value.
+     *
+     * @return Statement
      */
     private static function expressionStatement(Node $node, ?string $class, int &$remaining, int $line): array
     {
@@ -206,7 +215,16 @@ trait RepresentationValueSyntax
     }
 
     /**
+     * Delegate calls and operators to the enclosing syntax under the current budget.
+     *
+     * @return Expression
+     */
+    abstract private static function composite(Node $node, ?string $class, int &$remaining): array;
+
+    /**
      * Preserve scalar literal values and canonical primitive types.
+     *
+     * @return Expression
      */
     private static function literal(Node\Scalar\String_|Node\Scalar\Int_|Node\Scalar\Float_ $node): array
     {
@@ -219,6 +237,8 @@ trait RepresentationValueSyntax
 
     /**
      * Dynamic variable names cannot establish a stable scalar binding.
+     *
+     * @return Expression
      */
     private static function variable(Expr\Variable $node): array
     {
@@ -229,6 +249,8 @@ trait RepresentationValueSyntax
 
     /**
      * Only PHP's built-in constants have intrinsic literal contracts.
+     *
+     * @return Expression
      */
     private static function constant(Expr\ConstFetch $node): array
     {
@@ -242,6 +264,8 @@ trait RepresentationValueSyntax
 
     /**
      * Preserve only a statically named instance field access.
+     *
+     * @return Expression
      */
     private static function property(Expr\PropertyFetch $node, ?string $class, int &$remaining): array
     {
@@ -253,21 +277,9 @@ trait RepresentationValueSyntax
     }
 
     /**
-     * Distinguish calls and allocation from value-producing operations.
-     */
-    private static function composite(Node $node, ?string $class, int &$remaining): array
-    {
-        return match ($node->getType()) {
-            'Expr_MethodCall' => self::methodCall($node, $class, $remaining),
-            'Expr_StaticCall' => self::staticCall($node, $class, $remaining),
-            'Expr_FuncCall'   => self::functionCall($node, $class, $remaining),
-            'Expr_New'        => self::allocation($node, $class, $remaining),
-            default           => self::operation($node, $class, $remaining),
-        };
-    }
-
-    /**
      * Preserve operators and casts even when the eventual semantic result is unknown.
+     *
+     * @return Expression
      */
     private static function operation(Node $node, ?string $class, int &$remaining): array
     {
@@ -293,6 +305,8 @@ trait RepresentationValueSyntax
 
     /**
      * Keep bounded array items and explicitly reject unpacking or references.
+     *
+     * @return Expression
      */
     private static function arrayExpression(Expr\Array_ $node, ?string $class, int &$remaining): array
     {
@@ -321,6 +335,8 @@ trait RepresentationValueSyntax
 
     /**
      * Store the precise syntax gap without holding the original expression.
+     *
+     * @return Expression
      */
     private static function unknown(string $reason, int $line): array
     {

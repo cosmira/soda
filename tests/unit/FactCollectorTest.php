@@ -11,6 +11,7 @@ use Cosmira\Soda\Config\Soda;
 use Cosmira\Soda\Rules\Structure\MaxArguments;
 use Cosmira\Soda\Rules\Structure\MaxFileLoc;
 use Cosmira\Soda\Rules\Usage\NoUnusedMethods;
+use PhpParser\Node\Stmt\Nop;
 use PhpParser\Parser;
 use PhpParser\ParserFactory;
 use PHPUnit\Framework\TestCase;
@@ -101,6 +102,20 @@ PHP);
         $this->expectExceptionMessage('Cannot read '.$file);
 
         (new FactCollector())->collect($file);
+    }
+
+    public function testInjectedParserMayPreserveOriginalStatementKeys(): void
+    {
+        $parser = $this->createStub(Parser::class);
+        $node = new Nop;
+        $parser->method('parse')->willReturn([7 => $node]);
+        $file = $this->tempFile('<?php ;');
+
+        try {
+            self::assertSame([$node], (new FactCollector($parser))->collect($file, [])->nodes);
+        } finally {
+            unlink($file);
+        }
     }
 
     public function testMultipleRulesAndDuplicatePathsShareOneParse(): void

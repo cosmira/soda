@@ -244,16 +244,15 @@ final class NamingVisitor extends FactVisitor
      */
     private function inheritsOf(Class_|Trait_|Interface_ $node): array
     {
-        return match (true) {
-            $node instanceof Class_ => array_values(array_filter(
-                [
-                    $node->extends?->toString(),
-                    ...array_map(static fn (Node\Name $name): string => $name->toString(), $node->implements),
-                ],
-                static fn (mixed $name): bool => is_string($name) && $name !== '',
-            )),
-            $node instanceof Interface_ => array_map(static fn (Node\Name $name): string => $name->toString(), $node->extends),
+        $parents = match (true) {
+            $node instanceof Interface_ => $node->extends,
+            $node instanceof Class_     => $node->implements,
             default                     => [],
         };
+        if ($node instanceof Class_ && $node->extends instanceof Node\Name) {
+            array_unshift($parents, $node->extends);
+        }
+
+        return array_map(static fn (Node\Name $name): string => $name->toString(), array_values($parents));
     }
 }

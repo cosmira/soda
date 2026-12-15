@@ -159,6 +159,6 @@ final readonly class FactCollector
             );
         }
 
-        return $nodes ?? throw new ParserException('Cannot parse '.$file);
+        return array_values($nodes ?? throw new ParserException('Cannot parse '.$file));
     }
 }
