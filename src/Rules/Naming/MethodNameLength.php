@@ -27,7 +27,7 @@ final class MethodNameLength extends Check
      * @param int $min Minimum accepted identifier length.
      * @param int $max Maximum accepted identifier length.
      */
-    public function __construct(private readonly int $min = 1, private readonly int $max = 32) {}
+    public function __construct(private readonly int $min = 2, private readonly int $max = 32) {}
 
     /**
      * Check the selected category of names from the parsed syntax tree.

@@ -6,7 +6,7 @@
 
 ## Why
 
-A method name that needs many clauses (`fetchAndValidateAndStoreUserInvoiceData`) describes several operations at once and usually means the method itself does; splitting its responsibilities yields shorter, clearer names. A name shorter than the configured minimum is too cryptic to communicate intent (the default minimum is `1`, so short names are only reported when you raise it). The rule measures the byte length of every declared method name and reports names outside the bounds. Laravel migration hooks are exempt, because `up`, `down`, and similar names are fixed by the framework.
+A method name that needs many clauses (`fetchAndValidateAndStoreUserInvoiceData`) describes several operations at once and usually means the method itself does; splitting its responsibilities yields shorter, clearer names. The default minimum of two bytes allows short names such as `id` and `to`. The rule measures the byte length of every declared method name and reports names outside the bounds. Laravel migration hooks are exempt, because `up`, `down`, and similar names are fixed by the framework.
 
 ## Examples
 
@@ -36,7 +36,7 @@ public function export(): void {}
 
 | Argument | Type | Default | Description |
 | --- | --- | --- | --- |
-| `$min` | `int` | `1` | Minimum accepted identifier length, inclusive. |
+| `$min` | `int` | `2` | Minimum accepted identifier length, inclusive. |
 | `$max` | `int` | `32` | Maximum accepted identifier length, inclusive. |
 
 ## Configuration
@@ -48,7 +48,7 @@ use Cosmira\Soda\Rules\Naming\MethodNameLength;
 return Soda::configure()
     ->withPaths(['src/'])
     ->with([
-        new MethodNameLength(min: 1, max: 32),
+        new MethodNameLength(min: 2, max: 32),
     ]);
 ```
 

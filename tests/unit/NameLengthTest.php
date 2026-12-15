@@ -24,14 +24,23 @@ final class NameLengthTest extends TestCase
         self::assertSame([2, 5], array_column(FiveRuleFixture::findings(new VariableNameLength, $source), 'line'));
     }
 
-    public function testShortApiNamesNeedNoPaddingUnderDefaultPolicy(): void
+    public function testClassAndMethodNamesAcceptTwoCharactersAndRejectOne(): void
     {
-        $file = $this->writeFixture('<?php class User { public function me() {} public function id() {} public function to() {} public function x() {} }');
+        $file = $this->writeFixture('<?php class X {} class TD { public function me() {} public function id() {} public function to() {} public function x() {} }');
 
         try {
-            $entry = CheckFixture::standardDefinitions()['method_name_length'];
-            foreach ([new MethodNameLength, new MethodNameLength(...$entry['arguments'])] as $rule) {
-                self::assertCount(0, CheckFixture::forRule($rule, $this->context($file)));
+            $standard = CheckFixture::standardDefinitions();
+            $rules = [
+                new ClassNameLength,
+                new ClassNameLength(...$standard['class_name_length']['arguments']),
+                new MethodNameLength,
+                new MethodNameLength(...$standard['method_name_length']['arguments']),
+            ];
+            foreach ($rules as $rule) {
+                $violations = CheckFixture::forRule($rule, $this->context($file));
+                self::assertCount(1, $violations);
+                self::assertSame(1, $violations->first()->value);
+                self::assertSame(2, $violations->first()->threshold);
             }
             self::assertCount(4, CheckFixture::forRule(new MethodNameLength(min: 3), $this->context($file)));
         } finally {

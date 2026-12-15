@@ -6,7 +6,7 @@
 
 ## Why
 
-A very long class name usually signals a class that owns several responsibilities and tries to state them all in one identifier, while a one- or two-character name is too cryptic to carry domain meaning. Bounding the length in both directions pushes every type toward one clear domain role. The rule measures the byte length of each declared class-like name and reports names below the minimum or above the maximum.
+A very long class name usually signals a class that owns several responsibilities and tries to state them all in one identifier, while a one-character name is too cryptic to carry domain meaning. Bounding the length in both directions pushes every type toward one clear domain role. The rule measures the byte length of each declared class-like name and reports names below the minimum or above the maximum.
 
 ## Examples
 
@@ -30,7 +30,7 @@ final class Account {}
 
 | Argument | Type | Default | Description |
 | --- | --- | --- | --- |
-| `$min` | `int` | `3` | Minimum accepted identifier length, inclusive. |
+| `$min` | `int` | `2` | Minimum accepted identifier length, inclusive. |
 | `$max` | `int` | `32` | Maximum accepted identifier length, inclusive. |
 
 ## Configuration
@@ -42,7 +42,7 @@ use Cosmira\Soda\Rules\Naming\ClassNameLength;
 return Soda::configure()
     ->withPaths(['src/'])
     ->with([
-        new ClassNameLength(min: 3, max: 32),
+        new ClassNameLength(min: 2, max: 32),
     ]);
 ```
 

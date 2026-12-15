@@ -188,7 +188,7 @@ return Soda::configure()
         new VariableNameLength(min: 1, max: 32),
         new MaxVariableNameWords(maxWords: 3),
         new MethodNameLength(min: 2, max: 64),
-        new ClassNameLength(min: 3, max: 64),
+        new ClassNameLength(min: 2, max: 64),
         new NamespaceNameLength(min: 3, max: 32),
         new BooleanMethodPrefix(
             ignore: ['runningUnitTests'],
