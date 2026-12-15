@@ -22,6 +22,8 @@ use PhpParser\NodeFinder;
 /**
  * Reports unused inputs while preserving positions required by known parent contracts.
  *
+ * @phpstan-import-type BehaviorTypes from BehaviorComposition
+ * @phpstan-import-type ParameterTypes from InheritedParameterContracts
  * @phpstan-import-type ParameterInput from ParameterInputFacts
  */
 #[Rule(
@@ -104,9 +106,9 @@ final class NoUnusedParameters extends Check
     /**
      * Anonymous source offsets are unique only within their own file.
      *
-     * @param array<string, array> $types
+     * @param ParameterTypes $types
      *
-     * @return array<string, array>
+     * @return ParameterTypes
      */
     private function fileContracts(string $path, array $types): array
     {
@@ -159,6 +161,9 @@ final class NoUnusedParameters extends Check
 
     /**
      * Inherited positions are known arities; null marks a signature with unresolved ancestors.
+     *
+     * @param ParameterTypes $types
+     * @param BehaviorTypes  $surfaces
      */
     private function composedSignatures(array $types, array $surfaces, InheritedParameterContracts $contracts, array $functions): array
     {
@@ -185,6 +190,9 @@ final class NoUnusedParameters extends Check
 
     /**
      * A finite shared loop preserves only read prefixes on its selected task implementations.
+     *
+     * @param ParameterTypes $types
+     * @param BehaviorTypes  $surfaces
      */
     private function taskSignatures(array $types, array $surfaces): array
     {
@@ -203,6 +211,8 @@ final class NoUnusedParameters extends Check
 
     /**
      * Ambiguous source owners cannot establish a finite dispatch registration.
+     *
+     * @param ParameterTypes $types
      */
     private function taskCalls(array $types): iterable
     {
@@ -324,6 +334,9 @@ final class NoUnusedParameters extends Check
 
     /**
      * Observed calls constrain only public methods on the declared receiver family.
+     *
+     * @param ParameterTypes $types
+     * @param BehaviorTypes  $surfaces
      */
     private function dispatchedSignatures(array $types, array $surfaces, array $functions): array
     {
@@ -561,6 +574,8 @@ final class NoUnusedParameters extends Check
 
     /**
      * Real inheritance edges distinguish a receiver family from same-named unrelated methods.
+     *
+     * @param ParameterTypes $types
      */
     private function isReceiverFamily(string $class, string $bound, array $types, array $seen): bool
     {
@@ -584,6 +599,9 @@ final class NoUnusedParameters extends Check
 
     /**
      * Preserve shared trait declarations when any consumer has an unresolved signature.
+     *
+     * @param ParameterTypes $types
+     * @param BehaviorTypes  $surfaces
      */
     private function unresolvedSignatures(array $types, array $surfaces): array
     {
@@ -611,6 +629,8 @@ final class NoUnusedParameters extends Check
 
     /**
      * Source declarations and loaded internal metadata establish complete inheritance edges.
+     *
+     * @param ParameterTypes $types
      */
     private function hasUnknownAncestor(string $name, array $types, array $seen): bool
     {

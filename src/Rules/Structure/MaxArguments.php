@@ -80,7 +80,7 @@ final class MaxArguments extends ExpressionCheck
     public function checkProject(ProjectFacts $project): iterable
     {
         $contracts = $project->parameterContracts();
-        $arities = $this->originArities($project, $contracts);
+        $arities = $contracts->originArities((new BehaviorComposition)->project($project));
 
         foreach ($project->files as $path => $facts) {
             foreach ($this->findings(new FileFacts($path, '', [], $facts)) as $finding) {
@@ -89,24 +89,6 @@ final class MaxArguments extends ExpressionCheck
                 }
             }
         }
-    }
-
-    /**
-     * Measure the strongest accepted argument count behind each method origin.
-     *
-     * @return array<string, int>
-     */
-    private function originArities(ProjectFacts $project, InheritedParameterContracts $contracts): array
-    {
-        $arities = [];
-        foreach ((new BehaviorComposition)->project($project) as $class => $surface) {
-            foreach ($surface['methods'] as $name => $method) {
-                $origin = $method['origin'];
-                $arities[$origin] = max($arities[$origin] ?? 0, $contracts->arity($class, $name));
-            }
-        }
-
-        return $arities;
     }
 
     /**

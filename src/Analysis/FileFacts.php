@@ -13,6 +13,7 @@ use PhpParser\Node;
  * Relationship fields are optional while base metrics are being collected.
  *
  * @phpstan-import-type BehaviorTypes from \Cosmira\Soda\Analysis\Composition\BehaviorComposition
+ * @phpstan-import-type ParameterTypes from InheritedParameterContracts
  * @phpstan-import-type ParameterInput from ParameterInputFacts
  *
  * @phpstan-type ClassFacts array{
@@ -66,7 +67,7 @@ use PhpParser\Node;
  *   representationFlow?: array{types: array<string, array>, callables: array<string, array>, truncated: list<array>, catchCalls?: array<int,array>, returnedCatches?: array<int,true>},
  *   terminalOutcomes?: array{types: array<string,array>, callables: array<string,array>, catches: array<int,array>, returnedCatches?: array<int,true>},
  *   registeredMiddleware?: array<string, true>,
- *   parameterInputs?: list<ParameterInput>, parameterContracts?: array<string, array>,
+ *   parameterInputs?: list<ParameterInput>, parameterContracts?: ParameterTypes,
  *   modeSelections?: list<array>, modeDeclarations?: array<string, array>,
  *   argumentContracts?: array<string, int>,
  *   methodFingerprints?: list<array{key: string, names: list<string>, size: int, usesOwner: bool, class: string, method: string, line: int}>,

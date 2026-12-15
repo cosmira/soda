@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Cosmira\Soda\Analysis;
 
+use Cosmira\Soda\Analysis\Composition\BehaviorComposition;
 use Cosmira\Soda\Analysis\Composition\FactoryDispatchPatterns;
 use Cosmira\Soda\Analysis\Usage\FactoryParameterDispatch;
 use Cosmira\Soda\Analysis\Usage\ParameterUseAnalysis;
@@ -14,6 +15,19 @@ use PhpParser\NodeFinder;
 
 /**
  * Resolves mandatory inherited parameter positions across analyzed source files.
+ *
+ * @phpstan-import-type BehaviorTypes from BehaviorComposition
+ *
+ * @phpstan-type Signature array{arity: int, private: bool, constructorContract: bool, abstract?: bool, origin?: string, ...}
+ * @phpstan-type MethodSignature Signature&array{required: int, forwardsParent: bool, positional: bool, reads: list<int>, ...}
+ * @phpstan-type TraitImport array{method: string, traits: array<int, string>, modifier?: ?int, renamed?: bool, excluded?: array<string, true>}
+ * @phpstan-type ParameterType array{
+ *   isInterface: bool, isTrait: bool, ambiguous?: bool, parentClass: ?string,
+ *   parentNames: list<string>, parents: list<string>, traitNames: list<string>,
+ *   traitAliases: array<string, list<TraitImport>>, traitExclusions: array<string, array<string, true>>,
+ *   methods: array<string, MethodSignature>, ...
+ * }
+ * @phpstan-type ParameterTypes array<string, ParameterType>
  */
 final readonly class InheritedParameterContracts
 {
@@ -35,7 +49,7 @@ final readonly class InheritedParameterContracts
      *
      * @param Node[] $nodes
      *
-     * @return array<string, array>
+     * @return ParameterTypes
      */
     public static function collect(array $nodes): array
     {
@@ -51,6 +65,10 @@ final readonly class InheritedParameterContracts
 
     /**
      * Summarize one class-like declaration as scalar facts without retaining nodes.
+     *
+     * @param Node[] $nodes
+     *
+     * @return ParameterType
      */
     private static function declaration(Stmt\ClassLike $class, array $nodes): array
     {
@@ -132,6 +150,8 @@ final readonly class InheritedParameterContracts
 
     /**
      * Summarize one method signature, including which inputs its body reads.
+     *
+     * @return MethodSignature
      */
     private static function methodSignature(Stmt\ClassLike $class, Stmt\ClassMethod $method): array
     {
@@ -143,7 +163,7 @@ final readonly class InheritedParameterContracts
             'constructorContract' => $class instanceof Stmt\Interface_ || $method->isAbstract(),
             'forwardsParent'      => self::doesForwardConstructor($method),
             'positional'          => ! $method->isStatic() && array_filter($method->params, static fn (Node\Param $input): bool => $input->byRef || $input->variadic) === [],
-            'reads'               => array_keys(array_filter($method->params, static fn (Node\Param $input): bool => (new ParameterUseAnalysis($input))->isUsed($method))),
+            'reads'               => array_keys(array_filter(array_values($method->params), static fn (Node\Param $input): bool => (new ParameterUseAnalysis($input))->isUsed($method))),
         ];
     }
 
@@ -166,6 +186,8 @@ final readonly class InheritedParameterContracts
 
     /**
      * Excluding a concrete trait body cannot discharge an abstract requirement exported in its place.
+     *
+     * @return array<string, array<string, true>>
      */
     private static function traitExclusions(Stmt\ClassLike $class): array
     {
@@ -193,7 +215,7 @@ final readonly class InheritedParameterContracts
     /**
      * Index source declarations without autoloading application code.
      *
-     * @param array $types Declared type and inheritance facts used to resolve local contracts.
+     * @param ParameterTypes $types
      */
     public function __construct(private array $types) {}
 
@@ -217,6 +239,8 @@ final readonly class InheritedParameterContracts
      * an implementation does not make that implementation its own contract.
      *
      * @internal
+     *
+     * @param BehaviorTypes $surfaces
      *
      * @return array<string, int>
      */
@@ -331,6 +355,8 @@ final readonly class InheritedParameterContracts
 
     /**
      * Find an ancestor's effective declaration, including its imported trait methods.
+     *
+     * @return Signature|array{}
      */
     private function signature(string $type, string $method, array $seen): array
     {
@@ -346,13 +372,16 @@ final readonly class InheritedParameterContracts
         $declaration = $this->types[$type] ?? [];
         $methods = $declaration['methods'] ?? [];
         if (isset($methods[$method])) {
-            return $methods[$method];
+            return $methods[$method] + ['origin' => $type.'::'.$method];
         }
 
         $matches = $this->importedTraitSignatures($declaration, $method, $seen, true);
         $concrete = array_filter($matches, static fn (array $signature): bool => ! ($signature['abstract'] ?? false));
         if ($concrete !== []) {
-            return count($concrete) === 1 ? reset($concrete) : [];
+            $origins = array_unique(array_column($concrete, 'origin'));
+            $visibility = array_unique(array_column($concrete, 'private'));
+
+            return count($origins) === 1 && count($visibility) === 1 ? reset($concrete) : [];
         }
 
         return $matches === [] ? [] : $this->abstractSignature($matches);
@@ -360,6 +389,8 @@ final readonly class InheritedParameterContracts
 
     /**
      * Loaded internal types expose PHP contracts without invoking an application autoloader.
+     *
+     * @return Signature|array{}
      */
     private function nativeSignature(string $type, string $method): array
     {
@@ -394,31 +425,25 @@ final readonly class InheritedParameterContracts
 
     /**
      * An intermediate trait's concrete implementation discharges its exported abstract requirement.
+     *
+     * @return Signature|array{}
      */
     private function traitSignature(string $name, string $method, array $seen): array
     {
         $type = $this->types[$name] ?? [];
-        if (isset($seen[$name]) || ! ($type['isTrait'] ?? false)) {
+        if (! ($type['isTrait'] ?? false)) {
             return [];
         }
 
-        $seen[$name] = true;
-        $methods = $type['methods'] ?? [];
-        if (isset($methods[$method])) {
-            return $methods[$method];
-        }
-
-        $signatures = $this->importedTraitSignatures($type, $method, $seen, true);
-        $concrete = array_filter($signatures, static fn (array $signature): bool => ! ($signature['abstract'] ?? false));
-        if ($concrete !== []) {
-            return reset($concrete);
-        }
-
-        return $signatures === [] ? [] : $this->abstractSignature($signatures);
+        return $this->signature($name, $method, $seen);
     }
 
     /**
      * Renamed imports retain their original use group's sources instead of borrowing another group's method.
+     *
+     * @param ParameterType|array{} $type
+     *
+     * @return list<Signature>
      */
     private function importedTraitSignatures(array $type, string $method, array $seen, bool $selected = false): array
     {
@@ -439,6 +464,10 @@ final readonly class InheritedParameterContracts
 
     /**
      * Visibility-only adaptations replace the original import, while a new alias keeps both names.
+     *
+     * @param ParameterType|array{} $type
+     *
+     * @return list<TraitImport>
      */
     private function traitImports(array $type, string $method, bool $selected): array
     {
@@ -461,6 +490,10 @@ final readonly class InheritedParameterContracts
 
     /**
      * Inheritance sees the alias's visibility rather than the original trait method's visibility.
+     *
+     * @param Signature $signature
+     *
+     * @return Signature
      */
     private function adaptedTraitSignature(array $signature, ?int $modifier): array
     {
@@ -474,6 +507,10 @@ final readonly class InheritedParameterContracts
 
     /**
      * Combined abstract declarations require their widest signature and remain private only when all are private.
+     *
+     * @param non-empty-array<int, Signature> $signatures
+     *
+     * @return Signature
      */
     private function abstractSignature(array $signatures): array
     {
@@ -502,12 +539,7 @@ final readonly class InheritedParameterContracts
             }
 
             $signature = $this->signature($parent, $method, []);
-            $isContract = ! ($signature['private'] ?? true);
-            if ($method === self::CONSTRUCTOR) {
-                $isContract = $isContract && ($signature['constructorContract'] ?? false);
-            }
-
-            if ($isContract) {
+            if ($signature !== [] && ! $signature['private'] && ($method !== self::CONSTRUCTOR || $signature['constructorContract'])) {
                 $arity = max($arity, $signature['arity']);
             }
 

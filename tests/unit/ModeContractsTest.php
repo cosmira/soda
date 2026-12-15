@@ -134,6 +134,38 @@ final class ModeContractsTest extends TestCase
         }
     }
 
+    public function testAnInheritedBodyDoesNotSetItsOwnArgumentLimit(): void
+    {
+        $this->source(<<<'PHP'
+            trait Delivers {
+                public function deliver($to, $body, $trace, $extra = null) { send($to, $body); }
+            }
+            class Mailer { use Delivers; }
+            PHP);
+        $this->source('class AppMailer extends Mailer {}');
+        $rules = [new MaxArguments(3)];
+        $results = (new Runner)->check($this->files, $rules)->violations;
+        self::assertSame(['Delivers::deliver'], $results->pluck('method')->all());
+
+        $this->source('interface Transport { public function deliver($to, $body, $trace); } class Relay extends AppMailer implements Transport {}');
+        $results = (new Runner)->check(array_reverse($this->files), $rules)->violations;
+        self::assertSame(['Delivers::deliver'], $results->pluck('method')->all());
+    }
+
+    public function testAnOverrideKeepsOnlyTheSharedTraitSignature(): void
+    {
+        $this->source(<<<'PHP'
+            trait Shared { public function run($input) { return $input; } }
+            trait LeftSide { use Shared; }
+            trait RightSide { use Shared; }
+            class Base { use LeftSide, RightSide; }
+            PHP);
+        $this->source('class Child extends Base { public function run($input, $extra = null) {} }');
+        $results = (new Runner)->check($this->files, [new NoUnusedParameters])->violations;
+        self::assertCount(1, $results);
+        self::assertStringContainsString('$extra', $results[0]->message);
+    }
+
     public function testAnInheritedImplementationCanFulfilANewInterfaceOnTheChild(): void
     {
         $this->source(<<<'PHP'

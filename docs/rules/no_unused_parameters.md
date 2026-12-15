@@ -26,6 +26,10 @@ requirement before later composition; an ordinary concrete trait method does
 not fix the signature of a class override. Additional positions remain eligible
 for diagnostics.
 
+When two traits import the same method from a common trait, an override
+still has to accept the original parameters. Soda checks any extra parameters
+on the override for unused inputs.
+
 Anonymous classes retain declared parent and interface contracts. Their identities
 are scoped to the source file, and additional parameters beyond the inherited
 signature remain eligible for diagnostics.

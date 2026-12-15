@@ -13,11 +13,18 @@ use PhpParser\ParserFactory;
 
 /**
  * Reads only missing ancestor declarations; dependency code is never executed or linted.
+ *
+ * @phpstan-import-type ParameterTypes from InheritedParameterContracts
  */
 final readonly class ExternalParameterContracts
 {
     /**
      * Resolve reachable ancestors from installed dependency source metadata.
+     *
+     * @param ParameterTypes $types
+     * @param list<string>   $files
+     *
+     * @return ParameterTypes
      */
     public static function resolve(array $types, array $files): array
     {
@@ -45,6 +52,8 @@ final readonly class ExternalParameterContracts
 
     /**
      * Verify the qualified declaration so matching filenames cannot exempt unrelated parameters.
+     *
+     * @return ParameterTypes
      */
     private static function declarationsFor(string $class, ComposerTypeSources $sources): array
     {
@@ -61,6 +70,8 @@ final readonly class ExternalParameterContracts
 
     /**
      * Parse signature facts with resolved names and lexical scopes, never require the source.
+     *
+     * @return ParameterTypes
      */
     private static function read(string $path): array
     {
