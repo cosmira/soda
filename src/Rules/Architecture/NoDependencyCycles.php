@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace Cosmira\Soda\Rules\Architecture;
 
-use Cosmira\Soda\Analysis\Design\DesignEvidence;
 use Cosmira\Soda\Analysis\ProjectFacts;
 use Cosmira\Soda\Analysis\StronglyConnectedComponents;
 use Cosmira\Soda\Contracts\Check;
@@ -16,7 +15,7 @@ use Cosmira\Soda\Reporting\Violation;
  *
  * @phpstan-import-type ConstructorInput from \Cosmira\Soda\Analysis\Design\OwnerStateEvidence
  *
- * @phpstan-type ModuleType array{name: string, file: string, line: int, module: string|null, depends_on?: list<string>, ...}
+ * @phpstan-type ModuleType array{name: string, file: string, line: int, module: string|null, construction: list<ConstructorInput>|null, depends_on?: list<string>, ...}
  * @phpstan-type Constructible array{name: string, file: string, construction: list<ConstructorInput>, ...}
  * @phpstan-type ModuleEdge array{source: string, target: string, file: string, line: int}
  * @phpstan-type ConstructorEdge array{source: string, target: string, file: string, line: int, parameter: string}
@@ -55,19 +54,21 @@ final class NoDependencyCycles extends Check
             }
         }
 
-        yield from $this->constructorCycles($project);
+        yield from $this->constructorCycles($classes);
     }
 
     /**
      * Required constructor dependencies can make ordinary construction cyclic within one module.
      *
+     * @param array<string, ModuleType> $classes
+     *
      * @return iterable<Violation>
      */
-    private function constructorCycles(ProjectFacts $project): iterable
+    private function constructorCycles(array $classes): iterable
     {
         $types = [];
-        foreach (DesignEvidence::types($project->files) as $key => $type) {
-            if ($type['construction'] === null || $this->module($key) === null) {
+        foreach ($classes as $key => $type) {
+            if ($type['construction'] === null || $type['module'] === null) {
                 continue;
             }
 
@@ -162,19 +163,19 @@ final class NoDependencyCycles extends Check
     private function classes(ProjectFacts $project): array
     {
         $classes = [];
-        $duplicates = [];
+        $names = [];
         foreach ($project->files as $file => $facts) {
+            $design = $facts['ownerDesign'] ?? [];
+            array_push($names, ...($design['declarations'] ?? []));
+            $owners = $design['types'] ?? [];
             foreach ($facts['classes'] as $name => $class) {
                 $key = strtolower($name);
-                if (array_key_exists($key, $classes)) {
-                    $duplicates[$key] = true;
-                }
-
-                $classes[$key] = $class + ['file' => $file, 'module' => $this->module($name), 'name' => $name];
+                $owner = $owners[$key] ?? null;
+                $classes[$key] = $class + ['construction' => $owner['construction'] ?? null, 'file' => $file, 'module' => $this->module($name), 'name' => $name];
             }
         }
 
-        return array_diff_key($classes, $duplicates);
+        return array_intersect_key($classes, array_filter(array_count_values($names), static fn (int $count): bool => $count === 1));
     }
 
     /**

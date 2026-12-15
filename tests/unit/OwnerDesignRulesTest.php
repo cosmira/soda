@@ -65,6 +65,22 @@ final class OwnerDesignRulesTest extends TestCase
         $this->assertNotNull($findings[0]->line);
     }
 
+    #[TestWith(['class'])]
+    #[TestWith(['enum'])]
+    #[TestWith(['interface'])]
+    #[TestWith(['trait'])]
+    public function testAmbiguousOwnersCannotProveCopiedBehavior(string $kind): void
+    {
+        $post = $this->archive('Post');
+        $comment = $this->archive('Comment');
+        $other = '<?php namespace Domain; '.$kind.' POST {}';
+        $rule = new RepeatedOwnerConcern;
+        self::assertSame([], $this->findings($rule, [$other.substr($post, strlen('<?php namespace Domain;')), $comment]));
+        self::assertSame([], $this->findings($rule, [$post, $comment, $other]));
+        self::assertSame([], $this->findings($rule, [$other, $comment, $post]));
+        self::assertCount(1, $this->findings($rule, [$post, $comment, str_replace('Domain', 'Other', $other)]));
+    }
+
     public function testConcernThresholdsAndDifferentBehavior(): void
     {
         $first = $this->archive('Post');

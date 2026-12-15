@@ -50,6 +50,22 @@ final class NoDependencyCyclesTest extends TestCase
         self::assertSame([], $this->findings(array_reverse($sources)));
     }
 
+    public function testAllNamedTypesParticipateInModuleAndConstructorAmbiguity(): void
+    {
+        foreach (['class', 'enum', 'interface', 'trait'] as $kind) {
+            $other = '<?php namespace App; '.$kind.' A {}';
+            $owner = 'final class A { function __construct(B $b) {} }';
+            $peer = '<?php namespace App; final class B { function __construct(A $a) {} }';
+            self::assertSame([], $this->findings([$other.' '.$owner, $peer]), $kind);
+            self::assertSame([], $this->findings(['<?php namespace App; '.$owner, $peer, $other]), $kind);
+
+            $source = 'class A { function run(\Other\B $b) {} }';
+            $target = '<?php namespace Other; class B { function run(\App\A $a) {} }';
+            self::assertSame([], $this->findings([$other.' '.$source, $target]), $kind);
+            self::assertSame([], $this->findings([$target, $other, '<?php namespace App; '.$source]), $kind);
+        }
+    }
+
     public function testOneWayAndInternalDependenciesAreAllowed(): void
     {
         self::assertSame([], $this->findings([
