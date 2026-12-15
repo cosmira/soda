@@ -37,6 +37,9 @@ final class NoNumericArrayIndexTest extends TestCase
     {
         $doc = '/** @param array{string, int} $row */ ';
         yield 'implicit tuple' => [$doc.'function render(array $row) { return $row[0].$row[1]; }', 1];
+        yield 'uppercase native array' => [$doc.'function render(ARRAY $row) { return $row[0].$row[1]; }', 1];
+        yield 'trailing comma' => ['/** @param array{string, int,} $row */ function render(array $row) { return $row[0].$row[1]; }', 1];
+        yield 'conflicting list' => ['/** @param array{string, int} $row @param list<int> $row */ function render(array $row) { return $row[0].$row[1]; }', 0];
         yield 'explicit tuple' => ['/** @param array{0: string, 1: int} $row */ function render(array $row) { return $row[1].$row[0]; }', 1];
         yield 'method' => ['class View { '.$doc.'public function render(array $row) { return $row[0].$row[1]; } }', 1];
         yield 'list' => ['/** @param list<string> $row */ function render(array $row) { return $row[0].$row[1]; }', 0];
@@ -75,6 +78,11 @@ final class NoNumericArrayIndexTest extends TestCase
         $read = 'return $target === null ? null : new Params(text: $target[0]->text, revision: $target[1]->revision);';
 
         yield 'nullable local tuple' => [self::localResult($tuple, $read), 1];
+        yield 'null on the left' => [self::localResult($tuple, str_replace('$target === null', 'null === $target', $read)), 1];
+        yield 'non-null branch first' => [self::localResult($tuple, 'return null !== $target ? $target[0]->text.$target[1]->revision : null;'), 1];
+        yield 'reads on null branch' => [self::localResult($tuple, str_replace('===', '!==', $read)), 0];
+        yield 'conflicting return' => [self::localResult($tuple.' @return list<Pattern>', $read), 0];
+        yield 'dynamic producer' => [str_replace('$this->resolveTarget()', '$this->$method()', self::localResult($tuple, $read)), 0];
         yield 'local list' => [self::localResult('list<Pattern|TextObject>|null', $read), 0];
         yield 'repeated local position' => [self::localResult($tuple, str_replace('$target[1]', '$target[0]', $read)), 0];
         yield 'dynamic local position' => [self::localResult($tuple, str_replace('$target[1]', '$target[$index]', $read)), 0];

@@ -56,7 +56,7 @@ return $target === null
     : new Preview($target[0]->text, $target[1]->revision);
 ```
 
-In this example, `resolveTarget()` declares `@return array{Pattern, TextObject}|null`. A `list<Pattern>` return still permits ordinary indexed access.
+In this example, `resolveTarget()` declares `@return array{Pattern, TextObject}|null`. Either operand order works for strict null checks. Only reads in the non-null branch count. Conflicting annotations for the same parameter or return value suppress the finding. A `list<Pattern>` return still permits ordinary indexed access.
 
 ## Configuration
 
