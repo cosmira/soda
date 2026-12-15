@@ -53,7 +53,7 @@ final class MaxMethodsPerClass extends ExpressionCheck
     /**
      * Report a declared method count exceeding the configured limit at its source location.
      *
-     * @param array<string, mixed> $row
+     * @param array{line?: int, ...<string, mixed>} $row
      */
     #[\Override]
     protected function violation(FileFacts $file, array $row): Violation
@@ -64,6 +64,7 @@ final class MaxMethodsPerClass extends ExpressionCheck
             value: (int) $row['methods'],
             threshold: $this->limit,
             class: $row['name'],
+            line: $row['line'] ?? null,
         );
     }
 }

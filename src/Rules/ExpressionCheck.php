@@ -26,7 +26,7 @@ abstract class ExpressionCheck extends Check
     /**
      * Build a diagnostic with the actual measurement and configured threshold.
      *
-     * @param array<string, mixed> $row
+     * @param array{line?: int, ...<string, mixed>} $row
      */
     abstract protected function violation(FileFacts $file, array $row): Violation;
 
@@ -86,7 +86,7 @@ abstract class ExpressionCheck extends Check
     /**
      * Select the facts evaluated by this check without changing the shared executor.
      *
-     * @return iterable<array<string, mixed>>
+     * @return iterable<array{line?: int, ...<string, mixed>}>
      */
     protected function rows(FileFacts $file): iterable
     {

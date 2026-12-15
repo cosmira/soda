@@ -53,7 +53,7 @@ final class MaxInterfacesPerClass extends ExpressionCheck
     /**
      * Report a implemented interface count exceeding the configured limit at its source location.
      *
-     * @param array<string, mixed> $row
+     * @param array{line?: int, ...<string, mixed>} $row
      */
     #[\Override]
     protected function violation(FileFacts $file, array $row): Violation
@@ -64,6 +64,7 @@ final class MaxInterfacesPerClass extends ExpressionCheck
             value: (int) $row['interfaces'],
             threshold: $this->limit,
             class: $row['name'],
+            line: $row['line'] ?? null,
         );
     }
 }

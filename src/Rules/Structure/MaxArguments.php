@@ -153,13 +153,13 @@ final class MaxArguments extends ExpressionCheck
     /**
      * Report a parameter count exceeding the configured limit at its source location.
      *
-     * @param array<string, mixed> $row
+     * @param array{line?: int, ...<string, mixed>} $row
      */
     #[\Override]
     protected function violation(FileFacts $file, array $row): Violation
     {
         $name = (string) $row['name'];
-        $separator = strpos($name, '::');
+        $owner = strstr($name, '::', true);
 
         return new Violation(
             rule: $this->id(),
@@ -167,7 +167,8 @@ final class MaxArguments extends ExpressionCheck
             value: (int) $row['args'],
             threshold: $this->limit,
             method: $name,
-            class: $separator === false ? null : substr($name, 0, $separator),
+            class: $owner === false ? null : $owner,
+            line: $row['line'] ?? null,
         );
     }
 }

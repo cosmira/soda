@@ -59,13 +59,15 @@ final class MaxControlNesting extends ExpressionCheck
     #[\Override]
     protected function violation(FileFacts $file, array $row): Violation
     {
+        $owner = strstr((string) $row['name'], '::', true);
+
         return new Violation(
             rule: $this->id(),
             file: $file->path,
             value: (int) $row['nesting'],
             threshold: $this->limit,
             method: $row['name'],
-            class: str_contains((string) $row['name'], '::') ? strstr((string) $row['name'], '::', true) : null,
+            class: $owner === false ? null : $owner,
             line: $row['nesting_line'] ?? null,
         );
     }

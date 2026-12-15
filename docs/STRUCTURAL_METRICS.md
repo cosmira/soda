@@ -24,6 +24,11 @@ rule and deciding whether it can fail the check are separate properties; the
 
 ## Size of classes and methods
 
+Class and method limits point to the declaration that exceeds the limit.
+For inherited public methods, the location is the class whose total exceeds
+the limit. Control nesting points to the deepest control structure. File
+totals apply to the whole file and have no declaration line.
+
 ### max_method_length
 
 Limits the source length of a single method. Read [examples, options, and analysis boundaries](rules/max_method_length.md).

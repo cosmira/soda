@@ -51,7 +51,7 @@ final class MaxCognitiveComplexity extends ExpressionCheck
     /**
      * Include anonymous scopes without adding them to other rules' legacy method surface.
      *
-     * @return iterable<array<string, mixed>>
+     * @return iterable<array{line?: int, ...<string, mixed>}>
      */
     #[\Override]
     protected function rows(FileFacts $file): iterable

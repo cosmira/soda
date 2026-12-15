@@ -53,7 +53,7 @@ final class MaxPublicMethods extends ExpressionCheck
     /**
      * Report a public method count exceeding the configured limit at its source location.
      *
-     * @param array<string, mixed> $row
+     * @param array{line?: int, ...<string, mixed>} $row
      */
     #[\Override]
     protected function violation(FileFacts $file, array $row): Violation
@@ -67,6 +67,7 @@ final class MaxPublicMethods extends ExpressionCheck
             value: $total,
             threshold: $this->limit,
             class: $row['name'],
+            line: $row['line'] ?? null,
             message: isset($row['public_method_names']) ? sprintf('%d public methods (max %d). Declared here: %d. Added by parents and traits: %d.', $total, $this->limit, $local, $total - $local) : null,
         );
     }

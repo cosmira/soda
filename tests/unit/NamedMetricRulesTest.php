@@ -12,13 +12,60 @@ declare(strict_types=1);
 
 namespace Cosmira\Soda;
 
+use Cosmira\Soda\Config\RuleCatalog;
 use Cosmira\Soda\Reporting\QualityResult;
 use Cosmira\Soda\Tests\CheckFixture;
+use Cosmira\Soda\Tests\FiveRuleFixture;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
 
 final class NamedMetricRulesTest extends TestCase
 {
+    #[TestWith(['max_class_length', 3])]
+    #[TestWith(['max_properties_per_class', 3])]
+    #[TestWith(['max_methods_per_class', 3])]
+    #[TestWith(['max_public_methods', 3])]
+    #[TestWith(['max_interfaces_per_class', 3])]
+    #[TestWith(['max_traits_per_class', 3])]
+    #[TestWith(['max_dependencies', 3])]
+    #[TestWith(['max_namespace_depth', 3])]
+    #[TestWith(['max_efferent_coupling', 3])]
+    #[TestWith(['max_arguments', 8])]
+    #[TestWith(['max_method_length', 9])]
+    #[TestWith(['max_cyclomatic_complexity', 9])]
+    #[TestWith(['max_return_statements', 9])]
+    #[TestWith(['max_try_catch_blocks', 9])]
+    #[TestWith(['max_control_nesting', 12])]
+    public function testMetricLocation(string $id, int $line): void
+    {
+        $type = RuleCatalog::definitions()[$id]['class'];
+        $issues = FiveRuleFixture::findings(new $type(1), <<<'PHP'
+            <?php
+            namespace App\Billing;
+            class Invoice implements Printable, Payable
+            {
+                use HasItems, HasTaxes;
+                public int $total;
+                public int $tax;
+                public function __construct(Currency $currency, Clock $clock) {}
+                public function charge()
+                {
+                    if ($this->total) {
+                        if ($this->tax) { return 1; }
+                    }
+                    try { pay(); } catch (Failure $e) { return 2; }
+                    try { logPayment(); } catch (Failure $e) { return 3; }
+                    return 4;
+                }
+            }
+            PHP);
+
+        self::assertSame([$id], array_column($issues, 'rule'));
+        self::assertSame([$line], array_column($issues, 'line'));
+        self::assertSame(['App\Billing\Invoice'], array_column($issues, 'class'));
+    }
+
     /**
      * @return \Iterator<string, array{rule: string, config: array<string, int>, metrics: array<mixed>, complexity: array<string, int>, nesting?: array<string, array{depth: int, line: int, file: string}>, returns?: array<string, int>, booleanConditions?: array<string, list<array{line: int, count: int}>>, tryCatch?: array<string, int>, expectedRule: string}>
      */

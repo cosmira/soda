@@ -138,11 +138,11 @@ final class CallableMetricsVisitor extends FactVisitor
         }
 
         $method = $this->currentMethod();
-        $isClassMethod = $method !== null && str_contains($method, '::');
+        $owner = $method === null ? null : strstr($method, '::', true);
         $this->empty[] = [
             'line'   => $node->getStartLine(),
             'method' => $method,
-            'class'  => $isClassMethod ? strstr($method, '::', true) : null,
+            'class'  => $owner === false ? null : $owner,
         ];
     }
 

@@ -61,7 +61,7 @@ final class MaxPropertiesPerClass extends ExpressionCheck
     /**
      * Report a declared property count exceeding the configured limit at its source location.
      *
-     * @param array<string, mixed> $row
+     * @param array{line?: int, ...<string, mixed>} $row
      */
     #[\Override]
     protected function violation(FileFacts $file, array $row): Violation
@@ -72,6 +72,7 @@ final class MaxPropertiesPerClass extends ExpressionCheck
             value: (int) $row['properties'],
             threshold: $this->limit,
             class: $row['name'],
+            line: $row['line'] ?? null,
         );
     }
 }

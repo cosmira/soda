@@ -53,18 +53,21 @@ final class MaxReturnStatements extends ExpressionCheck
     /**
      * Report a return statement count exceeding the configured limit at its source location.
      *
-     * @param array<string, mixed> $row
+     * @param array{line?: int, ...<string, mixed>} $row
      */
     #[\Override]
     protected function violation(FileFacts $file, array $row): Violation
     {
+        $owner = strstr((string) $row['name'], '::', true);
+
         return new Violation(
             rule: $this->id(),
             file: $file->path,
             value: (int) $row['returns'],
             threshold: $this->limit,
             method: $row['name'],
-            class: str_contains((string) $row['name'], '::') ? strstr((string) $row['name'], '::', true) : null,
+            class: $owner === false ? null : $owner,
+            line: $row['line'] ?? null,
         );
     }
 }

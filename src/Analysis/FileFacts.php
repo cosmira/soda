@@ -109,7 +109,7 @@ use PhpParser\Node;
  *   todoFixme?: list<array{line: int, kind: string, text: string}>,
  *   commentedCode?: list<array{line: int, text: string}>
  * }
- * @phpstan-type ExpressionRow array<string, int|string|null|list<string>|list<array{line: int, count: int}>|list<array{line: int, increment: int, reason: string}>>
+ * @phpstan-type ExpressionRow array{line?: int, ...<string, int|string|null|list<string>|list<array{line: int, count: int}>|list<array{line: int, increment: int, reason: string}>>}
  *
  * Optional fields describe collection stages: structure precedes optional
  * measurements, comments are collected after AST facts, and project storage

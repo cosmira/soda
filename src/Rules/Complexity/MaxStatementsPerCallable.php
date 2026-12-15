@@ -61,9 +61,11 @@ final class MaxStatementsPerCallable extends Check
             }
 
             $name = $this->callableName($callable);
+            $owner = strstr($name, '::', true);
+
             yield new Violation(
                 rule: $this->id(), file: $file->path, value: $count, threshold: $this->limit,
-                method: $name, class: str_contains($name, '::') ? strstr($name, '::', true) : null,
+                method: $name, class: $owner === false ? null : $owner,
                 line: $callable->getStartLine(),
                 message: 'Callable contains too many executable statements. Name a cohesive step when it clarifies the operation; formatting does not reduce this count.',
             );

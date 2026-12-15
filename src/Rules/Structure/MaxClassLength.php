@@ -54,7 +54,7 @@ final class MaxClassLength extends ExpressionCheck
     /**
      * Report a class source length exceeding the configured limit at its source location.
      *
-     * @param array<string, mixed> $row
+     * @param array{line?: int, ...<string, mixed>} $row
      */
     #[\Override]
     protected function violation(FileFacts $file, array $row): Violation
@@ -65,6 +65,7 @@ final class MaxClassLength extends ExpressionCheck
             value: (int) $row['loc'],
             threshold: $this->limit,
             class: $row['name'],
+            line: $row['line'] ?? null,
         );
     }
 }
