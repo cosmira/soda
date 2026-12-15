@@ -151,13 +151,30 @@ final class UnusedMethodCalls
             return null;
         }
 
-        $args = $node->args;
-        $argument = reset($args);
-        $value = $argument instanceof Node\Arg ? $argument->value : null;
-        $parts = $value instanceof Node\Scalar\String_ ? explode('::', $value->value, 2) : [];
+        $value = self::callbackArgument($node);
+        $parts = $value !== null ? explode('::', $value, 2) : [];
         [$receiver, $method] = array_pad($parts, 2, null);
 
         return $receiver !== null && $method !== null ? ['receiver' => strtolower(ltrim($receiver, '\\')), 'method' => strtolower($method)] : null;
+    }
+
+    /**
+     * Named payload arguments can precede the callback and contain method names.
+     */
+    private static function callbackArgument(Expr\FuncCall $call): ?string
+    {
+        foreach (array_values($call->getRawArgs()) as $position => $argument) {
+            if (! $argument instanceof Node\Arg || $argument->unpack) {
+                continue;
+            }
+
+            $name = $argument->name?->toString();
+            if ($name === 'callback' || ($name === null && $position === 0)) {
+                return $argument->value instanceof Node\Scalar\String_ ? $argument->value->value : null;
+            }
+        }
+
+        return null;
     }
 
     /**

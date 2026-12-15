@@ -10,6 +10,8 @@ A method that no code calls is dead code: it still has to be read, tested, and k
 
 For literal callback arrays, PHP reads the receiver at key `0` and the method at key `1`. Both `[$this, "load"]` and `[1 => "load", 0 => $this]` reference `load()`. An associative array such as `["owner" => $this, "method" => "load"]` does not.
 
+For string callbacks, the first positional argument or the named `callback` argument identifies the method. For example, `call_user_func_array(args: [], callback: "Importer::load")` uses `Importer::load()`.
+
 The native `#[\Override]` attribute and its imported aliases mark a protected method as part of an inherited contract. A namespaced attribute such as `#[App\Override]` does not establish that contract.
 
 ## Examples
