@@ -53,7 +53,8 @@ final class NoEmptyLocalInterfaces extends Check
         $contracts = ExternalParameterContracts::resolve($interfaces, array_keys($project->files));
         $protocols = array_fill_keys(array_map(strtolower(...), $this->protocols), true);
         foreach ($interfaces as $key => $declaration) {
-            if (isset($tested[$key]) || isset($protocols[$key]) || ! $this->isEmpty($key, $contracts)) {
+            $seen = [];
+            if (array_key_exists($key, $tested) || ! $this->isEmpty($key, $contracts, $protocols, $seen)) {
                 continue;
             }
 
@@ -67,15 +68,18 @@ final class NoEmptyLocalInterfaces extends Check
 
     /**
      * Every reachable parent must be known and empty before a marker is proven.
+     *
+     * @param array<string, true> $protocols
+     * @param array<string, true> $seen
      */
-    private function isEmpty(string $key, array $interfaces, array $seen = []): bool
+    private function isEmpty(string $key, array $interfaces, array $protocols, array &$seen): bool
     {
-        if (isset($seen[$key])) {
+        if (array_key_exists($key, $seen)) {
             return true;
         }
 
         $seen[$key] = true;
-        if (in_array($key, array_map(strtolower(...), $this->protocols), true)) {
+        if (array_key_exists($key, $protocols)) {
             return false;
         }
 
@@ -89,7 +93,7 @@ final class NoEmptyLocalInterfaces extends Check
         }
 
         foreach ($declaration['parents'] as $parent) {
-            if (! $this->isEmpty($parent, $interfaces, $seen)) {
+            if (! $this->isEmpty($parent, $interfaces, $protocols, $seen)) {
                 return false;
             }
         }

@@ -36,6 +36,14 @@ final class LocalInterfaceRulesTest extends TestCase
         self::assertSame([], $this->findings(new NoEmptyLocalInterfaces(['ExternalProtocol']), $source));
     }
 
+    public function testSharedParentsAreCheckedIndependentlyForEachMarker(): void
+    {
+        $source = '<?php interface RootRole {} interface LeftRole extends RootRole {} interface RightRole extends RootRole {} interface Combined extends LeftRole, RightRole {}';
+
+        self::assertCount(4, $this->findings(new NoEmptyLocalInterfaces, [$source]));
+        self::assertSame([], $this->findings(new NoEmptyLocalInterfaces(['RootRole']), [$source]));
+    }
+
     public function testEmptyParentCyclesDoNotProvideAContract(): void
     {
         self::assertCount(2, $this->findings(new NoEmptyLocalInterfaces, ['<?php interface A extends B {} interface B extends A {}']));
@@ -46,6 +54,18 @@ final class LocalInterfaceRulesTest extends TestCase
         $source = ['<?php namespace App; interface Work { function run(); } class Worker implements Work { function run() {} }', '<?php namespace Elsewhere; use App\\Work;'];
         self::assertCount(1, $this->findings(new NoRedundantLocalInterfaces, $source));
         self::assertSame([], $this->findings(new NoRedundantLocalInterfaces(['App\\Work']), $source));
+    }
+
+    public function testEnumImplementationDoesNotConsumeAnImportedContract(): void
+    {
+        $sources = [
+            '<?php namespace App; interface State { function key(): string; }',
+            '<?php namespace Domain; use App\\State as Status; enum Phase implements Status { case Ready; public function key(): string { return $this->name; } }',
+        ];
+
+        self::assertSame(['App\\State'], array_column($this->findings(new NoRedundantLocalInterfaces, $sources), 'class'));
+        $sources[] = '<?php enum View: string { case Text = "text"; public function show(\\App\\State $state): void {} }';
+        self::assertSame([], $this->findings(new NoRedundantLocalInterfaces, $sources));
     }
 
     public function testLocalAbsenceDoesNotJustifyDeletingAnExportedContract(): void

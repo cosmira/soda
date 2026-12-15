@@ -38,6 +38,18 @@ final class EffectiveInterfaceCountTest extends TestCase
         self::assertSame(4, ['value' => $violations[0]->value, 'threshold' => $violations[0]->threshold]['value']);
     }
 
+    public function testCountsSharedAncestorsOnceAcrossBranches(): void
+    {
+        $violations = $this->analyseSources([
+            '<?php interface RootRole {} interface LeftRole extends RootRole {} interface RightRole extends RootRole {}',
+            '<?php interface Combined extends LeftRole, RightRole {}',
+            '<?php final class Process implements Combined {}',
+        ]);
+
+        self::assertCount(1, $violations);
+        self::assertSame(4, $violations[0]->value);
+    }
+
     public function testDeduplicatesInterfaceRepeatedByChild(): void
     {
         self::assertSame([], $this->analyseSources([

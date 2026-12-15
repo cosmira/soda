@@ -170,7 +170,7 @@ final class InterfaceFacts
         }
 
         return ! in_array($parent?->getType(), [
-            'Expr_FuncCall', 'Expr_ConstFetch', 'UseItem', 'Stmt_Use', 'Stmt_GroupUse', 'Stmt_Namespace',
+            'Expr_FuncCall', 'Expr_ConstFetch', 'UseItem', 'Stmt_Use', 'Stmt_GroupUse', 'Stmt_Namespace', 'Stmt_Enum',
         ], true);
     }
 

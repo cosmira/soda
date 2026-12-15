@@ -187,31 +187,6 @@ final class ProjectFacts
     }
 
     /**
-     * Collect an interface and its transitive parents while terminating inheritance cycles.
-     *
-     * @param array<string, list<string>> $interfaceParents
-     * @param array<string, true>         $seen
-     *
-     * @return list<string>
-     */
-    private function interfaceClosure(string $interface, array $interfaceParents, array $seen = []): array
-    {
-        $interface = strtolower($interface);
-        if (array_key_exists($interface, $seen)) {
-            return [];
-        }
-
-        $seen[$interface] = true;
-        $interfaces = [$interface];
-
-        foreach ($interfaceParents[$interface] ?? [] as $parent) {
-            array_push($interfaces, ...$this->interfaceClosure($parent, $interfaceParents, $seen));
-        }
-
-        return array_values(array_unique($interfaces));
-    }
-
-    /**
      * Reuse the same trait selection, visibility and inheritance as behavior checks.
      *
      * @param array<string, ClassFacts> $types
@@ -301,39 +276,37 @@ final class ProjectFacts
      *
      * @param array<string, ClassFacts>   $types
      * @param array<string, list<string>> $interfaceParents
-     * @param array<string, true>         $seenClasses
      *
      * @return list<string>
      */
-    private function effectiveInterfaces(
-        string $class,
-        array $types,
-        array $interfaceParents,
-        array $seenClasses = [],
-    ): array {
-        $class = strtolower($class);
-        if (array_key_exists($class, $seenClasses)) {
-            return [];
+    private function effectiveInterfaces(string $class, array $types, array $interfaceParents): array
+    {
+        $pending = [];
+        $seenClasses = [];
+        $current = $class;
+        while ($current !== null) {
+            $current = strtolower($current);
+            if (array_key_exists($current, $seenClasses)) {
+                break;
+            }
+
+            $seenClasses[$current] = true;
+            $declaration = $types[$current] ?? [];
+            array_push($pending, ...($declaration['interface_names'] ?? []));
+            $current = $declaration['parent'] ?? null;
         }
 
-        $seenClasses[$class] = true;
         $interfaces = [];
+        while ($pending !== []) {
+            $interface = strtolower(array_pop($pending));
+            if (array_key_exists($interface, $interfaces)) {
+                continue;
+            }
 
-        $declaration = $types[$class] ?? [];
-        foreach ($declaration['interface_names'] ?? [] as $interface) {
-            array_push($interfaces, ...$this->interfaceClosure($interface, $interfaceParents));
+            $interfaces[$interface] = true;
+            array_push($pending, ...($interfaceParents[$interface] ?? []));
         }
 
-        $parent = $declaration['parent'] ?? null;
-        if ($parent !== null) {
-            array_push($interfaces, ...$this->effectiveInterfaces(
-                $parent,
-                $types,
-                $interfaceParents,
-                $seenClasses,
-            ));
-        }
-
-        return array_values(array_unique($interfaces));
+        return array_keys($interfaces);
     }
 }
