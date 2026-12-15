@@ -5,15 +5,21 @@ declare(strict_types=1);
 namespace Cosmira\Soda\Rules\Usage;
 
 use Cosmira\Soda\Analysis\Composition\BehaviorComposition;
+use Cosmira\Soda\Analysis\Dependencies\ComposerTypeSources;
+use Cosmira\Soda\Analysis\FactCollector;
+use Cosmira\Soda\Analysis\FileFacts;
+use Cosmira\Soda\Analysis\ParserException;
 use Cosmira\Soda\Analysis\ProjectFacts;
 use Cosmira\Soda\Contracts\Check;
 use Cosmira\Soda\Reporting\Rule;
 use Cosmira\Soda\Reporting\Violation;
+use Cosmira\Soda\Support\ConfigException;
 
 /**
  * A private declaration or a write does not establish a useful state responsibility.
  *
  * @phpstan-import-type Methods from BehaviorComposition
+ * @phpstan-import-type FileMetrics from FileFacts
  */
 #[Rule(
     label: 'Unread private state:',
@@ -25,20 +31,24 @@ final class NoUnusedPrivateState extends Check
     /**
      * Report private fields and constants without reads or releases in the composed class.
      *
+     * @throws ConfigException
+     *
      * @return iterable<Violation>
      */
     public function checkProject(ProjectFacts $project): iterable
     {
+        $behavior = [];
         $types = [];
         $methodReads = [];
-        $resolved = (new BehaviorComposition)->project($project);
-        foreach ($project->files as $file => $facts) {
+        foreach ($this->files($project) as $file => $facts) {
+            $behavior += $facts['classBehavior'] ?? [];
             foreach ($facts['privateState'] ?? [] as $key => $type) {
                 $types[$key] = $type + ['file' => $file];
                 $methodReads += $type['methodReads'];
             }
         }
 
+        $resolved = (new BehaviorComposition)->resolve($behavior);
         foreach ($types as $key => $type) {
             if ($type['trait']) {
                 continue;
@@ -49,18 +59,91 @@ final class NoUnusedPrivateState extends Check
             $reads = $surface['reads'] + $this->selectedReads($class['methods'], $key, $methodReads);
             foreach ($surface['declarations'] as $member => $declaration) {
                 [$kind, $name] = explode(':', $member, 2);
-                $dynamic = $kind.':*';
-                if (array_key_exists($member, $reads) || array_key_exists($dynamic, $reads)) {
+                if (array_key_exists($member, $reads) || array_key_exists($kind.':*', $reads)) {
                     continue;
                 }
 
                 yield new Violation(
                     rule: $this->id(), file: $declaration['file'], value: 1, threshold: 0,
                     class: $type['name'], line: $declaration['line'],
-                    message: sprintf('Private %s %s is never read by %s, including its traits.', $kind, $name, $type['name']),
+                    message: $surface['missing'] === []
+                        ? sprintf('Private %s %s is never read by %s, including its traits.', $kind, $name, $type['name'])
+                        : sprintf('No read of private %s %s found in %s. Check unresolved traits before removal: %s.', $kind, $name, $type['name'], implode(', ', $surface['missing'])),
                 );
             }
         }
+    }
+
+    /**
+     * Imported bodies can read local fields, but only scanned declarations are reportable.
+     *
+     * @throws ConfigException
+     *
+     * @return iterable<string, FileMetrics>
+     */
+    private function files(ProjectFacts $project): iterable
+    {
+        yield from $project->files;
+        $states = array_column($project->files, 'privateState');
+        $types = array_merge(...$states);
+        $pending = array_merge(...array_column($types, 'traits'));
+        $seen = array_fill_keys(array_keys($types), true);
+        $sources = null;
+        $collector = null;
+        while ($pending !== []) {
+            $name = array_pop($pending);
+            $key = strtolower($name);
+            if (array_key_exists($key, $seen)) {
+                continue;
+            }
+
+            $seen[$key] = true;
+            $sources ??= ComposerTypeSources::discover(array_keys($project->files));
+            $match = $this->traitFacts($collector ??= new FactCollector, $sources->locate($name), $key);
+            if ($match === null) {
+                continue;
+            }
+
+            [$path, $facts, $nested] = $match;
+            yield $path => $facts;
+            array_push($pending, ...$nested);
+        }
+    }
+
+    /**
+     * Only an unambiguous source declaring the requested trait can establish reads.
+     *
+     * @param list<string> $paths
+     *
+     * @throws ConfigException
+     *
+     * @return array{string, FileMetrics, list<string>}|null
+     */
+    private function traitFacts(FactCollector $collector, array $paths, string $key): ?array
+    {
+        if (count($paths) !== 1) {
+            return null;
+        }
+
+        $path = $paths[0];
+
+        try {
+            $facts = $collector->collect($path, $this->requiredAnalyses())->metrics;
+        } catch (ParserException $parserException) {
+            throw new ConfigException($parserException->getMessage(), 0, $parserException);
+        }
+
+        $states = $facts['privateState'] ?? [];
+        $trait = $states[$key] ?? null;
+        if (! ($trait['trait'] ?? false)) {
+            return null;
+        }
+
+        $trait['declarations'] = [];
+        $facts['privateState'] = [$key => $trait];
+        $facts['classBehavior'] = array_intersect_key($facts['classBehavior'] ?? [], $facts['privateState']);
+
+        return [$path, $facts, $trait['traits']];
     }
 
     /**
@@ -69,18 +152,20 @@ final class NoUnusedPrivateState extends Check
      * @param array<string, array{file: string, traits: list<string>, declarations: array<string, int>, reads: array<string, true>, ...}> $types
      * @param array<string, true>                                                                                                         $seen
      *
-     * @return array{declarations: array<string, array{line: int, file: string}>, reads: array<string, true>}
+     * @return array{declarations: array<string, array{line: int, file: string}>, reads: array<string, true>, missing: list<string>}
      */
-    private function surface(string $key, array $types, array $seen = []): array
+    private function surface(string $name, array $types, array $seen = []): array
     {
+        $key = strtolower($name);
         if (array_key_exists($key, $seen) || ! array_key_exists($key, $types)) {
-            return ['declarations' => [], 'reads' => []];
+            return ['declarations' => [], 'reads' => [], 'missing' => [$name]];
         }
 
         $seen[$key] = true;
         $type = $types[$key];
         $reads = $type['reads'];
         $declarations = [];
+        $missing = [];
         foreach ($type['declarations'] as $member => $line) {
             $declarations[$member] = ['line' => $line, 'file' => $type['file']];
         }
@@ -89,9 +174,10 @@ final class NoUnusedPrivateState extends Check
             $composed = $this->surface($trait, $types, $seen);
             $declarations += $composed['declarations'];
             $reads += $composed['reads'];
+            array_push($missing, ...$composed['missing']);
         }
 
-        return ['declarations' => $declarations, 'reads' => $reads];
+        return ['declarations' => $declarations, 'reads' => $reads, 'missing' => $missing];
     }
 
     /**

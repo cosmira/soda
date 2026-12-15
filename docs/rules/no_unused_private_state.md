@@ -8,6 +8,8 @@
 
 A private field that only receives writes can hide a missing read. A constant with no readers can leave an obsolete option in the code. Check how the class uses the value before removing it.
 
+For a partial scan, Soda reads missing traits from unambiguous Composer sources without executing them. It reports only declarations in the scan. If a trait cannot be resolved, check it for reads before removing the member.
+
 The rule composes each class with its traits; a trait member belongs to every class using that trait. It reports private properties or constants with no read anywhere in the composed surface. Public and protected state is exempt because external code may read it. Ordinary writes, including array element writes, do not protect a field. Reads and explicit releases do: assigning `null` or unsetting a slot releases the previous value and can end a resource or allocation lifetime.
 
 A field used as the key or value target of a `foreach` loop only receives a write.

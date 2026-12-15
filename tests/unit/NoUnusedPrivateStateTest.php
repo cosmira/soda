@@ -9,6 +9,7 @@ use Cosmira\Soda\Analysis\ProjectFacts;
 use Cosmira\Soda\Analysis\Runner;
 use Cosmira\Soda\Config\RuleCatalog;
 use Cosmira\Soda\Rules\Usage\NoUnusedPrivateState;
+use Cosmira\Soda\Support\ConfigException;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
@@ -31,6 +32,46 @@ final class NoUnusedPrivateStateTest extends TestCase
         $source = '<?php class Record { private $value; function run($items) { '.$body.' } }';
 
         self::assertCount($count, $this->findings([$source]));
+    }
+
+    public function testMissingNestedTraitLimitsTheClaim(): void
+    {
+        $hits = $this->findings(['<?php trait A { use Missing; } class Owner { use A; private $number; }']);
+
+        self::assertCount(1, $hits);
+        self::assertStringContainsString('unresolved traits before removal: Missing', $hits[0]->message);
+    }
+
+    public function testComposerTraitsSupplyReadsWithoutExpandingTheScan(): void
+    {
+        $root = sys_get_temp_dir().'/soda-traits-'.bin2hex(random_bytes(6));
+        mkdir($root);
+        $files = [
+            'composer.json' => json_encode(['autoload' => ['psr-4' => ['App\\' => '']]], JSON_THROW_ON_ERROR),
+            'Owner.php'     => '<?php namespace App; class Owner { use Bounds; private $min, $unused; }',
+            'Bounds.php'    => '<?php namespace App; trait Bounds { use Reads; private $external; }',
+            'Reads.php'     => '<?php namespace App; throw new \Exception; trait Reads { function min() { return $this->min; } }',
+        ];
+
+        try {
+            foreach ($files as $name => $source) {
+                file_put_contents($root.'/'.$name, $source);
+            }
+
+            $hits = (new Runner)->check([$root.'/Owner.php'], [new NoUnusedPrivateState])->violations;
+            self::assertCount(1, $hits);
+            self::assertStringContainsString('property unused', $hits->first()->message);
+
+            file_put_contents($root.'/Reads.php', '<?php trait {');
+            $this->expectException(ConfigException::class);
+            $this->expectExceptionMessage('Reads.php');
+            (new Runner)->check([$root.'/Owner.php'], [new NoUnusedPrivateState]);
+        } finally {
+            foreach (array_keys($files) as $name) {
+                unlink($root.'/'.$name);
+            }
+            rmdir($root);
+        }
     }
 
     public function testTraitReadsOnlyProtectThePromotedFieldsTheyUse(): void
