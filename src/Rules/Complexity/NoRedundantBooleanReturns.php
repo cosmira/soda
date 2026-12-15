@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Cosmira\Soda\Rules\Complexity;
 
+use Cosmira\Soda\Analysis\Complexity\StatementLists;
 use Cosmira\Soda\Analysis\FileFacts;
 use Cosmira\Soda\Contracts\Check;
 use Cosmira\Soda\Reporting\Rule;
@@ -79,13 +80,9 @@ final class NoRedundantBooleanReturns extends Check
      */
     private function singleReturn(array $statements): ?Stmt\Return_
     {
-        if (count($statements) !== 1) {
-            return null;
-        }
+        $body = StatementLists::executable($statements);
 
-        $statement = $statements[array_key_first($statements)];
-
-        return $statement instanceof Stmt\Return_ ? $statement : null;
+        return count($body) === 1 && $body[0] instanceof Stmt\Return_ ? $body[0] : null;
     }
 
     /**
@@ -104,6 +101,7 @@ final class NoRedundantBooleanReturns extends Check
                 continue;
             }
 
+            $statements = array_values($statements);
             $position = array_search($branch, $statements, true);
             if (! is_int($position)) {
                 continue;

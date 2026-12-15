@@ -45,6 +45,7 @@ final class DuplicateMethodsTest extends TestCase
         $pair = self::METHOD.str_replace('total(', 'subtotal(', self::METHOD);
         $static = str_replace('$sum = 0', '$sum = static::BASE', self::METHOD);
 
+        yield 'comments at block ends' => [['Cart' => self::METHOD, 'Order' => str_replace('}', '/* done */ }', self::METHOD)], 'which results each caller uses'];
         yield 'same owner' => [['Cart' => $pair], 'private method'];
         yield 'inputs only' => [['Cart' => self::METHOD, 'Order' => self::METHOD], 'which results each caller uses'];
         yield 'instance' => [['Cart' => self::LOOKUP, 'Order' => self::LOOKUP], 'owner contract'];

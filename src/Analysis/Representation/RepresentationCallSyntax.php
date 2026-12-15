@@ -194,7 +194,7 @@ trait RepresentationCallSyntax
      */
     private static function catchCall(Stmt\Catch_ $catch): ?array
     {
-        $body = array_values($catch->stmts);
+        $body = array_values(array_filter($catch->stmts, static fn (Node $node): bool => $node->getType() !== 'Stmt_Nop'));
         if (count($body) !== 1 || ! $body[0] instanceof Stmt\Expression) {
             return null;
         }

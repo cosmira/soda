@@ -4,11 +4,11 @@ declare(strict_types=1);
 
 namespace Cosmira\Soda\Rules\Complexity;
 
+use Cosmira\Soda\Analysis\Complexity\StatementLists;
 use Cosmira\Soda\Analysis\FileFacts;
 use Cosmira\Soda\Contracts\Check;
 use Cosmira\Soda\Reporting\Rule;
 use Cosmira\Soda\Reporting\Violation;
-use PhpParser\Node;
 use PhpParser\Node\Expr;
 use PhpParser\Node\Stmt;
 use PhpParser\NodeFinder;
@@ -52,7 +52,7 @@ final class NoRedundantRethrow extends Check
      */
     private function isOnlyRethrow(Stmt\Catch_ $catch): bool
     {
-        $statements = array_filter($catch->stmts, static fn (Node $node): bool => ! $node instanceof Stmt\Nop);
+        $statements = StatementLists::executable($catch->stmts);
         $statement = reset($statements);
         $isThrow = count($statements) === 1 && $statement instanceof Stmt\Expression
             && $statement->expr instanceof Expr\Throw_;

@@ -144,7 +144,7 @@ trait FactorySignatures
      */
     private static function parentCall(Stmt\ClassMethod $method): ?Expr\StaticCall
     {
-        $statements = $method->stmts ?? [];
+        $statements = array_filter($method->stmts ?? [], static fn (Node $node): bool => $node->getType() !== 'Stmt_Nop');
         $statement = count($statements) === 1 ? reset($statements) : null;
         $call = $statement instanceof Stmt\Expression ? $statement->expr : null;
         $isParent = $call instanceof Expr\StaticCall && $call->class instanceof Name

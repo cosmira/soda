@@ -88,7 +88,7 @@ final class NoNonIteratingLoops extends Check
      */
     private function isExistenceCheck(Stmt\Foreach_ $loop): bool
     {
-        $statements = array_filter($loop->stmts, static fn (Node $node): bool => $node->getType() !== 'Stmt_Nop');
+        $statements = StatementLists::executable($loop->stmts);
         if (count($statements) !== 1) {
             return false;
         }

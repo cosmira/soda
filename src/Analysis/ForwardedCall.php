@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Cosmira\Soda\Analysis;
 
+use Cosmira\Soda\Analysis\Complexity\StatementLists;
 use Cosmira\Soda\Analysis\Usage\LocalVariableScope;
 use PhpParser\Node;
 use PhpParser\Node\Expr;
@@ -25,7 +26,7 @@ final class ForwardedCall
             return null;
         }
 
-        $statements = $method->stmts ?? [];
+        $statements = StatementLists::executable($method->stmts ?? []);
         $last = array_pop($statements);
         $expression = $last instanceof Stmt\Return_ || $last instanceof Stmt\Expression ? $last->expr : null;
         $expression = self::returnedExpression($expression, $statements);

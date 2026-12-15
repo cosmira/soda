@@ -20,6 +20,7 @@ final class NoRedundantBooleanReturnsTest extends TestCase
     public static function bodies(): array
     {
         return [
+            ['if (ready()) { return true; /* found */ } else { return false; /* missing */ }', 1],
             ['if (ready()) { return true; } else { return false; }', 1],
             ['if ($value) { return false; } else { return true; }', 1],
             ['if ($value) { return TRUE; } return FALSE;', 1],

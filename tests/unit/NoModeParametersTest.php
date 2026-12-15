@@ -86,6 +86,7 @@ final class NoModeParametersTest extends TestCase
 
     public static function booleanChoices(): iterable
     {
+        yield 'comments after choices' => ['if ($queued) { enqueue(); /* deferred */ } else { send(); /* synchronous */ }', 1];
         yield 'loop value replaces flag' => ['foreach (flags() as $queued) { return $queued ? send() : enqueue(); }', 0];
         yield 'empty loop retains flag' => ['foreach (flags() as $queued) {} return $queued ? send() : enqueue();', 1];
         yield 'copied flag survives loop binding' => ['$now = $queued; foreach (flags() as $queued) { return $now ? send() : enqueue(); }', 1];

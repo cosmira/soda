@@ -183,11 +183,14 @@ trait RecognizesModeParameters
             return [$this->directOperation($node->if), $this->directOperation($node->else)];
         }
 
-        if ($node->elseifs !== [] || count($node->stmts) !== 1 || count($node->else->stmts ?? []) !== 1) {
+        $executable = static fn (Node $statement): bool => $statement->getType() !== 'Stmt_Nop';
+        $then = array_values(array_filter($node->stmts, $executable));
+        $otherwise = array_values(array_filter($node->else->stmts ?? [], $executable));
+        if ($node->elseifs !== [] || count($then) !== 1 || count($otherwise) !== 1) {
             return [null, null];
         }
 
-        return [$this->directOperation(array_values($node->stmts)[0]), $this->directOperation(array_values($node->else->stmts)[0])];
+        return [$this->directOperation($then[0]), $this->directOperation($otherwise[0])];
     }
 
     /**

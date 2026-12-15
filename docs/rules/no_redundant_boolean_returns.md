@@ -20,6 +20,7 @@ An outer return cannot complete a nested branch or closure. Nested callables are
 checked independently.
 
 Each finding points to the `if` line, with `value: 1` and `threshold: 0`.
+Trailing comments after a return do not count as additional statements.
 There are no automatic source edits; preserve comments that explain an invariant.
 
 ## Examples

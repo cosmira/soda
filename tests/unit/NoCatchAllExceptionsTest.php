@@ -208,6 +208,7 @@ final class NoCatchAllExceptionsTest extends TestCase
         yield 'explicit class native exit body' => [$exit, 'Terminator::stop($error);', 0];
         yield 'class caller observes exact static terminal' => [$exit, 'Terminator::stop($error);', 0, true];
         yield 'imported alias identifies native exit body' => [$exit, 'Boundary::stop($error);', 0];
+        yield 'comment after terminal call' => ['class Terminator { public static function stop($error): never { dispatch($error); } }', 'Terminator::stop($error); /* unreachable */', 0];
         yield 'native never contract' => ['class Terminator { public static function stop($error): never { dispatch($error); } }', 'Terminator::stop($error);', 0];
         yield 'PHPDoc alone cannot terminate catch' => ['class Terminator { /** @return never */ public static function stop($error) { report($error); } }', 'Terminator::stop($error);', 1];
         yield 'unknown class binding' => [$exit, 'UnknownTerminator::stop($error);', 1];
@@ -273,6 +274,7 @@ final class NoCatchAllExceptionsTest extends TestCase
         yield 'deferred namespaced throwable' => ['function target(){try{work();}catch(\Domain\Throwable $e){Log::report($e);}}', 0];
         yield 'deferred mixed case global throwable' => ['function target(){try{work();}catch(\THROWABLE $e){Log::report($e);}}', 1];
         yield 'deferred imported broad union' => ['use Exception as Failure; function target(){try{work();}catch(Failure|\Error $e){Log::report($e);}}', 1];
+        yield 'selector retry with comments' => ['function target($selectors){foreach((array)$selectors as$selector){try{return probe($selector); /* success */}catch(\\Exception $error){/* retry */} /* next */}throw$error;}', 0];
         yield 'selector retry: direct function retry' => ['function target($selectors){foreach((array)$selectors as$selector){try{return probe($selector);}catch(\\Exception $error){}}throw$error;}', 0];
         yield 'selector retry: direct method retry' => ['class Target{function run($selectors){foreach((array)$selectors as$selector){try{return probe($selector);}catch(\\Exception $error){}}throw$error;}}', 0];
         yield 'selector retry: closure scope remains unsupported' => ['function outer($selectors){return function()use($selectors){foreach((array)$selectors as$selector){try{return probe($selector);}catch(\\Exception $error){}}throw$error;};}', 1];

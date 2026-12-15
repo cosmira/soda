@@ -65,20 +65,25 @@ final class MethodBehaviorFacts
             return null;
         }
 
-        $statements = $method->stmts ?? [];
-        if ($statements === []) {
-            return '*';
+        $field = '*';
+        foreach ($method->stmts ?? [] as $statement) {
+            if ($statement->getType() === 'Stmt_Nop') {
+                continue;
+            }
+
+            if ($field !== '*' || ! $statement instanceof Stmt\Expression) {
+                return null;
+            }
+
+            $assignment = $statement->expr;
+            if (! $assignment instanceof Expr\Assign || ! $assignment->expr instanceof Expr\Variable) {
+                return null;
+            }
+
+            $field = self::directProperty($assignment->var);
         }
 
-        $statement = reset($statements);
-        if (count($statements) !== 1 || ! $statement instanceof Stmt\Expression) {
-            return null;
-        }
-
-        $assignment = $statement->expr;
-        $isWiring = $assignment instanceof Expr\Assign && $assignment->expr instanceof Expr\Variable;
-
-        return $isWiring ? self::directProperty($assignment->var) : null;
+        return $field;
     }
 
     /**

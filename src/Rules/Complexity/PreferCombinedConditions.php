@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Cosmira\Soda\Rules\Complexity;
 
 use Cosmira\Soda\Analysis\Complexity\ConditionValueGrammar;
+use Cosmira\Soda\Analysis\Complexity\StatementLists;
 use Cosmira\Soda\Analysis\FileFacts;
 use Cosmira\Soda\Analysis\Usage\AssignmentSyntax;
 use Cosmira\Soda\Contracts\Check;
@@ -29,16 +30,17 @@ final class PreferCombinedConditions extends Check
     public function checkFile(FileFacts $file): iterable
     {
         foreach ((new NodeFinder)->findInstanceOf($file->nodes, Stmt\If_::class) as $outer) {
-            if (! $this->isUnbranched($outer) || count($outer->stmts) !== 1) {
+            $body = StatementLists::executable($outer->stmts);
+            if (! $this->isUnbranched($outer) || count($body) !== 1) {
                 continue;
             }
 
-            $inner = $outer->stmts[array_key_first($outer->stmts)];
+            $inner = $body[0];
             if (! $inner instanceof Stmt\If_ || ! $this->isUnbranched($inner)) {
                 continue;
             }
 
-            if ($inner->stmts === [] || $inner->getComments() !== []) {
+            if (StatementLists::executable($inner->stmts) === [] || $inner->getComments() !== []) {
                 continue;
             }
 

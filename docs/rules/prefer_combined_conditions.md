@@ -20,7 +20,7 @@ Both conditions must be simple predicates, values or comparisons supported by
 Soda's condition vocabulary. Compound boolean logic and nested calculations remain
 accepted so this check does not demand increasingly long conditions. Either
 `else` or `elseif`, additional work in the outer block, an empty inner block or
-comments attached to the inner `if` also keep the two blocks separate.
+comments attached to the inner `if` also keep the two blocks separate. A comment-only inner block counts as empty. A trailing comment after the inner block adds no work.
 
 Each matching pair produces one finding at the inner `if` line, with `value: 1`
 and `threshold: 0`. Nested callables are inspected independently. The rule makes

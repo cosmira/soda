@@ -64,12 +64,11 @@ final class MethodFingerprints
             return null;
         }
 
-        $parts = [...$method->attrGroups, ...$method->params, ...($method->stmts ?? [])];
-        if ($method->returnType instanceof Node) {
-            $parts[] = $method->returnType;
-        }
+        $executable = static fn (Node $node): bool => $node->getType() !== 'Stmt_Nop';
+        $body = array_filter($method->stmts ?? [], $executable);
+        $parts = [...$method->attrGroups, ...$method->params, ...$body, ...($method->returnType instanceof Node ? [$method->returnType] : [])];
 
-        $nodes = (new NodeFinder)->findInstanceOf($parts, Node::class);
+        $nodes = (new NodeFinder)->find($parts, $executable);
         $decisions = 0;
         foreach ($nodes as $node) {
             if ($this->hasContextDependency($node)) {
@@ -81,14 +80,14 @@ final class MethodFingerprints
             }
         }
 
-        $minimum = count($method->stmts ?? []) >= 3 ? 1 : 2;
+        $minimum = count($body) >= 3 ? 1 : 2;
         if ($decisions < $minimum) {
             return null;
         }
 
         $names = $this->adaptableNames($nodes);
         $variables = ['this' => 'owner'];
-        $syntax = $this->syntax([$method->flags, $method->attrGroups, $method->params, $method->returnType, $method->stmts], $variables, $names);
+        $syntax = $this->syntax([$method->flags, $method->attrGroups, $method->params, $method->returnType, $body], $variables, $names);
 
         return [
             'key'       => hash('sha256', serialize($syntax)),

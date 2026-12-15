@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Cosmira\Soda\Rules\Structure\Delegation;
 
+use Cosmira\Soda\Analysis\Complexity\StatementLists;
 use PhpParser\Node\Expr\Assign;
 use PhpParser\Node\Expr\PropertyFetch;
 use PhpParser\Node\Expr\Variable;
@@ -43,7 +44,7 @@ final class TrivialDelegatingClassPolicy
      */
     public function doesConstructorOnlyWireDelegate(Class_ $class, string $delegate): bool
     {
-        $statements = $class->getMethod('__construct')->stmts ?? [];
+        $statements = StatementLists::executable($class->getMethod('__construct')->stmts ?? []);
 
         if ($statements === []) {
             return true;

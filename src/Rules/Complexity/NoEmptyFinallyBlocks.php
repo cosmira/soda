@@ -4,11 +4,11 @@ declare(strict_types=1);
 
 namespace Cosmira\Soda\Rules\Complexity;
 
+use Cosmira\Soda\Analysis\Complexity\StatementLists;
 use Cosmira\Soda\Analysis\FileFacts;
 use Cosmira\Soda\Contracts\Check;
 use Cosmira\Soda\Reporting\Rule;
 use Cosmira\Soda\Reporting\Violation;
-use PhpParser\Node;
 use PhpParser\Node\Stmt;
 use PhpParser\NodeFinder;
 
@@ -39,7 +39,7 @@ final class NoEmptyFinallyBlocks extends Check
         foreach ((new NodeFinder)->findInstanceOf($file->nodes, Stmt\TryCatch::class) as $try) {
             $finally = $try->finally;
             $isEmpty = $finally !== null
-                && array_filter($finally->stmts, static fn (Node $node): bool => ! $node instanceof Stmt\Nop) === [];
+                && StatementLists::executable($finally->stmts) === [];
             if (! $isEmpty) {
                 continue;
             }

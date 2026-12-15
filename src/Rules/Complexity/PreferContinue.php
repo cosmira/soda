@@ -45,7 +45,7 @@ final class PreferContinue extends Check
             'Stmt_For', 'Stmt_Foreach', 'Stmt_While', 'Stmt_Do',
         ], true));
         foreach ($loops as $loop) {
-            $statements = array_filter($loop->stmts, static fn (Node $node): bool => $node->getType() !== 'Stmt_Nop');
+            $statements = StatementLists::executable($loop->stmts);
             $last = end($statements);
             if (! $last instanceof Stmt\If_) {
                 continue;

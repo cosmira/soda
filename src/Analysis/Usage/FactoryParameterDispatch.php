@@ -28,6 +28,18 @@ trait FactoryParameterDispatch
     use FactoryReceiverBinding, FactorySignatures;
 
     /**
+     * Comments after wiring or dispatch do not introduce a second operation.
+     *
+     * @param Stmt[] $statements
+     *
+     * @return list<Stmt>
+     */
+    private static function executable(array $statements): array
+    {
+        return array_values(array_filter($statements, static fn (Node $node): bool => $node->getType() !== 'Stmt_Nop'));
+    }
+
+    /**
      * Keep literal or bounded method names only when dispatched on the declaring receiver.
      *
      * @return list<string>
@@ -409,7 +421,7 @@ trait FactoryParameterDispatch
         $parameters = array_column(array_column($factory->params, 'var'), 'name');
         $position = array_search($instance->class->name, $parameters, true);
 
-        return count($factory->stmts ?? []) === 1 && $position !== false && $position < count($call->args);
+        return count(self::executable($factory->stmts ?? [])) === 1 && $position !== false && $position < count($call->args);
     }
 
     /**
@@ -477,7 +489,7 @@ trait FactoryParameterDispatch
             return null;
         }
 
-        $body = array_values($method->stmts ?? []);
+        $body = self::executable($method->stmts ?? []);
 
         return count($body) === 1 && $body[0] instanceof Stmt\Return_ ? self::ownProperty($body[0]->expr) : null;
     }
@@ -543,7 +555,7 @@ trait FactoryParameterDispatch
     {
         $prefix = self::fieldPrefix($assignment, $method);
         $source = $prefix === null ? null : self::fieldSource($assignment->expr, $method);
-        $body = array_values($method->stmts ?? []);
+        $body = self::executable($method->stmts ?? []);
         $last = count($body) === 2 ? $body[1] : null;
         $returnsThis = $last instanceof Stmt\Return_ && $last->expr instanceof Expr\Variable && $last->expr->name === self::THIS_VARIABLE;
         $pure = ($body[0] ?? null) === $assignment->getAttribute(self::PARENT_ATTRIBUTE) && (count($body) === 1 || $returnsThis);

@@ -20,6 +20,15 @@ final class NoTrivialDelegatingClassesTest extends TestCase
 {
     use ParsesPhpSnippets;
 
+    public function testTrailingCommentsDoNotAddDelegateWork(): void
+    {
+        $this->assertRulePipeline(
+            'no_trivial_delegating_classes',
+            'class Saver { function __construct(private Repo $repo) { verify(); } function save() { $this->repo->save(); } }',
+            'class Saver { function __construct(private Repo $repo) { /* promoted */ } function save() { $this->repo->save(); /* done */ } }',
+        );
+    }
+
     #[TestWith(['use LeftSide, RightSide;'])]
     #[TestWith(['use LeftSide; use RightSide;'])]
     public function testDiamondImportsRequireTheSameImplementationAndVisibility(string $imports): void

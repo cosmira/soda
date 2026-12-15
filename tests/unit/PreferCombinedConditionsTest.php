@@ -20,6 +20,8 @@ final class PreferCombinedConditionsTest extends TestCase
     public static function bodies(): array
     {
         return [
+            ['if ($ready) { if ($valid) { /* deliberately empty */ } }', 0],
+            ['if ($ready) { if ($valid) { save(); } /* done */ }', 1],
             ['if ($ready) { if ($valid) { save(); } }', 1],
             ['if (ready()) { if (valid()) { return; } }', 1],
             ['if ($size > 1) { if ($name !== "") { save(); } }', 1],

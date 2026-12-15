@@ -122,6 +122,7 @@ PHP);
         }
     }
 
+    #[TestWith(['function available($items) { foreach ($items as $item) { if ($item) { return true; } return false; } }'])]
     #[TestWith(['function deliver(bool $fast) { if ($fast) { enqueue(); } else { send(); } }'])]
     #[TestWith(['function read($a, $b) { return func_get_arg(0); }'])]
     #[TestWith(['function retry($keys) { foreach ((array) $keys as $key) { try { return run($key); } catch (Exception $e) {} } throw $e; }'])]
@@ -142,7 +143,7 @@ PHP);
             foreach ($node->getSubNodeNames() as $field) {
                 $values = $node->$field;
                 if (is_array($values) && $values !== []) {
-                    $node->$field = array_combine(range(7, 6 + count($values)), $values);
+                    $node->$field = array_combine(range(7, 7 + 2 * (count($values) - 1), 2), $values);
                 }
             }
         }

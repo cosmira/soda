@@ -14,6 +14,20 @@ use PhpParser\Node\Stmt;
 final class StatementLists
 {
     /**
+     * PHP-Parser attaches trailing comments to empty statements. Keep source nodes intact.
+     *
+     * @internal
+     *
+     * @param array<array-key, Stmt> $statements
+     *
+     * @return list<Stmt>
+     */
+    public static function executable(array $statements): array
+    {
+        return array_values(array_filter($statements, static fn (Stmt $statement): bool => ! $statement instanceof Stmt\Nop));
+    }
+
+    /**
      * List every non-empty control-structure body nested inside the given subtree.
      *
      * @return list<list<Stmt>>

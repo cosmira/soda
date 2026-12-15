@@ -88,6 +88,10 @@ trait DesignSyntax
         if (is_array($value)) {
             $parts = [];
             foreach ($value as $key => $child) {
+                if ($child instanceof Stmt\Nop) {
+                    continue;
+                }
+
                 $parts[$key] = $this->syntax($child, $variables, $slots);
             }
 

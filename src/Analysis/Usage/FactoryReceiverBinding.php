@@ -205,7 +205,7 @@ trait FactoryReceiverBinding
             return null;
         }
 
-        $body = $loop->stmts;
+        $body = array_filter($loop->stmts, static fn (Node $node): bool => $node->getType() !== 'Stmt_Nop');
         $statement = count($body) === 1 ? reset($body) : null;
         $call = $statement instanceof Stmt\Expression ? $statement->expr : null;
         if (! $call instanceof MethodCall || self::dispatchVariable($call, $method) !== $selector) {

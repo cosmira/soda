@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Cosmira\Soda\Analysis\Representation;
 
+use Cosmira\Soda\Analysis\Complexity\StatementLists;
 use PhpParser\Node;
 use PhpParser\Node\Expr;
 use PhpParser\Node\Expr\Throw_;
@@ -104,6 +105,8 @@ final class RepresentationFacts
     /**
      * Empty catches and catch-defined locals can continue into the next explicit return.
      *
+     * @param Node[] $nodes
+     *
      * @return array<int, true>
      */
     private static function returnedCatches(array $nodes): array
@@ -159,7 +162,7 @@ final class RepresentationFacts
      */
     private static function hasRetryLoop(Stmt\TryCatch $try, Stmt\Foreach_ $loop): bool
     {
-        if ($try->finally instanceof Node || count($try->catches) !== 1 || array_values($loop->stmts) !== [$try]) {
+        if ($try->finally instanceof Node || count($try->catches) !== 1 || StatementLists::executable($loop->stmts) !== [$try]) {
             return false;
         }
 
@@ -167,9 +170,10 @@ final class RepresentationFacts
             return false;
         }
 
-        $attempt = array_values($try->stmts)[0] ?? null;
+        $body = StatementLists::executable($try->stmts);
+        $attempt = $body[0] ?? null;
 
-        return count($try->stmts) === 1 && $attempt instanceof Return_ && $attempt->expr instanceof Node;
+        return count($body) === 1 && $attempt instanceof Return_ && $attempt->expr instanceof Node;
     }
 
     /**
@@ -179,7 +183,7 @@ final class RepresentationFacts
     {
         $catch = array_values($try->catches)[0];
         $name = $catch->var?->name;
-        $body = array_filter($catch->stmts, static fn (Node $node): bool => ! $node instanceof Stmt\Nop);
+        $body = StatementLists::executable($catch->stmts);
         if (! is_string($name) || $body !== []) {
             return null;
         }
@@ -198,7 +202,7 @@ final class RepresentationFacts
      */
     private static function retryThrow(Stmt\Foreach_ $loop, Stmt\ClassMethod|Stmt\Function_ $scope): ?Throw_
     {
-        $body = array_values(array_filter($scope->stmts ?? [], static fn (Node $node): bool => ! $node instanceof Stmt\Nop));
+        $body = StatementLists::executable($scope->stmts ?? []);
         $last = $body[1] ?? null;
         if (count($body) !== 2 || $body[0] !== $loop || ! $last instanceof Stmt\Expression) {
             return null;
@@ -217,7 +221,7 @@ final class RepresentationFacts
         $input = $iterable['value'] ?? [];
         $selector = self::expression($loop->valueVar, null, $remaining);
         $error = self::expression($failure->expr, null, $remaining);
-        $value = self::statement(array_values($try->stmts)[0], null, $remaining);
+        $value = self::statement(StatementLists::executable($try->stmts)[0], null, $remaining);
         if (($iterable['op'] ?? null) !== 'cast' || $iterable['type'] !== 'array' || ($input['op'] ?? null) !== self::VALUE_VARIABLE) {
             return false;
         }
@@ -295,6 +299,8 @@ final class RepresentationFacts
 
     /**
      * An empty handler can return its next expression; an assignment must preserve its binding.
+     *
+     * @param Stmt[] $statements
      */
     private static function doesReturnCatchValue(array $statements, Return_ $following): bool
     {
@@ -302,7 +308,7 @@ final class RepresentationFacts
             return false;
         }
 
-        $body = array_values(array_filter($statements, static fn (Node $statement): bool => ! $statement instanceof Stmt\Nop));
+        $body = StatementLists::executable($statements);
         if ($body === []) {
             return true;
         }
@@ -502,7 +508,7 @@ final class RepresentationFacts
             return false;
         }
 
-        $body = array_values(array_filter($node->stmts, static fn (Node $statement): bool => ! $statement instanceof Stmt\Nop));
+        $body = StatementLists::executable($node->stmts);
         $last = $body === [] ? null : $body[array_key_last($body)];
         $terminal = $last instanceof Stmt\Expression ? $last->expr : null;
         if ($terminal instanceof Expr\Exit_ || $terminal instanceof Throw_) {
