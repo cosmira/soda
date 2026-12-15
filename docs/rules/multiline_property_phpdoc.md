@@ -13,6 +13,8 @@ generics, callable signatures or quoted keys. Only the outer parameter name
 documents the promoted property: callable argument names, quoted dollar keys and
 mentions in the tag description do not substitute for that exact target.
 
+A constructor description can also use `@phpstan-param` or `@psalm-param` to document the exact promoted property.
+
 ## Examples
 
 ```php

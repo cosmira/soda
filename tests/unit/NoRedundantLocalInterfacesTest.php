@@ -149,6 +149,14 @@ final class NoRedundantLocalInterfacesTest extends TestCase
     public static function importedConsumers(): iterable
     {
         yield 'LSP registry property' => ['namespace App; use Contracts\\Subject; class Registry { /** @var array<int, class-string<Subject>> */ public array $entries = []; }', 0];
+        yield 'PHPStan return' => ['namespace App; use Contracts\\Subject as Entry; /** @phpstan-return list<Entry> */ function entries() {}', 0];
+        yield 'Psalm parameter' => ['namespace App; use Contracts\\Subject as Entry; /** @psalm-param array{item: Entry} $data */ function consume($data) {}', 0];
+        yield 'PHPStan template bound' => ['namespace App; use Contracts\\Subject as Entry; /** @phpstan-template T of Entry */ class Registry {}', 0];
+        yield 'Psalm template shadows class alias' => ['namespace App; use Contracts\\Subject as Entry; /** @psalm-template Entry */ class Registry { /** @return Entry */ function entry() {} }', 1];
+        yield 'prefixed magic method' => ['namespace App; use Contracts\\Subject as Entry; /** @psalm-method static Entry find() */ class Registry {}', 0];
+        yield 'prefixed property type' => ['namespace App; use Contracts\\Subject as Entry; class Registry { /** @phpstan-var Entry */ public $item; }', 0];
+        yield 'vendor tag in prose' => ['namespace App; use Contracts\\Subject as Entry; /** See @psalm-return Entry */ function entries() {}', 1];
+        yield 'unsupported vendor' => ['namespace App; use Contracts\\Subject as Entry; /** @custom-return Entry */ function entries() {}', 1];
         yield 'aliased return' => ['namespace App; use Contracts\\Subject as Entry; class Registry { /** @return list<Entry> */ function entries() {} }', 0];
         yield 'grouped class import' => ['namespace App; use Contracts\\{Subject as Entry}; /** @mixin Entry */ class Registry {}', 0];
         yield 'mixed grouped import kinds' => ['namespace App; use Contracts\\{Subject as Entry, function noop, const FLAG}; /** @method static array<int, Entry> entries() */ class Registry {}', 0];

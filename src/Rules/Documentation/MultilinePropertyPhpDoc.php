@@ -97,7 +97,7 @@ final class MultilinePropertyPhpDoc extends Check
 
         $comment = $constructor->getDocComment()?->getText() ?? '';
         $comment = preg_replace('/^\h*\*\h?/m', '', $comment) ?? '';
-        preg_match_all('/^\h*@param\h+(.+?)(?=^\h*@[a-zA-Z]|\z)/ms', $comment, $annotations);
+        preg_match_all('/^\h*@(?:phpstan-|psalm-)?param\h+(.+?)(?=^\h*@[a-zA-Z]|\z)/ms', $comment, $annotations);
         foreach ($annotations[1] as $annotation) {
             $hasType = preg_match('/^(?:\??[a-zA-Z_\x80-\xff\\\\]|-?[0-9]|[\'"(]|\$this\b)/', ltrim($annotation)) === 1;
             if ($hasType && $this->doesAnnotationTarget($annotation, (string) $parameter->var->name)) {

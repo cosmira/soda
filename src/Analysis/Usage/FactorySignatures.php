@@ -73,7 +73,13 @@ trait FactorySignatures
             return $method->returnType->isSpecialClassName() ? null : $method->returnType->toLowerString();
         }
 
-        if ($method->returnType instanceof Node || preg_match('/(?:^|\\R)\\s*(?:\\/\\*\\*|\\*)?\\s*@return\\s+(\\\\?[a-z_][a-z0-9_\\\\]*)(?=\\s|\\*\\/)/i', $method->getDocComment()?->getText() ?? '', $match) !== 1) {
+        $doc = $method->getDocComment()?->getText() ?? '';
+        if ($method->returnType instanceof Node || preg_match_all('/@(?:phpstan-|psalm-)?return\s+/i', $doc) !== 1) {
+            return null;
+        }
+
+        $doc = preg_replace('~^\h*\*\h?~m', '', $doc) ?? '';
+        if (! preg_match('~^\h*(?:/\*\*\h*)?@(?:phpstan-|psalm-)?return\s+(\\\\?[a-z_][a-z0-9_\\\\]*)(?=\s|\*/)(?!\s*[|&<\[])~mi', $doc, $match)) {
             return null;
         }
 

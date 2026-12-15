@@ -105,6 +105,8 @@ PHP);
         yield 'unrelated mention' => ["class Example {\n/**\n * Use \$limit for retries.\n */\nfunction __construct(public int \$limit) {} }", $all, ['limit']];
         yield 'only documented parameter' => ["class Example {\n/**\n * Configure retry limits and delays.\n *\n * @param int \$limit\n */\nfunction __construct(public int \$limit, public int \$delay) {} }", $all, ['delay']];
         yield 'constructor summary and tag' => ["class Example {\n/**\n * Configure retry limits.\n *\n * @param int \$limit The retry limit.\n */\nfunction __construct(public int \$limit) {} }", $all, []];
+        yield 'PHPStan promoted parameter' => ["class Example {\n/**\n * Configure retry limits.\n *\n * @phpstan-param positive-int \$limit\n */\nfunction __construct(public int \$limit) {} }", $all, []];
+        yield 'Psalm targets only the declared property' => ["class Example {\n/**\n * Configure retry limits.\n *\n * @psalm-param positive-int \$limit\n */\nfunction __construct(public int \$limit, public int \$delay) {} }", $all, ['delay']];
         yield 'constructor summary and generic tag' => ["class Example {\n/**\n * Configure retry limits by endpoint.\n *\n * @param array<string, int> \$limits\n */\nfunction __construct(public array \$limits) {} }", $all, []];
         yield 'own tag only' => ["class Example { function __construct(\n/**\n * @var int\n */\npublic int \$limit) {} }", $all, ['limit']];
         yield 'promoted trait' => ['trait Example { function __construct(public int $limit) {} }', $all, ['limit']];

@@ -41,6 +41,8 @@ including tags without a `$`-prefixed property name; it does not prove a runtime
 property binding or validate the tag with PHPStan. Property names, descriptions,
 defaults and tags attached to functions or native properties do not consume types.
 
+Soda also reads PHPStan and Psalm variants of these declarations. For example, `@phpstan-return list<Entry>` consumes the imported interface, while `@psalm-template Entry` binds a local type variable.
+
 ## Examples
 
 ```php

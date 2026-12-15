@@ -100,7 +100,7 @@ final class NoTemporaryReturnVariable extends Check
     {
         $comment = $statement->getDocComment()?->getText() ?? '';
         $comment = preg_replace('/^\h*\*\h?/m', '', $comment) ?? $comment;
-        preg_match_all('/@var\s+(.+?)(?=\n[ \t]*@[a-zA-Z]|\*\/|$)/s', $comment, $annotations);
+        preg_match_all('~^\h*(?:/\*\*\h*)?@(?:phpstan-|psalm-)?var\s+(.+?)(?=\n[ \t]*@[a-zA-Z]|\*/|\z)~ms', $comment, $annotations);
         foreach ($annotations[1] as $annotation) {
             $hasType = preg_match('/^(?:\??[a-zA-Z_\x80-\xff\\\\]|-?[0-9]|[\'"(]|\$this\b)/', $annotation) === 1;
             if ($hasType && $this->doesAnnotationTarget($annotation, $variable)) {

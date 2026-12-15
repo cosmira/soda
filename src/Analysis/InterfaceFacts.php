@@ -203,6 +203,7 @@ final class InterfaceFacts
 
         preg_match_all('/^[ \t]*@([a-z][a-z0-9_-]*)(?=[ \t\r\n]|$)[ \t]*([\s\S]*?)(?=^[ \t]*@[a-z][a-z0-9_-]*(?=[ \t\r\n]|$)|\z)/mi', self::annotationText($comment->getText()), $annotations, PREG_SET_ORDER);
         $references = [];
+        $bindings = self::typeBindings($node);
         foreach ($annotations as $annotation) {
             array_shift($annotation);
             $tag = array_shift($annotation);
@@ -215,7 +216,7 @@ final class InterfaceFacts
             $type = preg_replace('/\'(?:[^\'\\\\]|\\\\.)*\'|"(?:[^"\\\\]|\\\\.)*"/s', '', $type);
             preg_match_all('/(?<![A-Za-z0-9_$\\\\-])\\\\?[A-Za-z_][A-Za-z0-9_-]*(?:\\\\[A-Za-z_][A-Za-z0-9_]*)*(?![A-Za-z0-9_\\\\-]|\??\s*:)/', $type, $classes);
             foreach ($classes[0] as $class) {
-                $resolved = self::documentedName($class, $context, self::typeBindings($node));
+                $resolved = self::documentedName($class, $context, $bindings);
                 if ($resolved !== null) {
                     $references[$resolved] = true;
                 }
@@ -232,7 +233,9 @@ final class InterfaceFacts
     {
         $body = preg_replace('~^/\*\*|\*/$~', '', trim($comment));
 
-        return preg_replace('/^[ \t]*\*[ \t]?/m', '', $body);
+        $body = preg_replace('/^[ \t]*\*[ \t]?/m', '', $body);
+
+        return preg_replace('/^[ \t]*@(?:phpstan|psalm)-(?=param|return|var|method|property|template|mixin)/m', '@', $body);
     }
 
     /**

@@ -154,11 +154,11 @@ final class NoNumericArrayIndex extends Check
         }
 
         $doc = $producer->getDocComment()?->getText() ?? '';
-        if (preg_match_all('/@return\s+/', $doc) !== 1) {
+        if (preg_match_all('/@(?:phpstan-|psalm-)?return\s+/', $doc) !== 1) {
             return [];
         }
 
-        if (! preg_match('/@return\s+array\{([^{}]+)\}(?:\s*\|\s*null)?(?=\s|\*\/|$)(?!\s*\|)/', $doc, $matches)) {
+        if (! preg_match('/@(?:phpstan-|psalm-)?return\s+array\{([^{}]+)\}(?:\s*\|\s*null)?(?=\s|\*\/|$)(?!\s*\|)/', $doc, $matches)) {
             return [];
         }
 
@@ -294,7 +294,7 @@ final class NoNumericArrayIndex extends Check
     private function tuples(FunctionLike $callable): array
     {
         $doc = $callable->getDocComment()?->getText() ?? '';
-        preg_match_all('/@param\s+([^@$]+?)\s+\$(\w+)(?=\s|\*\/|$)/', $doc, $matches, PREG_SET_ORDER);
+        preg_match_all('/@(?:phpstan-|psalm-)?param\s+([^@$]+?)\s+\$(\w+)(?=\s|\*\/|$)/', $doc, $matches, PREG_SET_ORDER);
         $types = [];
         foreach ($matches as [, $type, $name]) {
             $types[$name] = array_key_exists($name, $types) ? '' : $type;

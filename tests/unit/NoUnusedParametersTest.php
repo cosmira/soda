@@ -694,6 +694,8 @@ PHP);
     public static function factoryReturnDeclarations(): iterable
     {
         yield 'native bound' => ['private function make(string $class): Selected'];
+        yield 'Psalm documented bound' => ['/** @psalm-return Selected */ private function make(string $class)'];
+        yield 'PHPStan documented bound' => ['/** @phpstan-return Selected */ private function make(string $class)'];
         yield 'aliased documented bound' => ['/** @return Selected */ private function make(string $class)'];
         yield 'qualified documented bound' => ['/** @return \\Contracts\\Handler */ private function make(string $class)'];
         yield 'grouped import' => ['/** @return Selected */ private function make(string $class)', 'use Contracts\\{Handler as Selected};'];
@@ -754,6 +756,10 @@ PHP);
         yield 'native fallback guard' => [$binding.' method_exists($handler, "resolve");', $factory, $call, 1];
         yield 'shadowed fallback guard' => [$binding.' method_exists($handler, "resolve");', $factory.' function unrelated() { function method_exists(&$handler, $method) { $handler = new Other; } }', $call, 2];
         yield 'unknown factory result' => [$binding, 'private function make($class) { return new $class; }', $call, 2];
+        yield 'spaced union' => [$binding, '/** @phpstan-return Bound | Other */ private function make($class) { return new $class; }', $call, 2];
+        yield 'spaced intersection' => [$binding, '/** @psalm-return Bound & Other */ private function make($class) { return new $class; }', $call, 2];
+        yield 'multiline union' => [$binding, "/**\n * @return Bound\n * | Other\n */".' private function make($class) { return new $class; }', $call, 2];
+        yield 'conflicting factory declarations' => [$binding, "/**\n * @phpstan-return Bound\n * @return Other\n */".' private function make($class) { return new $class; }', $call, 2];
         yield 'wrong documented family' => [$binding, '/** @return Other */ private function make($class) { return new $class; }', $call, 2];
         yield 'prose is not a return annotation' => [$binding, '/** Mention @return Bound in explanatory prose. */ private function make($class) { return new $class; }', $call, 2];
         yield 'unknown native union' => [$binding, 'private function make($class): Bound|Other { return new $class; }', $call, 2];

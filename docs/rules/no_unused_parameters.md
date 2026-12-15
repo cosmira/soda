@@ -102,6 +102,8 @@ and unrelated guards do not establish this path. Readonly backing fields accept
 open constructor injection; later public setters cannot replace initialized storage.
 Ordinary native backing fields still retain their compatible input families.
 
+For a dynamically selected implementation, the factory’s declared return class bounds the receiver family. Without a native return type, Soda also recognizes a single class named in `@return`, `@phpstan-return` or `@psalm-return`. Multiple return tags, unions and intersections do not identify a single receiver family.
+
 ## Examples
 
 ```php
