@@ -28,7 +28,7 @@ final class NoBooleanParameters extends Check
     #[\Override]
     public function checkFile(FileFacts $file): iterable
     {
-        $nodes = (new NodeFinder)->find($file->nodes, fn (Node $node): bool => $this->isBooleanParameter($node));
+        $nodes = (new NodeFinder)->find($file->nodes, $this->isBooleanParameter(...));
 
         foreach ($nodes as $node) {
             yield new Violation(

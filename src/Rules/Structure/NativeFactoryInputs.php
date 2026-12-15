@@ -43,7 +43,7 @@ trait NativeFactoryInputs
         $first = $method->stmts[0] ?? null;
         $expression = $first instanceof Stmt\Return_ || $first instanceof Stmt\Expression ? $first->expr : null;
         $assignment = $expression instanceof Assign ? $expression : null;
-        $call = $assignment?->expr ?? $expression;
+        $call = $assignment->expr ?? $expression;
         if (! $call instanceof Expr\MethodCall || $call->isFirstClassCallable()) {
             return null;
         }

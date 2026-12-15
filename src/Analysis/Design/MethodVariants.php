@@ -36,12 +36,14 @@ trait MethodVariants
                 $sources[$node->var->name] = $node->expr;
             }
 
-            if ($node instanceof Expr\MethodCall) {
-                $names += $this->fieldNames($node->args);
-                $source = $this->receiverSource($node, $sources);
-                if ($source instanceof Node\Identifier) {
-                    $names[spl_object_id($source)] = $source->toString();
-                }
+            if (! $node instanceof Expr\MethodCall) {
+                continue;
+            }
+
+            $names += $this->fieldNames($node->args);
+            $source = $this->receiverSource($node, $sources);
+            if ($source instanceof Node\Identifier) {
+                $names[spl_object_id($source)] = $source->toString();
             }
         }
 

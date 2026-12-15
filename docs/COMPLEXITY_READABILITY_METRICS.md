@@ -33,6 +33,14 @@ Reports `if` branches that only return opposite boolean literals. Read [examples
 
 Reports comparisons of an already boolean expression with `true` or `false`. Read [examples, options, and analysis boundaries](rules/no_redundant_boolean_comparisons.md).
 
+### no_non_iterating_loops
+
+Loops that always exit on the first pass. See [examples and limits](rules/no_non_iterating_loops.md).
+
+### no_redundant_nullsafe
+
+Redundant nullsafe property reads before `??`. See [examples and limits](rules/no_redundant_nullsafe.md).
+
 ### no_useless_concat
 
 Reports same-line concatenations whose two operands are string literals. Read [examples, options, and analysis boundaries](rules/no_useless_concat.md).

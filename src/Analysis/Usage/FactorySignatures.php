@@ -30,7 +30,7 @@ trait FactorySignatures
 
         $context = new NameContext(new Throwing);
         $context->startNamespace($owner?->name);
-        foreach ($owner?->stmts ?? $nodes as $statement) {
+        foreach ($owner->stmts ?? $nodes as $statement) {
             if ($statement->getStartFilePos() >= $class->getStartFilePos()) {
                 break;
             }

@@ -37,10 +37,12 @@ final class NamespaceNameLength extends Check
     public function checkFile(FileFacts $file): iterable
     {
         foreach ((new NodeFinder)->findInstanceOf($file->nodes, Namespace_::class) as $node) {
-            if ($node->name instanceof Name) {
-                foreach ($node->name->getParts() as $segment) {
-                    yield from $this->violationsForName($file->path, $segment, $node->getLine());
-                }
+            if (! $node->name instanceof Name) {
+                continue;
+            }
+
+            foreach ($node->name->getParts() as $segment) {
+                yield from $this->violationsForName($file->path, $segment, $node->getLine());
             }
         }
     }

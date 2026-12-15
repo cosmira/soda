@@ -128,7 +128,7 @@ final readonly class TellDontAskCommandCollector
                 $commands = [...$commands, ...$this->fromStatements($elseif->stmts)];
             }
 
-            $elseStatements = $statement->else?->stmts ?? [];
+            $elseStatements = $statement->else->stmts ?? [];
 
             if ($elseStatements !== []) {
                 $commands = [...$commands, ...$this->fromStatements($elseStatements)];

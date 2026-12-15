@@ -26,7 +26,7 @@ final class NoBehaviorMagicMethods extends Check
     #[\Override]
     public function checkFile(FileFacts $file): iterable
     {
-        $nodes = (new NodeFinder)->find($file->nodes, fn (Node $node): bool => $this->isBehaviorMagicMethod($node));
+        $nodes = (new NodeFinder)->find($file->nodes, $this->isBehaviorMagicMethod(...));
 
         foreach ($nodes as $node) {
             yield new Violation(

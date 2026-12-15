@@ -216,7 +216,7 @@ trait RepresentationCallSyntax
     private static function promotedProperties(?Stmt\ClassMethod $constructor, string $class, bool &$eligible): array
     {
         $properties = [];
-        foreach ($constructor?->params ?? [] as $parameter) {
+        foreach ($constructor->params ?? [] as $parameter) {
             if ($parameter->hooks !== []) {
                 $eligible = false;
             }

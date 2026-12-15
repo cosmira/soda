@@ -109,6 +109,8 @@ for `RuleCatalog::checks()`. Its sections are `structural`, `complexity`, and
 | [no_repeated_string_literals](no_repeated_string_literals.md) | Repeated expression string literals | yes | yes |
 | [no_return_in_finally](no_return_in_finally.md) | Returns inside finally | yes | yes |
 | [no_unneeded_ternary](no_unneeded_ternary.md) | Unneeded boolean ternaries | yes | yes |
+| [no_non_iterating_loops](no_non_iterating_loops.md) | Loops that always exit on the first pass | yes | yes |
+| [no_redundant_nullsafe](no_redundant_nullsafe.md) | Redundant nullsafe property reads before `??` | yes | yes |
 | [no_useless_concat](no_useless_concat.md) | Adjacent string literal concatenations | yes | yes |
 | [no_useless_return](no_useless_return.md) | Redundant final bare returns | yes | yes |
 | [prefer_combined_conditions](prefer_combined_conditions.md) | Nested conditions that can be combined | yes | yes |
@@ -191,6 +193,7 @@ for `RuleCatalog::checks()`. Its sections are `structural`, `complexity`, and
 | Rule | Description | Enabled by default | Affects quality result when enabled |
 | --- | --- | --- | --- |
 | [no_numeric_array_index](no_numeric_array_index.md) | Numeric array index | yes | yes |
+| [prefer_first_class_callable](prefer_first_class_callable.md) | Forwarding arrows used as callbacks | yes | yes |
 | [no_nullable_collections](no_nullable_collections.md) | Nullable collection types with proven non-null returns | yes | yes |
 | [no_redundant_array_keys](no_redundant_array_keys.md) | Explicit keys repeating implicit list positions | yes | yes |
 | [max_variable_name_words](max_variable_name_words.md) | Limits words in local variable names | no | yes |
