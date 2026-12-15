@@ -12,6 +12,13 @@ use PhpParser\Node\Stmt;
 /**
  * Captures declared state and rejects unresolved composition.
  *
+ * @phpstan-type ConstructorInput array{target: string, parameter: string, line: int}
+ * @phpstan-type OwnerType array{
+ *     name: string, line: int, eligible: bool, final: bool, numericFields: array<string, true>,
+ *     construction: list<ConstructorInput>|null, constructorEmpty: bool, properties: array<string, bool>,
+ *     propertyContracts: array, methods: array<string, array>, ...
+ * }
+ *
  * @internal
  */
 trait OwnerStateEvidence
@@ -23,6 +30,8 @@ trait OwnerStateEvidence
 
     /**
      * Keep declared state contracts beside the independent method evidence.
+     *
+     * @return OwnerType
      */
     private function type(Stmt\Class_ $class, string $name): array
     {
@@ -52,6 +61,8 @@ trait OwnerStateEvidence
 
     /**
      * Exact local construction excludes substitution, inherited signatures and composed constructors.
+     *
+     * @return list<ConstructorInput>|null
      */
     private function construction(Stmt\Class_ $class, string $name): ?array
     {
@@ -75,6 +86,8 @@ trait OwnerStateEvidence
 
     /**
      * Optional, polymorphic and reference inputs do not force one concrete object to exist first.
+     *
+     * @return ConstructorInput|null
      */
     private function constructionParameter(Param $parameter, string $owner): ?array
     {
@@ -94,6 +107,8 @@ trait OwnerStateEvidence
 
     /**
      * Retain field types and defaults so identical bodies over different state do not merge.
+     *
+     * @return array{properties: array<string, bool>, contracts: array, eligible: bool, numericFields: array<string, true>}
      */
     private function ownerState(Stmt\Class_ $class): array
     {
@@ -126,6 +141,8 @@ trait OwnerStateEvidence
 
     /**
      * Keep mutable numeric storage separate from the general state contracts.
+     *
+     * @return array<string, true>
      */
     private function numericFields(Stmt\Class_ $class): array
     {
@@ -150,6 +167,10 @@ trait OwnerStateEvidence
 
     /**
      * Recognize promoted fields without treating ordinary constructor inputs as storage.
+     *
+     * @param array<array-key, Param> $parameters
+     *
+     * @return array<string, true>
      */
     private function promotedNumericFields(array $parameters): array
     {

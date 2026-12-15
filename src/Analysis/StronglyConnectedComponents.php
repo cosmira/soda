@@ -11,26 +11,36 @@ final class StronglyConnectedComponents
 {
     /**
      * Discovery order for each visited node.
+     *
+     * @var array<string, int>
      */
     private array $indices = [];
 
     /**
      * Earliest discovery reachable from the active depth-first subtree.
+     *
+     * @var array<string, int>
      */
     private array $low = [];
 
     /**
      * Nodes awaiting assignment to a component.
+     *
+     * @var list<string>
      */
     private array $stack = [];
 
     /**
      * Membership of the pending component stack.
+     *
+     * @var array<string, true>
      */
     private array $active = [];
 
     /**
      * Completed strongly connected components.
+     *
+     * @var list<non-empty-list<string>>
      */
     private array $components = [];
 
@@ -43,6 +53,8 @@ final class StronglyConnectedComponents
      * Find strongly connected graph components after resetting the traversal state.
      *
      * @param array<string, list<string>> $graph
+     *
+     * @return list<non-empty-list<string>>
      */
     public function collect(array $graph): array
     {
@@ -121,6 +133,8 @@ final class StronglyConnectedComponents
 
     /**
      * Visit outgoing edges, then remove a completed strongly connected component from the stack.
+     *
+     * @param array<string, list<string>> $graph
      */
     private function visit(string $node, array $graph): void
     {

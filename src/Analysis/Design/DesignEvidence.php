@@ -12,6 +12,13 @@ use PhpParser\NodeFinder;
  * Collects bounded design evidence while the shared resolved AST is available.
  * Project checks retain only scalar rows, never source trees or parser instances.
  *
+ * @phpstan-import-type OwnerType from OwnerStateEvidence
+ *
+ * @phpstan-type OwnerFacts array{
+ *     types: array<string, OwnerType>, decisions: list<array>, updates: list<array>,
+ *     sequences: list<array>, invocations: list<array>
+ * }
+ *
  * @internal
  */
 final class DesignEvidence
@@ -30,7 +37,7 @@ final class DesignEvidence
      *
      * @param list<Node> $nodes
      *
-     * @return array{types: array<string, array>, decisions: list<array>, updates: list<array>, sequences: list<array>, invocations: list<array>}
+     * @return OwnerFacts
      */
     public static function collect(array $nodes): array
     {
@@ -77,6 +84,10 @@ final class DesignEvidence
 
     /**
      * Attach file provenance while building an unambiguous project type index.
+     *
+     * @param array<string, array{ownerDesign?: OwnerFacts, ...}> $files
+     *
+     * @return array<string, OwnerType&array{file: string, ...}>
      */
     public static function types(array $files): array
     {

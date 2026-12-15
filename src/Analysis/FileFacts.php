@@ -50,6 +50,7 @@ use PhpParser\Node;
  *   receiver: string, question: string, command: string
  * }
  *
+ * @phpstan-import-type OwnerFacts from \Cosmira\Soda\Analysis\Design\DesignEvidence
  * @phpstan-import-type CognitiveRow from \Cosmira\Soda\Analysis\Complexity\CognitiveComplexity
  * @phpstan-import-type ComplexCondition from \Cosmira\Soda\Analysis\Complexity\ComplexControlConditionVisitor
  * @phpstan-import-type ElseBranch from \Cosmira\Soda\Analysis\Complexity\ElseBranchVisitor
@@ -65,7 +66,7 @@ use PhpParser\Node;
  *   modeSelections?: list<array>, modeDeclarations?: array<string, array>,
  *   argumentContracts?: array<string, int>,
  *   methodFingerprints?: list<array{key: string, names: list<string>, size: int, usesOwner: bool, class: string, method: string, line: int}>,
- *   ownerDesign?: array{types: array<string, array>, decisions: list<array>, updates: list<array>, sequences: list<array>, invocations: list<array>},
+ *   ownerDesign?: OwnerFacts,
  *   classBehavior?: array<string, array>, factoryConstruction?: array,
  *   privateState?: array<string, array{name: string, trait: bool, declarations: array<string, int>, traits: list<string>, reads: array<string, true>, methodReads: array<string, array<string, true>>}>,
  *   interfaceUsage?: array{

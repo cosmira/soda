@@ -13,6 +13,15 @@ use Cosmira\Soda\Reporting\Violation;
 
 /**
  * Prohibits cycles between namespace modules, using actual resolved type dependencies.
+ *
+ * @phpstan-import-type ConstructorInput from \Cosmira\Soda\Analysis\Design\OwnerStateEvidence
+ *
+ * @phpstan-type ModuleType array{name: string, file: string, line: int, module: string|null, depends_on?: list<string>, ...}
+ * @phpstan-type Constructible array{name: string, file: string, construction: list<ConstructorInput>, ...}
+ * @phpstan-type ModuleEdge array{source: string, target: string, file: string, line: int}
+ * @phpstan-type ConstructorEdge array{source: string, target: string, file: string, line: int, parameter: string}
+ * @phpstan-type ModuleGraph array{graph: array<string, list<string>>, edges: array<string, array<string, ModuleEdge>>}
+ * @phpstan-type ConstructorGraph array{graph: array<string, list<string>>, edges: array<string, array<string, ConstructorEdge>>}
  */
 #[Rule(
     label: 'Module dependency cycles:',
@@ -80,6 +89,10 @@ final class NoDependencyCycles extends Check
 
     /**
      * Only targets with their own exact construction facts become graph vertices and edges.
+     *
+     * @param array<string, Constructible> $types
+     *
+     * @return ConstructorGraph
      */
     private function constructorDependencies(array $types): array
     {
@@ -107,6 +120,10 @@ final class NoDependencyCycles extends Check
 
     /**
      * Explain the parameter forcing each participant to be constructed before its predecessor.
+     *
+     * @param non-empty-list<string>       $component
+     * @param ConstructorGraph             $dependencies
+     * @param array<string, Constructible> $types
      */
     private function constructorViolation(array $component, array $dependencies, array $types): Violation
     {
@@ -134,6 +151,8 @@ final class NoDependencyCycles extends Check
 
     /**
      * Attach module ownership and declaration locations to resolved project types.
+     *
+     * @return array<string, ModuleType>
      */
     private function classes(ProjectFacts $project): array
     {
@@ -149,6 +168,10 @@ final class NoDependencyCycles extends Check
 
     /**
      * Build module edges and retain one concrete type dependency proving each edge.
+     *
+     * @param array<string, ModuleType> $classes
+     *
+     * @return ModuleGraph
      */
     private function dependencies(array $classes): array
     {
@@ -182,6 +205,9 @@ final class NoDependencyCycles extends Check
 
     /**
      * Explain one real closed path while retaining the size of the complete component.
+     *
+     * @param non-empty-list<string> $component
+     * @param ModuleGraph            $dependencies
      */
     private function cycleViolation(array $component, array $dependencies): Violation
     {
