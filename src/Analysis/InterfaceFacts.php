@@ -4,11 +4,11 @@ declare(strict_types=1);
 
 namespace Cosmira\Soda\Analysis;
 
-use PhpParser\ErrorHandler\Throwing;
 use PhpParser\NameContext;
 use PhpParser\Node;
 use PhpParser\Node\Stmt;
 use PhpParser\NodeFinder;
+use PhpParser\NodeVisitor\NameResolver;
 use PhpToken;
 
 /**
@@ -170,8 +170,19 @@ final class InterfaceFacts
     private static function documentedReferences(array $nodes, array $references, array $dependencies): array
     {
         $free = $references;
-        foreach ((new NodeFinder)->find($nodes, static fn (Node $node): bool => is_object($node->getDocComment())) as $node) {
-            $documented = self::documentedTypes($node, self::nameContext($node, $nodes));
+        $resolver = new NameResolver;
+        $resolver->beforeTraverse($nodes);
+
+        $declarations = (new NodeFinder)->find($nodes, static fn (Node $node): bool => $node instanceof Stmt\Namespace_
+            || $node instanceof Stmt\Use_ || $node instanceof Stmt\GroupUse || is_object($node->getDocComment()));
+        foreach ($declarations as $node) {
+            if ($node instanceof Stmt\Namespace_ || $node instanceof Stmt\Use_ || $node instanceof Stmt\GroupUse) {
+                $resolver->enterNode($node);
+
+                continue;
+            }
+
+            $documented = self::documentedTypes($node, $resolver->getNameContext());
             $owner = self::interfaceOwner($node);
             if ($owner === null) {
                 $free += $documented;
@@ -386,44 +397,6 @@ final class InterfaceFacts
         }
 
         return '';
-    }
-
-    /**
-     * PHPDoc class names share only preceding imports in their own namespace block.
-     *
-     * @param list<Node> $nodes
-     */
-    private static function nameContext(Node $node, array $nodes): NameContext
-    {
-        $owner = $node;
-        while ($owner instanceof Node && ! $owner instanceof Stmt\Namespace_) {
-            $owner = $owner->getAttribute(self::PARENT_ATTRIBUTE);
-        }
-
-        $context = new NameContext(new Throwing);
-        $context->startNamespace($owner?->name);
-        foreach ($owner->stmts ?? $nodes as $statement) {
-            if ($statement->getStartFilePos() >= $node->getStartFilePos()) {
-                break;
-            }
-
-            if ($statement instanceof Stmt\Use_ || $statement instanceof Stmt\GroupUse) {
-                self::importNames($statement, $context);
-            }
-        }
-
-        return $context;
-    }
-
-    /**
-     * Group items retain their own import kind and the containing prefix.
-     */
-    private static function importNames(Stmt\Use_|Stmt\GroupUse $statement, NameContext $context): void
-    {
-        foreach ($statement->uses as $use) {
-            $name = $statement instanceof Stmt\GroupUse ? Node\Name::concat($statement->prefix, $use->name) : $use->name;
-            $context->addAlias($name, $use->getAlias()->toString(), $use->type !== Stmt\Use_::TYPE_UNKNOWN ? $use->type : $statement->type);
-        }
     }
 
     /**

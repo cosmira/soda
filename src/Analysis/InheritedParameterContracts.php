@@ -57,6 +57,8 @@ final readonly class InheritedParameterContracts
      *
      * @param Node[] $nodes
      *
+     * @throws ParserException
+     *
      * @return ParameterTypes
      */
     public static function collect(array $nodes): array
@@ -75,6 +77,8 @@ final readonly class InheritedParameterContracts
      * Summarize one class-like declaration as scalar facts without retaining nodes.
      *
      * @param Node[] $nodes
+     *
+     * @throws ParserException
      *
      * @return ParameterType
      */

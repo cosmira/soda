@@ -44,6 +44,8 @@ final class AstFacts
      * @param list<Node>        $nodes
      * @param list<string>|null $required
      *
+     * @throws ParserException
+     *
      * @return FileMetrics
      */
     public static function collect(array $nodes, LogicalLineMap $lineMap, ?array $required, string $source = ''): array

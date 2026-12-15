@@ -7,6 +7,7 @@ namespace Cosmira\Soda\Rules\Architecture;
 use Cosmira\Soda\Analysis\AstFacts;
 use Cosmira\Soda\Analysis\FileFacts;
 use Cosmira\Soda\Analysis\LogicalLineMap;
+use Cosmira\Soda\Analysis\ParserException;
 use Cosmira\Soda\Analysis\ProjectFacts;
 use Cosmira\Soda\Contracts\Check;
 use Cosmira\Soda\Reporting\Rule;
@@ -35,6 +36,7 @@ final class NoModeParameters extends Check
      * Direct callers without project facts can still check a single syntax tree.
      *
      * @throws ConfigException
+     * @throws ParserException
      */
     public function checkFile(FileFacts $file): iterable
     {

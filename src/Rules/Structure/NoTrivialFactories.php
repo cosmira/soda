@@ -7,6 +7,7 @@ namespace Cosmira\Soda\Rules\Structure;
 use Cosmira\Soda\Analysis\Dependencies\ExternalParameterContracts;
 use Cosmira\Soda\Analysis\FileFacts;
 use Cosmira\Soda\Analysis\InheritedParameterContracts;
+use Cosmira\Soda\Analysis\ParserException;
 use Cosmira\Soda\Analysis\ProjectFacts;
 use Cosmira\Soda\Contracts\Check;
 use Cosmira\Soda\Reporting\Rule;
@@ -39,6 +40,7 @@ final class NoTrivialFactories extends Check
      * Direct file consumers retain local behavior; the Runner defers to project facts.
      *
      * @throws ConfigException
+     * @throws ParserException
      *
      * @return iterable<Violation>
      */

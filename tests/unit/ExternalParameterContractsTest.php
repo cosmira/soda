@@ -28,6 +28,27 @@ final class ExternalParameterContractsTest extends TestCase
         });
     }
 
+    public function testFactoryDocFailureIdentifiesTheDependency(): void
+    {
+        $this->withProject(function (string $root): void {
+            $source = '<?php namespace Vendor\Api; class Base {
+                public function run($class, $node) { $handler = $this->make($class); return $handler->resolve($node); }
+                /** @return '.str_repeat('A', 2000).'[] */ private function make($class) { return new $class; }
+            }';
+            $this->write($root, 'vendor/vendor/api/src/Base.php', $source);
+            $path = $this->write($root, 'src/Job.php', '<?php class Job extends Vendor\Api\Base {}');
+            $this->expectException(ConfigException::class);
+            $this->expectExceptionMessage('Base.php: Cannot parse PHPDoc');
+            $previous = ini_set('pcre.backtrack_limit', '500');
+
+            try {
+                $this->findings([$path]);
+            } finally {
+                ini_set('pcre.backtrack_limit', $previous);
+            }
+        });
+    }
+
     #[TestWith(['composer.json', '{', 'Syntax error'])]
     #[TestWith(['composer.json', '[]', 'expected Composer metadata'])]
     #[TestWith(['composer.json', '{"autoload":{"psr-4":{"App":"src"}}}', 'autoload.psr-4 prefix'])]

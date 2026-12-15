@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Cosmira\Soda\Analysis\Dependencies;
 
 use Cosmira\Soda\Analysis\InheritedParameterContracts;
+use Cosmira\Soda\Analysis\ParserException;
 use Cosmira\Soda\Support\ConfigException;
 use PhpParser\Error;
 use PhpParser\NodeTraverser;
@@ -93,7 +94,7 @@ final readonly class ExternalParameterContracts
             $nodes = (new NodeTraverser(new NameResolver, new ParentConnectingVisitor))->traverse($nodes);
 
             return InheritedParameterContracts::collect($nodes);
-        } catch (Error $error) {
+        } catch (Error|ParserException $error) {
             throw new ConfigException('Cannot parse '.$path.': '.$error->getMessage(), 0, $error);
         }
     }

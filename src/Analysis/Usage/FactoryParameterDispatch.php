@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Cosmira\Soda\Analysis\Usage;
 
+use Cosmira\Soda\Analysis\ParserException;
 use PhpParser\Node;
 use PhpParser\Node\Expr;
 use PhpParser\Node\Expr\Assign;
@@ -177,6 +178,8 @@ trait FactoryParameterDispatch
      *
      * @param Node[] $nodes
      *
+     * @throws ParserException
+     *
      * @return list<Dispatch>
      */
     private static function parameterDispatch(Stmt\ClassLike $class, array $nodes): array
@@ -193,6 +196,8 @@ trait FactoryParameterDispatch
      * Each receiver binding belongs to one lexical method body.
      *
      * @param Node[] $nodes
+     *
+     * @throws ParserException
      *
      * @return list<Dispatch>
      */
@@ -349,6 +354,8 @@ trait FactoryParameterDispatch
      * Match the actual local factory declaration rather than an unrelated same-named method.
      *
      * @param Node[] $nodes
+     *
+     * @throws ParserException
      */
     private static function factoryBinding(Assign $expression, Stmt\ClassLike $class, array $nodes, ClassMethod $method): ?string
     {

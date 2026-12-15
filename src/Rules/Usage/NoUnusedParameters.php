@@ -11,6 +11,7 @@ use Cosmira\Soda\Analysis\Dependencies\ExternalParameterContracts;
 use Cosmira\Soda\Analysis\FileFacts;
 use Cosmira\Soda\Analysis\Frameworks\LaravelMiddlewareContracts;
 use Cosmira\Soda\Analysis\InheritedParameterContracts;
+use Cosmira\Soda\Analysis\ParserException;
 use Cosmira\Soda\Analysis\ProjectFacts;
 use Cosmira\Soda\Analysis\Usage\ParameterInputFacts;
 use Cosmira\Soda\Contracts\Check;
@@ -68,6 +69,8 @@ final class NoUnusedParameters extends Check
 
     /**
      * Direct file checks resolve local declarations; the runner defers to complete project facts.
+     *
+     * @throws ParserException
      */
     public function checkFile(FileFacts $file): iterable
     {

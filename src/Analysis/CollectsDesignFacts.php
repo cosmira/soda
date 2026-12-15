@@ -33,6 +33,8 @@ trait CollectsDesignFacts
      * @param list<Node>        $nodes
      * @param list<string>|null $required
      *
+     * @throws ParserException
+     *
      * @phpstan-return FileMetrics
      */
     private static function designMetrics(array $metrics, array $nodes, ?array $required): array

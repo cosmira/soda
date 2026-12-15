@@ -5,12 +5,12 @@ declare(strict_types=1);
 namespace Cosmira\Soda\Analysis\Usage;
 
 use Cosmira\Soda\Analysis\ParserException;
-use PhpParser\ErrorHandler\Throwing;
 use PhpParser\NameContext;
 use PhpParser\Node;
 use PhpParser\Node\Expr;
 use PhpParser\Node\Name;
 use PhpParser\Node\Stmt;
+use PhpParser\NodeVisitor\NameResolver;
 
 /**
  * Reads construction forwarding and return bounds from declared factory signatures.
@@ -20,41 +20,38 @@ use PhpParser\Node\Stmt;
 trait FactorySignatures
 {
     /**
-     * PHPDoc names share the namespace and import table of their declaration.
+     * Replay only preceding imports from the declaration's own namespace block.
+     *
+     * @param Node[] $nodes
      */
-    private static function nameContext(Stmt\ClassLike $class, array $nodes): NameContext
+    private static function nameContext(Node $node, array $nodes): NameContext
     {
-        $owner = $class->getAttribute(self::PARENT_ATTRIBUTE);
-        while ($owner instanceof Node && ! $owner instanceof Stmt\Namespace_) {
-            $owner = $owner->getAttribute(self::PARENT_ATTRIBUTE);
-        }
+        $resolver = new NameResolver;
+        $resolver->beforeTraverse($nodes);
 
-        $context = new NameContext(new Throwing);
-        $context->startNamespace($owner?->name);
-        foreach ($owner->stmts ?? $nodes as $statement) {
-            if ($statement->getStartFilePos() >= $class->getStartFilePos()) {
-                break;
-            }
-
-            if (! $statement instanceof Stmt\Use_ && ! $statement instanceof Stmt\GroupUse) {
+        $statements = $nodes;
+        for ($owner = $node; $owner instanceof Node; $owner = $owner->getAttribute('parent')) {
+            if (! $owner instanceof Stmt\Namespace_) {
                 continue;
             }
 
-            self::importNames($statement, $context);
+            $resolver->enterNode($owner);
+            $statements = $owner->stmts;
+
+            break;
         }
 
-        return $context;
-    }
+        foreach ($statements as $statement) {
+            if ($statement->getStartFilePos() >= $node->getStartFilePos()) {
+                break;
+            }
 
-    /**
-     * Group imports contribute their prefix while each item retains its own alias kind.
-     */
-    private static function importNames(Stmt\Use_|Stmt\GroupUse $statement, NameContext $context): void
-    {
-        foreach ($statement->uses as $use) {
-            $name = $statement instanceof Stmt\GroupUse ? Name::concat($statement->prefix, $use->name) : $use->name;
-            $context->addAlias($name, $use->getAlias()->toString(), $use->type !== Stmt\Use_::TYPE_UNKNOWN ? $use->type : $statement->type);
+            if ($statement instanceof Stmt\Use_ || $statement instanceof Stmt\GroupUse) {
+                $resolver->enterNode($statement);
+            }
         }
+
+        return $resolver->getNameContext();
     }
 
     /**
@@ -77,6 +74,10 @@ trait FactorySignatures
 
     /**
      * Only a single declared class type bounds the factory's receiver family.
+     *
+     * @param Node[] $nodes
+     *
+     * @throws ParserException
      */
     private static function returnedClass(Stmt\ClassMethod $method, Stmt\ClassLike $class, array $nodes): ?string
     {
@@ -84,9 +85,31 @@ trait FactorySignatures
             return self::nativeClass($method->returnType);
         }
 
-        $doc = $method->getDocComment()?->getText() ?? '';
+        $type = self::documentedReturn($method->getDocComment()?->getText() ?? '');
+        if ($type === null) {
+            return null;
+        }
 
-        $count = preg_match_all('/@(?:phpstan-|psalm-)?return\s+/i', $doc);
+        if (str_starts_with($type, 'namespace\\')) {
+            return ltrim(strtolower(self::nameContext($class, $nodes)->getNamespace()?->toString() ?? '').'\\'.substr($type, 10), '\\');
+        }
+
+        $name = new Name(ltrim($type, '\\'));
+        if ($name->isSpecialClassName()) {
+            return null;
+        }
+
+        return str_starts_with($type, '\\') ? $name->toLowerString() : self::nameContext($class, $nodes)->getResolvedClassName($name)->toLowerString();
+    }
+
+    /**
+     * Conflicting tags and compound types cannot establish a single receiver family.
+     *
+     * @throws ParserException
+     */
+    private static function documentedReturn(string $comment): ?string
+    {
+        $count = preg_match_all('/@(?:phpstan-|psalm-)?return\s+/i', $comment);
         if ($count === false) {
             self::failDocblock();
         }
@@ -95,23 +118,13 @@ trait FactorySignatures
             return null;
         }
 
-        $doc = preg_replace('~^\h*\*\h?~m', '', $doc) ?? self::failDocblock();
-        $found = preg_match('~^\h*(?:/\*\*\h*)?@(?:phpstan-|psalm-)?return\s+(\\\\?[a-z_\x80-\xff][a-z0-9_\x80-\xff\\\\]*)(?=\s|\*/)(?!\s*[|&<\[])~mi', $doc, $match);
+        $doc = preg_replace('~^\h*\*\h?~m', '', $comment) ?? self::failDocblock();
+        $found = preg_match('~^\h*(?:/\*\*\h*)?@(?:phpstan-|psalm-)?return\s+\K\\\\?[a-z_\x80-\xff][\w\x80-\xff]*(?:\\\\[a-z_\x80-\xff][\w\x80-\xff]*)*(?=\s|\*/)(?!\s*[|&<\[])~mi', $doc, $match);
         if ($found === false) {
             self::failDocblock();
         }
 
-        if ($found === 0) {
-            return null;
-        }
-
-        $absolute = str_starts_with($match[1], '\\');
-        $name = new Name($absolute ? substr($match[1], 1) : $match[1]);
-        if ($name->isSpecialClassName()) {
-            return null;
-        }
-
-        return $absolute ? $name->toLowerString() : self::nameContext($class, $nodes)->getResolvedClassName($name)->toLowerString();
+        return $found === 0 ? null : strtolower($match[0]);
     }
 
     /**

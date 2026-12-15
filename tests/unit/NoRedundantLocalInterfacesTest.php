@@ -176,6 +176,8 @@ final class NoRedundantLocalInterfacesTest extends TestCase
         yield 'function import is not a class alias' => ['namespace App; use function Contracts\\Subject as Entry; /** @return Entry */ function consume() {}', 1];
         yield 'constant import is not a class alias' => ['namespace App; use const Contracts\\Subject as Entry; /** @return Entry */ function consume() {}', 1];
         yield 'another namespace cannot donate imports' => ['namespace A { use Contracts\\Subject as Entry; } namespace B { /** @return Entry */ function consume() {} }', 1];
+        yield 'global class import' => ['use Contracts\\Subject as Entry; /** @return Entry */ function consume() {}', 0];
+        yield 'reopened namespace has fresh imports' => ['namespace App { use Contracts\\Subject as Entry; } namespace App { /** @return Entry */ function consume() {} }', 1];
         yield 'later import is not earlier declaration context' => ['namespace App; /** @return Entry */ function consume() {} use Contracts\\Subject as Entry;', 1];
         yield 'template name shadows class alias' => ['namespace App; use Contracts\\Subject as Entry; /** @template Entry */ class Registry { /** @return Entry */ function entry() {} }', 1];
         yield 'function template does not shadow sibling' => ['namespace App; use Contracts\\Subject as Entry; /** @template Entry */ function generic() {} /** @return Entry */ function concrete() {}', 0];
