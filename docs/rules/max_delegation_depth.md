@@ -8,6 +8,8 @@
 
 A forwarding method adds a name to the call path without adding an operation: it neither decides, transforms, nor produces anything. Chains of such methods hide where the real work happens and force readers to hop through several files to understand one call. The rule reports each chain of transparent forwarding methods longer than the limit — and always reports forwarding cycles — and advises removing forwarding steps; moving a call into another method does not simplify the operation.
 
+Soda follows local copies of parameters and returned results. An assignment to `$_SESSION` changes state outside the call and ends the chain.
+
 Each cycle is reported once. If both `run()` and `resume()` lead into
 `first() → second() → first()`, the diagnostic counts the two methods in
 the loop and points to one of them.

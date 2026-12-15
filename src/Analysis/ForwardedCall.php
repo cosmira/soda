@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Cosmira\Soda\Analysis;
 
+use Cosmira\Soda\Analysis\Usage\LocalVariableScope;
 use PhpParser\Node;
 use PhpParser\Node\Expr;
 use PhpParser\Node\Stmt;
@@ -13,6 +14,8 @@ use PhpParser\Node\Stmt;
  */
 final class ForwardedCall
 {
+    use LocalVariableScope;
+
     /**
      * Return a normalized copy while preserving the source AST and parameter binding.
      */
@@ -22,12 +25,15 @@ final class ForwardedCall
             return null;
         }
 
-        [$expression, $aliases] = $this->expression($method->stmts ?? []);
+        $statements = $method->stmts ?? [];
+        $last = array_pop($statements);
+        $expression = $last instanceof Stmt\Return_ || $last instanceof Stmt\Expression ? $last->expr : null;
+        $expression = self::returnedExpression($expression, $statements);
         if (! $expression instanceof Expr\MethodCall && ! $expression instanceof Expr\StaticCall) {
             return null;
         }
 
-        $arguments = $this->arguments($method->params, $expression->args, $aliases);
+        $arguments = $this->arguments($method->params, $expression->args, $statements);
         if ($arguments === null) {
             return null;
         }
@@ -39,104 +45,67 @@ final class ForwardedCall
     }
 
     /**
-     * Resolve a final operation or its returned local result after direct alias assignments.
-     */
-    private function expression(array $statements): array
-    {
-        $last = array_pop($statements);
-        $expression = $last instanceof Stmt\Return_ || $last instanceof Stmt\Expression ? $last->expr : null;
-        $aliases = [];
-        foreach ($statements as $index => $statement) {
-            $expressionStatement = $statement instanceof Stmt\Expression ? $statement->expr : null;
-            $assignment = $this->localAssignment($expressionStatement);
-            if ($assignment === null) {
-                return [null, []];
-            }
-
-            [$target, $value] = $assignment;
-            $source = $this->variableName($value);
-            if ($source !== null) {
-                $aliases[$target] = $aliases[$source] ?? $source;
-
-                continue;
-            }
-
-            $isFinalAssignment = $index === array_key_last($statements);
-            $isReturnedResult = $expression instanceof Expr\Variable && $expression->name === $target;
-
-            return [$isFinalAssignment && $isReturnedResult ? $value : null, $aliases];
-        }
-
-        return [$expression, $aliases];
-    }
-
-    /**
-     * Transparent preparation can only assign a named local variable.
+     * A reference or variadic parameter changes how the original input is bound.
      *
-     * @return array{string, Expr}|null
+     * @param array<array-key, Node\Param> $parameters
+     *
+     * @return array<string, string>|null
      */
-    private function localAssignment(?Expr $expression): ?array
+    private function inputs(array $parameters): ?array
     {
-        if (! $expression instanceof Expr\Assign) {
-            return null;
-        }
-
-        $target = $this->variableName($expression->var);
-
-        return $target === null ? null : [$target, $expression->expr];
-    }
-
-    /**
-     * A dynamic variable or computed expression has no stable local alias name.
-     */
-    private function variableName(Expr $expression): ?string
-    {
-        return $expression instanceof Expr\Variable && is_string($expression->name) ? $expression->name : null;
-    }
-
-    /**
-     * Require each incoming argument exactly once in declaration order.
-     */
-    private function arguments(array $parameters, array $arguments, array $aliases): ?array
-    {
-        if (count($parameters) !== count($arguments)) {
-            return null;
-        }
-
-        $normalized = [];
-        foreach ($parameters as $index => $parameter) {
-            $argument = $arguments[$index];
-            if (! $this->isDirectArgument($parameter, $argument)) {
+        $inputs = [];
+        foreach ($parameters as $parameter) {
+            $name = self::localName($parameter->var);
+            if ($name === null || $parameter->byRef || $parameter->variadic || array_key_exists($name, $inputs)) {
                 return null;
             }
 
-            $name = $aliases[$argument->value->name] ?? $argument->value->name;
-            if ($name !== $parameter->var->name) {
+            $inputs[$name] = $name;
+        }
+
+        return $inputs;
+    }
+
+    /**
+     * Compare positions in iteration order, independent of the original AST array keys.
+     *
+     * @param array<array-key, Node\Param> $parameters
+     * @param array<array-key, Node>       $arguments
+     * @param array<array-key, Stmt>       $statements
+     *
+     * @return list<Node\Arg>|null
+     */
+    private function arguments(array $parameters, array $arguments, array $statements): ?array
+    {
+        $inputs = $this->inputs($parameters);
+        if ($inputs === null || count($inputs) !== count($arguments)) {
+            return null;
+        }
+
+        $origins = self::aliases($statements, $inputs);
+        if ($origins === null) {
+            return null;
+        }
+
+        $ordered = array_values($arguments);
+        $normalized = [];
+        foreach (array_values($inputs) as $position => $expected) {
+            $argument = $ordered[$position] ?? null;
+            if (! $argument instanceof Node\Arg) {
+                return null;
+            }
+
+            $name = self::argumentName($argument);
+            if ($name === null || ($origins[$name] ?? null) !== $expected) {
                 return null;
             }
 
             $copy = clone $argument;
-            $copy->value = new Expr\Variable($name);
+            $copy->value = new Expr\Variable($expected);
             $normalized[] = $copy;
         }
 
         return $normalized;
-    }
-
-    /**
-     * References and unpacking change argument binding and cannot establish transparent forwarding.
-     */
-    private function isDirectArgument(Node\Param $parameter, Node $argument): bool
-    {
-        $isNamedParameter = $parameter->var instanceof Expr\Variable;
-        $hasSpecialBinding = $parameter->variadic || $parameter->byRef;
-        if (! $isNamedParameter || $hasSpecialBinding || ! $argument instanceof Node\Arg) {
-            return false;
-        }
-
-        $isNamedValue = $argument->value instanceof Expr\Variable && is_string($argument->value->name);
-
-        return $isNamedValue && ! $argument->unpack && ! $argument->byRef;
     }
 
     /**

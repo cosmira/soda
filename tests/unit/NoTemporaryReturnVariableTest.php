@@ -41,6 +41,8 @@ final class NoTemporaryReturnVariableTest extends TestCase
             'function run() { register(fn () => $result); $result = load(); return $result; }',
             'function run() { register(function () use (&$result) {}); $result = load(); return $result; }',
             'function run() { register(fn () => function () use ($result) {}); $result = load(); return $result; }',
+            'function run() { $_SESSION = load(); return $_SESSION; }',
+            'function run() { $_ENV = load(); return $_ENV; }',
             'function run() { return load(); }',
             'class Api { function version(): int { /** @var int $result */ $result = $this->invoke("GetVersion"); return $result; } }',
             'function run() { $result = load(); logValue($result); return $result; }',

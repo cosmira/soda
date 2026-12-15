@@ -30,6 +30,14 @@ final class MaxDelegationDepthTest extends TestCase
         self::assertStringContainsString('app\\first::run -> app\\second::send -> app\\third::write', $findings[0]->message);
     }
 
+    public function testSuperglobalWriteBreaksTheForwardingChain(): void
+    {
+        self::assertSame([], $this->findings(['<?php class Workflow {
+            function run($x) { $_SESSION = $x; return $this->second($_SESSION); }
+            function second($x) { return Terminal::run($x); }
+        }'], 1));
+    }
+
     public function testLocalPrivateMethodsAndStaticCallsCannotHideDepth(): void
     {
         $findings = $this->findings(['<?php class Workflow {

@@ -8,6 +8,8 @@
 
 Assigning a variable on one line and returning it on the next can repeat an expression without adding useful context. For example, `$result = load(); return $result;` makes the reader track a binding used only once. The rule reports this assignment and advises returning the expression directly. Variables that are logged, transformed, captured by a closure, or used in a larger expression are accepted. Reference returns, `global` and `static` bindings, and assignments whose right-hand side uses the same variable are also accepted.
 
+An assignment such as `$_SESSION = load(); return $_SESSION;` updates shared state. Returning `load()` directly would lose that update.
+
 An arrow such as `fn ($result) => $result` has its own parameter. Only a capture such as `fn () => $result` counts as a use of the outer variable.
 
 Soda preserves assignments with a matching `@var`, `@phpstan-var` or `@psalm-var` type assertion.

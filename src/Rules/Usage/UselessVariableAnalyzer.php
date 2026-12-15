@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Cosmira\Soda\Rules\Usage;
 
 use Cosmira\Soda\Analysis\CallableIdentity;
+use Cosmira\Soda\Analysis\Usage\LocalVariableScope;
 use Cosmira\Soda\Analysis\Usage\VariableMutation;
 use PhpParser\Node;
 use PhpParser\Node\Arg;
@@ -85,6 +86,10 @@ final readonly class UselessVariableAnalyzer
         foreach ($stmts as $i => $stmt) {
             $assignment = UselessVariableAliasAssignment::fromNode($stmt);
             if (! $assignment instanceof UselessVariableAliasAssignment) {
+                continue;
+            }
+
+            if (in_array($assignment->variable, self::SUPERGLOBALS, true) || in_array($assignment->source, self::SUPERGLOBALS, true)) {
                 continue;
             }
 
@@ -252,8 +257,7 @@ final readonly class UselessVariableAnalyzer
     private function hasObservableBindings(UselessVariableAliasAssignment $alias, array $nodes): bool
     {
         $names = [$alias->variable, $alias->source];
-        $isRuntimeVariable = in_array($alias->source, ['this', 'GLOBALS', '_SERVER', '_GET', '_POST', '_FILES', '_COOKIE', '_SESSION', '_REQUEST', '_ENV'], true);
-        if ($isRuntimeVariable) {
+        if ($alias->source === 'this') {
             return true;
         }
 

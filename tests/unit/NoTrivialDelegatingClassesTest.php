@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Cosmira\Soda;
 
 use Cosmira\Soda\Analysis\FileFacts;
+use Cosmira\Soda\Analysis\ForwardedCall;
 use Cosmira\Soda\Rules\Structure\Delegation\TrivialDelegatingClassAnalyzer;
 use Cosmira\Soda\Rules\Structure\Delegation\TrivialDelegatingClassFinding;
 use Cosmira\Soda\Rules\Structure\NoTrivialDelegatingClasses;
@@ -38,6 +39,29 @@ final class NoTrivialDelegatingClassesTest extends TestCase
             sprintf($source, 'use SavesOrders { save as private; }', $imports),
             sprintf($source, 'use SavesOrders;', $imports),
         );
+    }
+
+    #[TestWith(['$_SESSION = $input; return $this->next->save($_SESSION);'])]
+    #[TestWith(['$_ENV = $this->next->save($input); return $_ENV;'])]
+    #[TestWith(['$unused = $undefined; return $this->next->save($input);'])]
+    public function testObservableAssignmentsAreNotTransparent(string $body): void
+    {
+        $class = '<?php final class Store { function __construct(private Repository $next) {} public function save($input) { %s } }';
+        self::assertSame([], $this->analyze(sprintf($class, $body)));
+    }
+
+    public function testForwardingUsesArgumentOrderWithoutChangingTheOriginalCall(): void
+    {
+        $class = $this->firstStatement('class Store { function save($input) { $copy = $input; return $this->next->save(data: $copy); } }');
+        $method = $class->getMethod('save');
+        $method->params = [3 => $method->params[0]];
+        $original = $method->stmts[1]->expr;
+        $original->args = [7 => $original->args[0]];
+
+        $call = (new ForwardedCall)->of($method);
+        self::assertSame('input', $call->args[0]->value->name);
+        self::assertSame('data', $call->args[0]->name->toString());
+        self::assertSame('copy', $original->args[7]->value->name);
     }
 
     public function testReportsPromotedDependencyPassThrough(): void

@@ -8,6 +8,8 @@
 
 A variable assigned directly from another variable (`$a = $b`) introduces a second name for the same value. If the name adds nothing, every reader has to keep two bindings in sync for no benefit. The rule flags such alias assignments that can be safely removed by replacing all later uses of the copy with the source variable. The advice is to inline the value when the name adds nothing, or to use the variable where its name clarifies intent. The analysis is limited to function and method bodies; top-level code is not analyzed.
 
+Soda preserves writes to superglobals and snapshots such as `$saved = $_GET`. Another call can change `$_GET` while the local copy retains its original value.
+
 For `$a = $b`, the parameter in `fn ($a) => $a` belongs to the arrow. A capture such as `fn () => $a` keeps the copy. A closure using `use (&$b)` can change the source while the copy retains its original value.
 
 A variable is *not* reported when:

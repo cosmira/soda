@@ -36,6 +36,13 @@ final class UselessVariableRuleTest extends TestCase
     // Spec — Cases that MUST produce a violation (true)
     // -------------------------------------------------------------------------
 
+    public function testSuperglobalWritesAndSnapshotsHaveObservableEffects(): void
+    {
+        self::assertSame([], $this->violations('function save($data) { $_SESSION = $data; return $_SESSION; }'));
+        self::assertSame([], $this->violations('function run() { $saved = $_GET; changeRequest(); return $saved; }'));
+        self::assertTrue($this->hasViolation('function run($data) { $_session = $data; return $_session; }'));
+    }
+
     public function testIndependentUpdateValuesSurviveRemovingPrimaryKeys(): void
     {
         $this->assertSame([], $this->violations(<<<'PHP'

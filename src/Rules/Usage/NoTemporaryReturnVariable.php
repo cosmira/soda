@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Cosmira\Soda\Rules\Usage;
 
 use Cosmira\Soda\Analysis\FileFacts;
+use Cosmira\Soda\Analysis\Usage\LocalVariableScope;
 use Cosmira\Soda\Contracts\Check;
 use Cosmira\Soda\Reporting\Rule;
 use Cosmira\Soda\Reporting\Violation;
@@ -91,12 +92,9 @@ final class NoTemporaryReturnVariable extends Check
             return null;
         }
 
-        $variable = $statement->expr->var;
-        if (! $variable instanceof Variable || ! is_string($variable->name) || ! $next->expr instanceof Variable || $next->expr->name !== $variable->name) {
-            return null;
-        }
+        $name = self::localName($statement->expr->var);
 
-        return $variable->name;
+        return $next->expr instanceof Variable && $next->expr->name === $name ? $name : null;
     }
 
     /**

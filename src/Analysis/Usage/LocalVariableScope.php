@@ -2,14 +2,20 @@
 
 declare(strict_types=1);
 
-namespace Cosmira\Soda\Rules\Usage;
+namespace Cosmira\Soda\Analysis\Usage;
 
 use PhpParser\Node;
 use PhpParser\Node\Expr;
+use PhpParser\Node\Stmt;
 
 /** @internal */
 trait LocalVariableScope
 {
+    /**
+     * Writes to these bindings remain observable outside the current callable.
+     */
+    private const SUPERGLOBALS = ['GLOBALS', '_SERVER', '_GET', '_POST', '_FILES', '_COOKIE', '_SESSION', '_REQUEST', '_ENV'];
+
     /**
      * Nested callables expose only their captures to the enclosing scope.
      *
@@ -35,7 +41,7 @@ trait LocalVariableScope
             $children = match (true) {
                 $node instanceof Expr\ArrowFunction                                      => self::arrowCaptures($node),
                 $node instanceof Expr\Closure                                            => $node->uses,
-                $node instanceof Node\FunctionLike, $node instanceof Node\Stmt\ClassLike => [],
+                $node instanceof Node\FunctionLike, $node instanceof Stmt\ClassLike      => [],
                 default                                                                  => self::localNodes(get_object_vars($node)),
             };
             array_push($local, ...$children);
@@ -98,5 +104,80 @@ trait LocalVariableScope
         }
 
         return false;
+    }
+
+    /**
+     * A returned local result and its direct aliases preserve the underlying operation.
+     *
+     * @param array<array-key, Stmt> $statements
+     */
+    private static function returnedExpression(?Expr $expression, array &$statements): ?Expr
+    {
+        $returned = $expression;
+        while ($returned instanceof Expr\Variable && $statements !== []) {
+            $last = end($statements);
+            $assignment = $last instanceof Stmt\Expression ? $last->expr : null;
+            if (! $assignment instanceof Expr\Assign || self::localName($assignment->var) !== $returned->name) {
+                break;
+            }
+
+            array_pop($statements);
+            $returned = $assignment->expr;
+        }
+
+        return $returned;
+    }
+
+    /**
+     * A superglobal assignment can be observed after the call returns.
+     */
+    private static function localName(Expr $variable): ?string
+    {
+        if (! $variable instanceof Expr\Variable || ! is_string($variable->name)) {
+            return null;
+        }
+
+        return $variable->name === 'this' || in_array($variable->name, self::SUPERGLOBALS, true) ? null : $variable->name;
+    }
+
+    /**
+     * A copy keeps its original input even after the source variable is rebound.
+     *
+     * @param array<array-key, Stmt> $statements
+     * @param array<string, string>  $origins
+     *
+     * @return array<string, string>|null
+     */
+    private static function aliases(array $statements, array $origins): ?array
+    {
+        foreach ($statements as $statement) {
+            if (! $statement instanceof Stmt\Expression || ! $statement->expr instanceof Expr\Assign) {
+                return null;
+            }
+
+            $assignment = $statement->expr;
+            $target = self::localName($assignment->var);
+            $source = self::localName($assignment->expr);
+            if ($target === null || $source === null || ! array_key_exists($source, $origins)) {
+                return null;
+            }
+
+            $origins[$target] = $origins[$source];
+        }
+
+        return $origins;
+    }
+
+    /**
+     * Accept an unchanged variable argument, including explicit named binding.
+     */
+    private static function argumentName(Node\Arg $argument): ?string
+    {
+        $hasBinding = $argument->unpack || $argument->byRef;
+        if ($hasBinding) {
+            return null;
+        }
+
+        return self::localName($argument->value);
     }
 }
