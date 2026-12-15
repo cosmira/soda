@@ -8,13 +8,38 @@ use Cosmira\Soda\Analysis\FileFacts;
 use Cosmira\Soda\Rules\Structure\Delegation\TrivialDelegatingClassAnalyzer;
 use Cosmira\Soda\Rules\Structure\Delegation\TrivialDelegatingClassFinding;
 use Cosmira\Soda\Rules\Structure\NoTrivialDelegatingClasses;
+use Cosmira\Soda\Tests\ParsesPhpSnippets;
 use PhpParser\Node;
 use PhpParser\ParserFactory;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
 
 final class NoTrivialDelegatingClassesTest extends TestCase
 {
+    use ParsesPhpSnippets;
+
+    #[TestWith(['use LeftSide, RightSide;'])]
+    #[TestWith(['use LeftSide; use RightSide;'])]
+    public function testDiamondImportsRequireTheSameImplementationAndVisibility(string $imports): void
+    {
+        $source = <<<'PHP'
+            trait SavesOrders { public function save(Order $order): void { $this->repository->save($order); } }
+            trait LeftSide { use SavesOrders; }
+            trait RightSide { %s }
+            final class OrderSaver {
+                %s
+                public function __construct(private OrderRepository $repository) {}
+            }
+            PHP;
+
+        $this->assertRulePipeline(
+            'no_trivial_delegating_classes',
+            sprintf($source, 'use SavesOrders { save as private; }', $imports),
+            sprintf($source, 'use SavesOrders;', $imports),
+        );
+    }
+
     public function testReportsPromotedDependencyPassThrough(): void
     {
         $source = <<<'PHP'

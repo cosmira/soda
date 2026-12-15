@@ -9,16 +9,35 @@ use Cosmira\Soda\Analysis\TraitAdaptations;
 
 /**
  * Resolves ordinary inheritance and trait selections from compact declaration facts.
+ *
+ * @phpstan-import-type Adaptation from TraitAdaptations
+ *
+ * @phpstan-type TraitGroup array{traits: list<string>, adaptations: list<Adaptation>}
+ * @phpstan-type Method array{name: string, origin: string, abstract: bool, visibility: string, scope: ?string, file?: string, ...}
+ * @phpstan-type Methods array<string, Method>
+ * @phpstan-type Sources array<string, Methods>
+ * @phpstan-type Surface array{
+ *   methods: Methods, properties: array<string, string>, unknown: list<string>,
+ *   contracts?: list<string>, propertyTypes?: array<string, string>, propertyOrigins?: array<string, string>,
+ *   untypedProperties?: array<string, bool>, readonlyProperties?: array<string, bool>,
+ *   blockedReads?: array<string, bool>, ambiguousProperties?: array<string, true>, ...
+ * }
+ * @phpstan-type Declaration Surface&array{kind: 'class'|'trait', parent: ?string, uses: list<TraitGroup>, ...}
+ * @phpstan-type BehaviorTypes array<string, Declaration>
  */
 final class BehaviorComposition
 {
     /**
      * Resolved type surfaces cached only within the current project.
+     *
+     * @var array<string, Surface>
      */
     private array $surfaces = [];
 
     /**
      * Attach declaration provenance once before composing a complete analyzed project.
+     *
+     * @return BehaviorTypes
      */
     public function project(ProjectFacts $project): array
     {
@@ -41,6 +60,10 @@ final class BehaviorComposition
 
     /**
      * Resolve the supplied declarations without retaining ASTs or state across projects.
+     *
+     * @param BehaviorTypes $types
+     *
+     * @return BehaviorTypes
      */
     public function resolve(array $types): array
     {
@@ -55,6 +78,11 @@ final class BehaviorComposition
 
     /**
      * Compose only known declarations; missing/cyclic relationships remain explicit unknowns.
+     *
+     * @param BehaviorTypes       $types
+     * @param array<string, true> $seen
+     *
+     * @return Surface
      */
     private function surface(string $name, array $types, array $seen = []): array
     {
@@ -62,21 +90,12 @@ final class BehaviorComposition
             return $this->surfaces[$name];
         }
 
-        $isMissing = ! isset($types[$name]) || isset($seen[$name]);
-        if ($isMissing) {
+        $type = $types[$name] ?? null;
+        if ($type === null || isset($seen[$name])) {
             return ['methods' => [], 'properties' => [], 'unknown' => ['unresolved or cyclic type '.$name]];
         }
 
-        return $this->composeSurface($name, $types, $seen);
-    }
-
-    /**
-     * Compose one known declaration from its parent surface and imported trait groups.
-     */
-    private function composeSurface(string $name, array $types, array $seen): array
-    {
         $seen[$name] = true;
-        $type = $types[$name];
         $base = $this->parentSurface($type, $types, $seen);
         $base = $this->importedSurfaces($base, $type, $types, $seen);
 
@@ -87,11 +106,17 @@ final class BehaviorComposition
 
         $this->surfaces[$name] = $surface;
 
-        return $this->surfaces[$name];
+        return $surface;
     }
 
     /**
      * Start from the inherited parent surface so later members replace inherited ones.
+     *
+     * @param Declaration         $type
+     * @param BehaviorTypes       $types
+     * @param array<string, true> $seen
+     *
+     * @return Surface
      */
     private function parentSurface(array $type, array $types, array $seen): array
     {
@@ -104,6 +129,13 @@ final class BehaviorComposition
 
     /**
      * Merge every use group into the base surface and record cross-group conflicts.
+     *
+     * @param Surface             $base
+     * @param Declaration         $type
+     * @param BehaviorTypes       $types
+     * @param array<string, true> $seen
+     *
+     * @return Surface
      */
     private function importedSurfaces(array $base, array $type, array $types, array $seen): array
     {
@@ -112,8 +144,12 @@ final class BehaviorComposition
         foreach ($type['uses'] as $use) {
             $import = $this->traitSurface($use, $types, $seen, $type['methods']);
             $concrete = array_filter($import['methods'], static fn (array $method): bool => ! ($method['abstract'] ?? false));
-            $conflicts = array_diff_key(array_intersect_key($imported, $concrete), $type['methods']);
-            foreach (array_keys($conflicts) as $method) {
+            foreach (array_diff_key($concrete, $type['methods']) as $method => $body) {
+                $previous = $imported[$method] ?? null;
+                if ($previous === null || $this->hasSingleImplementation([$previous, $body])) {
+                    continue;
+                }
+
                 $import['unknown'] = [...$import['unknown'], 'trait conflict across use groups '.$method];
             }
 
@@ -127,6 +163,11 @@ final class BehaviorComposition
 
     /**
      * A later abstract use cannot replace the concrete body supplied by an earlier trait group.
+     *
+     * @param Methods $existing
+     * @param Methods $incoming
+     *
+     * @return Methods
      */
     private function concreteImports(array $existing, array $incoming): array
     {
@@ -143,6 +184,13 @@ final class BehaviorComposition
 
     /**
      * Resolve one use group, preserving excluded implementations for explicit aliases.
+     *
+     * @param TraitGroup          $use
+     * @param BehaviorTypes       $types
+     * @param array<string, true> $seen
+     * @param Methods             $own
+     *
+     * @return Surface
      */
     private function traitSurface(array $use, array $types, array $seen, array $own): array
     {
@@ -156,7 +204,11 @@ final class BehaviorComposition
     /**
      * Merge each selected trait's surface while collecting method candidate sources.
      *
-     * @return array{0: array<string, mixed>, 1: array<string, array<string, mixed>>}
+     * @param TraitGroup          $use
+     * @param BehaviorTypes       $types
+     * @param array<string, true> $seen
+     *
+     * @return array{Surface, Sources}
      */
     private function mergedTraitState(array $use, array $types, array $seen): array
     {
@@ -172,7 +224,11 @@ final class BehaviorComposition
     /**
      * Merge one trait surface into the accumulated state and register its method sources.
      *
-     * @return array{0: array<string, mixed>, 1: array<string, array<string, mixed>>}
+     * @param Surface $base
+     * @param Sources $sources
+     * @param Surface $trait
+     *
+     * @return array{Surface, Sources}
      */
     private function mergedTrait(array $base, array $sources, string $name, array $trait): array
     {
@@ -203,15 +259,19 @@ final class BehaviorComposition
 
     /**
      * Keep one implementation per method and flag conflicts between distinct trait origins.
+     *
+     * @param Surface $base
+     * @param Sources $selected
+     * @param Methods $own
+     *
+     * @return Surface
      */
     private function selectedTraitMethods(array $base, array $selected, array $own): array
     {
         foreach ($selected as $method => $candidates) {
             $concrete = array_filter($candidates, static fn (array $body): bool => ! ($body['abstract'] ?? false));
             $candidates = $concrete === [] ? $candidates : $concrete;
-            $origins = array_unique(array_column($candidates, 'origin'));
-            $isConflict = count($origins) !== 1 && ! isset($own[$method]);
-            if ($isConflict) {
+            if (! isset($own[$method]) && ! $this->hasSingleImplementation($candidates)) {
                 $base['unknown'] = [...$base['unknown'], 'trait method conflict '.$method];
 
                 continue;
@@ -229,7 +289,23 @@ final class BehaviorComposition
     }
 
     /**
+     * A diamond can import the same body twice, provided both paths retain the same visibility.
+     *
+     * @param array<array-key, Method> $candidates
+     */
+    private function hasSingleImplementation(array $candidates): bool
+    {
+        return count(array_unique(array_column($candidates, 'origin'))) === 1
+            && count(array_unique(array_column($candidates, 'visibility'))) === 1;
+    }
+
+    /**
      * A property redeclaration can alter identity/visibility and is not silently flattened.
+     *
+     * @param Surface $base
+     * @param Surface $own
+     *
+     * @return Surface
      */
     private function mergeSurface(array $base, array $own): array
     {
@@ -256,6 +332,11 @@ final class BehaviorComposition
 
     /**
      * Bind imported trait state and method bodies to the consuming class's lexical scope.
+     *
+     * @param Surface       $surface
+     * @param BehaviorTypes $types
+     *
+     * @return Surface
      */
     private function bindScope(array $surface, string $name, array $types): array
     {
@@ -265,7 +346,7 @@ final class BehaviorComposition
         }
 
         unset($method);
-        $origins = $surface['propertyOrigins'];
+        $origins = $surface['propertyOrigins'] ?? [];
         foreach ($origins as $property => $origin) {
             $declaration = $types[$origin] ?? [];
             if (($declaration['kind'] ?? null) === 'trait') {
@@ -278,6 +359,11 @@ final class BehaviorComposition
 
     /**
      * A diamond imports the same declaration once; independent state declarations need review.
+     *
+     * @param Surface $base
+     * @param Surface $own
+     *
+     * @return list<string>
      */
     private function redeclarations(array $base, array $own): array
     {
@@ -296,6 +382,13 @@ final class BehaviorComposition
 
     /**
      * Copy the explicitly selected implementation and apply alias visibility locally.
+     *
+     * @param Surface          $base
+     * @param Sources          $sources
+     * @param Sources          $selected
+     * @param list<Adaptation> $adaptations
+     *
+     * @return Surface
      */
     private function aliasTraits(array $base, array $sources, array $selected, array $adaptations): array
     {
@@ -317,7 +410,13 @@ final class BehaviorComposition
     /**
      * Copy the selected implementation under its alias name or record an unresolved alias.
      *
-     * @return array{0: array<string, mixed>, 1: array<string, mixed>}
+     * @param Methods    $methods
+     * @param Surface    $base
+     * @param Sources    $sources
+     * @param Sources    $selected
+     * @param Adaptation $adaptation
+     *
+     * @return array{Methods, Surface}
      */
     private function aliasedTraitMethod(array $methods, array $base, array $sources, array $selected, array $adaptation): array
     {

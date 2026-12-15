@@ -12,6 +12,7 @@ use PhpParser\Node;
  * Class/trait measurements and their declared relationships share one row.
  * Relationship fields are optional while base metrics are being collected.
  *
+ * @phpstan-import-type BehaviorTypes from \Cosmira\Soda\Analysis\Composition\BehaviorComposition
  * @phpstan-import-type ParameterInput from ParameterInputFacts
  *
  * @phpstan-type ClassFacts array{
@@ -70,7 +71,7 @@ use PhpParser\Node;
  *   argumentContracts?: array<string, int>,
  *   methodFingerprints?: list<array{key: string, names: list<string>, size: int, usesOwner: bool, class: string, method: string, line: int}>,
  *   ownerDesign?: OwnerFacts,
- *   classBehavior?: array<string, array>, factoryConstruction?: array,
+ *   classBehavior?: BehaviorTypes, factoryConstruction?: array,
  *   privateState?: array<string, array{name: string, trait: bool, declarations: array<string, int>, traits: list<string>, reads: array<string, true>, methodReads: array<string, array<string, true>>}>,
  *   interfaceUsage?: array{
  *     declarations?: array<string, array{

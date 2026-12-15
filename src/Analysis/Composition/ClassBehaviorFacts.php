@@ -16,11 +16,17 @@ use PhpParser\NodeFinder;
 
 /**
  * Compact method evidence shared by checks that must see trait and parent composition.
+ *
+ * @phpstan-import-type BehaviorTypes from BehaviorComposition
  */
 final class ClassBehaviorFacts
 {
     /**
      * Capture method behavior before releasing the file AST.
+     *
+     * @param Node[] $nodes
+     *
+     * @return BehaviorTypes
      */
     public static function collect(array $nodes): array
     {

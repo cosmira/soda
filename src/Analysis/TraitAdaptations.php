@@ -11,6 +11,9 @@ use PhpParser\Node\Stmt\TraitUseAdaptation\Alias;
 
 /**
  * Resolve method precedence, aliases and visibility changes from trait uses.
+ *
+ * @phpstan-type Adaptation array{kind: 'alias', method: string, trait: ?string, alias: ?string, visibility: ?string}
+ *   |array{kind: 'precedence', method: string, trait: string, instead: list<string>}
  */
 final class TraitAdaptations
 {
@@ -93,6 +96,13 @@ final class TraitAdaptations
 
     /**
      * Apply insteadof exclusions without removing the originals available to aliases.
+     *
+     * @template T
+     *
+     * @param array<string, array<string, T>> $sources
+     * @param list<Adaptation>                $adaptations
+     *
+     * @return array<string, array<string, T>>
      */
     public static function selectMethods(array $sources, array $adaptations): array
     {
