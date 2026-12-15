@@ -82,7 +82,9 @@ dispatches just like an ordinary call.
 Package-local parent and trait declarations are located through the closest
 `composer.json` PSR-4 mappings, including development mappings. An installed
 `vendor` directory is optional. Installed dependency metadata still supplies
-external contracts. Only declarations with the expected qualified name are used;
+external contracts. Invalid Composer JSON or malformed PSR-4 mappings stop
+analysis with the file path and reason. A valid manifest without a matching
+namespace leaves the parent unresolved. Only declarations with the expected qualified name are used;
 autoload scripts and source files are parsed as data and never executed.
 
 An enclosing Composer manifest can also supply source roots when its `replace`

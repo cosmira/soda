@@ -570,6 +570,41 @@ PHP);
         }
     }
 
+    public function testInvalidComposerMetadataFailsWithoutWritingAPartialReport(): void
+    {
+        $project = $this->minimalConfiguredProject('soda-invalid-composer');
+        $manifest = $project['dir'].'/composer.json';
+        $report = $project['dir'].'/quality.json';
+
+        try {
+            file_put_contents($manifest, '{"autoload":{"psr-4":false}}');
+            file_put_contents($project['php'], '<?php class Job implements Local\Scope { function apply($item) {} }');
+            file_put_contents($project['soda'], '<?php return \Cosmira\Soda\Config\Soda::configure()->with([new \Cosmira\Soda\Rules\Usage\NoUnusedParameters]);');
+
+            $container = new Application();
+            $artisan = new ConsoleApplication($container, new Dispatcher($container), '8.0');
+            $artisan->setAutoExit(false);
+            $artisan->add($container->make(QualityCommand::class));
+            $input = new ArrayInput([
+                'command'       => 'quality',
+                'path'          => [$project['dir']],
+                '--report-type' => 'json',
+                '--report-file' => $report,
+            ]);
+            $output = new BufferedOutput();
+
+            self::assertSame(1, $artisan->run($input, new OutputStyle($input, $output)));
+            self::assertStringContainsString('composer.json: autoload.psr-4', $output->fetch());
+            self::assertFileDoesNotExist($report);
+        } finally {
+            if (is_file($report)) {
+                unlink($report);
+            }
+            unlink($manifest);
+            $this->cleanupMinimalConfiguredProject($project);
+        }
+    }
+
     public function testQualityReportsMultipleImplicitConfigsWithoutThrowing(): void
     {
         $left = $this->minimalConfiguredProject('soda-quality-left');

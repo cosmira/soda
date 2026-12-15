@@ -8,6 +8,7 @@ use Cosmira\Soda\Contracts\Check;
 use Cosmira\Soda\Contracts\ResearchCheck;
 use Cosmira\Soda\Reporting\QualityResult;
 use Cosmira\Soda\Reporting\Violation;
+use Cosmira\Soda\Support\ConfigException;
 use PhpParser\Error;
 
 class Runner
@@ -24,6 +25,8 @@ class Runner
      *
      * @param list<non-empty-string> $files
      * @param list<Check>            $checks
+     *
+     * @throws ConfigException
      */
     public function check(array $files, array $checks): QualityResult
     {
@@ -103,6 +106,8 @@ class Runner
      * Resolve shared classes, then run project checks and collect opt-in research reports.
      *
      * @param list<Check> $checks
+     *
+     * @throws ConfigException
      *
      * @return array{0: list<Violation>, 1: array<string, mixed>}
      */

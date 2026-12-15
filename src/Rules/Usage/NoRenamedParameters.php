@@ -11,6 +11,7 @@ use Cosmira\Soda\Analysis\ProjectFacts;
 use Cosmira\Soda\Contracts\Check;
 use Cosmira\Soda\Reporting\Rule;
 use Cosmira\Soda\Reporting\Violation;
+use Cosmira\Soda\Support\ConfigException;
 
 /**
  * A call by name uses the selected implementation's parameter names at runtime.
@@ -47,6 +48,8 @@ final class NoRenamedParameters extends Check
 
     /**
      * Only project declarations receive findings. Dependencies supply contracts.
+     *
+     * @throws ConfigException
      *
      * @return iterable<Violation>
      */

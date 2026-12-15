@@ -9,6 +9,8 @@ use Cosmira\Soda\Config\Soda;
 use Cosmira\Soda\Rules\Architecture\NoModeParameters;
 use Cosmira\Soda\Rules\Structure\MaxArguments;
 use Cosmira\Soda\Rules\Usage\NoUnusedParameters;
+use Cosmira\Soda\Support\ConfigException;
+use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
 
 final class ExternalParameterContractsTest extends TestCase
@@ -21,6 +23,43 @@ final class ExternalParameterContractsTest extends TestCase
             $path = $this->write($root, 'src/OwnScope.php', '<?php namespace App; class OwnScope implements \Vendor\Api\Scope { public function apply($builder, $model) {} }');
             self::assertSame([], $this->findings([$path]));
             self::assertFileDoesNotExist($root.'/vendor/vendor/api/src/executed');
+        });
+    }
+
+    #[TestWith(['composer.json', '{', 'Syntax error'])]
+    #[TestWith(['composer.json', '[]', 'expected Composer metadata'])]
+    #[TestWith(['composer.json', '{"autoload":{"psr-4":{"App":"src"}}}', 'autoload.psr-4 prefix'])]
+    #[TestWith(['composer.json', '{"autoload":{"psr-4":"broken"}}', 'autoload.psr-4'])]
+    #[TestWith(['composer.json', '{"autoload-dev":{"psr-4":{"App\\\\":[false]}}}', 'autoload-dev.psr-4'])]
+    #[TestWith(['composer.json', '{"config":{"vendor-dir":42}}', 'config.vendor-dir'])]
+    #[TestWith(['vendor/composer/installed.json', '{"packages":"incomplete"}', 'packages'])]
+    #[TestWith(['vendor/composer/installed.json', '{"packages":[{"install-path":false}]}', 'packages[0].install-path'])]
+    #[TestWith(['vendor/composer/installed.json', '{"packages":[{"install-path":"../api","autoload":{"psr-4":false}}]}', 'packages[0].autoload.psr-4'])]
+    public function testMalformedMetadataStopsAnalysisAtTheSource(string $file, string $json, string $reason): void
+    {
+        $this->withProject(function (string $root) use ($file, $json, $reason): void {
+            $this->write($root, $file, $json);
+            $path = $this->write($root, 'src/Job.php', '<?php class Job implements Local\Scope { function apply($item) {} }');
+            $this->expectException(ConfigException::class);
+            $this->expectExceptionMessage($file.': '.$reason);
+            $this->findings([$path]);
+        });
+    }
+
+    #[TestWith([false])]
+    #[TestWith([true])]
+    public function testCustomVendorDirectorySuppliesInstalledContracts(bool $absolute): void
+    {
+        $this->withProject(function (string $root) use ($absolute): void {
+            rename($root.'/vendor', $root.'/dependencies');
+            $this->write($root, 'composer.json', json_encode([
+                'config' => ['vendor-dir' => $absolute ? $root.'/dependencies' : 'dependencies'],
+            ], JSON_THROW_ON_ERROR));
+            $this->write($root, 'dependencies/vendor/api/src/Scope.php', '<?php namespace Vendor\Api; interface Scope { function apply($item); }');
+            $path = $this->write($root, 'src/Job.php', '<?php class Job implements Vendor\Api\Scope { function apply($item, $extra = null) {} }');
+            $findings = $this->findings([$path]);
+            self::assertCount(1, $findings);
+            self::assertStringContainsString('$extra', $findings[0]->message);
         });
     }
 

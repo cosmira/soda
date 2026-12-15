@@ -128,6 +128,24 @@ PHP);
             $result = (new Runner)->check([$source], [$rule]);
             self::assertCount(1, $result->violations);
             self::assertStringContainsString('Use CURRENT.', $result->violations->first()->message);
+            file_put_contents($composer, json_encode([
+                'autoload'     => ['psr-4' => ['Vendor\\' => './']],
+                'autoload-dev' => ['psr-4' => ['Vendor\\' => '']],
+            ], JSON_THROW_ON_ERROR));
+            self::assertCount(1, (new Runner)->check([$source], [$rule])->violations);
+            mkdir($directory.'/other');
+
+            try {
+                copy($dependency, $directory.'/other/Price.php');
+                file_put_contents($composer, json_encode([
+                    'autoload' => ['psr-4' => ['Vendor\\' => ['./', 'other/']]],
+                ], JSON_THROW_ON_ERROR));
+                self::assertCount(0, (new Runner)->check([$source], [$rule])->violations);
+            } finally {
+                unlink($directory.'/other/Price.php');
+                rmdir($directory.'/other');
+            }
+
             file_put_contents($dependency, '<?php class Invalid {');
             self::assertCount(0, (new Runner)->check([$source], [$rule])->violations);
             self::assertFalse(RuleCatalog::definitions()[$rule->id()]['standard']);

@@ -11,6 +11,7 @@ use Cosmira\Soda\Analysis\ProjectFacts;
 use Cosmira\Soda\Contracts\Check;
 use Cosmira\Soda\Reporting\Rule;
 use Cosmira\Soda\Reporting\Violation;
+use Cosmira\Soda\Support\ConfigException;
 use PhpParser\Error;
 
 #[Rule(
@@ -41,6 +42,8 @@ final class NoDeprecatedClassConstants extends Check
 
     /**
      * Cache dependency declarations only within this run.
+     *
+     * @throws ConfigException
      *
      * @return iterable<Violation>
      */

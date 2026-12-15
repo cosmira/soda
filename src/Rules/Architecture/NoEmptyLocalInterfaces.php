@@ -9,6 +9,7 @@ use Cosmira\Soda\Analysis\ProjectFacts;
 use Cosmira\Soda\Contracts\Check;
 use Cosmira\Soda\Reporting\Rule;
 use Cosmira\Soda\Reporting\Violation;
+use Cosmira\Soda\Support\ConfigException;
 
 /**
  * Rejects local marker interfaces unless an explicit external protocol requires them.
@@ -34,6 +35,8 @@ final class NoEmptyLocalInterfaces extends Check
 
     /**
      * Report interfaces whose complete declared and inherited contract is empty.
+     *
+     * @throws ConfigException
      */
     public function checkProject(ProjectFacts $project): iterable
     {

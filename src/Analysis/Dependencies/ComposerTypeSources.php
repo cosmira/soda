@@ -4,6 +4,9 @@ declare(strict_types=1);
 
 namespace Cosmira\Soda\Analysis\Dependencies;
 
+use Cosmira\Soda\Support\ConfigException;
+use JsonException;
+
 /**
  * Reads Composer's JSON package metadata without loading its executable autoloader.
  */
@@ -11,23 +14,38 @@ final readonly class ComposerTypeSources
 {
     /**
      * Discover package and installed PSR-4 sources enclosing the analyzed files.
+     *
+     * @param list<string> $files
+     *
+     * @throws ConfigException
      */
     public static function discover(array $files): self
     {
         $metadata = [];
-        foreach ($files as $file) {
-            foreach (self::metadataFor($file) as $path) {
-                $metadata[$path] = true;
+        foreach (array_unique(array_map(dirname(...), $files)) as $directory) {
+            $resolved = realpath($directory);
+            if ($resolved !== false) {
+                $metadata += self::metadataFor($resolved);
             }
         }
 
         $prefixes = [];
         $archives = [];
-        foreach (array_keys($metadata) as $path) {
-            $sources = self::sourcesFrom($path);
-            $archives = [...$archives, ...$sources->archives];
-            foreach ($sources->prefixes as $prefix => $roots) {
-                $prefixes[$prefix] = [...($prefixes[$prefix] ?? []), ...$roots];
+        foreach ($metadata as $path => $manifest) {
+            $directory = dirname($path);
+            if ($manifest !== null) {
+                foreach (['autoload', 'autoload-dev'] as $section) {
+                    $autoload = self::section($manifest, $section, $path.': ');
+                    self::addPrefixes($prefixes, $directory, $autoload, $path.': '.$section);
+                }
+
+                continue;
+            }
+
+            foreach (self::installedPackages($path) as $source => $package) {
+                $root = $directory.'/'.$package['install-path'];
+                array_push($archives, ...self::archivesIn($root));
+                self::addPrefixes($prefixes, $root, $package['autoload'], $source.'.autoload');
             }
         }
 
@@ -37,67 +55,160 @@ final readonly class ComposerTypeSources
     }
 
     /**
-     * Local prefixes include enclosing bundles that explicitly replace the closest package.
+     * Enclosing bundles may replace the closest package. Defer installed.json until
+     * all analyzed directories have been matched to unique installation paths.
+     *
+     * @throws ConfigException
+     *
+     * @return array<string, array<array-key, mixed>|null>
      */
-    private static function metadataFor(string $file): array
+    private static function metadataFor(string $start): array
     {
         $paths = [];
         $owner = null;
-        $directory = dirname($file);
-        while (dirname($directory) !== $directory) {
+        for ($directory = $start; dirname($directory) !== $directory; $directory = dirname($directory)) {
             $project = $directory.'/composer.json';
+            $package = [];
             if (is_file($project)) {
-                $package = self::packagesIn($project)[0] ?? [];
-                if ($owner === null || array_key_exists($owner, (array) ($package['replace'] ?? []))) {
-                    $paths[] = $project;
+                $package = self::metadata($project);
+                $replaces = self::section($package, 'replace', $project.': ');
+
+                if ($owner === null || array_key_exists($owner, $replaces)) {
+                    $paths[$project] = $package;
                 }
 
-                $owner ??= $package['name'] ?? '';
+                $name = array_key_exists('name', $package) ? $package['name'] : '';
+                if (! is_string($name)) {
+                    throw self::invalid($project.': name must be a string.');
+                }
+
+                $owner ??= $name;
             }
 
-            $installed = $directory.'/vendor/composer/installed.json';
+            $config = self::section($package, 'config', $project.': ');
+            $installed = self::vendorDirectory($directory, $config).'/composer/installed.json';
             if (is_file($installed)) {
-                $paths[] = $installed;
+                $paths[$installed] = null;
 
                 break;
             }
-
-            $directory = dirname($directory);
         }
 
         return $paths;
     }
 
     /**
-     * Convert package installation paths and their PSR-4 declarations into source roots.
+     * Only an omitted section means there are no declarations.
+     *
+     * @param array<array-key, mixed> $metadata
+     *
+     * @throws ConfigException
+     *
+     * @return array<array-key, mixed>
      */
-    private static function sourcesFrom(string $path): self
+    private static function section(array $metadata, string $key, string $source): array
     {
-        $project = basename($path) === 'composer.json';
-        $prefixes = [];
-        $archives = [];
-        foreach (self::packagesIn($path) as $package) {
-            $autoload = $package['autoload'] ?? [];
-            $installPath = $package['install-path'] ?? null;
-            if (! is_string($installPath)) {
+        $section = array_key_exists($key, $metadata) ? $metadata[$key] : [];
+        if (! is_array($section) || ($section !== [] && array_is_list($section))) {
+            throw self::invalid($source.$key.' must be an object.');
+        }
+
+        return $section;
+    }
+
+    /**
+     * Composer resolves relative vendor directories against the manifest location.
+     *
+     * @param array<array-key, mixed> $config
+     *
+     * @throws ConfigException
+     */
+    private static function vendorDirectory(string $directory, array $config): string
+    {
+        $vendor = array_key_exists('vendor-dir', $config) ? $config['vendor-dir'] : 'vendor';
+        if (! is_string($vendor) || $vendor === '' || str_contains($vendor, "\0")) {
+            throw self::invalid($directory.'/composer.json: config.vendor-dir must be a non-empty path.');
+        }
+
+        return preg_match('~^(?:[a-z]:)?[/\\\\]~i', $vendor) === 1 ? $vendor : $directory.'/'.$vendor;
+    }
+
+    /**
+     * Packages without a local installation cannot supply source files.
+     *
+     * @throws ConfigException
+     *
+     * @return iterable<string, array{install-path: string, autoload: array<array-key, mixed>}>
+     */
+    private static function installedPackages(string $path): iterable
+    {
+        $metadata = self::metadata($path);
+        $packages = $metadata['packages'] ?? $metadata;
+        if (! is_array($packages) || ! array_is_list($packages)) {
+            throw self::invalid($path.': packages must be a list.');
+        }
+
+        foreach ($packages as $index => $package) {
+            $source = $path.': packages['.$index.']';
+            if (! is_array($package)) {
+                throw self::invalid($source.' must be an object.');
+            }
+
+            $location = $package['install-path'] ?? null;
+            if ($location === null) {
                 continue;
             }
 
-            $packageRoot = dirname($path).'/'.$installPath;
-            $packageArchives = $project ? [] : self::archivesIn($packageRoot);
-            $archives = [...$archives, ...$packageArchives];
+            if (! is_string($location) || $location === '' || str_contains($location, "\0")) {
+                throw self::invalid($source.'.install-path must be a non-empty path.');
+            }
 
-            foreach ($autoload['psr-4'] ?? [] as $prefix => $roots) {
-                $directories = $prefixes[$prefix] ?? [];
-                foreach ((array) $roots as $root) {
-                    $directories[] = dirname($path).'/'.$installPath.'/'.$root;
-                }
+            yield $source => ['install-path' => $location, 'autoload' => self::section($package, 'autoload', $source.'.')];
+        }
+    }
 
-                $prefixes[$prefix] = $directories;
+    /**
+     * A PSR-4 prefix accepts one directory or an ordered list, including the empty root.
+     *
+     * @param array<string, list<string>> $prefixes
+     * @param array<array-key, mixed>     $autoload
+     *
+     * @throws ConfigException
+     */
+    private static function addPrefixes(array &$prefixes, string $directory, array $autoload, string $source): void
+    {
+        $mapping = self::section($autoload, 'psr-4', $source.'.');
+        foreach ($mapping as $prefix => $roots) {
+            if (! is_string($prefix) || ($prefix !== '' && ! str_ends_with($prefix, '\\'))) {
+                throw self::invalid($source.'.psr-4 prefix must end in a namespace separator.');
+            }
+
+            foreach (self::directories($roots, $source.'.psr-4['.$prefix.']') as $root) {
+                $prefixes[$prefix][] = $directory.'/'.$root;
             }
         }
+    }
 
-        return new self($prefixes, $archives);
+    /**
+     * A single directory and an ordered search path are equivalent for PSR-4.
+     *
+     * @throws ConfigException
+     *
+     * @return iterable<string>
+     */
+    private static function directories(mixed $roots, string $source): iterable
+    {
+        if (is_array($roots) && ! array_is_list($roots)) {
+            throw self::invalid($source.' must be a directory or a list of directories.');
+        }
+
+        foreach (is_array($roots) ? $roots : [$roots] as $root) {
+            if (! is_string($root) || str_contains($root, "\0")) {
+                throw self::invalid($source.' must contain only paths.');
+            }
+
+            yield $root;
+        }
     }
 
     /**
@@ -120,31 +231,38 @@ final readonly class ComposerTypeSources
     }
 
     /**
-     * Normalize the two Composer metadata formats without evaluating PHP autoload files.
+     * A broken manifest must stop analysis before incomplete contracts affect findings.
+     *
+     * @throws ConfigException
+     *
+     * @return array<array-key, mixed>
      */
-    private static function packagesIn(string $path): array
+    private static function metadata(string $path): array
     {
         $content = file_get_contents($path);
-        $decoded = $content === false ? null : json_decode($content, true);
-        $metadata = is_array($decoded) ? $decoded : [];
+        if ($content === false) {
+            throw self::invalid($path.': cannot read Composer metadata.');
+        }
 
-        return basename($path) === 'composer.json' ? [self::projectPackage($metadata)] : ($metadata['packages'] ?? []);
+        try {
+            $decoded = json_decode($content, true, flags: JSON_THROW_ON_ERROR);
+        } catch (JsonException $jsonException) {
+            throw new ConfigException($path.': '.$jsonException->getMessage(), 0, $jsonException);
+        }
+
+        if (! is_array($decoded) || (basename($path) === 'composer.json' && ! str_starts_with(ltrim($content), '{'))) {
+            throw self::invalid($path.': expected Composer metadata.');
+        }
+
+        return $decoded;
     }
 
     /**
-     * Root packages declare development prefixes alongside their production autoload roots.
+     * Keep configuration failures distinct from PHP source findings in CLI output.
      */
-    private static function projectPackage(array $metadata): array
+    private static function invalid(string $message): ConfigException
     {
-        $autoload = $metadata['autoload'] ?? [];
-        $development = $metadata['autoload-dev'] ?? [];
-
-        return [
-            'name'         => is_string($metadata['name'] ?? null) ? $metadata['name'] : '',
-            'replace'      => $metadata['replace'] ?? [],
-            'install-path' => '.',
-            'autoload'     => ['psr-4' => array_merge_recursive($autoload['psr-4'] ?? [], $development['psr-4'] ?? [])],
-        ];
+        return new ConfigException('Invalid Composer metadata in '.$message);
     }
 
     /**
@@ -172,14 +290,14 @@ final readonly class ComposerTypeSources
 
             $relative = str_replace('\\', '/', substr($class, strlen($prefix))).'.php';
             foreach ($roots as $root) {
-                $path = rtrim($root, '/').'/'.$relative;
-                if (is_file($path)) {
-                    $paths[] = $path;
+                $path = realpath(rtrim($root, '/').'/'.$relative);
+                if ($path !== false && is_file($path)) {
+                    $paths[$path] = true;
                 }
             }
         }
 
-        return $paths !== [] ? $paths : $this->archiveCandidates($class);
+        return $paths !== [] ? array_keys($paths) : $this->archiveCandidates($class);
     }
 
     /**

@@ -16,6 +16,7 @@ use Cosmira\Soda\Analysis\Usage\ParameterInputFacts;
 use Cosmira\Soda\Contracts\Check;
 use Cosmira\Soda\Reporting\Rule;
 use Cosmira\Soda\Reporting\Violation;
+use Cosmira\Soda\Support\ConfigException;
 use PhpParser\Node\Stmt\Function_;
 use PhpParser\NodeFinder;
 
@@ -87,6 +88,8 @@ final class NoUnusedParameters extends Check
 
     /**
      * Resolve contracts after every file's declarations have been collected.
+     *
+     * @throws ConfigException
      */
     public function checkProject(ProjectFacts $project): iterable
     {

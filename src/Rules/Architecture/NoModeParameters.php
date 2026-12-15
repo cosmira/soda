@@ -11,6 +11,7 @@ use Cosmira\Soda\Analysis\ProjectFacts;
 use Cosmira\Soda\Contracts\Check;
 use Cosmira\Soda\Reporting\Rule;
 use Cosmira\Soda\Reporting\Violation;
+use Cosmira\Soda\Support\ConfigException;
 
 /**
  * Rejects input selectors that dispatch multiple distinct operations.
@@ -32,6 +33,8 @@ final class NoModeParameters extends Check
 
     /**
      * Direct callers without project facts can still check a single syntax tree.
+     *
+     * @throws ConfigException
      */
     public function checkFile(FileFacts $file): iterable
     {

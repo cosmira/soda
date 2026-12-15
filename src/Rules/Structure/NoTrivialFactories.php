@@ -11,6 +11,7 @@ use Cosmira\Soda\Analysis\ProjectFacts;
 use Cosmira\Soda\Contracts\Check;
 use Cosmira\Soda\Reporting\Rule;
 use Cosmira\Soda\Reporting\Violation;
+use Cosmira\Soda\Support\ConfigException;
 
 /**
  * Reports methods that only forward construction arguments, regardless of decorative metadata.
@@ -37,6 +38,8 @@ final class NoTrivialFactories extends Check
     /**
      * Direct file consumers retain local behavior; the Runner defers to project facts.
      *
+     * @throws ConfigException
+     *
      * @return iterable<Violation>
      */
     public function checkFile(FileFacts $file): iterable
@@ -52,6 +55,8 @@ final class NoTrivialFactories extends Check
 
     /**
      * Match observed native inputs against the selected open declaration in this project.
+     *
+     * @throws ConfigException
      *
      * @return iterable<Violation>
      */

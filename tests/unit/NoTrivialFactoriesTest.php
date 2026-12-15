@@ -7,8 +7,10 @@ namespace Cosmira\Soda\Tests;
 use Cosmira\Soda\Analysis\Runner;
 use Cosmira\Soda\Config\RuleCatalog;
 use Cosmira\Soda\Rules\Structure\NoTrivialFactories;
+use Cosmira\Soda\Support\ConfigException;
 use PhpParser\Node\ArgPlaceholder;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
 
 final class NoTrivialFactoriesTest extends TestCase
@@ -165,6 +167,24 @@ PHP;
         yield 'argument reference capture' => [$consumer('return $factory->create(function () use (&$factory) {});'), 3];
     }
 
+    #[TestWith(['{not JSON', 'Syntax error'])]
+    #[TestWith(['"not a package"', 'expected Composer metadata'])]
+    public function testBrokenManifestStopsFactoryAnalysis(string $manifest, string $reason): void
+    {
+        $parent = 'namespace App; file_put_contents(__DIR__."/executed", "bad"); class BaseBuilder {}';
+        $child = 'namespace App; class Builder extends BaseBuilder { protected function product($value) { return new CustomProduct($value); } }';
+        $this->withLocalPackage($manifest, $parent, $child, function (array $files, string $root) use ($reason): void {
+            $this->expectException(ConfigException::class);
+            $this->expectExceptionMessage('composer.json: '.$reason);
+
+            try {
+                (new Runner)->check([$files[0]], [new NoTrivialFactories]);
+            } finally {
+                self::assertFileDoesNotExist($root.'/src/executed');
+            }
+        });
+    }
+
     #[DataProvider('localPackageContracts')]
     public function testLocalComposerContractWithoutInstalledMetadata(array|string $manifest, string $parent, string $child, int $count): void
     {
@@ -183,8 +203,6 @@ PHP;
         yield 'multiple PSR-4 roots' => [['autoload' => ['psr-4' => ['App\\' => ['absent/', 'src/']]]], $parent, $child, 0];
         yield 'development PSR-4' => [['autoload-dev' => ['psr-4' => ['App\\' => 'src/']]], $parent, $child, 0];
         yield 'trait contract' => [['autoload' => ['psr-4' => ['App\\' => 'src/']]], str_replace('class BaseBuilder', 'trait BaseBuilder', $parent), 'namespace App; class Builder { use BaseBuilder; protected function product($value) { return new CustomProduct($value); } }', 0];
-        yield 'malformed metadata' => ['{not JSON', $parent, $child, 1];
-        yield 'scalar metadata' => ['"not a package"', $parent, $child, 1];
         yield 'unregistered namespace' => [['autoload' => ['psr-4' => ['Other\\' => 'src/']]], $parent, $child, 1];
         yield 'unrelated declaration' => [['autoload' => ['psr-4' => ['App\\' => 'src/']]], str_replace('namespace App;', 'namespace Other;', $parent), $child, 1];
         yield 'private parent method is fixed' => [['autoload' => ['psr-4' => ['App\\' => 'src/']]], str_replace('protected function product', 'private function product', $parent), $child, 1];
@@ -330,7 +348,7 @@ PHP;
         $autoload = $root.'/autoload.php';
         $base = $root.'/src/BaseBuilder.php';
         $own = $root.'/src/Builder.php';
-        file_put_contents($composer, is_array($manifest) ? json_encode($manifest, JSON_THROW_ON_ERROR) : $manifest);
+        file_put_contents($composer, is_array($manifest) ? json_encode((object) $manifest, JSON_THROW_ON_ERROR) : $manifest);
         file_put_contents($autoload, '<?php throw new \\RuntimeException("Autoloader must not execute");');
         file_put_contents($base, '<?php '.$parent);
         file_put_contents($own, '<?php '.$child);

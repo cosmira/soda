@@ -12,6 +12,7 @@ use Cosmira\Soda\Analysis\ProjectFacts;
 use Cosmira\Soda\Reporting\Rule;
 use Cosmira\Soda\Reporting\Violation;
 use Cosmira\Soda\Rules\ExpressionCheck;
+use Cosmira\Soda\Support\ConfigException;
 
 #[Rule(
     label: 'Arguments:',
@@ -75,6 +76,8 @@ final class MaxArguments extends ExpressionCheck
 
     /**
      * Resolve inherited signatures, including the class that imports a trait method.
+     *
+     * @throws ConfigException
      */
     public function checkProject(ProjectFacts $project): iterable
     {

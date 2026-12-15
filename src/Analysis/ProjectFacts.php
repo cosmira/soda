@@ -7,6 +7,7 @@ namespace Cosmira\Soda\Analysis;
 use Cosmira\Soda\Analysis\Architecture\Cohesion;
 use Cosmira\Soda\Analysis\Composition\BehaviorComposition;
 use Cosmira\Soda\Analysis\Dependencies\ExternalParameterContracts;
+use Cosmira\Soda\Support\ConfigException;
 
 /**
  * @phpstan-import-type SignatureType from Cohesion
@@ -37,6 +38,8 @@ final class ProjectFacts
      * Keep anonymous declarations local while resolving parent types across files.
      *
      * @internal
+     *
+     * @throws ConfigException
      */
     public function parameterContracts(): InheritedParameterContracts
     {
@@ -52,6 +55,8 @@ final class ProjectFacts
 
     /**
      * Resolve signatures before path exclusions remove their declarations from a rule's input.
+     *
+     * @throws ConfigException
      */
     private function resolveModeSelections(): void
     {
@@ -103,6 +108,8 @@ final class ProjectFacts
 
     /**
      * Resolve inherited and trait-composed surfaces after all files are known.
+     *
+     * @throws ConfigException
      */
     public function resolveClasses(): void
     {

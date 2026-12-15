@@ -35,7 +35,11 @@ Constant names are case-sensitive. The tag applies to all names in the same
 declaration. A mention in the middle of a sentence does not count.
 
 For missing owners, Soda reads Composer metadata and parses a unique matching
-source without running its PHP code. It skips unresolved or ambiguous owners,
+source without running its PHP code. PSR-4 mappings in `autoload` and `autoload-dev`
+that lead to the same file count once. Two distinct matching files remain ambiguous.
+Soda respects the project's `config.vendor-dir` when locating installed packages.
+Malformed JSON or invalid PSR-4 mappings stop the analysis and identify the metadata file.
+Soda skips unresolved or ambiguous owners,
 dynamic names, `::class`, inherited constants accessed through a subclass,
 and deprecations expressed only by attributes. Dependency files supply
 declarations only. Findings point to the source line of each read.
