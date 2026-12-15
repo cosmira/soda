@@ -22,6 +22,22 @@ use PhpParser\NodeFinder;
  * @phpstan-import-type Declaration from BehaviorComposition
  * @phpstan-import-type TraitGroup from BehaviorComposition
  * @phpstan-import-type FileMetrics from FileFacts
+ *
+ * @phpstan-type GraphMethods array<string, array{
+ *     name: string, origin: string, abstract: bool, visibility: string, scope: ?string, line: int,
+ *     fields: list<string>, calls: list<string>, unknown: list<string>, ...
+ * }>
+ * @phpstan-type Edges array<string, array<string, true>>
+ * @phpstan-type Fields array<string, non-empty-list<string>>
+ * @phpstan-type Connections array{
+ *     groups: list<list<string>>, edges: Edges, shared_fields: Fields, unknown: list<string>, tcc: ?float,
+ *     metrics: array{method_groups: int, cohesion_methods: int, cohesion_unknown: int, tcc_pairs: int, tcc_possible_pairs: int}
+ * }
+ * @phpstan-type SignatureType array{
+ *     native: array<string, int>, kind: 'class'|'trait', parent: ?string, uses: list<TraitGroup>,
+ *     methods: array<string, array{name: string, visibility: string, abstract: bool, scope: null}>,
+ *     properties: array{}, unknown: array{}
+ * }
  */
 final class Cohesion
 {
@@ -49,7 +65,7 @@ final class Cohesion
             }
 
             $name = CallableIdentity::type($type);
-            $hooks = array_filter($type->getProperties(), fn (Stmt\Property $property): bool => ($property->hooks ?? []) !== []);
+            $hooks = array_filter($type->getProperties(), static fn (Stmt\Property $property): bool => ($property->hooks ?? []) !== []);
             $types[$name] = [
                 'name'       => $name, 'line' => $type->getStartLine(),
                 ...$this->composition($type),
@@ -69,6 +85,8 @@ final class Cohesion
      *
      * @param Node[]             $nodes
      * @param array<string, int> $streams
+     *
+     * @return array<string, SignatureType>
      */
     public function methodOrigins(array $nodes, array $streams): array
     {
@@ -131,10 +149,11 @@ final class Cohesion
         }
 
         foreach ($type->getMethod('__construct')->params ?? [] as $parameter) {
-            $isPromoted = $parameter->flags !== 0 && $parameter->var instanceof Expr\Variable;
-            if ($isPromoted) {
-                $properties[$parameter->var->name] = self::visibility($parameter->flags);
+            if ($parameter->flags === 0 || ! $parameter->var instanceof Expr\Variable || ! is_string($parameter->var->name)) {
+                continue;
             }
+
+            $properties[$parameter->var->name] = self::visibility($parameter->flags);
         }
 
         return $properties;
@@ -199,7 +218,7 @@ final class Cohesion
         foreach ($file['cohesion'] ?? [] as $name => $type) {
             $key = $this->typeKey($name, $path);
             $declared = $this->connections($type);
-            $surface = $types[$key];
+            $surface = $types[$key] ?? throw new \LogicException('Missing composed declaration '.$key);
             if ($this->hasInheritedPrivateMembers($surface, $types)) {
                 $surface['unknown'] = [...$surface['unknown'], 'inherited private member identity requires scope resolution'];
             }
@@ -253,16 +272,20 @@ final class Cohesion
 
     /**
      * Shared state and direct local calls connect methods; unknown links remain separate evidence.
+     *
+     * @param Declaration $type
+     *
+     * @return Connections
      */
     private function connections(array $type): array
     {
+        /** @var GraphMethods $methods Composition preserves the relations collected for each method. */
         $methods = $type['methods'];
-        $edges = array_fill_keys(array_keys($methods), []);
-        $state = $this->directEdges($type, $edges);
+        $state = $this->directEdges($methods, $type['properties']);
         $edges = $this->sharedFieldEdges($state['fields'], $state['edges']);
         $unknown = array_values(array_unique([...$type['unknown'], ...$state['unknown']]));
         $groups = $this->components($edges);
-        $public = array_filter($methods, fn (array $method): bool => $method['visibility'] === 'public');
+        $public = array_filter($methods, static fn (array $method): bool => $method['visibility'] === 'public');
         $pairs = $this->sharedPairs($public);
         $possible = intdiv(count($public) * (count($public) - 1), 2);
 
@@ -277,28 +300,28 @@ final class Cohesion
     /**
      * Record each method's field touches and direct calls, flagging unresolved targets.
      *
-     * @param array<string, array> $edges Empty adjacency rows pre-created for every method.
+     * @param GraphMethods          $methods
+     * @param array<string, string> $properties
      *
-     * @return array{edges: array<string, array<string, true>>, fields: array<string, list<string>>, unknown: list<string>}
+     * @return array{edges: Edges, fields: Fields, unknown: list<string>}
      */
-    private function directEdges(array $type, array $edges): array
+    private function directEdges(array $methods, array $properties): array
     {
         $fields = [];
         $unknown = [];
-        $declared = $type['methods'];
-        $connected = $edges;
-        foreach ($type['methods'] as $name => $method) {
+        $connected = array_fill_keys(array_keys($methods), []);
+        foreach ($methods as $name => $method) {
             array_push($unknown, ...$method['unknown']);
             foreach ($method['fields'] as $field) {
                 $fields[$field] = [...($fields[$field] ?? []), $name];
-                $isKnown = array_key_exists($field, $type['properties']);
+                $isKnown = array_key_exists($field, $properties);
                 if (! $isKnown) {
                     $unknown[] = 'unresolved property '.$field;
                 }
             }
 
             foreach ($method['calls'] as $target) {
-                $isKnown = isset($declared[$target]);
+                $isKnown = isset($methods[$target]);
                 if (! $isKnown) {
                     $unknown[] = 'unresolved method '.$target;
 
@@ -313,17 +336,19 @@ final class Cohesion
     }
 
     /**
-     * Connect every pair of methods that touch the same instance field directly.
+     * One shared endpoint connects all readers and writers of a field.
      *
-     * @param array<string, list<string>> $fields
+     * @param Fields $fields
+     * @param Edges  $edges
+     *
+     * @return Edges
      */
     private function sharedFieldEdges(array $fields, array $edges): array
     {
         $connected = $edges;
         foreach ($fields as $members) {
-            $first = reset($members);
-            foreach ($members as $member) {
-                $connected = $this->connect($connected, $first, $member);
+            foreach (array_slice($members, 1) as $member) {
+                $connected = $this->connect($connected, $members[0], $member);
             }
         }
 
@@ -332,6 +357,10 @@ final class Cohesion
 
     /**
      * Store undirected connectivity without edge objects or duplicate neighbors.
+     *
+     * @param Edges $edges
+     *
+     * @return Edges
      */
     private function connect(array $edges, string $left, string $right): array
     {
@@ -347,6 +376,8 @@ final class Cohesion
 
     /**
      * Find actual graph components; a fractional lack-of-cohesion formula is not LCOM4.
+     *
+     * @param Edges $edges
      *
      * @return list<list<string>>
      */
@@ -378,20 +409,22 @@ final class Cohesion
 
     /**
      * TCC counts public pairs sharing at least one literal field directly, not through calls.
+     *
+     * @param GraphMethods $methods
      */
     private function sharedPairs(array $methods): int
     {
         $pairs = 0;
-        $remaining = array_fill_keys(array_keys($methods), true);
-        foreach ($methods as $name => $method) {
-            unset($remaining[$name]);
-            foreach (array_keys($remaining) as $otherName) {
-                $other = $methods[$otherName];
-                $shareState = array_intersect($method['fields'], $other['fields']) !== [];
+        $previous = [];
+        foreach ($methods as $method) {
+            foreach ($previous as $fields) {
+                $shareState = array_intersect($method['fields'], $fields) !== [];
                 if ($shareState) {
                     $pairs++;
                 }
             }
+
+            $previous[] = $method['fields'];
         }
 
         return $pairs;

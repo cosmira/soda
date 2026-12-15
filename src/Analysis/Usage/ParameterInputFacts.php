@@ -15,6 +15,9 @@ use PhpParser\NodeFinder;
 /**
  * Stores incoming positions without retaining callable ASTs in project facts.
  *
+ * @phpstan-type ModeSelection array{
+ *   class: ?string, method: ?string, position: int, name: string, lines: non-empty-array<int, int>, boolean: bool
+ * }
  * @phpstan-type ParameterInput array{
  *   class: ?string, method: ?string, identity: string, contractClass: ?string,
  *   publicInstance: bool, position: int, name: string, line: int
@@ -117,6 +120,8 @@ final readonly class ParameterInputFacts
      * @internal
      *
      * @param Node[] $nodes
+     *
+     * @return list<ModeSelection>
      */
     public static function modeSelections(array $nodes): array
     {
@@ -133,9 +138,9 @@ final readonly class ParameterInputFacts
             }
 
             [, $method, , $class] = self::identity($callable);
-            foreach ($callable->getParams() as $position => $parameter) {
-                $name = $parameter->var->name;
-                if (isset($modes[$name])) {
+            foreach (array_values($callable->getParams()) as $position => $parameter) {
+                $name = $parameter->var instanceof Expr\Variable ? $parameter->var->name : null;
+                if (is_string($name) && array_key_exists($name, $modes)) {
                     $rows[] = [
                         'class'   => $class, 'method' => $method, 'position' => $position,
                         'name'    => $name, 'lines' => array_unique($modes[$name]),
@@ -221,9 +226,9 @@ final readonly class ParameterInputFacts
     private static function identity(Node\FunctionLike $callable): array
     {
         $owner = $callable->getAttribute(self::PARENT);
-        $class = $owner instanceof Stmt\ClassLike ? ($owner->namespacedName?->toString() ?? $owner->name?->toString()) : null;
+        $class = $owner instanceof Stmt\ClassLike ? ($owner->namespacedName ?? $owner->name)?->toString() : null;
         $method = $callable instanceof Stmt\ClassMethod ? $callable->name->toString() : null;
-        $function = $callable instanceof Stmt\Function_ ? ($callable->namespacedName?->toString() ?? $callable->name->toString()) : '';
+        $function = $callable instanceof Stmt\Function_ ? ($callable->namespacedName ?? $callable->name)->toString() : '';
 
         $contractClass = $owner instanceof Stmt\ClassLike ? CallableIdentity::type($owner) : null;
 

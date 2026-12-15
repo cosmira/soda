@@ -64,7 +64,7 @@ final class ProjectFacts
             $selected = [];
             foreach ($file['modeSelections'] as $row) {
                 $owner = CallableIdentity::contractKey($path, $row['class'] ?? '');
-                $identity = strtolower($owner.'::'.$row['method']);
+                $identity = strtolower($owner.'::'.($row['method'] ?? ''));
                 if ($row['position'] >= ($arities[$identity] ?? 0)) {
                     $selected[] = $row;
                 }

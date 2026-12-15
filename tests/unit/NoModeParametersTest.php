@@ -6,15 +6,29 @@ namespace Cosmira\Soda;
 
 use Cosmira\Soda\Analysis\FileFacts;
 use Cosmira\Soda\Analysis\Runner;
+use Cosmira\Soda\Analysis\Usage\ParameterInputFacts;
 use Cosmira\Soda\Config\RuleCatalog;
 use Cosmira\Soda\Rules\Architecture\NoModeParameters;
 use Cosmira\Soda\Tests\FiveRuleFixture;
+use PhpParser\Node\Stmt\Function_;
 use PhpParser\ParserFactory;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
 final class NoModeParametersTest extends TestCase
 {
+    public function testModePositionFollowsTheRemainingDeclarationOrder(): void
+    {
+        $nodes = (new ParserFactory)->createForNewestSupportedVersion()->parse(
+            '<?php function deliver($removed, bool $queued) { return $queued ? enqueue() : send(); }'
+        );
+        [$function] = $nodes;
+        self::assertInstanceOf(Function_::class, $function);
+        unset($function->params[0]);
+
+        self::assertSame(['queued' => 0], array_column(ParameterInputFacts::modeSelections($nodes), 'position', 'name'));
+    }
+
     #[DataProvider('cases')]
     public function testSelectorsAndDataBoundaries(string $body, int $expected): void
     {

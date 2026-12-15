@@ -15,6 +15,7 @@ use PhpParser\Node;
  * @phpstan-import-type BehaviorTypes from \Cosmira\Soda\Analysis\Composition\BehaviorComposition
  * @phpstan-import-type FactoryFacts from \Cosmira\Soda\Rules\Structure\ForwardedConstruction
  * @phpstan-import-type ParameterTypes from InheritedParameterContracts
+ * @phpstan-import-type ModeSelection from ParameterInputFacts
  * @phpstan-import-type ParameterInput from ParameterInputFacts
  * @phpstan-import-type Collected from \Cosmira\Soda\Analysis\Representation\RepresentationFacts
  * @phpstan-import-type CatchCall from \Cosmira\Soda\Analysis\Representation\RepresentationCallSyntax
@@ -84,7 +85,7 @@ use PhpParser\Node;
  *   terminalOutcomes?: TerminalOutcomes,
  *   registeredMiddleware?: array<string, true>,
  *   parameterInputs?: list<ParameterInput>, parameterContracts?: ParameterTypes,
- *   modeSelections?: list<array>, modeDeclarations?: array<string, array>,
+ *   modeSelections?: list<ModeSelection>, modeDeclarations?: array<string, array>,
  *   argumentContracts?: array<string, int>,
  *   methodFingerprints?: list<array{key: string, names: list<string>, size: int, usesOwner: bool, class: string, method: string, line: int}>,
  *   ownerDesign?: OwnerFacts,

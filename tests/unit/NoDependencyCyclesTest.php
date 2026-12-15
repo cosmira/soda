@@ -25,6 +25,31 @@ final class NoDependencyCyclesTest extends TestCase
         self::assertStringContainsString('billing, sales', $findings[0]->message);
     }
 
+    public function testConstructorPathShowsMutualDependencyEvenWithASelfLoop(): void
+    {
+        $findings = $this->findings([
+            '<?php namespace App; final class A { function __construct(self $copy, B $b) {} }',
+            '<?php namespace App; final class B { function __construct(A $a) {} }',
+        ]);
+
+        self::assertCount(1, $findings);
+        self::assertSame(2, $findings[0]->value);
+        self::assertStringContainsString('App\\A::__construct($b) -> App\\B', $findings[0]->message);
+        self::assertStringContainsString('App\\B::__construct($a) -> App\\A', $findings[0]->message);
+    }
+
+    public function testAmbiguousDeclarationsCannotProveAModuleCycle(): void
+    {
+        $sources = [
+            '<?php namespace Sales; class Order {}',
+            '<?php namespace Sales; class ORDER { function pay(\Billing\Invoice $invoice) {} }',
+            '<?php namespace Billing; class Invoice { function order(\Sales\Order $order) {} }',
+        ];
+
+        self::assertSame([], $this->findings($sources));
+        self::assertSame([], $this->findings(array_reverse($sources)));
+    }
+
     public function testOneWayAndInternalDependenciesAreAllowed(): void
     {
         self::assertSame([], $this->findings([

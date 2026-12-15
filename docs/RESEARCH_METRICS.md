@@ -69,7 +69,8 @@ abstract declarations excluded. Private/protected methods participate in
 components; only public eligible methods participate in TCC. Reads and writes of
 a literal `$this->field` both connect to that field. Two methods connect through
 a shared field or a literal local method call. A literal `(string) $this`
-adds the implicit `__toString` call. Calls on collaborators do not
+adds the implicit `__toString` call. Invoking `$this()` connects to `__invoke`.
+Braced string literals such as `$this->{"read"}()` resolve like ordinary names. Calls on collaborators do not
 become local-method edges. Components are found by traversal of this graph.
 
 TCC counts public-method pairs sharing a literal instance field **directly**,

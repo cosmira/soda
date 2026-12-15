@@ -13,9 +13,16 @@ use PhpParser\Node\Stmt;
  * Collects local instance-method relationships for the owning cohesion graph.
  *
  * @phpstan-import-type Methods from BehaviorComposition
+ *
+ * @phpstan-type Relations array{fields: list<string>, calls: list<string>, unknown: list<string>}
  */
 trait CohesionMethods
 {
+    /**
+     * Local call edges include language protocols as well as named calls.
+     */
+    private const CALLS = 'calls';
+
     /**
      * Constructors, abstract declarations and static methods are outside this variant.
      *
@@ -45,9 +52,9 @@ trait CohesionMethods
     /**
      * Keep literal fields and calls; mark dynamic/local-alias uncertainty explicitly.
      *
-     * @param list<Node> $nodes
+     * @param Node[] $nodes
      *
-     * @return array{fields: list<string>, calls: list<string>, unknown: list<string>}
+     * @return Relations
      */
     private function relations(array $nodes): array
     {
@@ -70,11 +77,19 @@ trait CohesionMethods
 
         $result['calls'] = array_map(strtolower(...), $result['calls']);
 
-        return array_map(fn (array $items): array => array_values(array_unique($items)), $result);
+        return [
+            'fields'  => array_values(array_unique($result['fields'])),
+            'calls'   => array_values(array_unique($result['calls'])),
+            'unknown' => array_values(array_unique($result['unknown'])),
+        ];
     }
 
     /**
      * Keep each kind of evidence independent while sharing one method fact row.
+     *
+     * @param Relations $result
+     *
+     * @return Relations
      */
     private function relation(Node $node, array $result): array
     {
@@ -86,6 +101,10 @@ trait CohesionMethods
 
     /**
      * Record literal instance accesses and preserve uncertainty about dynamic names.
+     *
+     * @param Relations $result
+     *
+     * @return Relations
      */
     private function localRelation(Node $node, array $result): array
     {
@@ -97,9 +116,10 @@ trait CohesionMethods
         }
 
         $isField = $node instanceof Expr\PropertyFetch || $node instanceof Expr\NullsafePropertyFetch;
-        $key = $isField ? 'fields' : 'calls';
-        if ($node->name instanceof Node\Identifier) {
-            $result[$key] = [...$result[$key], $node->name->toString()];
+        $key = $isField ? 'fields' : self::CALLS;
+        $name = $this->literalMember($node->name);
+        if ($name !== null) {
+            $result[$key] = [...$result[$key], $name];
 
             return $result;
         }
@@ -110,7 +130,23 @@ trait CohesionMethods
     }
 
     /**
+     * Braced string literals identify the same member as an ordinary identifier.
+     */
+    private function literalMember(Node $name): ?string
+    {
+        if ($name instanceof Node\Identifier) {
+            return $name->toString();
+        }
+
+        return $name instanceof Node\Scalar\String_ ? $name->value : null;
+    }
+
+    /**
      * Literal self calls can resolve locally; parent and late static binding need more scope.
+     *
+     * @param Relations $result
+     *
+     * @return Relations
      */
     private function staticRelation(Node $node, array $result): array
     {
@@ -120,9 +156,9 @@ trait CohesionMethods
         }
 
         $receiver = strtolower($node->class->toString());
-        $isSelf = $receiver === 'self' && $node->name instanceof Node\Identifier;
-        if ($isSelf) {
-            $result['calls'] = [...$result['calls'], $node->name->toLowerString()];
+        $name = $this->literalMember($node->name);
+        if ($receiver === 'self' && $name !== null) {
+            $result['calls'] = [...$result['calls'], $name];
 
             return $result;
         }
@@ -137,6 +173,10 @@ trait CohesionMethods
 
     /**
      * Classify uses of this by the parser's node discriminator, including implicit protocols.
+     *
+     * @param Relations $result
+     *
+     * @return Relations
      */
     private function thisUsage(Node $node, array $result): array
     {
@@ -148,7 +188,8 @@ trait CohesionMethods
         }
 
         $evidence = match ($parent->getType()) {
-            'Expr_Cast_String'           => ['calls', '__tostring'],
+            'Expr_FuncCall'              => [self::CALLS, '__invoke'],
+            'Expr_Cast_String'           => [self::CALLS, '__tostring'],
             'Stmt_Foreach', 'Expr_Clone' => ['unknown', 'implicit iteration or clone of this'],
             'Arg', 'Expr_Assign'         => ['unknown', 'this passed or aliased'],
             default                      => null,

@@ -14,7 +14,12 @@ A second project graph checks mandatory constructor dependencies inside a module
 can span several files even though each constructor looks reasonable alone.
 The diagnostic names every parameter and source location on a real closed path;
 `value` is the number of types in the cyclic component and `threshold` is zero.
-Self-dependencies also qualify.
+A self-dependency qualifies on its own. In a larger component, the path shows
+a dependency on another participant even when the first type also requires itself.
+
+When different files declare the same class name, including case variants,
+Soda excludes that ambiguous class from the module graph. File order cannot
+decide which dependencies prove a cycle.
 
 Construction edges require named local final classes, no parent or trait
 composition, and an explicitly declared public constructor. Only mandatory

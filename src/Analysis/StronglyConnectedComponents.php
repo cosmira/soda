@@ -17,13 +17,6 @@ final class StronglyConnectedComponents
     private array $indices = [];
 
     /**
-     * Earliest discovery reachable from the active depth-first subtree.
-     *
-     * @var array<string, int>
-     */
-    private array $low = [];
-
-    /**
      * Nodes awaiting assignment to a component.
      *
      * @var list<string>
@@ -59,15 +52,16 @@ final class StronglyConnectedComponents
     public function collect(array $graph): array
     {
         $this->indices = [];
-        $this->low = [];
         $this->stack = [];
         $this->active = [];
         $this->components = [];
         $this->next = 0;
         foreach (array_keys($graph) as $node) {
-            if (! isset($this->indices[$node])) {
-                $this->visit($node, $graph);
+            if (array_key_exists($node, $this->indices)) {
+                continue;
             }
+
+            $this->visit($node, $graph);
         }
 
         return $this->components;
@@ -79,7 +73,7 @@ final class StronglyConnectedComponents
      * @param array<string, list<string>> $graph
      * @param non-empty-list<string>      $component
      *
-     * @return list<string>
+     * @return non-empty-list<string>
      */
     public static function cyclePath(array $graph, array $component): array
     {
@@ -87,11 +81,11 @@ final class StronglyConnectedComponents
         $members = array_fill_keys($component, true);
         $parents = [$start => null];
         $queue = [$start];
-        $counter = 1;
-        for ($index = 0; $index < $counter; $index++) {
-            $node = $queue[$index];
+        $index = 0;
+        while (array_key_exists($index, $queue)) {
+            $node = $queue[$index++];
             foreach ($graph[$node] ?? [] as $target) {
-                if (! isset($members[$target])) {
+                if (! array_key_exists($target, $members)) {
                     continue;
                 }
 
@@ -102,7 +96,6 @@ final class StronglyConnectedComponents
                 if (! array_key_exists($target, $parents)) {
                     $parents[$target] = $node;
                     $queue[] = $target;
-                    $counter = count($queue);
                 }
             }
         }
@@ -115,7 +108,7 @@ final class StronglyConnectedComponents
      *
      * @param array<string, string|null> $parents
      *
-     * @return list<string>
+     * @return non-empty-list<string>
      */
     private static function closePath(array $parents, string $node, string $start): array
     {
@@ -136,31 +129,30 @@ final class StronglyConnectedComponents
      *
      * @param array<string, list<string>> $graph
      */
-    private function visit(string $node, array $graph): void
+    private function visit(string $node, array $graph): int
     {
         $discovered = $this->next++;
         $this->indices[$node] = $discovered;
-        $this->low[$node] = $discovered;
+        $low = $discovered;
         $this->stack[] = $node;
         $this->active[$node] = true;
         foreach ($graph[$node] ?? [] as $target) {
-            if (! isset($this->indices[$target])) {
-                $this->visit($target, $graph);
-                $this->low[$node] = min($this->low[$node], $this->low[$target]);
+            if (! array_key_exists($target, $this->indices)) {
+                $low = min($low, $this->visit($target, $graph));
 
                 continue;
             }
 
-            if (isset($this->active[$target])) {
-                $this->low[$node] = min($this->low[$node], $this->indices[$target]);
+            if (array_key_exists($target, $this->active)) {
+                $low = min($low, $this->indices[$target]);
             }
         }
 
-        if ($this->low[$node] !== $this->indices[$node]) {
-            return;
+        if ($low === $discovered) {
+            $this->closeComponent($node);
         }
 
-        $this->closeComponent($node);
+        return $low;
     }
 
     /**
