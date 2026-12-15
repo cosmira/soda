@@ -14,6 +14,12 @@ After `$alias = $post;`, reads through either name count toward the same questio
 
 A loop binding, destructuring assignment or closure capture by reference can replace a typed parameter. Soda skips decisions that rely on that parameter keeping its original type.
 
+A local alias can stop referring to the original object. Soda excludes a
+variable passed to a call that could replace it by reference. A dynamic
+write, `extract()`, `eval` or an included file can replace local variables,
+so Soda skips this analysis for that callable. Nested closures have their
+own scope.
+
 ## Examples
 
 ```php

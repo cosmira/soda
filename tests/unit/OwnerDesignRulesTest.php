@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Cosmira\Soda\Tests;
 
+use Cosmira\Soda\Analysis\Design\DesignEvidence;
 use Cosmira\Soda\Analysis\FactCollector;
 use Cosmira\Soda\Analysis\ProjectFacts;
 use Cosmira\Soda\Analysis\Runner;
@@ -21,12 +22,34 @@ use OwnerOpportunities\Post;
 use OwnerOpportunities\PublicationChecker;
 use OwnerOpportunities\Publisher;
 use OwnerOpportunities\Unpublisher;
+use PhpParser\Node\Expr\MethodCall;
+use PhpParser\NodeFinder;
+use PhpParser\ParserFactory;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
 
 final class OwnerDesignRulesTest extends TestCase
 {
+    public function testArgumentOrderSurvivesSparseParserKeys(): void
+    {
+        $nodes = (new ParserFactory)->createForNewestSupportedVersion()->parse('<?php
+            function run(Wallet $wallet, int $amount, Checker $checker, Post $post) {
+                $wallet->setBalance($wallet->balance() - $amount);
+                $checker->check($post);
+            }');
+        self::assertNotNull($nodes);
+        foreach ((new NodeFinder)->findInstanceOf($nodes, MethodCall::class) as $call) {
+            if ($call->args !== []) {
+                $call->args = [7 => $call->args[0]];
+            }
+        }
+
+        $facts = DesignEvidence::collect($nodes);
+        self::assertSame(['setbalance'], array_column($facts['updates'], 'setter'));
+        self::assertSame(['post'], array_column($facts['invocations'], 'owner'));
+    }
+
     public function testCopiedConcernAcrossFilesIncludesOwnerRequirements(): void
     {
         $first = $this->archive('Post');
@@ -122,6 +145,10 @@ PHP]));
         $this->assertStringContainsString('App\\third', (string) $findings[0]->message);
     }
 
+    #[TestWith(['$copy = $post; replace($post); return $copy->isPublished() && !$post->deleted;', 0])]
+    #[TestWith(['$copy = $post; extract(["post" => $other]); return $copy->isPublished() && !$post->deleted;', 0])]
+    #[TestWith(['$copy = $post; $name = "post"; $$name = $other; return $copy->isPublished() && !$post->deleted;', 0])]
+    #[TestWith(['$copy = $post; replace($other); return $copy->isPublished() && !$post->deleted;', 1])]
     #[TestWith(['$alias = $post; return $post->isPublished() && !$alias->deleted;', 1])]
     #[TestWith(['$alias = $other; return $post->isPublished() && !$alias->deleted;', 0])]
     #[TestWith(['$alias = $post; $copy = $alias; return $copy->isPublished() && !$alias->deleted;', 1])]
@@ -223,6 +250,11 @@ PHP]));
         yield 'unknown execution' => ['$r = new \\Domain\\Report; $r->setPeriod($period); $r->setFormat("csv"); $r->missing();'];
     }
 
+    #[TestWith(['extract(["checker" => other()]);', 0])]
+    #[TestWith(['replace($checker);', 0])]
+    #[TestWith(['$unknown = lookup(); $unknown->replace($checker);', 0])]
+    #[TestWith(['$name = "checker"; $$name = other();', 0])]
+    #[TestWith(['$callback = function () { extract(["checker" => other()]); };', 1])]
     #[TestWith(['if (unknown()) { $checker = other(); }', 0])]
     #[TestWith(['foreach (others() as $post) {}', 0])]
     #[TestWith(['[$checker] = others();', 0])]
@@ -253,6 +285,8 @@ PHP]));
         self::assertSame([], $this->findings(new RepeatedForeignStateDecision, $sources));
     }
 
+    #[TestWith(['extract(["post" => other()]); $post->published = true;', 0])]
+    #[TestWith(['replace($post); $post->published = true;', 0])]
     #[TestWith(['$post->flags["live"][] = true;', 1])]
     #[TestWith(['$post->flags["live"]++;', 1])]
     #[TestWith(['[, [$post->published]] = [0, [true]];', 1])]

@@ -60,13 +60,52 @@ final class DesignEvidence
 
         foreach ((new NodeFinder)->find($nodes, static fn (Node $node): bool => $node instanceof Stmt\ClassMethod || $node instanceof Stmt\Function_) as $callable) {
             $identity = $evidence->identity($callable);
-            array_push($decisions, ...$evidence->decisions($callable, $identity));
-            array_push($updates, ...$evidence->updates($callable, $identity));
+            [$questions, $changes] = $evidence->foreignState($callable, $identity);
+            array_push($decisions, ...$questions);
+            array_push($updates, ...$changes);
             array_push($sequences, ...$evidence->sequences($callable, $identity));
             array_push($invocations, ...$evidence->invocations($callable));
         }
 
         return ['types' => $types, 'decisions' => $decisions, 'updates' => $updates, 'sequences' => $sequences, 'invocations' => $invocations];
+    }
+
+    /**
+     * Decisions and updates must agree on which aliases still denote the same owner.
+     *
+     * @return array{list<Decision>, list<Update>}
+     */
+    private function foreignState(Stmt\ClassMethod|Stmt\Function_ $callable, string $identity): array
+    {
+        $statements = $callable->stmts ?? [];
+        $assignments = $this->assignedVariables($statements);
+        if ($assignments === null) {
+            return [[], []];
+        }
+
+        $context = [
+            'name'    => $identity, 'bindings' => $this->receiverBindings($callable, $assignments),
+            'numeric' => $this->numericUpdateInputs($callable->params, $assignments),
+        ];
+        $decisions = [];
+        $updates = [];
+        foreach ($statements as $statement) {
+            $context['bindings'] = $this->withReceiverAlias($statement, $context['bindings'], $assignments);
+            foreach ($this->bodyNodes([$statement]) as $node) {
+                $decision = $this->foreignDecision($node, $context['bindings'], $identity);
+                if ($decision !== null) {
+                    $decisions[] = $decision;
+                }
+
+                $call = $node instanceof Stmt\Expression ? $this->directCall($node) : null;
+                $update = $this->foreignUpdate($call, $context);
+                if ($update !== null) {
+                    $updates[] = $update;
+                }
+            }
+        }
+
+        return [$decisions, $updates];
     }
 
     /**

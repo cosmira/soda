@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Cosmira\Soda\Analysis\Design;
 
+use Cosmira\Soda\Analysis\Usage\ParameterWriteTargets;
 use PhpParser\Node;
 use PhpParser\Node\Expr;
 use PhpParser\Node\Stmt;
@@ -18,7 +19,7 @@ trait DesignSyntax
     /**
      * Walk only the current lexical body, leaving nested scopes independent.
      *
-     * @param list<Node> $nodes
+     * @param Node[] $nodes
      *
      * @return iterable<Node>
      */
@@ -36,6 +37,8 @@ trait DesignSyntax
 
     /**
      * Return syntax children without traversing attributes or parent pointers.
+     *
+     * @return list<Node>
      */
     private function children(Node $node): array
     {
@@ -44,7 +47,11 @@ trait DesignSyntax
         foreach ($node->getSubNodeNames() as $key) {
             $value = $properties[$key];
             $values = is_array($value) ? $value : [$value];
-            array_push($children, ...array_filter($values, static fn (mixed $child): bool => $child instanceof Node));
+            foreach ($values as $child) {
+                if ($child instanceof Node) {
+                    $children[] = $child;
+                }
+            }
         }
 
         return $children;
@@ -53,7 +60,8 @@ trait DesignSyntax
     /**
      * Encode structural syntax and variable roles without comments or source positions.
      *
-     * @param array<int, string> $slots Object IDs of leaves compared separately by the caller.
+     * @param array<string, int|string> $variables
+     * @param array<int, string>        $slots     Object IDs of leaves compared separately by the caller.
      */
     private function syntax(mixed $value, array &$variables, array $slots = []): mixed
     {
@@ -121,5 +129,43 @@ trait DesignSyntax
         }
 
         return $expression->name->toString();
+    }
+
+    /**
+     * Preserve computed variable names until the caller can reject an unknown write.
+     *
+     * @return iterable<Expr\Variable>
+     */
+    private function writtenVariables(Node $node): iterable
+    {
+        $targets = ParameterWriteTargets::from($node);
+        if ($node instanceof Expr\AssignRef) {
+            $targets[] = $node->expr;
+        }
+
+        if ($node instanceof Expr\Closure) {
+            foreach ($node->uses as $use) {
+                if (! $use->byRef) {
+                    continue;
+                }
+
+                yield $use->var;
+            }
+        }
+
+        while ($targets !== []) {
+            $target = array_pop($targets);
+            if ($target instanceof Expr\Variable) {
+                yield $target;
+            }
+
+            if (! $target instanceof Expr\List_ && ! $target instanceof Expr\Array_) {
+                continue;
+            }
+
+            foreach (array_filter($target->items) as $item) {
+                $targets[] = $item->value;
+            }
+        }
     }
 }

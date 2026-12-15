@@ -63,6 +63,9 @@ final class RepeatedForeignStateUpdateTest extends TestCase
 
     public static function supportedUpdates(): \Iterator
     {
+        yield 'deferred extract' => ['$call = extract(...); $wallet->setBalance($wallet->balance() - $amount);'];
+        yield 'separate lexical scope' => ['$call = function () { extract(["wallet" => 1]); }; $wallet->setBalance($wallet->balance() - $amount);'];
+        yield 'dynamic read' => ['$name = "wallet"; $seen = $$name; $wallet->setBalance($wallet->balance() - $amount);'];
         yield 'named input' => ['$wallet->setBalance(value: $wallet->balance() - $amount);'];
         yield 'literal' => ['$wallet->setBalance($wallet->balance() - 1);'];
         yield 'nested arithmetic' => ['$wallet->setBalance(($wallet->balance() - $amount) * 2);'];
@@ -82,6 +85,10 @@ final class RepeatedForeignStateUpdateTest extends TestCase
 
     public static function unsupportedUpdates(): \Iterator
     {
+        yield 'extract replaces owner' => ['$copy = $wallet; \\ExTrAcT(["wallet" => $other]); $copy->setBalance($wallet->balance() - $amount);'];
+        yield 'dynamic numeric input' => ['$name = "amount"; $$name = 1; $wallet->setBalance($wallet->balance() - $amount);'];
+        yield 'destructured owner' => ['$name = "wallet"; [[$$name]] = [[$other]]; $wallet->setBalance($wallet->balance() - $amount);'];
+        yield 'included scope' => ['include "balances.php"; $wallet->setBalance($wallet->balance() - $amount);'];
         yield 'another receiver same class' => ['$wallet->setBalance($other->balance() - $amount);'];
         yield 'another field' => ['$wallet->setBalance($wallet->limit() - $amount);'];
         yield 'mixed fields' => ['$wallet->setBalance($wallet->balance() - $wallet->limit());'];

@@ -20,7 +20,7 @@ use PhpParser\Node\Stmt;
  */
 trait ConfigurationEvidence
 {
-    use DesignSyntax;
+    use ForeignUpdateBindings;
 
     /**
      * Inspect statement lists independently without stitching branches together.
@@ -137,23 +137,6 @@ trait ConfigurationEvidence
     }
 
     /**
-     * Recognize a named local assignment without claiming a value's type.
-     *
-     * @return array{receiver: string, value: Expr}|null
-     */
-    private function localAssignment(Stmt $statement): ?array
-    {
-        if (! $statement instanceof Stmt\Expression || ! $statement->expr instanceof Expr\Assign) {
-            return null;
-        }
-
-        $assignment = $statement->expr;
-        $named = $assignment->var instanceof Expr\Variable && is_string($assignment->var->name);
-
-        return $named ? ['receiver' => $assignment->var->name, 'value' => $assignment->expr] : null;
-    }
-
-    /**
      * Resolve direct statement calls with literal receivers and member names.
      *
      * @return array{receiver: string, name: string, call: Expr\MethodCall}|null
@@ -217,9 +200,10 @@ trait ConfigurationEvidence
         $types = $this->parameterTypes($callable);
         $calls = [];
         foreach ($callable->getStmts() ?? [] as $statement) {
-            $types = $this->assignedTypes($statement, $types);
             $call = $this->directCall($statement);
-            if ($call === null) {
+            $known = $call !== null && array_key_exists($call['receiver'], $types);
+            $types = $this->assignedTypes($statement, $types, $known ? $call['call'] : null);
+            if (! $known) {
                 continue;
             }
 
@@ -241,9 +225,14 @@ trait ConfigurationEvidence
      *
      * @return array<string, string>
      */
-    private function assignedTypes(Stmt $statement, array $types): array
+    private function assignedTypes(Stmt $statement, array $types, ?Expr\MethodCall $invocation): array
     {
-        $remaining = array_diff_key($types, $this->assignedVariables([$statement]));
+        $writes = $this->assignedVariables([$statement], $invocation);
+        if ($writes === null) {
+            return [];
+        }
+
+        $remaining = array_diff_key($types, $writes);
         $assignment = $this->localAssignment($statement);
         if ($assignment === null) {
             return $remaining;
@@ -271,7 +260,8 @@ trait ConfigurationEvidence
      */
     private function invocationOwner(Expr\MethodCall $call, array $types): ?string
     {
-        $argument = $call->args[0] ?? null;
+        $arguments = $call->args;
+        $argument = reset($arguments);
         if (! $argument instanceof Node\Arg || $argument->byRef || $argument->unpack || $argument->name instanceof Identifier) {
             return null;
         }

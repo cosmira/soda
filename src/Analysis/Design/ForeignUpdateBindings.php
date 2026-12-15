@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace Cosmira\Soda\Analysis\Design;
 
-use Cosmira\Soda\Analysis\Usage\ParameterWriteTargets;
+use Cosmira\Soda\Analysis\CallableIdentity;
 use PhpParser\Node;
 use PhpParser\Node\Expr;
 use PhpParser\Node\Stmt;
@@ -15,23 +15,30 @@ use PhpParser\Node\Stmt;
  * @phpstan-type Bindings array<string, array{type: string, identity: string}>
  * @phpstan-type Context array{
  *     bindings: Bindings, numeric: array<string, string>,
- *     assignments: array<string, int>, name: string, receiver?: string
+ *     name: string, receiver?: string
  * }
  *
  * @internal
  */
 trait ForeignUpdateBindings
 {
-    /**
-     * Keep numeric inputs and owner identities separate from mutable local bindings.
-     *
-     * @return Context
-     */
-    private function updateBindings(Stmt\ClassMethod|Stmt\Function_ $callable, string $identity): array
-    {
-        $assignments = $this->updateAssignments($callable->stmts ?? []);
+    use DesignSyntax;
 
-        return ['name' => $identity, 'bindings' => $this->receiverBindings($callable, $assignments), 'numeric' => $this->numericUpdateInputs($callable->params, $assignments), 'assignments' => $assignments];
+    /**
+     * Recognize a named local assignment without claiming a value's type.
+     *
+     * @return array{receiver: string, value: Expr}|null
+     */
+    private function localAssignment(Stmt $statement): ?array
+    {
+        if (! $statement instanceof Stmt\Expression || ! $statement->expr instanceof Expr\Assign) {
+            return null;
+        }
+
+        $assignment = $statement->expr;
+        $named = $assignment->var instanceof Expr\Variable && is_string($assignment->var->name);
+
+        return $named ? ['receiver' => $assignment->var->name, 'value' => $assignment->expr] : null;
     }
 
     /**
@@ -43,7 +50,9 @@ trait ForeignUpdateBindings
     {
         $types = $this->parameterTypes($method);
 
-        return $types === [] ? [] : array_diff_key($types, $this->assignedVariables($method->stmts ?? []));
+        $writes = $types === [] ? [] : $this->assignedVariables($method->stmts ?? []);
+
+        return $writes === null ? [] : array_diff_key($types, $writes);
     }
 
     /**
@@ -101,7 +110,11 @@ trait ForeignUpdateBindings
     private function withReceiverAlias(Stmt $statement, array $bindings, array $assignments): array
     {
         $alias = $this->localAssignment($statement);
-        $value = $alias['value'] ?? null;
+        if ($alias === null) {
+            return $bindings;
+        }
+
+        $value = $alias['value'];
         if (! $value instanceof Expr\Variable || ! is_string($value->name)) {
             return $bindings;
         }
@@ -116,48 +129,35 @@ trait ForeignUpdateBindings
     }
 
     /**
-     * Detect local reassignment and mutation without attributing nested scope writes to the caller.
+     * A dynamic write can replace any binding. The invocation being measured consumes
+     * its arguments before the callee can rebind them.
      *
      * @param Stmt[] $statements
      *
-     * @return array<string, int>
+     * @return array<string, int>|null
      */
-    private function assignedVariables(array $statements): array
+    private function assignedVariables(array $statements, ?Expr\MethodCall $invocation = null): ?array
     {
         $assignments = [];
         foreach ($this->bodyNodes($statements) as $node) {
-            $targets = ParameterWriteTargets::from($node);
-            if ($node instanceof Expr\AssignRef) {
-                $targets[] = $node->expr;
+            if ($this->canReplaceLocals($node)) {
+                return null;
             }
 
-            if ($node instanceof Expr\Closure) {
-                array_push($targets, ...$this->updateReferenceCaptures($node));
-            }
-
-            foreach ($targets as $target) {
-                foreach (array_keys(ParameterWriteTargets::bindings($target)) as $name) {
-                    $assignments[$name] = ($assignments[$name] ?? 0) + 1;
+            if ($node instanceof Node\Arg && ! in_array($node, $invocation->args ?? [], true)) {
+                $value = $node->value;
+                if ($value instanceof Expr\Variable && is_string($value->name)) {
+                    $assignments[$value->name] = 2;
                 }
             }
-        }
 
-        return $assignments;
-    }
+            foreach ($this->writtenVariables($node) as $variable) {
+                $name = $variable->name;
+                if (! is_string($name)) {
+                    return null;
+                }
 
-    /**
-     * Arithmetic inputs passed to unknown functions may escape by reference.
-     *
-     * @param Stmt[] $statements
-     *
-     * @return array<string, int>
-     */
-    private function updateAssignments(array $statements): array
-    {
-        $assignments = $this->assignedVariables($statements);
-        foreach ($this->bodyNodes($statements) as $node) {
-            if ($node instanceof Node\Arg && $node->value instanceof Expr\Variable && is_string($node->value->name)) {
-                $assignments[$node->value->name] = 2;
+                $assignments[$name] = ($assignments[$name] ?? 0) + 1;
             }
         }
 
@@ -165,19 +165,15 @@ trait ForeignUpdateBindings
     }
 
     /**
-     * A closure may rebind captured variables even though its body is a separate scope.
-     *
-     * @return list<Expr\Variable>
+     * Included code and extract execute in the caller's symbol table.
      */
-    private function updateReferenceCaptures(Expr\Closure $closure): array
+    private function canReplaceLocals(Node $node): bool
     {
-        $targets = [];
-        foreach ($closure->uses as $use) {
-            if ($use->byRef) {
-                $targets[] = $use->var;
-            }
+        if (in_array($node->getType(), ['Expr_Include', 'Expr_Eval'], true)) {
+            return true;
         }
 
-        return $targets;
+        return $node instanceof Expr\FuncCall && $node->name instanceof Node\Name
+            && $node->name->toLowerString() === 'extract' && CallableIdentity::isInvocation($node);
     }
 }

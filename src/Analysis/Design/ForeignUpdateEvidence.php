@@ -6,7 +6,6 @@ namespace Cosmira\Soda\Analysis\Design;
 
 use PhpParser\Node;
 use PhpParser\Node\Expr;
-use PhpParser\Node\Stmt;
 use PhpParser\PrettyPrinter\Standard;
 
 /**
@@ -24,64 +23,20 @@ use PhpParser\PrettyPrinter\Standard;
  */
 trait ForeignUpdateEvidence
 {
-    use ForeignUpdateBindings;
-
-    /**
-     * Collect standalone updates with the current stable receiver bindings.
-     *
-     * @return list<Update>
-     */
-    private function updates(Stmt\ClassMethod|Stmt\Function_ $callable, string $identity): array
-    {
-        $context = $this->updateBindings($callable, $identity);
-        $rows = [];
-        foreach ($callable->stmts ?? [] as $statement) {
-            $context['bindings'] = $this->withReceiverAlias($statement, $context['bindings'], $context['assignments']);
-            array_push($rows, ...$this->statementUpdates($statement, $context));
-        }
-
-        return $rows;
-    }
-
-    /**
-     * Keep nested lexical bodies separate from the consuming method or function.
-     *
-     * @param Context $context
-     *
-     * @return list<Update>
-     */
-    private function statementUpdates(Stmt $statement, array $context): array
-    {
-        $rows = [];
-        foreach ($this->bodyNodes([$statement]) as $node) {
-            if (! $node instanceof Stmt\Expression) {
-                continue;
-            }
-
-            $call = $this->directCall($node);
-            if ($call === null) {
-                continue;
-            }
-
-            $row = $this->foreignUpdate($call, $context);
-            if ($row !== null) {
-                $rows[] = $row;
-            }
-        }
-
-        return $rows;
-    }
-
     /**
      * Record only a direct one-argument update with arithmetic over its own receiver.
      *
-     * @param array{receiver: string, name: string, call: Expr\MethodCall} $invocation
-     * @param Context                                                      $context
+     * @param array{receiver: string, name: string, call: Expr\MethodCall}|null $invocation
+     * @param Context                                                           $context
      *
      * @return Update|null
      */
-    private function foreignUpdate(array $invocation, array $context): ?array
+    private function foreignUpdate(?array $invocation, array $context): ?array
     {
+        if ($invocation === null) {
+            return null;
+        }
+
         $call = $invocation['call'];
         if (count($call->args) !== 1) {
             return null;
@@ -89,7 +44,7 @@ trait ForeignUpdateEvidence
 
         $bindings = $context['bindings'];
         $binding = $bindings[$invocation['receiver']] ?? null;
-        $argument = $call->args[0];
+        $argument = $call->args[array_key_first($call->args)];
         if ($binding === null || ! $argument instanceof Node\Arg || $argument->byRef || $argument->unpack) {
             return null;
         }

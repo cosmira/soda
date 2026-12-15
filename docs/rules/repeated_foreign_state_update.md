@@ -16,6 +16,12 @@ The getter must preserve every numeric type the field can hold. For an `int` fie
 
 Receiver names and input names are normalized. Operand order, literal values, input sharing, and numeric contracts remain significant. Proven preceding direct aliases share receiver identity. Repeats within one consumer count once; different formulas and fields form separate findings.
 
+A local alias can stop referring to the original object. Soda excludes a
+variable passed to a call that could replace it by reference. A dynamic
+write, `extract()`, `eval` or an included file can replace local variables,
+so Soda skips this analysis for that callable. Nested closures have their
+own scope.
+
 ## Examples
 
 ```php

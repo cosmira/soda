@@ -28,42 +28,19 @@ trait ForeignDecisionEvidence
     ];
 
     /**
-     * Preserve preceding single-assignment aliases and keep each consumer independent.
-     *
-     * @return list<Decision>
-     */
-    private function decisions(Stmt\ClassMethod|Stmt\Function_ $callable, string $identity): array
-    {
-        $assignments = $this->assignedVariables($callable->stmts ?? []);
-        $bindings = $this->receiverBindings($callable, $assignments);
-        $rows = [];
-        foreach ($callable->stmts ?? [] as $statement) {
-            $bindings = $this->withReceiverAlias($statement, $bindings, $assignments);
-            foreach ($this->bodyNodes([$statement]) as $node) {
-                $expression = $this->decisionExpression($node);
-                if ($expression === null) {
-                    continue;
-                }
-
-                $row = $this->foreignDecision($expression, $bindings, $identity);
-                if ($row !== null) {
-                    $rows[] = $row;
-                }
-            }
-        }
-
-        return $rows;
-    }
-
-    /**
      * Record only supported compound expressions reading one known foreign receiver.
      *
      * @param Bindings $bindings
      *
      * @return Decision|null
      */
-    private function foreignDecision(Expr $expression, array $bindings, string $identity): ?array
+    private function foreignDecision(Node $node, array $bindings, string $identity): ?array
     {
+        $expression = $this->decisionExpression($node);
+        if ($expression === null) {
+            return null;
+        }
+
         $receivers = [];
         $accesses = [];
         $key = $this->foreignExpression($expression, $bindings, $receivers, $accesses);
