@@ -4,21 +4,24 @@ declare(strict_types=1);
 
 namespace Cosmira\Soda\Analysis\Architecture;
 
+use Cosmira\Soda\Analysis\Composition\BehaviorComposition;
 use PhpParser\Node;
 use PhpParser\Node\Expr;
 use PhpParser\Node\Stmt;
 
 /**
  * Collects local instance-method relationships for the owning cohesion graph.
+ *
+ * @phpstan-import-type Methods from BehaviorComposition
  */
 trait CohesionMethods
 {
     /**
      * Constructors, abstract declarations and static methods are outside this variant.
      *
-     * @return array<string, array>
+     * @return Methods
      */
-    private function methods(Stmt\ClassLike $type): array
+    private function methods(Stmt\ClassLike $type, string $owner): array
     {
         $methods = [];
         foreach ($type->getMethods() as $method) {
@@ -30,6 +33,8 @@ trait CohesionMethods
             $methods[$method->name->toLowerString()] = [
                 'name'       => $method->name->toString(), 'line' => $method->getStartLine(),
                 'visibility' => $this->visibility($method->flags),
+                'origin'     => strtolower($owner).'::'.$method->name->toLowerString(),
+                'abstract'   => false, 'scope' => null,
                 ...$this->relations($method->stmts ?? []),
             ];
         }

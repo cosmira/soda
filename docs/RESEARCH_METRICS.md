@@ -59,6 +59,11 @@ available. Each type retains **declared** and **composed** views, including each
 trait separately. No AST, source, per-edge object, graph library or second runner
 is retained in project data.
 
+When two traits import the same method and field from a common trait, the
+composed graph counts each once. This holds for both `use A, B;` and separate
+`use` statements. A method alias must identify its source when both traits
+provide the name, even if `insteadof` selects the original method.
+
 Vertices are concrete instance methods, with constructors, static methods and
 abstract declarations excluded. Private/protected methods participate in
 components; only public eligible methods participate in TCC. Reads and writes of

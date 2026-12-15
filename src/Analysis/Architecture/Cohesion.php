@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace Cosmira\Soda\Analysis\Architecture;
 
 use Cosmira\Soda\Analysis\CallableIdentity;
+use Cosmira\Soda\Analysis\Composition\BehaviorComposition;
+use Cosmira\Soda\Analysis\FileFacts;
 use Cosmira\Soda\Analysis\Usage\ParameterInputFacts;
 use PhpParser\Node;
 use PhpParser\Node\Expr;
@@ -14,26 +16,28 @@ use PhpParser\NodeFinder;
 /**
  * Collects compact method relationships, then resolves declared and composed graphs.
  * No graph node or edge requires a wrapper object, and no AST survives collection.
+ *
+ * @phpstan-import-type BehaviorTypes from BehaviorComposition
+ * @phpstan-import-type Declaration from BehaviorComposition
+ * @phpstan-import-type TraitGroup from BehaviorComposition
+ * @phpstan-import-type FileMetrics from FileFacts
  */
 final class Cohesion
 {
-    use CohesionComposition;
     use CohesionConnections;
     use CohesionMethods;
 
     /**
-     * Resolved surfaces are cached for one project only.
-     *
-     * @var array<string, array>
+     * Private members belong to their declaring scope.
      */
-    private array $surfaces = [];
+    private const PRIVATE_VISIBILITY = 'private';
 
     /**
      * Collect declarations including traits and anonymous types, independent of legacy counts.
      *
      * @param list<Node> $nodes
      *
-     * @return array<string, array>
+     * @return BehaviorTypes
      */
     public function collect(array $nodes): array
     {
@@ -48,7 +52,7 @@ final class Cohesion
             $types[$name] = [
                 'name'       => $name, 'line' => $type->getStartLine(),
                 ...$this->composition($type),
-                'methods'    => $this->methods($type),
+                'methods'    => $this->methods($type, $name),
                 'properties' => $this->properties($type),
                 'unknown'    => $hooks === [] ? [] : ['property hooks require accessor edges'],
             ];
@@ -95,6 +99,8 @@ final class Cohesion
 
     /**
      * Both graphs use the same parent and trait adaptations, including anonymous classes.
+     *
+     * @return array{kind: 'class'|'trait', parent: ?string, uses: list<TraitGroup>}
      */
     private function composition(Stmt\ClassLike $type): array
     {
@@ -139,7 +145,7 @@ final class Cohesion
     private function visibility(int $flags): string
     {
         return match (true) {
-            ($flags & Stmt\Class_::MODIFIER_PRIVATE) !== 0   => 'private',
+            ($flags & Stmt\Class_::MODIFIER_PRIVATE) !== 0   => self::PRIVATE_VISIBILITY,
             ($flags & Stmt\Class_::MODIFIER_PROTECTED) !== 0 => 'protected',
             default                                          => 'public',
         };
@@ -148,7 +154,7 @@ final class Cohesion
     /**
      * Keep the exact trait adaptation syntax as scalar facts for project resolution.
      *
-     * @return list<array>
+     * @return list<TraitGroup>
      */
     private function traitUses(Stmt\ClassLike $type): array
     {
@@ -178,14 +184,13 @@ final class Cohesion
     /**
      * Build both graph views after the project has supplied all available declarations.
      *
-     * @param array<string, array> $files
+     * @param array<string, FileMetrics> $files
      *
-     * @return array<string, array>
+     * @return array<string, FileMetrics>
      */
     public function resolve(array $files): array
     {
-        $this->surfaces = [];
-        $types = $this->declaredTypes($files);
+        $types = (new BehaviorComposition)->resolve($this->declaredTypes($files));
         foreach ($files as $path => &$resolvedFile) {
             $resolvedFile = $this->resolveFile($path, $resolvedFile, $types);
         }
@@ -198,9 +203,9 @@ final class Cohesion
     /**
      * Index every project-local declaration, marking duplicate names as unknowns.
      *
-     * @param array<string, array> $files
+     * @param array<string, FileMetrics> $files
      *
-     * @return array<string, array>
+     * @return BehaviorTypes
      */
     private function declaredTypes(array $files): array
     {
@@ -212,6 +217,7 @@ final class Cohesion
                     $type['unknown'] = [...$type['unknown'], 'duplicate declaration '.$name];
                 }
 
+                $type['propertyOrigins'] = array_fill_keys(array_keys($type['properties']), $key);
                 $types[$key] = $type;
             }
         }
@@ -222,7 +228,10 @@ final class Cohesion
     /**
      * Attach declared and composed method relations to one file's cohesion facts.
      *
-     * @param array<string, array> $types All declarations collected across the project.
+     * @param FileMetrics   $file
+     * @param BehaviorTypes $types
+     *
+     * @return FileMetrics
      */
     private function resolveFile(string $path, array $file, array $types): array
     {
@@ -231,7 +240,12 @@ final class Cohesion
         foreach ($file['cohesion'] ?? [] as $name => $type) {
             $key = $this->typeKey($name, $path);
             $declared = $this->connections($type);
-            $composed = $this->connections($this->surface($key, $types));
+            $surface = $types[$key];
+            if ($this->hasInheritedPrivateMembers($surface, $types)) {
+                $surface['unknown'] = [...$surface['unknown'], 'inherited private member identity requires scope resolution'];
+            }
+
+            $composed = $this->connections($surface);
             $views[$name] = array_replace($type, ['declared' => $declared, 'composed' => $composed]);
             if (isset($classes[$name])) {
                 $classes[$name] = array_replace($classes[$name], $composed['metrics']);
@@ -242,6 +256,32 @@ final class Cohesion
         $file['cohesion'] = $views;
 
         return $file;
+    }
+
+    /**
+     * A child can shadow an ancestor's private member without replacing its identity.
+     *
+     * @param Declaration   $type
+     * @param BehaviorTypes $types
+     */
+    private function hasInheritedPrivateMembers(array $type, array $types): bool
+    {
+        $ancestor = $type;
+        $seen = [];
+        while ($ancestor['parent'] !== null) {
+            $name = strtolower($ancestor['parent']);
+            if (isset($seen[$name]) || ! isset($types[$name])) {
+                break;
+            }
+
+            $seen[$name] = true;
+            $ancestor = $types[$name];
+            if (in_array(self::PRIVATE_VISIBILITY, $ancestor['properties'], true) || in_array(self::PRIVATE_VISIBILITY, array_column($ancestor['methods'], 'visibility'), true)) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     /**

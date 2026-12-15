@@ -198,7 +198,7 @@ final class BehaviorComposition
         $selected = TraitAdaptations::selectMethods($sources, $use['adaptations']);
         $base = $this->selectedTraitMethods($base, $selected, $own);
 
-        return $this->aliasTraits($base, $sources, $selected, $use['adaptations']);
+        return $this->aliasTraits($base, $sources, $use['adaptations']);
     }
 
     /**
@@ -385,12 +385,11 @@ final class BehaviorComposition
      *
      * @param Surface          $base
      * @param Sources          $sources
-     * @param Sources          $selected
      * @param list<Adaptation> $adaptations
      *
      * @return Surface
      */
-    private function aliasTraits(array $base, array $sources, array $selected, array $adaptations): array
+    private function aliasTraits(array $base, array $sources, array $adaptations): array
     {
         $methods = $base['methods'];
         $composed = $base;
@@ -399,7 +398,7 @@ final class BehaviorComposition
                 continue;
             }
 
-            [$methods, $composed] = $this->aliasedTraitMethod($methods, $composed, $sources, $selected, $adaptation);
+            [$methods, $composed] = $this->aliasedTraitMethod($methods, $composed, $sources, $adaptation);
         }
 
         $composed['methods'] = $methods;
@@ -413,24 +412,22 @@ final class BehaviorComposition
      * @param Methods    $methods
      * @param Surface    $base
      * @param Sources    $sources
-     * @param Sources    $selected
      * @param Adaptation $adaptation
      *
      * @return array{Methods, Surface}
      */
-    private function aliasedTraitMethod(array $methods, array $base, array $sources, array $selected, array $adaptation): array
+    private function aliasedTraitMethod(array $methods, array $base, array $sources, array $adaptation): array
     {
         $method = $adaptation['method'];
         $candidates = $sources[$method] ?? [];
-        $selectedBodies = $selected[$method] ?? [];
-        $isAmbiguous = $adaptation['trait'] === null && count(array_unique(array_column($selectedBodies, 'origin'))) !== 1;
+        $isAmbiguous = $adaptation['trait'] === null && count($candidates) !== 1;
         if ($isAmbiguous) {
             $base['unknown'] = [...$base['unknown'], 'ambiguous trait alias '.$method];
 
             return [$methods, $base];
         }
 
-        $body = $adaptation['trait'] === null ? reset($selectedBodies) : ($candidates[$adaptation['trait']] ?? null);
+        $body = $adaptation['trait'] === null ? reset($candidates) : ($candidates[$adaptation['trait']] ?? null);
         if (! is_array($body)) {
             $base['unknown'] = [...$base['unknown'], 'unresolved trait alias '.$method];
 

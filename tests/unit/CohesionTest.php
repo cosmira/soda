@@ -116,6 +116,13 @@ final class CohesionTest extends TestCase
         yield 'trait requirements resolved by owner' => ['trait T { function a() { return $this->x; } } class C { use T; private $x; function b() { return $this->x; } }', ['T' => [1, 0, 0, true], 'C' => [1, 1, 1, false]]];
         yield 'nested trait composition' => ['trait A { private $x; function a() { return $this->x; } } trait B { use A; function b() { return $this->x; } } class C { use B; }', ['C' => [1, 1, 1, false]]];
         yield 'PHP type and trait names are case insensitive' => ['trait Helpers { private $x; function a() { return $this->x; } } class C { use helpers; function b() { return $this->x; } }', ['C' => [1, 1, 1, false]]];
+        $diamond = 'trait Shared { private $x; function read() { return $this->x; } } trait A { use Shared; } trait B { use Shared; } ';
+        yield 'one trait body and field via two paths' => [$diamond.'class C { use A, B; function other() { return $this->x; } }', ['C' => [1, 1, 1, false]]];
+        yield 'same diamond across use groups' => [$diamond.'class C { use A; use B; function other() { return $this->x; } }', ['C' => [1, 1, 1, false]]];
+        yield 'qualified alias of a shared body' => [$diamond.'class C { use A, B { A::read as other; } }', ['C' => [1, 1, 1, false]]];
+        yield 'unqualified alias remains ambiguous' => [$diamond.'class C { use A, B { read as other; } }', ['C' => [1, 0, 0, true]]];
+        yield 'shadowed private ancestor remains unknown' => ['class A { private function work() {} } class B extends A { public function work() {} } class C extends B {}', ['C' => [1, 0, 0, true]]];
+        yield 'precedence does not qualify an alias' => ['trait A { function work() {} } trait B { function work() {} } class C { use A, B { A::work insteadof B; work as other; } }', ['C' => [1, 0, 0, true]]];
         yield 'cross-use conflicts remain unknown' => ['trait A { function a() {} } trait B { function a() {} } class C { use A; use B; }', ['C' => [1, 0, 0, true]]];
         yield 'property hooks remain unknown' => ['class C { public int $x { get => 1; } function a() { return $this->x; } function b() { return $this->x; } }', ['C' => [1, 1, 1, true]]];
         yield 'trait selection and excluded implementation alias' => ['trait A { private $x; function work() { return $this->x; } } trait B { private $y; function work() { return $this->y; } } class C { use A, B { A::work insteadof B; B::work as private other; } }', ['C' => [2, 0, 0, false]]];

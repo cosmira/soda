@@ -81,7 +81,7 @@ use PhpParser\Node;
  *     typeTests?: array<string, true>, references?: array<string, true>, dependencies?: array<string, array<string, true>>
  *   },
  *   methodUsage?: list<Declaration>,
- *   cohesion?: array<string, array>,
+ *   cohesion?: BehaviorTypes,
  *   file_loc: int, classes_count: int, cognitiveExtras?: array<string, CognitiveRow>,
  *   classes: array<string, ClassFacts>, methods: array<string, MethodFacts>,
  *   namespaces: array<string, int>, interfaceParents: array<string, list<string>>,
