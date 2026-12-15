@@ -89,6 +89,14 @@ sources resolve to different configurations, select one with `--config`.
 An explicit `--config` requires a non-empty path. If Soda finds a broken symlink
 or an unreadable `soda.php`, it stops before loading any parent configuration.
 
+## Dependency sources
+
+Soda looks for dependency declarations through Composer PSR-4 mappings first.
+If no source file matches, it indexes PHP entries in `.phar`, `.zip` and `.tar` files
+at the top level of installed package directories. Soda reads declarations without
+running package code. A damaged archive stops this fallback lookup and the error
+identifies the archive. A successful PSR-4 lookup needs no archive scan.
+
 ## Rules
 
 A custom configuration starts with no rules. To run only selected checks, pass

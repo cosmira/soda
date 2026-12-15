@@ -9,6 +9,7 @@ use Cosmira\Soda\Config\Soda;
 use Cosmira\Soda\Rules\Architecture\NoEmptyLocalInterfaces;
 use Cosmira\Soda\Rules\Architecture\NoModeParameters;
 use Cosmira\Soda\Rules\Structure\MaxArguments;
+use Cosmira\Soda\Rules\Usage\NoDeprecatedClassConstants;
 use Cosmira\Soda\Rules\Usage\NoUnusedParameters;
 use Cosmira\Soda\Support\ConfigException;
 use PHPUnit\Framework\Attributes\TestWith;
@@ -87,15 +88,53 @@ final class ExternalParameterContractsTest extends TestCase
         });
     }
 
-    public function testArchivedDependencyContractsAreParsedWithoutExecution(): void
+    #[TestWith(['zip'])]
+    #[TestWith(['tar'])]
+    #[TestWith(['phar'])]
+    public function testBrokenArchiveStopsOnlyWhenSourceLookupNeedsIt(string $extension): void
+    {
+        $this->withProject(function (string $root) use ($extension): void {
+            $name = 'contracts.'.$extension;
+            $this->write($root, 'vendor/vendor/api/'.$name, 'truncated');
+            $this->write($root, 'vendor/vendor/api/src/Scope.php', '<?php namespace Vendor\Api; interface Scope { function apply($item); }');
+            $path = $this->write($root, 'src/Job.php', '<?php class Job implements \Vendor\Api\Scope { function apply($item) {} }');
+            self::assertSame([], $this->findings([$path]));
+
+            $this->write($root, 'src/Job.php', '<?php class Job implements \Vendor\Api\Missing { function apply($item) {} }');
+            $this->expectException(ConfigException::class);
+            $this->expectExceptionMessage($name);
+            $this->findings([$path]);
+        });
+    }
+
+    public function testConstantLookupKeepsAmbiguousArchiveEntriesSeparate(): void
     {
         $this->withProject(function (string $root): void {
+            $this->write($root, 'vendor/vendor/api/bootstrap.php', '<?php');
+            $first = new \PharData($root.'/vendor/vendor/api/first.zip');
+            $first['Price.php'] = '<?php namespace Vendor\Api; class Price { /** @deprecated */ const OLD = 1; }';
+            $first['Status.php'] = '<?php namespace Vendor\Api; class Status { /** @deprecated */ const OLD = 1; }';
+            $second = new \PharData($root.'/vendor/vendor/api/second.tar');
+            $second['Price.php'] = '<?php namespace Vendor\Api; class Price { const OLD = 1; }';
+            $path = $this->write($root, 'src/Job.php', '<?php echo Vendor\Api\Price::OLD, Vendor\Api\Status::OLD;');
+
+            $result = (new Runner)->check([$path], [new NoDeprecatedClassConstants]);
+            self::assertCount(1, $result->violations);
+            self::assertStringContainsString('Status::OLD', $result->violations->first()->message);
+        });
+    }
+
+    #[TestWith(['api', 'zip'])]
+    #[TestWith(['api[1]', 'tar'])]
+    public function testArchivedDependencyContractsAreParsedWithoutExecution(string $package, string $extension): void
+    {
+        $this->withProject(function (string $root) use ($package, $extension): void {
             $this->write($root, 'vendor/composer/installed.json', json_encode(['packages' => [[
-                'name'     => 'vendor/api', 'install-path' => '../vendor/api',
+                'name'     => 'vendor/api', 'install-path' => '../vendor/'.$package,
                 'autoload' => ['files' => ['bootstrap.php']],
             ]]], JSON_THROW_ON_ERROR));
-            $this->write($root, 'vendor/vendor/api/bootstrap.php', '<?php throw new \\RuntimeException("Do not execute");');
-            $archive = new \PharData($root.'/vendor/vendor/api/contracts.zip');
+            $this->write($root, 'vendor/vendor/'.$package.'/bootstrap.php', '<?php throw new \\RuntimeException("Do not execute");');
+            $archive = new \PharData($root.'/vendor/vendor/'.$package.'/contracts.'.$extension);
             $archive['unrelated/Scope.php'] = '<?php namespace Unrelated; interface Scope { public function apply($input); }';
             $archive['definitions/BaseScope.php'] = '<?php namespace Vendor\\Api; interface BaseScope { public function apply($input, $context); }';
             $archive['definitions/Scope.php'] = '<?php namespace Vendor\\Api; throw new \\RuntimeException("Do not execute"); interface Scope extends BaseScope {}';

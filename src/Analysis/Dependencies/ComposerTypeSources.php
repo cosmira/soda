@@ -10,8 +10,15 @@ use JsonException;
 /**
  * Reads Composer's JSON package metadata without loading its executable autoloader.
  */
-final readonly class ComposerTypeSources
+final class ComposerTypeSources
 {
+    /**
+     * The first PSR-4 miss indexes PHP entries once for all remaining lookups.
+     *
+     * @var array<string, list<string>>
+     */
+    private ?array $archiveIndex = null;
+
     /**
      * Discover package and installed PSR-4 sources enclosing the analyzed files.
      *
@@ -30,7 +37,7 @@ final readonly class ComposerTypeSources
         }
 
         $prefixes = [];
-        $archives = [];
+        $packages = [];
         foreach ($metadata as $path => $manifest) {
             $directory = dirname($path);
             if ($manifest !== null) {
@@ -44,14 +51,14 @@ final readonly class ComposerTypeSources
 
             foreach (self::installedPackages($path) as $source => $package) {
                 $root = $directory.'/'.$package['install-path'];
-                array_push($archives, ...self::archivesIn($root));
+                $packages[$root] = true;
                 self::addPrefixes($prefixes, $root, $package['autoload'], $source.'.autoload');
             }
         }
 
         uksort($prefixes, static fn (string $left, string $right): int => strlen($right) <=> strlen($left));
 
-        return new self($prefixes, array_values(array_unique($archives)));
+        return new self($prefixes, array_keys($packages));
     }
 
     /**
@@ -212,22 +219,24 @@ final readonly class ComposerTypeSources
     }
 
     /**
-     * Collect package archives with one glob per extension; GLOB_BRACE is
-     * unavailable on PHP builds whose glob lacks brace expansion.
+     * Package paths are literal, including brackets and other glob metacharacters.
+     *
+     * @throws ConfigException
      *
      * @return list<string>
      */
-    private static function archivesIn(string $packageRoot): array
+    private function archivesIn(string $packageRoot): array
     {
-        $archives = [];
-        foreach (['phar', 'zip', 'tar'] as $extension) {
-            $matches = glob($packageRoot.'/*.'.$extension);
-            $archives = [...$archives, ...($matches === false ? [] : $matches)];
+        if (! is_dir($packageRoot)) {
+            return [];
         }
 
-        sort($archives);
+        $entries = scandir($packageRoot);
 
-        return $archives;
+        return $entries === false ? throw new ConfigException('Cannot list '.$packageRoot) : array_values(array_filter(
+            $entries,
+            static fn (string $entry): bool => in_array(pathinfo($entry, PATHINFO_EXTENSION), ['phar', 'zip', 'tar'], true) && is_file($packageRoot.'/'.$entry),
+        ));
     }
 
     /**
@@ -269,18 +278,21 @@ final readonly class ComposerTypeSources
      * Store only source directories declared by Composer.
      *
      * @param array<string, list<string>> $prefixes Composer namespace prefixes.
-     * @param list<string>                $archives Archives shipped by installed Composer packages.
+     * @param list<string>                $packages Installed package directories to search for archives.
      */
-    private function __construct(private array $prefixes, private array $archives) {}
+    private function __construct(private readonly array $prefixes, private readonly array $packages) {}
 
     /**
      * Locate source candidates; callers verify the declared qualified name.
+     *
+     * @throws ConfigException
      *
      * @return list<string>
      */
     public function locate(string $class): array
     {
         $paths = [];
+        $filename = str_replace('\\', '/', $class).'.php';
 
         foreach ($this->prefixes as $prefix => $roots) {
             $matchesPrefix = str_starts_with(strtolower($class), strtolower($prefix));
@@ -288,7 +300,7 @@ final readonly class ComposerTypeSources
                 continue;
             }
 
-            $relative = str_replace('\\', '/', substr($class, strlen($prefix))).'.php';
+            $relative = substr($filename, strlen($prefix));
             foreach ($roots as $root) {
                 $path = realpath(rtrim($root, '/').'/'.$relative);
                 if ($path !== false && is_file($path)) {
@@ -297,54 +309,60 @@ final readonly class ComposerTypeSources
             }
         }
 
-        return $paths !== [] ? array_keys($paths) : $this->archiveCandidates($class);
+        if ($paths !== []) {
+            return array_keys($paths);
+        }
+
+        $this->archiveIndex ??= $this->indexArchives();
+        $name = basename($filename);
+
+        return $this->archiveIndex[strtolower($name)] ?? [];
     }
 
     /**
-     * Find PHP entries in configured archives matching the requested class basename.
+     * Preserve every candidate so callers can verify namespaces and detect ambiguity.
      *
-     * @return list<string>
+     * @throws ConfigException
+     *
+     * @return array<string, list<string>>
      */
-    private function archiveCandidates(string $class): array
+    private function indexArchives(): array
     {
-        $name = basename(str_replace('\\', '/', $class)).'.php';
-        $paths = [];
-
-        foreach ($this->archives as $archive) {
-            $path = realpath($archive);
-
-            if ($path === false) {
-                continue;
-            }
-
-            foreach ($this->archiveFiles($path) as $file) {
-                $matchesName = strcasecmp($file->getFilename(), $name) === 0;
-                if ($file->isFile() && $matchesName) {
-                    $paths[] = $file->getPathname();
+        $index = [];
+        foreach ($this->packages as $package) {
+            foreach ($this->archivesIn($package) as $archive) {
+                foreach ($this->archiveFiles($package.'/'.$archive) as $name => $path) {
+                    $index[$name][] = $path;
                 }
             }
         }
 
-        return $paths;
+        return $index;
     }
 
     /**
-     * Iterate archive contents through Phar or PharData when the archive can be opened.
+     * Read executable archives without invoking their stubs.
      *
-     * @return iterable<\PharFileInfo>
+     * @throws ConfigException
+     *
+     * @return iterable<string, string>
      */
-    private function archiveFiles(string $path): iterable
+    private function archiveFiles(string $archive): iterable
     {
-        try {
-            try {
-                $contents = new \Phar($path);
-            } catch (\UnexpectedValueException) {
-                $contents = new \PharData($path);
-            }
+        $resolved = realpath($archive);
+        $path = $resolved === false ? throw new ConfigException('Cannot read archive '.$archive) : $resolved;
 
-            yield from new \RecursiveIteratorIterator($contents);
-        } catch (\UnexpectedValueException) {
-            return;
+        try {
+            $contents = str_ends_with($archive, '.phar') ? new \Phar($path) : new \PharData($path);
+            /** @var \PharFileInfo $file */
+            foreach (new \RecursiveIteratorIterator($contents) as $file) {
+                $name = strtolower($file->getFilename());
+                if (str_ends_with($name, '.php') && $file->isFile()) {
+                    yield $name => $file->getPathname();
+                }
+            }
+        } catch (\UnexpectedValueException $unexpectedValueException) {
+            throw new ConfigException('Cannot read archive '.$path.': '.$unexpectedValueException->getMessage(), 0, $unexpectedValueException);
         }
     }
 }
