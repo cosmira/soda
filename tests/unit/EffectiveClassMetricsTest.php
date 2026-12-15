@@ -80,6 +80,59 @@ final class EffectiveClassMetricsTest extends TestCase
         self::assertSame(2, $metrics[0]['loc']);
     }
 
+    public function testTypeAndMethodIdentityIgnoreCaseWhilePropertyNamesKeepIt(): void
+    {
+        $project = $this->project([
+            '<?php interface Root {} interface Branch extends ROOT {}',
+            '<?php trait Steps { public $id; function run() {} function save() {} }',
+            '<?php class Base implements branch { public $ID; function stop() {} function start() {} }',
+            '<?php class Job extends BASE implements root { use steps { RUN as private; } function STOP() {} }',
+        ]);
+        $project->resolveClasses();
+        $job = array_values($project->files)[3]['classes']['Job'];
+        self::assertSame(3, $job['public_methods']);
+        self::assertSame(2, $job['properties']);
+        self::assertSame(2, $job['interfaces']);
+    }
+
+    public function testClassVisibilityWinsOverTraitMethodsAndAliases(): void
+    {
+        $project = $this->project([
+            '<?php trait Steps { function run() {} function save() {} }',
+            '<?php class Job { use Steps { run as start; } private function RUN() {} protected function START() {} }',
+        ]);
+        $project->resolveClasses();
+        $job = array_values($project->files)[1]['classes']['Job'];
+        self::assertSame(1, $job['public_methods']);
+    }
+
+    public function testAliasesKeepTheVisibilityOfTheirSourceBeforePrecedence(): void
+    {
+        $project = $this->project([
+            '<?php trait Local { private function run() {} }',
+            '<?php trait Remote { public function run() {} }',
+            '<?php class Job { use Local, Remote {
+                Local::run insteadof Remote;
+                Local::run as localRun;
+                Remote::run as remoteRun;
+            } }',
+        ]);
+        $project->resolveClasses();
+        $job = array_values($project->files)[2]['classes']['Job'];
+        self::assertSame(1, $job['public_methods']);
+    }
+
+    public function testExplicitVisibilityCanPromoteAProtectedMethodWithoutRenamingIt(): void
+    {
+        $project = $this->project([
+            '<?php trait Steps { protected function run() {} }',
+            '<?php class Job { use Steps { run as public; } }',
+        ]);
+        $project->resolveClasses();
+        $job = array_values($project->files)[1]['classes']['Job'];
+        self::assertSame(1, $job['public_methods']);
+    }
+
     public function testDisabledThresholdIsRejected(): void
     {
         $this->expectException(\InvalidArgumentException::class);

@@ -9,6 +9,8 @@ use Cosmira\Soda\Analysis\Composition\BehaviorComposition;
 use Cosmira\Soda\Analysis\Dependencies\ExternalParameterContracts;
 
 /**
+ * @phpstan-import-type SignatureType from Cohesion
+ * @phpstan-import-type BehaviorTypes from BehaviorComposition
  * @phpstan-import-type ClassFacts from FileFacts
  * @phpstan-import-type FileMetrics from FileFacts
  */
@@ -62,7 +64,7 @@ final class ProjectFacts
         $arities = $this->parameterContracts()->originArities($surfaces);
         foreach ($candidates as $path => $file) {
             $selected = [];
-            foreach ($file['modeSelections'] as $row) {
+            foreach ($file['modeSelections'] ?? [] as $row) {
                 $owner = CallableIdentity::contractKey($path, $row['class'] ?? '');
                 $identity = strtolower($owner.'::'.($row['method'] ?? ''));
                 if ($row['position'] >= ($arities[$identity] ?? 0)) {
@@ -77,12 +79,16 @@ final class ProjectFacts
 
     /**
      * Bind anonymous methods to their own file before composing aliases.
+     *
+     * @return BehaviorTypes
      */
     private function modeDeclarations(): array
     {
         $types = [];
         foreach ($this->files as $path => $file) {
-            foreach ($file['modeDeclarations'] ?? [] as $owner => $type) {
+            /** @var array<string, SignatureType> $declarations */
+            $declarations = $file['modeDeclarations'] ?? [];
+            foreach ($declarations as $owner => $type) {
                 $key = CallableIdentity::contractKey($path, $owner);
                 $type['methods'] = array_map(
                     static fn (array $method): array => ['origin' => $key.'::'.$method['name']] + $method,
@@ -105,14 +111,16 @@ final class ProjectFacts
         $interfaceParents = [];
         foreach ($this->files as $data) {
             foreach ($data['classes'] as $name => $declaration) {
-                $types[$name] = ($types[$name] ?? []) + $declaration;
+                $key = strtolower($name);
+                $types[$key] = ($types[$key] ?? []) + $declaration;
             }
 
-            $interfaceParents += $data['interfaceParents'] ?? [];
+            $interfaceParents += array_change_key_case($data['interfaceParents'] ?? []);
         }
 
+        $publicMethods = $this->publicMethodCounts($types);
         foreach ($this->files as $file => $data) {
-            $data['classes'] = $this->resolveFileClasses($data['classes'], $types, $interfaceParents);
+            $data['classes'] = $this->resolveFileClasses($data['classes'], $types, $interfaceParents, $publicMethods);
             $this->files[$file] = $data;
         }
 
@@ -122,18 +130,20 @@ final class ProjectFacts
     /**
      * Resolve class surfaces against declarations indexed by their qualified names.
      *
+     * @param array<string, int>          $publicMethods
      * @param array<string, ClassFacts>   $classes
      * @param array<string, ClassFacts>   $types
      * @param array<string, list<string>> $interfaceParents
      *
      * @return array<string, ClassFacts>
      */
-    private function resolveFileClasses(array $classes, array $types, array $interfaceParents): array
+    private function resolveFileClasses(array $classes, array $types, array $interfaceParents, array $publicMethods): array
     {
         foreach ($classes as $class => $row) {
-            $declaration = $types[$class] ?? [];
-            if (array_key_exists('public_method_names', $declaration)) {
-                $row['public_methods'] = count($this->effectivePublicMethods($class, $types));
+            $key = strtolower($class);
+            $declaration = $types[$key] ?? [];
+            if (array_key_exists($key, $publicMethods)) {
+                $row['public_methods'] = $publicMethods[$key];
             }
 
             if (array_key_exists('property_keys', $declaration)) {
@@ -179,7 +189,8 @@ final class ProjectFacts
      */
     private function interfaceClosure(string $interface, array $interfaceParents, array $seen = []): array
     {
-        if (isset($seen[$interface])) {
+        $interface = strtolower($interface);
+        if (array_key_exists($interface, $seen)) {
             return [];
         }
 
@@ -194,44 +205,52 @@ final class ProjectFacts
     }
 
     /**
-     * Resolve public methods across parents and composed traits without revisiting types.
+     * Reuse the same trait selection, visibility and inheritance as behavior checks.
      *
      * @param array<string, ClassFacts> $types
-     * @param array<string, true>       $seen
      *
-     * @return list<string>
+     * @return array<string, int>
      */
-    private function effectivePublicMethods(
-        string $type,
-        array $types,
-        array $seen = [],
-    ): array {
-        if (isset($seen[$type])) {
-            return [];
+    private function publicMethodCounts(array $types): array
+    {
+        $declarations = [];
+        foreach ($types as $name => $type) {
+            if (! array_key_exists('public_method_names', $type)) {
+                continue;
+            }
+
+            $public = $type['public_method_names'];
+            $hidden = $type['concrete_method_names'] ?? [];
+            $abstract = array_fill_keys($type['abstract_method_names'] ?? [], true);
+            $groups = $type['trait_groups'] ?? null;
+            if ($groups === null) {
+                // Older fact rows only describe the final names of adaptations.
+                $groups = [['traits' => array_map(strtolower(...), $type['trait_names'] ?? []), 'adaptations' => []]];
+                $public = [...$public, ...($type['public_trait_aliases'] ?? [])];
+                $hidden = [...$hidden, ...($type['hidden_trait_methods'] ?? [])];
+            }
+
+            $visibility = array_fill_keys(array_map(strtolower(...), $public), 'public')
+                + array_fill_keys(array_map(strtolower(...), $hidden), 'private')
+                + array_fill_keys(array_keys($abstract), 'private');
+            $methods = [];
+            foreach ($visibility as $method => $access) {
+                $methods[$method] = [
+                    'name'   => $method, 'visibility' => $access, 'scope' => null,
+                    'origin' => $name.'::'.$method, 'abstract' => array_key_exists($method, $abstract),
+                ];
+            }
+
+            $declarations[$name] = [
+                'kind'    => $type['kind'] ?? 'class', 'parent' => $type['parent'] ?? null, 'uses' => $groups,
+                'methods' => $methods, 'properties' => [], 'unknown' => [],
+            ];
         }
 
-        $seen[$type] = true;
-        $declaration = $types[$type] ?? [];
-        $ownMethods = $declaration['public_method_names'] ?? [];
-        $traitMethods = [];
-
-        $parent = $declaration['parent'] ?? null;
-        $inheritedMethods = $parent === null
-            ? []
-            : $this->effectivePublicMethods($parent, $types, $seen);
-
-        foreach ($declaration['trait_names'] ?? [] as $trait) {
-            array_push($traitMethods, ...$this->effectivePublicMethods(
-                $trait,
-                $types,
-                $seen,
-            ));
-        }
-
-        $traitMethods = array_diff($traitMethods, $declaration['hidden_trait_methods'] ?? []);
-        $methods = [...$inheritedMethods, ...$traitMethods, ...$ownMethods, ...($declaration['public_trait_aliases'] ?? [])];
-
-        return array_values(array_unique($methods));
+        return array_map(
+            static fn (array $surface): int => count(array_filter($surface['methods'], static fn (array $method): bool => $method['visibility'] === 'public')),
+            (new BehaviorComposition)->resolve($declarations),
+        );
     }
 
     /**
@@ -247,7 +266,8 @@ final class ProjectFacts
         array $types,
         array $seen = [],
     ): array {
-        if (isset($seen[$type])) {
+        $type = strtolower($type);
+        if (array_key_exists($type, $seen)) {
             return [];
         }
 
@@ -284,7 +304,8 @@ final class ProjectFacts
         array $interfaceParents,
         array $seenClasses = [],
     ): array {
-        if (isset($seenClasses[$class])) {
+        $class = strtolower($class);
+        if (array_key_exists($class, $seenClasses)) {
             return [];
         }
 

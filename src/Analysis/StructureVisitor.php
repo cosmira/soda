@@ -4,10 +4,11 @@ declare(strict_types=1);
 
 namespace Cosmira\Soda\Analysis;
 
+use Cosmira\Soda\Analysis\Composition\TraitUseFacts;
+
 use function count;
 
 use PhpParser\Node;
-use PhpParser\Node\Expr\New_;
 use PhpParser\Node\Stmt\Class_;
 use PhpParser\Node\Stmt\ClassLike;
 use PhpParser\Node\Stmt\ClassMethod;
@@ -24,6 +25,8 @@ use PhpParser\Node\Stmt\Trait_;
  */
 final class StructureVisitor extends FactVisitor
 {
+    use TraitUseFacts;
+
     /**
      * Attribute key referencing the enclosing syntax node of a declaration.
      */
@@ -87,8 +90,7 @@ final class StructureVisitor extends FactVisitor
             return;
         }
 
-        $isAnonymousClass = $node->getAttribute(self::PARENT) instanceof New_;
-        if ($isAnonymousClass) {
+        if ($node instanceof Class_ && $node->isAnonymous()) {
             return;
         }
 
@@ -127,6 +129,7 @@ final class StructureVisitor extends FactVisitor
         $row['methods'] = count($concrete);
         $row['concrete_method_names'] = $concrete;
         $row['abstract_method_names'] = $abstract;
+        $row['trait_groups'] = self::traitUses($node);
         $row['trait_method_aliases'] = TraitAdaptations::methodAliases($node);
         $row['public_method_names'] = ClassFactsExtractor::publicMethodNames($node);
         $row['trait_names'] = ClassFactsExtractor::usedTraitNames($node);

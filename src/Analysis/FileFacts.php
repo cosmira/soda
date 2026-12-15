@@ -12,6 +12,7 @@ use PhpParser\Node;
  * Class/trait measurements and their declared relationships share one row.
  * Relationship fields are optional while base metrics are being collected.
  *
+ * @phpstan-import-type TraitGroup from \Cosmira\Soda\Analysis\Composition\BehaviorComposition
  * @phpstan-import-type BehaviorTypes from \Cosmira\Soda\Analysis\Composition\BehaviorComposition
  * @phpstan-import-type FactoryFacts from \Cosmira\Soda\Rules\Structure\ForwardedConstruction
  * @phpstan-import-type ParameterTypes from InheritedParameterContracts
@@ -34,7 +35,7 @@ use PhpParser\Node;
  *   depends_on?: list<string>, parent?: string,
  *   concrete_method_names?: list<string>, abstract_method_names?: list<string>, trait_method_aliases?: array<string, string>,
  *   public_method_names?: list<string>, property_keys?: list<string>,
- *   trait_names?: list<string>, interface_names?: list<string>,
+ *   trait_groups?: list<TraitGroup>, trait_names?: list<string>, interface_names?: list<string>,
  *   public_trait_aliases?: list<string>, hidden_trait_methods?: list<string>
  * }
  * @phpstan-type MethodFacts array{
@@ -153,7 +154,7 @@ final readonly class FileFacts
 
         $key = $scope === 'class' ? 'classes' : 'methods';
         foreach ($this->metrics[$key] as $name => $row) {
-            unset($row['trait_method_aliases'], $row['abstract_method_names']);
+            unset($row['trait_groups'], $row['trait_method_aliases'], $row['abstract_method_names']);
             [$owner] = explode('::', $name);
             $separator = strrpos($owner, '\\');
             yield [
