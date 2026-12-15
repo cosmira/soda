@@ -15,6 +15,7 @@ use PhpParser\Node;
  * @phpstan-import-type TraitGroup from \Cosmira\Soda\Analysis\Composition\BehaviorComposition
  * @phpstan-import-type BehaviorTypes from \Cosmira\Soda\Analysis\Composition\BehaviorComposition
  * @phpstan-import-type FactoryFacts from \Cosmira\Soda\Rules\Structure\ForwardedConstruction
+ * @phpstan-import-type InterfaceUsage from InterfaceFacts
  * @phpstan-import-type ParameterTypes from InheritedParameterContracts
  * @phpstan-import-type ModeSelection from ParameterInputFacts
  * @phpstan-import-type ParameterInput from ParameterInputFacts
@@ -92,13 +93,7 @@ use PhpParser\Node;
  *   ownerDesign?: OwnerFacts,
  *   classBehavior?: BehaviorTypes, factoryConstruction?: FactoryFacts,
  *   privateState?: array<string, PrivateState>,
- *   interfaceUsage?: array{
- *     declarations?: array<string, array{
- *       name: string, line: int, isInterface: bool, hasProperties: bool,
- *       parentNames: list<string>, methods: list<string>, parents: list<string>
- *     }>,
- *     typeTests?: array<string, true>, references?: array<string, true>, dependencies?: array<string, array<string, true>>
- *   },
+ *   interfaceUsage?: InterfaceUsage|array{},
  *   methodUsage?: list<Declaration>,
  *   cohesion?: BehaviorTypes,
  *   file_loc: int, classes_count: int, cognitiveExtras?: array<string, CognitiveRow>,

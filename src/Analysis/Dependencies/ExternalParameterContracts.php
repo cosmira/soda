@@ -15,6 +15,7 @@ use PhpParser\ParserFactory;
 /**
  * Reads only missing ancestor declarations; dependency code is never executed or linted.
  *
+ * @phpstan-import-type ParameterType from InheritedParameterContracts
  * @phpstan-import-type ParameterTypes from InheritedParameterContracts
  */
 final readonly class ExternalParameterContracts
@@ -22,12 +23,14 @@ final readonly class ExternalParameterContracts
     /**
      * Resolve reachable ancestors from installed dependency source metadata.
      *
-     * @param ParameterTypes $types
-     * @param list<string>   $files
+     * @template T of array{parentNames: list<string>, traitNames?: list<string>, ...}
+     *
+     * @param array<string, T> $types
+     * @param list<string>     $files
      *
      * @throws ConfigException
      *
-     * @return ParameterTypes
+     * @return array<string, T|ParameterType>
      */
     public static function resolve(array $types, array $files): array
     {
@@ -37,9 +40,9 @@ final readonly class ExternalParameterContracts
         $resolved = $types;
         while ($pending !== []) {
             $type = array_pop($pending);
-            foreach ([...($type['parentNames'] ?? []), ...($type['traitNames'] ?? [])] as $parent) {
+            foreach ([...$type['parentNames'], ...($type['traitNames'] ?? [])] as $parent) {
                 $key = strtolower($parent);
-                if (isset($visited[$key])) {
+                if (array_key_exists($key, $visited)) {
                     continue;
                 }
 
@@ -56,6 +59,8 @@ final readonly class ExternalParameterContracts
     /**
      * Verify the qualified declaration so matching filenames cannot exempt unrelated parameters.
      *
+     * @throws ConfigException
+     *
      * @return ParameterTypes
      */
     private static function declarationsFor(string $class, ComposerTypeSources $sources): array
@@ -63,7 +68,7 @@ final readonly class ExternalParameterContracts
         $key = strtolower($class);
         foreach ($sources->locate($class) as $path) {
             $declarations = self::read($path);
-            if (isset($declarations[$key])) {
+            if (array_key_exists($key, $declarations)) {
                 return $declarations;
             }
         }
@@ -74,22 +79,22 @@ final readonly class ExternalParameterContracts
     /**
      * Parse signature facts with resolved names and lexical scopes, never require the source.
      *
+     * @throws ConfigException
+     *
      * @return ParameterTypes
      */
     private static function read(string $path): array
     {
-        $source = file_get_contents($path);
-        if ($source === false) {
-            return [];
-        }
+        $contents = is_readable($path) ? file_get_contents($path) : false;
+        $source = $contents === false ? throw new ConfigException('Cannot read '.$path) : $contents;
 
         try {
-            $nodes = (new ParserFactory)->createForNewestSupportedVersion()->parse($source) ?? [];
+            $nodes = (new ParserFactory)->createForNewestSupportedVersion()->parse($source) ?? throw new ConfigException('Cannot parse '.$path);
             $nodes = (new NodeTraverser(new NameResolver, new ParentConnectingVisitor))->traverse($nodes);
 
             return InheritedParameterContracts::collect($nodes);
-        } catch (Error) {
-            return [];
+        } catch (Error $error) {
+            throw new ConfigException('Cannot parse '.$path.': '.$error->getMessage(), 0, $error);
         }
     }
 }

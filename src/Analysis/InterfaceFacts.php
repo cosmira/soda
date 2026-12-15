@@ -13,6 +13,15 @@ use PhpToken;
 
 /**
  * Collects interface contracts and consumer edges without retaining ASTs.
+ *
+ * @phpstan-type InterfaceDeclaration array{
+ *   name: string, line: int, isInterface: true, hasProperties: bool,
+ *   parentNames: list<string>, methods: list<string>, parents: list<string>
+ * }
+ * @phpstan-type InterfaceUsage array{
+ *   declarations: array<string, InterfaceDeclaration>, typeTests: array<string, true>,
+ *   references: array<string, true>, dependencies: array<string, array<string, true>>
+ * }
  */
 final class InterfaceFacts
 {
@@ -58,6 +67,8 @@ final class InterfaceFacts
      * Separate outside consumers from references that become useful with their interface owner.
      *
      * @param list<Node> $nodes
+     *
+     * @return InterfaceUsage
      */
     public static function collect(array $nodes): array
     {
@@ -72,12 +83,15 @@ final class InterfaceFacts
      * Index every declared interface with its method signatures and inherited contracts.
      *
      * @param list<Node> $nodes
+     *
+     * @return array<string, InterfaceDeclaration>
      */
     private static function declaredInterfaces(array $nodes): array
     {
         $interfaces = [];
         foreach ((new NodeFinder)->findInstanceOf($nodes, Stmt\Interface_::class) as $interface) {
             $name = ($interface->namespacedName ?? $interface->name)->toString();
+            $parents = array_map(static fn (Node\Name $parent): string => $parent->toString(), array_values($interface->extends));
             $methods = [];
             foreach ($interface->getMethods() as $method) {
                 $methods[] = strtolower($method->name->toString());
@@ -87,10 +101,10 @@ final class InterfaceFacts
                 'name'          => $name,
                 'isInterface'   => true,
                 'hasProperties' => $interface->getProperties() !== [],
-                'parentNames'   => array_map(static fn (Node\Name $parent): string => $parent->toString(), $interface->extends),
+                'parentNames'   => $parents,
                 'line'          => $interface->getStartLine(),
                 'methods'       => $methods,
-                'parents'       => array_map(static fn (Node\Name $parent): string => strtolower($parent->toString()), $interface->extends),
+                'parents'       => array_map(strtolower(...), $parents),
             ];
         }
 
@@ -137,7 +151,9 @@ final class InterfaceFacts
     /**
      * Merge documented PHPDoc type references into free references and interface dependencies.
      *
-     * @param list<Node> $nodes
+     * @param list<Node>                         $nodes
+     * @param array<string, true>                $references
+     * @param array<string, array<string, true>> $dependencies
      *
      * @return array{0: array<string, true>, 1: array<string, array<string, true>>}
      */
@@ -193,6 +209,8 @@ final class InterfaceFacts
 
     /**
      * Preserve explicit class types in signatures, properties and delegation annotations.
+     *
+     * @return array<string, true>
      */
     private static function documentedTypes(Node $node, NameContext $context): array
     {
@@ -321,6 +339,8 @@ final class InterfaceFacts
 
     /**
      * PHPDoc class names share only preceding imports in their own namespace block.
+     *
+     * @param list<Node> $nodes
      */
     private static function nameContext(Node $node, array $nodes): NameContext
     {
@@ -357,6 +377,8 @@ final class InterfaceFacts
 
     /**
      * Lexical PHPDoc bindings take precedence over class imports with the same spelling.
+     *
+     * @return array<string, true>
      */
     private static function typeBindings(Node $node): array
     {
@@ -379,6 +401,8 @@ final class InterfaceFacts
 
     /**
      * Unresolved local and imported type aliases cannot become native class consumers.
+     *
+     * @return array<string, true>
      */
     private static function declaredBindings(Node $owner): array
     {
@@ -400,10 +424,12 @@ final class InterfaceFacts
 
     /**
      * Resolve whole class names without interpreting template variables as imported classes.
+     *
+     * @param array<string, true> $templates
      */
     private static function documentedName(string $class, NameContext $context, array $templates): ?string
     {
-        if (isset($templates[$class]) || str_contains($class, '-')) {
+        if (array_key_exists($class, $templates) || str_contains($class, '-')) {
             return null;
         }
 

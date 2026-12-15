@@ -81,6 +81,8 @@ final class NoDeprecatedClassConstants extends Check
     /**
      * Read PSR-4 candidates as syntax only. Ambiguous source paths cannot identify one declaration.
      *
+     * @throws ConfigException
+     *
      * @return array<string, string>
      */
     private function externalConstants(string $class, ComposerTypeSources $sources, FactCollector $collector): array
@@ -92,8 +94,10 @@ final class NoDeprecatedClassConstants extends Check
 
         try {
             $facts = $collector->collect($paths[0], ['classConstants']);
-        } catch (ParserException|Error) {
-            return [];
+        } catch (ParserException $error) {
+            throw new ConfigException($error->getMessage(), 0, $error);
+        } catch (Error $error) {
+            throw new ConfigException('Cannot parse '.$paths[0].': '.$error->getMessage(), 0, $error);
         }
 
         $owners = $facts->metrics['constantOwners'] ?? [];

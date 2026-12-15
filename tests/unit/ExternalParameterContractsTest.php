@@ -6,6 +6,7 @@ namespace Cosmira\Soda;
 
 use Cosmira\Soda\Analysis\Runner;
 use Cosmira\Soda\Config\Soda;
+use Cosmira\Soda\Rules\Architecture\NoEmptyLocalInterfaces;
 use Cosmira\Soda\Rules\Architecture\NoModeParameters;
 use Cosmira\Soda\Rules\Structure\MaxArguments;
 use Cosmira\Soda\Rules\Usage\NoUnusedParameters;
@@ -132,6 +133,18 @@ final class ExternalParameterContractsTest extends TestCase
         });
     }
 
+    public function testLocalInterfacesInheritExternalContractsWithoutExecutingThem(): void
+    {
+        $this->withProject(function (string $root): void {
+            $this->write($root, 'vendor/vendor/api/src/Scope.php', '<?php namespace Vendor\Api; throw new \LogicException; interface Scope { function apply($item); }');
+            $this->write($root, 'vendor/vendor/api/src/Marker.php', '<?php namespace Vendor\Api; interface Marker {}');
+            $path = $this->write($root, 'src/Local.php', '<?php interface Local extends \Vendor\Api\Scope {} interface EmptyMarker extends \Vendor\Api\Marker {}');
+
+            $result = (new Runner)->check([$path], [new NoEmptyLocalInterfaces]);
+            self::assertSame(['EmptyMarker'], array_column($result->violations->all(), 'class'));
+        });
+    }
+
     public function testExternalAncestorsResolveTransitivelyAndExtraInputsRemainChecked(): void
     {
         $this->withProject(function (string $root): void {
@@ -142,6 +155,19 @@ final class ExternalParameterContractsTest extends TestCase
             self::assertCount(1, $findings);
             self::assertSame($path, $findings[0]->file);
             self::assertStringContainsString('$extra', $findings[0]->message);
+        });
+    }
+
+    #[TestWith(['<?php broken syntax !!!', 'Syntax error'])]
+    #[TestWith(['<?php namespace Vendor\Api; use A\One; use B\One;', 'already in use'])]
+    public function testInvalidDependencyStopsAnalysisWithItsPath(string $source, string $reason): void
+    {
+        $this->withProject(function (string $root) use ($source, $reason): void {
+            $this->write($root, 'vendor/vendor/api/src/Scope.php', $source);
+            $path = $this->write($root, 'src/Job.php', '<?php class Job implements \Vendor\Api\Scope { function apply($item) {} }');
+            $this->expectException(ConfigException::class);
+            $this->expectExceptionMessageMatches('~Scope\.php: .*'.$reason.'~i');
+            $this->findings([$path]);
         });
     }
 
@@ -157,16 +183,8 @@ final class ExternalParameterContractsTest extends TestCase
             self::assertSame(['own', 'own'], array_column($findings, 'method'));
             self::assertStringContainsString('$builder', $findings[0]->message);
             self::assertStringContainsString('$model', $findings[1]->message);
-            $this->write($root, 'vendor/vendor/api/src/Scope.php', '<?php broken syntax !!!');
-            $this->write($root, 'src/OwnScope.php', '<?php namespace App; class OwnScope implements \Vendor\Api\Scope { public function apply($builder, $model) {} }');
-            self::assertSame([], $this->findings([$path]));
-            $this->write($root, 'src/OwnScope.php', '<?php namespace App; class OwnScope implements \Vendor\Api\Scope { public function apply($builder, $model) {} private function own($builder, $model) {} }');
-            $findings = $this->findings([$path]);
-            self::assertCount(2, $findings);
-            self::assertSame(['own', 'own'], array_column($findings, 'method'));
-            self::assertStringContainsString('$builder', $findings[0]->message);
-            self::assertStringContainsString('$model', $findings[1]->message);
             $this->write($root, 'vendor/vendor/api/src/Scope.php', '<?php namespace Vendor\Api; interface Scope { public function apply($builder); }');
+            $this->write($root, 'src/OwnScope.php', '<?php namespace App; class OwnScope implements \Vendor\Api\Scope { public function apply($builder, $model) {} private function own($builder, $model) {} }');
             $findings = $this->findings([$path]);
             self::assertCount(3, $findings);
             self::assertSame(['apply', 'own', 'own'], array_column($findings, 'method'));

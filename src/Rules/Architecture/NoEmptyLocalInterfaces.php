@@ -13,6 +13,9 @@ use Cosmira\Soda\Support\ConfigException;
 
 /**
  * Rejects local marker interfaces unless an explicit external protocol requires them.
+ *
+ * @phpstan-import-type InterfaceDeclaration from \Cosmira\Soda\Analysis\InterfaceFacts
+ * @phpstan-import-type ParameterType from \Cosmira\Soda\Analysis\InheritedParameterContracts
  */
 #[Rule(
     label: 'Empty local interfaces:',
@@ -37,6 +40,8 @@ final class NoEmptyLocalInterfaces extends Check
      * Report interfaces whose complete declared and inherited contract is empty.
      *
      * @throws ConfigException
+     *
+     * @return iterable<Violation>
      */
     public function checkProject(ProjectFacts $project): iterable
     {
@@ -69,8 +74,9 @@ final class NoEmptyLocalInterfaces extends Check
     /**
      * Every reachable parent must be known and empty before a marker is proven.
      *
-     * @param array<string, true> $protocols
-     * @param array<string, true> $seen
+     * @param array<string, InterfaceDeclaration|ParameterType> $interfaces
+     * @param array<string, true>                               $protocols
+     * @param array<string, true>                               $seen
      */
     private function isEmpty(string $key, array $interfaces, array $protocols, array &$seen): bool
     {

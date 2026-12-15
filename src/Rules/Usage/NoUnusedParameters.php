@@ -97,12 +97,15 @@ final class NoUnusedParameters extends Check
         $middleware = [];
         $functions = [];
         foreach ($project->files as $path => $facts) {
-            $declared = $this->fileContracts($path, $facts['parameterContracts'] ?? []);
-            foreach (array_intersect_key($types, $declared) as $name => $duplicate) {
-                $types[$name] = array_replace($duplicate, ['ambiguous' => true]);
+            foreach ($this->fileContracts($path, $facts['parameterContracts'] ?? []) as $name => $type) {
+                if (array_key_exists($name, $types)) {
+                    $type = $types[$name];
+                    $type['ambiguous'] = true;
+                }
+
+                $types[$name] = $type;
             }
 
-            $types += $declared;
             $middleware += $facts['registeredMiddleware'] ?? [];
             $functions += array_change_key_case($facts['methods']);
         }

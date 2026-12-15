@@ -33,6 +33,8 @@ final class NoRedundantLocalInterfaces extends Check
 
     /**
      * Require a type consumer beyond an implements clause or an explicit external contract.
+     *
+     * @return iterable<Violation>
      */
     public function checkProject(ProjectFacts $project): iterable
     {
@@ -50,7 +52,7 @@ final class NoRedundantLocalInterfaces extends Check
 
         $references = $this->reachable($references, $dependencies);
         foreach ($declarations as $key => $declaration) {
-            if (isset($references[$key])) {
+            if (array_key_exists($key, $references)) {
                 continue;
             }
 
@@ -64,6 +66,11 @@ final class NoRedundantLocalInterfaces extends Check
 
     /**
      * Follow signature and inheritance dependencies from actual consumers, terminating on cycles.
+     *
+     * @param array<string, true>                $references
+     * @param array<string, array<string, true>> $dependencies
+     *
+     * @return array<string, true>
      */
     private function reachable(array $references, array $dependencies): array
     {
@@ -71,7 +78,7 @@ final class NoRedundantLocalInterfaces extends Check
         while ($pending !== []) {
             $owner = array_pop($pending);
             foreach ($dependencies[$owner] ?? [] as $target => $used) {
-                if (isset($references[$target])) {
+                if (array_key_exists($target, $references)) {
                     continue;
                 }
 

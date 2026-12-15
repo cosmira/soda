@@ -7,6 +7,7 @@ namespace Cosmira\Soda\Tests;
 use Cosmira\Soda\Analysis\Runner;
 use Cosmira\Soda\Config\RuleCatalog;
 use Cosmira\Soda\Rules\Usage\NoDeprecatedClassConstants;
+use Cosmira\Soda\Support\ConfigException;
 use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
 
@@ -146,9 +147,11 @@ PHP);
                 rmdir($directory.'/other');
             }
 
-            file_put_contents($dependency, '<?php class Invalid {');
-            self::assertCount(0, (new Runner)->check([$source], [$rule])->violations);
             self::assertFalse(RuleCatalog::definitions()[$rule->id()]['standard']);
+            file_put_contents($dependency, '<?php class Invalid {');
+            $this->expectException(ConfigException::class);
+            $this->expectExceptionMessage('Price.php: Syntax error');
+            (new Runner)->check([$source], [$rule]);
         } finally {
             unlink($source);
             unlink($dependency);

@@ -29,7 +29,7 @@ use PhpParser\NodeFinder;
  * @phpstan-type FieldStore array{source: ?FieldSource, constructor: bool, setter: bool, prefix: array<string, string>, origin?: string}
  * @phpstan-type FieldFlow array{return: ?string, writes: array<string, list<FieldStore>>, blocked: array<string, true>, guards: list<string>, receiverEscapes: bool}
  * @phpstan-type ParameterType array{
- *   name: string, isInterface: bool, isTrait: bool, ambiguous?: bool, parentClass: ?string,
+ *   name: string, isInterface: bool, hasProperties: bool, isTrait: bool, ambiguous?: bool, parentClass: ?string,
  *   parentNames: list<string>, parents: list<string>, traitNames: list<string>,
  *   traitAliases: array<string, list<TraitImport>>, traitExclusions: array<string, array<string, true>>,
  *   factoryDispatch: list<string>, taskDispatch: list<TaskCall>, taskLists: array<string, list<string>>,

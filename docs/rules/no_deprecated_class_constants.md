@@ -39,6 +39,9 @@ source without running its PHP code. PSR-4 mappings in `autoload` and `autoload-
 that lead to the same file count once. Two distinct matching files remain ambiguous.
 Soda respects the project's `config.vendor-dir` when locating installed packages.
 Malformed JSON or invalid PSR-4 mappings stop the analysis and identify the metadata file.
+
+If Soda locates a dependency source through Composer but cannot read or parse it,
+analysis stops with the file path and the reason. Missing declarations remain unresolved.
 Soda skips unresolved or ambiguous owners,
 dynamic names, `::class`, inherited constants accessed through a subclass,
 and deprecations expressed only by attributes. Dependency files supply

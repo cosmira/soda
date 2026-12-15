@@ -12,6 +12,9 @@ Laravel infers the event from the first class type in `Event::listen(fn (Receive
 
 Positions required by an implemented interface or parent method are preserved. Callback positions before the last used slot, promoted constructor properties, and explicitly configured external contracts are also preserved. This includes stream and array-callback signatures. A parameter overwritten before its first read counts as unused because the incoming value never reaches a read.
 
+If Soda locates a dependency source through Composer but cannot read or parse it,
+analysis stops with the file path and the reason. Missing declarations remain unresolved.
+
 Loop bindings, caught exceptions and destructuring can overwrite a parameter before its first read. Writing through a reference counts as output. After unset or rebinding to another reference, writes no longer reach the caller.
 
 Creating a callable does not read the argument or variable table. For example,
