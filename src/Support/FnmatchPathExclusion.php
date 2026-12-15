@@ -12,6 +12,13 @@ namespace Cosmira\Soda\Support;
 final readonly class FnmatchPathExclusion
 {
     /**
+     * Relative masks also need an absolute form for files returned by the source iterator.
+     *
+     * @var list<string>
+     */
+    private array $patterns;
+
+    /**
      * Configure normalized path prefixes and glob patterns excluded from analysis.
      *
      * @param list<string> $patterns     fnmatch patterns (full path and basename checked per pattern)
@@ -19,10 +26,7 @@ final readonly class FnmatchPathExclusion
      * @param int          $flags        Flags controlling wildcard matching for file patterns.
      */
     public function __construct(
-        /**
-         * Glob patterns identifying paths exempted from the configured rule.
-         */
-        private array $patterns,
+        array $patterns,
         /**
          * Normalized directory prefixes identifying exempted source boundaries.
          */
@@ -31,15 +35,16 @@ final readonly class FnmatchPathExclusion
          * Pattern flags preserve segment boundaries unless the caller allows directory separators.
          */
         private int $flags = FNM_PATHNAME,
-    ) {}
+    ) {
+        $this->patterns = array_values(array_unique([...$patterns, ...array_map($this->resolvedPattern(...), $patterns)]));
+    }
 
     /**
      * Determine whether excluded path applies to the supplied input.
      */
     public function isExcludedPath(string $file): bool
     {
-        $isExcludedPrefix = $this->isUnderAnyPrefix($this->resolvedPath($file));
-        if ($isExcludedPrefix) {
+        if ($this->pathPrefixes !== [] && $this->isUnderAnyPrefix($this->resolvedPath($file))) {
             return true;
         }
 

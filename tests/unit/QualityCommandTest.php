@@ -441,10 +441,12 @@ final class QualityCommandTest extends TestCase
     #[TestWith([true, false])]
     #[TestWith([true, true])]
     #[TestWith([true, true, true])]
+    #[TestWith([true, true, false, true])]
     public function testConfigAndCliExclusionsAreCombined(
         bool $requestedPaths,
         bool $explicitConfig,
         bool $cliPattern = false,
+        bool $absolute = false,
     ): void {
         $project = $this->minimalConfiguredProject('soda-config-exclusions');
         $cwd = getcwd();
@@ -452,10 +454,11 @@ final class QualityCommandTest extends TestCase
             mkdir($project['dir'].'/'.$directory);
             file_put_contents($project['dir'].'/'.$directory.'/Example.php', "<?php\n");
         }
-        foreach (['View.blade.php', 'generated-code/View.blade.php', 'generated-code/View.blade.php.php', 'OnlyRoot.php', 'generated-code/OnlyRoot.php'] as $file) {
+        $fixtures = ['notes.txt', 'generated-code/SkipMe.php', 'View.blade.php', 'generated-code/View.blade.php', 'generated-code/View.blade.php.php', 'OnlyRoot.php', 'generated-code/OnlyRoot.php'];
+        foreach ($fixtures as $file) {
             file_put_contents($project['dir'].'/'.$file, "<?php\n");
         }
-        $pattern = $cliPattern ? '' : ", '*.blade.php'";
+        $pattern = $cliPattern ? '' : ", '*.blade.php', 'generated-code/Skip*.php'";
         $config = file_get_contents($project['soda']);
         file_put_contents($project['soda'], str_replace(
             '->with([])',
@@ -486,9 +489,16 @@ final class QualityCommandTest extends TestCase
             $arguments = ['command' => 'quality', '--exclude' => ['cli-excluded']];
             if ($cliPattern) {
                 $arguments['--exclude'][] = '*.blade.php';
+                $arguments['--exclude'][] = 'generated-code/Skip*.php';
+                $arguments['--suffix'] = '';
+            }
+            if ($absolute) {
+                $arguments['--suffix'] = '.txt';
+                $arguments['--exclude'][] = '';
+                $arguments['--exclude'][] = null;
             }
             if ($requestedPaths) {
-                $arguments['path'] = [$project['dir']];
+                $arguments['path'] = [$absolute ? $project['dir'] : '.'];
             }
             if ($explicitConfig) {
                 $arguments['--config'] = $project['soda'];
@@ -499,13 +509,14 @@ final class QualityCommandTest extends TestCase
             $this->assertEqualsCanonicalizing([
                 realpath($project['php']),
                 realpath($project['soda']),
+                ...($absolute ? [realpath($project['dir'].'/notes.txt')] : []),
                 realpath($project['dir'].'/generated-code/Example.php'),
                 realpath($project['dir'].'/generated-code/OnlyRoot.php'),
                 realpath($project['dir'].'/generated-code/View.blade.php.php'),
             ], $stub->files);
         } finally {
             chdir($cwd);
-            foreach (['View.blade.php', 'generated-code/View.blade.php', 'generated-code/View.blade.php.php', 'OnlyRoot.php', 'generated-code/OnlyRoot.php'] as $file) {
+            foreach ($fixtures as $file) {
                 unlink($project['dir'].'/'.$file);
             }
             foreach (['generated', 'cache', 'cli-excluded', 'generated-code'] as $directory) {

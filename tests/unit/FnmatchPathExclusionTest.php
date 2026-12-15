@@ -30,6 +30,14 @@ final class FnmatchPathExclusionTest extends TestCase
         rmdir($dir);
     }
 
+    public function testRelativeMasksMatchAbsoluteFilesOnlyInTheirDirectory(): void
+    {
+        $policy = new FnmatchPathExclusion(['tests/unit/Fnmatch*.php'], []);
+
+        self::assertTrue($policy->isExcludedPath(__FILE__));
+        self::assertFalse($policy->isExcludedPath(dirname(__DIR__).'/other/'.basename(__FILE__)));
+    }
+
     public function testExcludesWhenBasenameMatchesPattern(): void
     {
         $dir = sys_get_temp_dir().'/soda-fnmatch-base-'.uniqid();

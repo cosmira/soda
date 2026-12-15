@@ -81,7 +81,7 @@ final class QualityCommand extends Command
         }
 
         /** @var list<non-empty-string> $directories */
-        $directories = (array) $this->argument('path');
+        $directories = $this->argument('path');
 
         $root = getcwd();
         $root = ($root !== false && $root !== '') ? $root : '/';
@@ -128,10 +128,12 @@ final class QualityCommand extends Command
                 return null;
             }
 
-            $files = $this->resolveFiles($directories, []);
+            $suffix = $this->option('suffix');
+            $suffixes = is_string($suffix) && $suffix !== '' ? ['.php', $suffix] : ['.php'];
+            $files = $this->sourceFiles($directories, $suffixes);
             $config ??= (new ConfigLoader)->resolve($files, $configPath);
             if ($config->excludedPaths() !== []) {
-                $files = $this->resolveFiles($directories, $config->excludedPaths());
+                $files = $this->withoutExcludedFiles($files, $directories, $config->excludedPaths(), $suffixes);
             }
 
             if ($files === []) {
@@ -149,6 +151,30 @@ final class QualityCommand extends Command
     }
 
     /**
+     * CLI exclusions and vendor apply before searching the remaining files for soda.php.
+     *
+     * @param list<non-empty-string> $directories
+     * @param list<non-empty-string> $suffixes
+     *
+     * @return list<non-empty-string>
+     */
+    private function sourceFiles(array $directories, array $suffixes): array
+    {
+        /** @var list<string|null> $exclusions */
+        $exclusions = $this->option('exclude');
+        $paths = ['vendor'];
+        foreach ($exclusions as $path) {
+            if (is_string($path) && $path !== '') {
+                $paths[] = $path;
+            }
+        }
+
+        $files = (new Facade)->getFilesAsArray($directories, $suffixes);
+
+        return $this->withoutExcludedFiles($files, $directories, $paths, $suffixes);
+    }
+
+    /**
      * Relative exclusions apply to each analysis root, including the automatic
      * vendor boundary. Absolute exclusions remain independent of those roots.
      *
@@ -159,11 +185,10 @@ final class QualityCommand extends Command
      */
     private function exclusionPaths(array $directories, array $requested): array
     {
-        $relative = ['vendor', ...$requested];
         $paths = [];
 
-        foreach ($relative as $exclude) {
-            if ($this->isAbsolutePath($exclude)) {
+        foreach ($requested as $exclude) {
+            if (str_starts_with($exclude, '/') || preg_match('~^[A-Za-z]:[\\\\/]~', $exclude) === 1) {
                 $paths[] = $exclude;
 
                 continue;
@@ -178,47 +203,31 @@ final class QualityCommand extends Command
     }
 
     /**
-     * Determine whether absolute path applies to the supplied input.
-     */
-    private function isAbsolutePath(string $path): bool
-    {
-        return str_starts_with($path, '/') || preg_match('~^[A-Za-z]:[\\\\/]~', $path) === 1;
-    }
-
-    /**
-     * Expand configured or command-line paths into the PHP files to analyze.
+     * Filter the same source snapshot before and after implicit config discovery.
      *
+     * @param list<non-empty-string> $files
      * @param list<non-empty-string> $directories
-     * @param list<non-empty-string> $excludedPaths Configuration paths combined with CLI exclusions.
+     * @param list<non-empty-string> $requested
+     * @param list<non-empty-string> $suffixes
      *
      * @return list<non-empty-string>
      */
-    private function resolveFiles(array $directories, array $excludedPaths): array
+    private function withoutExcludedFiles(array $files, array $directories, array $requested, array $suffixes): array
     {
-        $suffixOpt = $this->option('suffix');
-        $suffixes = $suffixOpt === null ? ['.php'] : array_merge(['.php'], (array) $suffixOpt);
-        /** @var list<non-empty-string> $suffixes */
-        $requested = [...$excludedPaths, ...(array) ($this->option('exclude') ?? [])];
         $exclude = $this->exclusionPaths($directories, $requested);
-        /** @var list<non-empty-string> $exclude */
-        $iterator = new Facade;
-        $files = $iterator->getFilesAsArray($directories, $suffixes);
         $excludedFiles = [
-            ...$iterator->getFilesAsArray($exclude, $suffixes),
-            ...array_filter(array_map(realpath(...), $exclude), fn (string|false $path): bool => $path !== false),
+            ...(new Facade)->getFilesAsArray($exclude, $suffixes),
+            ...array_filter(array_map(realpath(...), $exclude), is_string(...)),
         ];
 
-        $exclusion = new FnmatchPathExclusion(
-            patterns: array_values(array_filter(
-                [...$exclude, ...$requested],
-                fn (string $path): bool => strpbrk($path, '*?[') !== false,
-            )),
-            pathPrefixes: [],
-        );
+        $basenames = array_filter($requested, static fn (string $path): bool => basename($path) === $path);
+        $patterns = array_filter([...$exclude, ...$basenames], static fn (string $path): bool => strpbrk($path, '*?[') !== false);
+        $exclusion = new FnmatchPathExclusion(array_values($patterns), []);
+        $excluded = array_fill_keys($excludedFiles, true);
 
         return array_values(array_filter(
-            array_diff($files, $excludedFiles),
-            fn (string $file): bool => ! $exclusion->isExcludedPath($file),
+            $files,
+            static fn (string $file): bool => ! array_key_exists($file, $excluded) && ! $exclusion->isExcludedPath($file),
         ));
     }
 

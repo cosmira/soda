@@ -145,9 +145,14 @@ Configuration exclusions combine with repeated `--exclude` options:
 vendor/bin/soda quality app/ --exclude=Generated --exclude=cache
 ```
 
+An empty `--suffix=` keeps the default `.php` filter. A non-empty suffix adds another file extension.
+Empty `--exclude` entries are ignored.
+
 Relative exclusions expand against each source root. Absolute exclusions apply
 directly. A basename mask such as `*.blade.php` matches files at every depth.
-Directory exclusions include their descendants without matching siblings with
+A mask with a directory component such as `generated/Skip*.php` matches files
+directly inside that directory under each source root, including relative roots
+such as `.`. Directory exclusions include their descendants without matching siblings with
 similar names. Repeated `exclude()` calls add exclusions.
 
 If exclusions remove every source file, Soda reports `No files found to scan`
