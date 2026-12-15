@@ -224,7 +224,7 @@ trait OwnerStateEvidence
             'visibility'     => match (true) {
                 $method->isPublic() => 'public', $method->isProtected() => 'protected', default => 'private'
             },
-            'public'         => $method->isPublic(), 'static' => $method->isStatic(), 'final' => $method->isFinal(), 'params' => $this->parameterTypes($method),
+            'public'         => $method->isPublic(), 'static' => $method->isStatic(), 'final' => $method->isFinal(), 'params' => $this->ownerParameters($method),
             'parameterCount' => count($method->params), ...$relations,
             'unknown'        => $unknown || $relations['unknown'], 'body' => hash('sha256', serialize($signature)),
             'getter'         => $getter, 'configuration' => $this->isConfiguration($method),

@@ -35,6 +35,18 @@ trait ForeignUpdateBindings
     }
 
     /**
+     * An operation on a reassigned parameter may affect a different owner.
+     *
+     * @return array<string, string>
+     */
+    private function ownerParameters(Stmt\ClassMethod $method): array
+    {
+        $types = $this->parameterTypes($method);
+
+        return $types === [] ? [] : array_diff_key($types, $this->assignedVariables($method->stmts ?? []));
+    }
+
+    /**
      * Distinct parameters can refer to different instances of the same type.
      *
      * @param array<string, int> $assignments

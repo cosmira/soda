@@ -10,6 +10,8 @@ When archive/restore/inspect behavior is copied across owners, a fix in one copy
 
 The rule groups methods within each owner by shared fields and resolved local calls. Its fingerprint requires matching method names, visibility, finality, method attributes, parameter and return contracts (including returns by reference), bodies, field contracts and defaults, and declaration order. Field contracts are compared separately from method names. Local variable and parameter names are normalized. Check named arguments before sharing an implementation.
 
+Writes include changes to an array stored in a field, assignments through destructuring and fields used as loop targets. A field used only as an array key is a read.
+
 A group needs at least `minMethods` methods, at least two public methods, at least one state write, and at least one decision or calculation. Plain getters and setters are not a concern. Owners with inheritance, contracts, traits, or unresolved members are excluded. Already-shared traits are not reported.
 
 ## Examples

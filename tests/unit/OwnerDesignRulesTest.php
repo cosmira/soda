@@ -253,6 +253,42 @@ PHP]));
         self::assertSame([], $this->findings(new RepeatedForeignStateDecision, $sources));
     }
 
+    #[TestWith(['$post->flags["live"][] = true;', 1])]
+    #[TestWith(['$post->flags["live"]++;', 1])]
+    #[TestWith(['[, [$post->published]] = [0, [true]];', 1])]
+    #[TestWith(['foreach ([true] as $post->published) {}', 1])]
+    #[TestWith(['$flags[$post->published] = true;', 0])]
+    #[TestWith(['$copy = [$post->published];', 0])]
+    #[TestWith(['$post = $post->replacement; $post->published = true;', 0])]
+    #[TestWith(['foreach ($post->flags as $post) { $post->published = true; }', 0])]
+    public function testFragmentedOperationRequiresAWrittenFieldOnTheOriginalOwner(string $body, int $count): void
+    {
+        $sources = $this->fragmented();
+        $sources[0] = str_replace('public bool $published', 'public Post $replacement; public array $flags = []; public bool $published', $sources[0]);
+        $sources[1] = str_replace('$post->published = true;', $body, $sources[1]);
+
+        self::assertCount($count, $this->findings(new FragmentedOwnerBehavior, $sources));
+    }
+
+    #[TestWith(['$this->flags[] = true;', 1])]
+    #[TestWith(['[$this->flags] = [[]];', 1])]
+    #[TestWith(['foreach ([[]] as $this->flags) {}', 1])]
+    #[TestWith(['$copy = $this->flags[0];', 0])]
+    public function testCopiedConcernRequiresAnOwnerWrite(string $body, int $count): void
+    {
+        $sources = [];
+        foreach (['Post', 'Comment'] as $name) {
+            $sources[] = '<?php class '.$name.' {
+                private array $flags = [];
+                public function change(): void { '.$body.' }
+                public function flags(): array { return $this->flags; }
+                public function active(): bool { return $this->flags !== []; }
+            }';
+        }
+
+        self::assertCount($count, $this->findings(new RepeatedOwnerConcern, $sources));
+    }
+
     public function testFragmentedOperationsRequireUsageAndExcludeContext(): void
     {
         $sources = $this->fragmented();
