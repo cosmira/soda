@@ -60,6 +60,14 @@ final class RepresentationChurnTest extends TestCase
         }
     }
 
+    #[TestWith(["['1' => 'Ada']", 1])]
+    #[TestWith(["['01' => 'Ada']", 0])]
+    #[TestWith(["[true => 'Ada']", 1])]
+    #[TestWith(["[1.0 => 'Ada']", 1])]
+    #[TestWith(["[null => 'Ada']", 0])]
+    #[TestWith(["[1 => 'Ada', true => 'Grace']", 0])]
+    #[TestWith(["['Ada', 0 => 'Grace']", 0])]
+    #[TestWith(["['1' => 'Ada', 2 => 'Grace']", 1])]
     #[TestWith(["[['name' => 'Ada']]", 1])]
     #[TestWith(["['first' => ['name' => 'Ada']]", 0])]
     public function testArrayValuesReindexesOnlyOuterKeys(string $items, int $expected): void

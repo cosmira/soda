@@ -6,6 +6,25 @@ namespace Cosmira\Soda\Analysis\Representation;
 
 /**
  * Owns canonical research witnesses, bounded gaps and the denominators of a run.
+ *
+ * @phpstan-import-type Point from RepresentationFlow
+ *
+ * @phpstan-type Limits array{maxDepth: int, maxSteps: int, maxCandidates: int}
+ * @phpstan-type Candidate array{
+ *   status: string, representation: string, data_dependency: string, concept_preservation: string,
+ *   compatibility: string, effects: string, path: list<Point>, extraction: Point, reconstruction: Point, message: string
+ * }
+ * @phpstan-type Exclusion array{status: string, path: list<Point>, reason: string}
+ * @phpstan-type Gap array{file: string, line: int, callable: string, operation: string, status: string, reason: string, limit: ?string, path: list<Point>}
+ * @phpstan-type Checkpoint array{candidates: array<string, Candidate>, excluded: array<string, Exclusion>, raw_signals: int}
+ * @phpstan-type Coverage array{
+ *   callables: int, roots: int, operations: int, resolved_calls: int, raw_signals: int, retained_signals: int,
+ *   incomplete: bool, truncated: bool, limitations: list<string>
+ * }
+ * @phpstan-type Report array{
+ *   candidates: list<Candidate>, partial: list<Gap>, excluded: list<Exclusion>,
+ *   coverage: Coverage, limits: Limits, profiles: list<string>
+ * }
  */
 final class ResearchEvidence
 {
@@ -16,21 +35,29 @@ final class ResearchEvidence
 
     /**
      * Confirmed structural paths keyed by their extraction and reconstruction declarations.
+     *
+     * @var array<string, Candidate>
      */
     private array $candidates = [];
 
     /**
      * Explicit uncertainty and truncation keyed by cause and source position.
+     *
+     * @var array<string, Gap>
      */
     private array $partial = [];
 
     /**
      * Paths excluded because a known operation changes the concept.
+     *
+     * @var array<string, Exclusion>
      */
     private array $excluded = [];
 
     /**
      * Coverage measures without pretending absent findings prove application consistency.
+     *
+     * @var Coverage
      */
     private array $coverage = [
         'callables'   => 0, 'roots' => 0, 'operations' => 0, 'resolved_calls' => 0,
@@ -42,6 +69,8 @@ final class ResearchEvidence
 
     /**
      * Capture the effective settings so every research result declares its budgets.
+     *
+     * @param Limits $limits
      */
     public function __construct(
         /**
@@ -52,6 +81,8 @@ final class ResearchEvidence
 
     /**
      * Capture bounded witness state while an invocation establishes its complete contract.
+     *
+     * @return Checkpoint
      */
     public function checkpoint(): array
     {
@@ -61,6 +92,8 @@ final class ResearchEvidence
 
     /**
      * Discard provisional witnesses from an unresolved frame while retaining its explicit gaps.
+     *
+     * @param Checkpoint $checkpoint
      */
     public function rollback(array $checkpoint): void
     {
@@ -71,6 +104,8 @@ final class ResearchEvidence
 
     /**
      * Publish a measured count after collection or interpretation.
+     *
+     * @param 'operations'|'callables' $name
      */
     public function measure(string $name, int $value): void
     {
@@ -79,6 +114,8 @@ final class ResearchEvidence
 
     /**
      * Count an observed root, call or pre-deduplication witness.
+     *
+     * @param 'roots'|'resolved_calls'|'raw_signals' $name
      */
     public function count(string $name): void
     {
@@ -87,11 +124,13 @@ final class ResearchEvidence
 
     /**
      * Keep one canonical witness while disclosing omissions caused by the retention cap.
+     *
+     * @param Candidate $candidate
      */
     public function candidate(string $key, array $candidate): void
     {
         $this->count('raw_signals');
-        if (isset($this->candidates[$key])) {
+        if (array_key_exists($key, $this->candidates)) {
             return;
         }
 
@@ -106,9 +145,15 @@ final class ResearchEvidence
 
     /**
      * Record concept-changing paths separately from consistency review candidates.
+     *
+     * @param list<Point> $path
      */
     public function exclude(string $key, array $path): void
     {
+        if (array_key_exists($key, $this->excluded)) {
+            return;
+        }
+
         if (count($this->excluded) >= $this->limits['maxCandidates']) {
             $last = end($path);
             $point = $last === false ? ['file' => '', 'line' => 1, 'callable' => '', 'operation' => 'excluded'] : $last;
@@ -123,6 +168,9 @@ final class ResearchEvidence
 
     /**
      * Preserve explicit gaps, including global exhaustion before a witness exists.
+     *
+     * @param Point       $point
+     * @param list<Point> $path
      */
     public function gap(string $status, string $reason, array $point, ?string $limit = null, array $path = []): void
     {
@@ -131,18 +179,24 @@ final class ResearchEvidence
             $this->coverage['truncated'] = true;
         }
 
+        $key = $status.':'.$reason.':'.$point['file'].':'.$point['line'];
+        if (array_key_exists($key, $this->partial)) {
+            return;
+        }
+
         if (count($this->partial) >= $this->limits['maxSteps']) {
             $this->coverage['truncated'] = true;
 
             return;
         }
 
-        $key = $status.':'.$reason.':'.$point['file'].':'.$point['line'];
         $this->partial[$key] = [...$point, 'status' => $status, 'reason' => $reason, 'limit' => $limit, 'path' => $path];
     }
 
     /**
      * Serialize only arrays and scalars, with exact profile and budget metadata.
+     *
+     * @return Report
      */
     public function result(): array
     {

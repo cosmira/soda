@@ -96,10 +96,6 @@ trait RepresentationValueSyntax
      */
     private static function arrayReturnVariables(array $items): ?array
     {
-        if (! self::hasDistinctReturnKeys($items)) {
-            return null;
-        }
-
         $variables = [];
         foreach ($items as $item) {
             $reads = self::pureReturnVariables($item['value']);
@@ -114,39 +110,42 @@ trait RepresentationValueSyntax
     }
 
     /**
-     * Native key coercion and append indexing must not erase an earlier payload value.
+     * PHP converts canonical integer strings to integer offsets but preserves leading zeros.
+     * Reject collisions before any consumer can trace an overwritten item.
      *
-     * @param list<Item> $items
+     * @param Expression|null        $key
+     * @param array<array-key, true> $keys
      */
-    private static function hasDistinctReturnKeys(array $items): bool
+    private static function arrayKey(?array $key, array &$keys): int|string|null
     {
-        $keys = [];
-        foreach ($items as $item) {
-            $key = $item['key'];
-            if ($key === null) {
-                if (array_key_exists(PHP_INT_MAX, $keys)) {
-                    return false;
-                }
-
-                $keys[] = true;
-
-                continue;
+        if ($key === null) {
+            if (array_key_exists(PHP_INT_MAX, $keys)) {
+                return null;
             }
 
-            if ($key['op'] !== self::VALUE_LITERAL) {
-                return false;
-            }
+            $keys[] = true;
 
-            $value = $key['value'];
-            $value = is_bool($value) || is_float($value) ? (int) $value : ($value ?? '');
-            if ($value === PHP_INT_MAX || array_key_exists($value, $keys)) {
-                return false;
-            }
-
-            $keys[$value] = true;
+            return array_key_last($keys);
         }
 
-        return true;
+        if ($key['op'] !== self::VALUE_LITERAL) {
+            return null;
+        }
+
+        $value = $key['value'];
+        $offset = match (true) {
+            is_bool($value), is_float($value) => (int) $value,
+            is_string($value)                 => array_key_first([$value => true]),
+            is_int($value)                    => $value,
+            default                           => '',
+        };
+        if (array_key_exists($offset, $keys)) {
+            return null;
+        }
+
+        $keys[$offset] = true;
+
+        return $offset;
     }
 
     /**
@@ -298,13 +297,20 @@ trait RepresentationValueSyntax
     private static function arrayExpression(Expr\Array_ $node, ?string $class, int &$remaining): array
     {
         $items = [];
+        $keys = [];
         foreach ($node->items as $item) {
             if ($item === null || $item->unpack || $item->byRef) {
                 return self::unknown('unsupported array item', $node->getStartLine());
             }
 
-            $items[] = ['key' => $item->key === null ? null : self::expression($item->key, $class, $remaining),
-                'value'       => self::expression($item->value, $class, $remaining)];
+            $key = $item->key === null ? null : self::expression($item->key, $class, $remaining);
+            $offset = self::arrayKey($key, $keys);
+            if ($offset === null) {
+                return self::unknown('ambiguous array offset', $node->getStartLine());
+            }
+
+            $literal = $key === null ? null : ['op' => self::VALUE_LITERAL, 'line' => $key['line'], 'value' => $offset, 'type' => get_debug_type($offset)];
+            $items[] = ['key' => $literal, 'value' => self::expression($item->value, $class, $remaining)];
             if ($remaining < 0) {
                 break;
             }

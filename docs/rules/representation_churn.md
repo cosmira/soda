@@ -12,6 +12,10 @@ When a value is extracted from an object, transformed, and wrapped again, the
 conversion can be spread across several callers. This check collects evidence
 for reviewing whether the conversions have a useful purpose.
 
+PHP converts a key like `"1"` to an integer and keeps `"01"` as a string. The check uses these stored key types when evaluating `array_values()`. Dynamic or overwritten keys leave the path unresolved.
+
+Repeated exclusions and gaps count once toward their respective limits. The report marks coverage as truncated when a distinct entry cannot be retained.
+
 ## Examples
 
 ```php

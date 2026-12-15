@@ -27,6 +27,9 @@ use Cosmira\Soda\Analysis\ProjectFacts;
  * @phpstan-type Value array{type: string, descriptor: string, traces: list<Trace>, history: list<Point>, literal?: scalar|null, ...}
  * @phpstan-type Argument array{name: ?string, value: Value, unpack: bool, byRef: bool}
  * @phpstan-type Instance array{class: string, fields: array<string, Value>, ...}
+ *
+ * @phpstan-import-type Report from ResearchEvidence
+ * @phpstan-import-type Checkpoint from ResearchEvidence
  */
 final class RepresentationFlow
 {
@@ -98,6 +101,8 @@ final class RepresentationFlow
 
     /**
      * Analyze deterministic declaration order and retain no source or AST.
+     *
+     * @return Report
      */
     public function analyze(ProjectFacts $project): array
     {
@@ -261,6 +266,7 @@ final class RepresentationFlow
      *
      * @param IndexedRoutine       $callable
      * @param array<string, Value> $env
+     * @param Checkpoint           $checkpoint
      * @param Value                $value
      *
      * @return Value
@@ -552,7 +558,7 @@ final class RepresentationFlow
      *
      * @return Instance
      */
-    private function reconstructed(array $object, array $frame, array $site): array
+    private function reconstructed(array $object, array $frame, array $site, string $name): array
     {
         $traces = $this->reconstructionTraces($object);
         foreach ($traces as $trace) {
@@ -574,7 +580,7 @@ final class RepresentationFlow
                 continue;
             }
 
-            $this->candidate($trace, $point);
+            $this->candidate($trace, $point, $name);
         }
 
         return $object;
@@ -643,12 +649,10 @@ final class RepresentationFlow
      * @param Trace $trace
      * @param Point $point
      */
-    private function candidate(array $trace, array $point): void
+    private function candidate(array $trace, array $point, string $name): void
     {
         $extraction = $trace['extraction'];
         $key = $trace['representation'].':'.$extraction['file'].':'.$extraction['line'].':'.$extraction['callable'].':'.$point['file'].':'.$point['line'].':'.$point['callable'];
-        $type = $this->types[$trace['representation']];
-        $name = $type['name'];
         $candidate = [
             'status'               => 'structural', 'representation' => $name, 'data_dependency' => 'confirmed',
             'concept_preservation' => self::TYPE_UNKNOWN, 'compatibility' => 'confirmed', 'effects' => 'known',

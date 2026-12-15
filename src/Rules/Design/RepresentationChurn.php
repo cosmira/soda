@@ -6,12 +6,15 @@ namespace Cosmira\Soda\Rules\Design;
 
 use Cosmira\Soda\Analysis\ProjectFacts;
 use Cosmira\Soda\Analysis\Representation\RepresentationFlow;
+use Cosmira\Soda\Analysis\Representation\ResearchEvidence;
 use Cosmira\Soda\Contracts\ResearchCheck;
 use Cosmira\Soda\Reporting\Rule;
 use InvalidArgumentException;
 
 /**
  * Investigates application value paths without turning representation changes into violations.
+ *
+ * @phpstan-import-type Report from ResearchEvidence
  */
 #[Rule(
     label: 'Representation research candidates:',
@@ -57,6 +60,8 @@ final class RepresentationChurn extends ResearchCheck
 
     /**
      * Return structural witnesses, explicit gaps and measured analysis coverage.
+     *
+     * @return Report
      */
     public function researchProject(ProjectFacts $project): array
     {

@@ -18,6 +18,16 @@ use PHPUnit\Framework\TestCase;
 
 final class RepresentationFactsTest extends TestCase
 {
+    public function testAutomaticOffsetsStopAtTheNativeIntegerLimit(): void
+    {
+        $prefix = '<?php function rows() { return ['.(PHP_INT_MAX - 1).' => 1, 2';
+        $valid = $this->collect($prefix.']; }');
+        $overflow = $this->collect($prefix.', 3]; }');
+
+        self::assertSame('array', $valid['callables']['rows']['statements'][0]['value']['op']);
+        self::assertSame('unknown', $overflow['callables']['rows']['statements'][0]['value']['op']);
+    }
+
     public function testResolvedContractsAndPromotionContainOnlyScalarFacts(): void
     {
         $facts = $this->collect(<<<'PHP'

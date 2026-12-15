@@ -352,9 +352,10 @@ trait RepresentationExpressions
             return $object;
         }
 
-        $object = $this->visit($object, $this->point($frame, $node, 'create '.$type['name']));
+        $name = $type['name'];
+        $object = $this->visit($object, $this->point($frame, $node, 'create '.$name));
 
-        return $this->reconstructed($object, $frame, $node);
+        return $this->reconstructed($object, $frame, $node, $name);
     }
 
     /**
