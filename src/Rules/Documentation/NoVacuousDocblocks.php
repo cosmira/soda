@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Cosmira\Soda\Rules\Documentation;
 
 use Cosmira\Soda\Analysis\FileFacts;
+use Cosmira\Soda\Analysis\ParserException;
 use Cosmira\Soda\Contracts\Check;
 use Cosmira\Soda\Reporting\Rule;
 use Cosmira\Soda\Reporting\Violation;
@@ -81,13 +82,19 @@ final class NoVacuousDocblocks extends Check
     #[\Override]
     public function checkFile(FileFacts $file): iterable
     {
-        foreach ((new NodeFinder)->findInstanceOf($file->nodes, ClassLike::class) as $class) {
-            yield from $this->classViolations($file, $class);
+        try {
+            foreach ((new NodeFinder)->findInstanceOf($file->nodes, ClassLike::class) as $class) {
+                yield from $this->classViolations($file, $class);
+            }
+        } catch (ParserException $parserException) {
+            yield new Violation(rule: 'parse_error', file: $file->path, value: 1, threshold: 0, message: $parserException->getMessage());
         }
     }
 
     /**
      * Inspect the properties, constants and methods of one class-like declaration.
+     *
+     * @throws ParserException
      *
      * @return iterable<Violation>
      */
@@ -111,6 +118,8 @@ final class NoVacuousDocblocks extends Check
     /**
      * Inspect each name declared by one property statement.
      *
+     * @throws ParserException
+     *
      * @return iterable<Violation>
      */
     private function propertyViolations(FileFacts $file, string $owner, Property $property): iterable
@@ -124,6 +133,8 @@ final class NoVacuousDocblocks extends Check
     /**
      * Inspect each name declared by one constant statement.
      *
+     * @throws ParserException
+     *
      * @return iterable<Violation>
      */
     private function constantViolations(FileFacts $file, string $owner, ClassConst $constant): iterable
@@ -136,6 +147,8 @@ final class NoVacuousDocblocks extends Check
 
     /**
      * Inspect one method and the parameters it promotes to properties.
+     *
+     * @throws ParserException
      *
      * @return iterable<Violation>
      */
@@ -154,6 +167,8 @@ final class NoVacuousDocblocks extends Check
 
     /**
      * Report the documented member once its description has no content words left.
+     *
+     * @throws ParserException
      *
      * @return iterable<Violation>
      */
@@ -178,17 +193,19 @@ final class NoVacuousDocblocks extends Check
 
     /**
      * Extract the prose before the first tag from a PHPDoc block.
+     *
+     * @throws ParserException
      */
     private function prose(Doc $comment): string
     {
-        $split = preg_split('/\R/', trim($comment->getText()));
-        $lines = $split === false ? [] : $split;
+        $lines = preg_split('/\R/u', substr($comment->getText(), 3, -2));
+        if ($lines === false) {
+            throw new ParserException('Cannot parse PHPDoc: '.preg_last_error_msg());
+        }
 
         $prose = [];
         foreach ($lines as $line) {
-            $content = trim(ltrim(trim((string) preg_replace('~^\s*/\*+\s*~', '', $line)), '*'));
-            $content = trim((string) preg_replace('~\*/\s*$~', '', $content));
-
+            $content = trim(ltrim(trim($line), '*'));
             if (str_starts_with($content, '@')) {
                 break;
             }
@@ -206,13 +223,17 @@ final class NoVacuousDocblocks extends Check
      *
      * @param list<string> $nameWords
      *
+     * @throws ParserException
+     *
      * @return list<string>
      */
     private function contentWords(string $prose, array $nameWords): array
     {
         $filler = array_merge(self::FILLER, $this->extraFiller);
         $ignored = array_merge($filler, $nameWords);
-        preg_match_all('/[\p{L}]+/u', $prose, $matches);
+        if (preg_match_all('/\p{L}+/u', $prose, $matches) === false) {
+            throw new ParserException('Cannot parse PHPDoc: '.preg_last_error_msg());
+        }
 
         $content = [];
         foreach ($matches[0] as $word) {
@@ -232,6 +253,8 @@ final class NoVacuousDocblocks extends Check
     /**
      * Split an identifier into lowercase words at camelCase and snake_case boundaries.
      *
+     * @throws ParserException
+     *
      * @return list<string>
      */
     private function nameWords(string ...$names): array
@@ -239,7 +262,9 @@ final class NoVacuousDocblocks extends Check
         $words = [];
         foreach ($names as $name) {
             $parts = preg_split('/(?<=[a-z0-9])(?=[A-Z])|_+/', $name);
-            $parts = $parts === false ? [] : $parts;
+            if ($parts === false) {
+                throw new ParserException('Cannot split identifier: '.preg_last_error_msg());
+            }
 
             foreach ($parts as $word) {
                 $word = strtolower(trim($word, '_$'));

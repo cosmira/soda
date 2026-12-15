@@ -8,6 +8,8 @@ This rule is **opt-in**.
 
 A method's signature says what it accepts and returns, but not why the operation exists or what contract it upholds. Tags such as `@param` and `@return` alone restate the signature and explain nothing. The rule reports each selected method that lacks a multiline PHPDoc (`/**` … `*/`, at least three lines) with a prose description before the first `@` tag. Ordinary `//` comments do not count. Interface methods are checked as well, because they define the contract callers rely on.
 
+Descriptions are read as UTF-8. Invalid encoding produces a `parse_error` with the file path and the parser error message.
+
 ## Examples
 
 ```php

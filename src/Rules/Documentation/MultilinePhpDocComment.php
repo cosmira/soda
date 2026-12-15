@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Cosmira\Soda\Rules\Documentation;
 
+use Cosmira\Soda\Analysis\ParserException;
 use PhpParser\Comment\Doc;
 use PhpParser\Node;
 
@@ -11,6 +12,8 @@ final class MultilinePhpDocComment
 {
     /**
      * Require a multiline PHPDoc block with a description before its tags.
+     *
+     * @throws ParserException
      */
     public function isValid(Node $node): bool
     {
@@ -26,13 +29,17 @@ final class MultilinePhpDocComment
 
     /**
      * Check the block layout and the presence of a written description.
+     *
+     * @throws ParserException
      */
     private function isMultilineWithDescription(Doc $comment): bool
     {
-        $lines = preg_split('/\R/', trim($comment->getText()));
-        $isTooShort = $lines === false || count($lines) < 3;
+        $lines = preg_split('/\R/u', trim($comment->getText()));
+        if ($lines === false) {
+            throw new ParserException('Cannot parse PHPDoc: '.preg_last_error_msg());
+        }
 
-        if ($isTooShort) {
+        if (count($lines) < 3) {
             return false;
         }
 
@@ -48,6 +55,8 @@ final class MultilinePhpDocComment
      * Find prose before the first tag, excluding tag continuations.
      *
      * @param list<string> $lines
+     *
+     * @throws ParserException
      */
     private function hasDescription(array $lines): bool
     {
@@ -57,7 +66,12 @@ final class MultilinePhpDocComment
                 return false;
             }
 
-            if (preg_match('/\p{L}/u', $content) === 1) {
+            $letters = preg_match('/\p{L}/u', $content);
+            if ($letters === false) {
+                throw new ParserException('Cannot parse PHPDoc: '.preg_last_error_msg());
+            }
+
+            if ($letters === 1) {
                 return true;
             }
         }

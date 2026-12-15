@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Cosmira\Soda\Rules\Documentation;
 
 use Cosmira\Soda\Analysis\FileFacts;
+use Cosmira\Soda\Analysis\ParserException;
 use Cosmira\Soda\Contracts\Check;
 use Cosmira\Soda\Reporting\Rule;
 use Cosmira\Soda\Reporting\Violation;
@@ -40,20 +41,26 @@ final class MultilinePropertyPhpDoc extends Check
      */
     public function checkFile(FileFacts $file): iterable
     {
-        foreach ((new NodeFinder)->findInstanceOf($file->nodes, ClassLike::class) as $class) {
-            foreach (($class instanceof Interface_ ? [] : $class->getProperties()) as $member) {
-                yield from $this->violations($file, $class, $member);
-            }
+        try {
+            foreach ((new NodeFinder)->findInstanceOf($file->nodes, ClassLike::class) as $class) {
+                foreach (($class instanceof Interface_ ? [] : $class->getProperties()) as $member) {
+                    yield from $this->violations($file, $class, $member);
+                }
 
-            $constructor = $class->getMethod('__construct');
-            if ($constructor !== null) {
-                yield from $this->promotedViolations($file, $class, $constructor);
+                $constructor = $class->getMethod('__construct');
+                if ($constructor !== null) {
+                    yield from $this->promotedViolations($file, $class, $constructor);
+                }
             }
+        } catch (ParserException $parserException) {
+            yield new Violation(rule: 'parse_error', file: $file->path, value: 1, threshold: 0, message: $parserException->getMessage());
         }
     }
 
     /**
      * Treat promoted parameters as property declarations with their own visibility.
+     *
+     * @throws ParserException
      *
      * @return iterable<Violation>
      */
@@ -67,8 +74,7 @@ final class MultilinePropertyPhpDoc extends Check
 
             $visibility = $this->visibility($parameter);
             $selected = in_array($visibility, $this->visibilities, true);
-            $documented = $this->isPromotedDocumented($parameter, $constructor);
-            if (! $selected || $documented) {
+            if (! $selected || $this->isPromotedDocumented($parameter, $constructor)) {
                 continue;
             }
 
@@ -83,6 +89,8 @@ final class MultilinePropertyPhpDoc extends Check
 
     /**
      * Accept a property docblock or its exact parameter tag on the constructor.
+     *
+     * @throws ParserException
      */
     private function isPromotedDocumented(Param $parameter, ClassMethod $constructor): bool
     {
@@ -136,15 +144,15 @@ final class MultilinePropertyPhpDoc extends Check
     /**
      * Report each declared name, preserving shared property and constant locations.
      *
+     * @throws ParserException
+     *
      * @return iterable<Violation>
      */
     private function violations(FileFacts $file, ClassLike $class, Property $member): iterable
     {
         $visibility = $this->visibility($member);
         $isSelected = in_array($visibility, $this->visibilities, true);
-        $isDocumented = (new MultilinePhpDocComment)->isValid($member);
-        $shouldSkip = ! $isSelected || $isDocumented;
-        if ($shouldSkip) {
+        if (! $isSelected || (new MultilinePhpDocComment)->isValid($member)) {
             return;
         }
 

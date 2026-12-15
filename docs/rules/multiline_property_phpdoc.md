@@ -15,6 +15,8 @@ mentions in the tag description do not substitute for that exact target.
 
 A constructor description can also use `@phpstan-param` or `@psalm-param` to document the exact promoted property.
 
+Descriptions are read as UTF-8. Invalid encoding produces a `parse_error` with the file path and the parser error message.
+
 ## Examples
 
 ```php

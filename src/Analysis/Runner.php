@@ -82,6 +82,10 @@ class Runner
             }
 
             foreach ($check->checkFile($file) as $violation) {
+                if ($violation->rule === 'parse_error') {
+                    return [$violation];
+                }
+
                 $violations[] = $violation;
             }
         }

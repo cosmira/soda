@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Cosmira\Soda\Rules\Documentation;
 
 use Cosmira\Soda\Analysis\FileFacts;
+use Cosmira\Soda\Analysis\ParserException;
 use Cosmira\Soda\Contracts\Check;
 use Cosmira\Soda\Reporting\Rule;
 use Cosmira\Soda\Reporting\Violation;
@@ -35,15 +36,21 @@ final class MultilineMethodPhpDoc extends Check
      */
     public function checkFile(FileFacts $file): iterable
     {
-        foreach ((new NodeFinder)->findInstanceOf($file->nodes, ClassLike::class) as $class) {
-            foreach ($class->getMethods() as $member) {
-                yield from $this->violations($file, $class, $member);
+        try {
+            foreach ((new NodeFinder)->findInstanceOf($file->nodes, ClassLike::class) as $class) {
+                foreach ($class->getMethods() as $member) {
+                    yield from $this->violations($file, $class, $member);
+                }
             }
+        } catch (ParserException $parserException) {
+            yield new Violation(rule: 'parse_error', file: $file->path, value: 1, threshold: 0, message: $parserException->getMessage());
         }
     }
 
     /**
      * Report each declared name, preserving shared property and constant locations.
+     *
+     * @throws ParserException
      *
      * @return iterable<Violation>
      */
@@ -51,9 +58,7 @@ final class MultilineMethodPhpDoc extends Check
     {
         $visibility = $this->visibility($member);
         $isSelected = in_array($visibility, $this->visibilities, true);
-        $isDocumented = (new MultilinePhpDocComment)->isValid($member);
-        $shouldSkip = ! $isSelected || $isDocumented;
-        if ($shouldSkip) {
+        if (! $isSelected || (new MultilinePhpDocComment)->isValid($member)) {
             return;
         }
 

@@ -8,6 +8,8 @@ This rule is **opt-in**.
 
 Constants often carry domain rules — limits, defaults, status codes — whose meaning is invisible in the value. A one-line `/** ... */` or a tag-only block does not explain the purpose; it restates the type at best. The rule reports each selected constant that lacks a multiline PHPDoc (`/**` … `*/`, at least three lines) with a prose description before the first `@` tag. Constants declared in one statement share one report per declaration, and one documented declaration covers every constant in it.
 
+Descriptions are read as UTF-8. Invalid encoding produces a `parse_error` with the file path and the parser error message.
+
 ## Examples
 
 ```php

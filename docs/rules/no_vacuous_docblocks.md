@@ -8,6 +8,8 @@
 
 A description built from filler verbs (`stores`, `defines`, `holds`) and generic context nouns (`this instance`, `this policy`) restates the declaration it decorates. Such docblocks train readers to skip comments, so the ones carrying real insight get skipped too. The rule extracts the prose before the first tag, removes the words composing the member's own name and a filler vocabulary, and reports the member when no content word survives. Either describe the member's purpose or delete the comment.
 
+Descriptions are read as UTF-8. Invalid encoding produces a `parse_error` with the file path and the parser error message.
+
 ## Examples
 
 ```php

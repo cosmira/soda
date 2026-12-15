@@ -4,14 +4,78 @@ declare(strict_types=1);
 
 namespace Cosmira\Soda\Tests;
 
+use Cosmira\Soda\Analysis\Runner;
 use Cosmira\Soda\Rules\Documentation\MultilineConstantPhpDoc;
 use Cosmira\Soda\Rules\Documentation\MultilineMethodPhpDoc;
 use Cosmira\Soda\Rules\Documentation\MultilinePropertyPhpDoc;
+use Cosmira\Soda\Rules\Documentation\NoVacuousDocblocks;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
 
 final class MultilinePhpDocTest extends TestCase
 {
+    #[TestWith([MultilineMethodPhpDoc::class])]
+    #[TestWith([NoVacuousDocblocks::class])]
+    public function testInvalidUtf8IsReportedAsAParseError(string $rule): void
+    {
+        $file = $this->writeFixture("<?php class Task {\n/**\n * Save \xff record.\n */\npublic function run() {} }");
+
+        try {
+            $result = (new Runner)->check([$file], [new $rule]);
+            self::assertSame(['parse_error'], $result->violations->pluck('rule')->all());
+            self::assertSame($file, $result->violations->first()->file);
+            self::assertStringContainsString('UTF-8', $result->violations->first()->message);
+        } finally {
+            unlink($file);
+        }
+    }
+
+    public function testUnselectedMembersAreNotParsed(): void
+    {
+        $doc = "/**\n * Invalid \xff byte.\n */\n";
+        $file = $this->writeFixture('<?php class Task {
+            '.$doc.' private const KEY = 1;
+            '.$doc.' private int $id;
+            '.$doc.' private function run() {}
+            private function __construct('.$doc.' private int $value) {}
+        }');
+
+        try {
+            $result = (new Runner)->check([$file], [new MultilineMethodPhpDoc, new MultilinePropertyPhpDoc, new MultilineConstantPhpDoc]);
+            self::assertCount(0, $result->violations);
+        } finally {
+            unlink($file);
+        }
+    }
+
+    public function testBrokenDocblocksDoNotHideFindingsInOtherFiles(): void
+    {
+        $broken = $this->writeFixture("<?php class Task { /** Invalid \xff */ public function run() {} }");
+        $valid = $this->writeFixture('<?php class Worker { public function work() {} }');
+
+        try {
+            $result = (new Runner)->check([$broken, $valid], [new MultilineMethodPhpDoc, new NoVacuousDocblocks]);
+            self::assertSame(['parse_error', 'multiline_method_phpdoc'], $result->violations->pluck('rule')->all());
+            self::assertSame([$broken, $valid], $result->violations->pluck('file')->all());
+        } finally {
+            unlink($broken);
+            unlink($valid);
+        }
+    }
+
+    public function testUnicodeBytesAreNotLineBreaks(): void
+    {
+        $file = $this->writeFixture("<?php class Task {\n/**\n * Защита хранилища.\n */\npublic function run() {} }");
+
+        try {
+            $result = (new Runner)->check([$file], [new NoVacuousDocblocks, new MultilineMethodPhpDoc]);
+            self::assertCount(0, $result->violations);
+        } finally {
+            unlink($file);
+        }
+    }
+
     public function testPublicMethodRequiresMultilinePhpDocByDefault(): void
     {
         $file = $this->writeFixture(<<<'PHP'
@@ -333,6 +397,7 @@ PHP);
         yield 'summary' => [' * Limit the number of retry attempts.', true];
         yield 'summary and tags' => [" * Limit the number of retry attempts.\n *\n * @var int", true];
         yield 'Russian summary' => [" * Ограничивает число повторных попыток.\n * @var int", true];
+        yield 'Cyrillic character ending in byte 0x85' => [' * х', true];
         yield 'Chinese summary' => [' * 限制重试次数。', true];
         yield 'unstarred summary' => ['Limit the number of retry attempts.', true];
         yield 'blank lines before summary' => [" *\n * Limit the number of retry attempts.\n * @var int", true];
