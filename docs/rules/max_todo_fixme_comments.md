@@ -8,6 +8,11 @@
 
 A TODO or FIXME comment is an anonymous promise: it records that someone intended to do something, without an owner, a deadline or a discussion thread. Such markers accumulate silently and mislead readers into assuming the surrounding code is final. The rule reports every recorded maintenance marker at its source location. Resolve the debt now or track it externally with context; do not leave an anonymous promise in the code.
 
+Soda reports the first marker on each comment line, including PHPDoc tags
+and markers with an issue number or a username. Inline examples in backticks,
+PHP variables such as `$todo` and member names or qualified names such as `Domain\Todo` are
+ignored. A marker after an example still counts.
+
 ## Examples
 
 ```php

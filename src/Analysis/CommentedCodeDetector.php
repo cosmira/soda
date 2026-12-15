@@ -111,19 +111,19 @@ final class CommentedCodeDetector
     {
         $pairs = ['(' => ')', '[' => ']', '{' => '}'];
         $closing = [];
-        foreach (token_get_all('<?php '.$line) as $token) {
-            if (is_array($token)) {
-                [$id] = $token;
-                if (! in_array($id, [T_CURLY_OPEN, T_DOLLAR_OPEN_CURLY_BRACES], true)) {
-                    continue;
-                }
-
-                $token = '{';
+        foreach (token_get_all('<?php '.$line) as $lexeme) {
+            if (is_array($lexeme) && ! in_array($lexeme[0], [T_CURLY_OPEN, T_DOLLAR_OPEN_CURLY_BRACES], true)) {
+                continue;
             }
 
-            if (isset($pairs[$token])) {
-                $closing[] = $pairs[$token];
-            } elseif ($token === end($closing)) {
+            $symbol = is_array($lexeme) ? '{' : $lexeme;
+            if (array_key_exists($symbol, $pairs)) {
+                $closing[] = $pairs[$symbol];
+
+                continue;
+            }
+
+            if ($symbol === end($closing)) {
                 array_pop($closing);
             }
         }

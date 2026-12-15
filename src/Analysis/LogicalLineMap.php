@@ -4,14 +4,7 @@ declare(strict_types=1);
 
 namespace Cosmira\Soda\Analysis;
 
-use function array_fill_keys;
-use function array_keys;
-use function count;
-use function explode;
-use function is_array;
-use function substr_count;
-use function token_get_all;
-use function trim;
+use PhpToken;
 
 /** Maps source lines that contain executable or declarative PHP syntax. */
 final readonly class LogicalLineMap
@@ -34,22 +27,23 @@ final readonly class LogicalLineMap
     public static function fromSource(string $source): self
     {
         $lines = [];
-        $currentLine = 1;
 
-        foreach (token_get_all($source) as $token) {
-            $text = $token;
-            $startLine = $currentLine;
-
-            if (is_array($token)) {
-                [, $text, $startLine] = $token;
+        foreach (PhpToken::tokenize($source) as $lexeme) {
+            if ($lexeme->is([T_WHITESPACE, T_COMMENT, T_DOC_COMMENT, T_OPEN_TAG, T_CLOSE_TAG])) {
+                continue;
             }
 
-            self::recordCodeToken($lines, $token, $text, $startLine);
+            $text = str_replace(["\r\n", "\r"], "\n", $lexeme->text);
+            foreach (explode("\n", $text) as $offset => $part) {
+                if (trim($part) === '') {
+                    continue;
+                }
 
-            $currentLine = $startLine + substr_count($text, "\n");
+                $lines[$lexeme->line + $offset] = true;
+            }
         }
 
-        return new self(array_fill_keys(array_keys($lines), true));
+        return new self($lines);
     }
 
     /**
@@ -75,49 +69,5 @@ final readonly class LogicalLineMap
         }
 
         return $count;
-    }
-
-    /**
-     * Mark each physical line containing a non-whitespace part of a code token.
-     *
-     * @param array<int, true>                        $lines
-     * @param string|array{0: int, 1: string, 2: int} $token
-     */
-    private static function recordCodeToken(array &$lines, string|array $token, string $text, int $startLine): void
-    {
-        $isCodeToken = self::isCodeToken($token);
-        if (! $isCodeToken) {
-            return;
-        }
-
-        foreach (explode("\n", $text) as $offset => $part) {
-            $hasCode = trim($part) !== '';
-            if ($hasCode) {
-                $lines[$startLine + $offset] = true;
-            }
-        }
-    }
-
-    /**
-     * Exclude whitespace and comment tokens from logical line measurements.
-     *
-     * @param string|array{0: int, 1: string, 2: int} $token
-     */
-    private static function isCodeToken(string|array $token): bool
-    {
-        $isArray = is_array($token);
-        if (! $isArray) {
-            return trim($token) !== '';
-        }
-
-        [$tokenId] = $token;
-
-        return ! in_array($tokenId, [
-            T_WHITESPACE,
-            T_COMMENT,
-            T_DOC_COMMENT,
-            T_OPEN_TAG,
-            T_CLOSE_TAG,
-        ], true);
     }
 }

@@ -37,15 +37,15 @@ final class NoConsecutiveBlockComments extends Check
     public function checkFile(FileFacts $file): iterable
     {
         $previousBlock = false;
-        foreach (PhpToken::tokenize($file->source) as $token) {
-            if ($token->id === T_WHITESPACE) {
+        foreach (PhpToken::tokenize($file->source) as $lexeme) {
+            if ($lexeme->id === T_WHITESPACE) {
                 continue;
             }
 
-            $block = $this->isBlockComment($token);
+            $block = $this->isBlockComment($lexeme);
             if ($previousBlock && $block) {
                 yield new Violation(
-                    rule: $this->id(), file: $file->path, value: 1, threshold: 0, line: $token->line,
+                    rule: $this->id(), file: $file->path, value: 1, threshold: 0, line: $lexeme->line,
                     message: 'Merge consecutive block comments into one comment; keep the description and PHPDoc tags together.',
                 );
             }
@@ -57,10 +57,10 @@ final class NoConsecutiveBlockComments extends Check
     /**
      * Standalone tool directives must remain separate tokens; PHPDoc tags still belong together.
      */
-    private function isBlockComment(PhpToken $token): bool
+    private function isBlockComment(PhpToken $lexeme): bool
     {
-        return $token->id === T_DOC_COMMENT || ($token->id === T_COMMENT
-            && str_starts_with($token->text, '/*')
-            && preg_match('~^/\*\s*@[a-zA-Z][\w-]*\s*\*/$~D', $token->text) !== 1);
+        return $lexeme->id === T_DOC_COMMENT || ($lexeme->id === T_COMMENT
+            && str_starts_with($lexeme->text, '/*')
+            && preg_match('~^/\*\s*@[a-zA-Z][\w-]*\s*\*/$~D', $lexeme->text) !== 1);
     }
 }

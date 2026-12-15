@@ -4,24 +4,15 @@ declare(strict_types=1);
 
 namespace Cosmira\Soda\Analysis;
 
-use function preg_match;
-use function preg_replace;
-use function str_replace;
-use function strlen;
-use function substr_count;
-
-use const T_COMMENT;
-use const T_DOC_COMMENT;
-
-use function trim;
+use PhpToken;
 
 /**
- * Extracts comment-based code smells from source without reparsing the file.
+ * Extracts maintenance markers and disabled code from PHP comments.
  */
 final class SourceCommentIssueScanner
 {
     /**
-     * Collect maintenance markers and commented-out code locations from PHP comment tokens.
+     * Report at most one marker and one code fragment per physical comment line.
      *
      * @return array{
      *   todoFixme: list<array{line: int, kind: string, text: string}>,
@@ -30,47 +21,57 @@ final class SourceCommentIssueScanner
      */
     public static function scan(string $source): array
     {
-        $issues = [
-            'todoFixme'     => [],
-            'commentedCode' => [],
-        ];
+        $markers = [];
+        $commented = [];
+        foreach (PhpToken::tokenize($source) as $lexeme) {
+            if (! $lexeme->is([T_COMMENT, T_DOC_COMMENT])) {
+                continue;
+            }
 
-        foreach (token_get_all($source) as $token) {
-            self::scanToken($token, $issues);
+            foreach (self::commentLines($lexeme) as $line => $text) {
+                $kind = self::marker($text);
+                if ($kind !== null) {
+                    $markers[] = ['line' => $line, 'kind' => $kind, 'text' => $text];
+                }
+
+                if ($lexeme->id === T_COMMENT && CommentedCodeDetector::isCommentedCode($text)) {
+                    $commented[] = ['line' => $line, 'text' => $text];
+                }
+            }
         }
 
-        return $issues;
+        return ['todoFixme' => $markers, 'commentedCode' => $commented];
     }
 
     /**
-     * Split a comment into physical lines while preserving source line numbers.
+     * Preserve physical offsets even when empty lines separate comment paragraphs.
      *
-     * @return list<array{line: int, text: string}>
+     * @return iterable<int, string>
      */
-    private static function commentLines(string $comment, int $startLine): array
+    private static function commentLines(PhpToken $comment): iterable
     {
-        $lines = [];
-        $parts = preg_split("/\r\n|\n|\r/", $comment);
+        $text = str_replace(["\r\n", "\r"], "\n", $comment->text);
+        foreach (explode("\n", $text) as $offset => $part) {
+            $line = self::normalizeLine($part);
+            if ($line === '') {
+                continue;
+            }
 
-        if ($parts === false) {
-            return $lines;
+            yield $comment->line + $offset => $line;
+        }
+    }
+
+    /**
+     * Inline examples, variables and qualified class names are not maintenance notes.
+     */
+    private static function marker(string $text): ?string
+    {
+        $prose = preg_replace('/`+[^`]*`+/', ' ', $text) ?? $text;
+        if (preg_match('/(?<![$\\\\]|->|::)\b(?:TODO|FIXME)\b(?!::|\\\\)/i', $prose, $matches) !== 1) {
+            return null;
         }
 
-        foreach ($parts as $offset => $lineText) {
-            $lines[] = [
-                'line' => $startLine + $offset,
-                'text' => $lineText,
-            ];
-        }
-
-        if ($parts === []) {
-            $lines[] = [
-                'line' => $startLine,
-                'text' => $comment,
-            ];
-        }
-
-        return $lines;
+        return strtoupper($matches[0]);
     }
 
     /**
@@ -83,103 +84,6 @@ final class SourceCommentIssueScanner
         $clean = preg_replace('/\s*\*\/\s*$/', '', $clean) ?? $clean;
         $clean = trim($clean);
 
-        $isEmptyComment = $clean === '' || self::isCommentDelimiterOnly($clean);
-
-        if ($isEmptyComment) {
-            return '';
-        }
-
-        return $clean;
-    }
-
-    /**
-     * Dispatch comment tokens to the per-line issue scanner.
-     *
-     * @param array{
-     *   todoFixme: list<array{line: int, kind: string, text: string}>,
-     *   commentedCode: list<array{line: int, text: string}>
-     * } $issues
-     */
-    private static function scanToken(mixed $token, array &$issues): void
-    {
-        $isArray = is_array($token);
-        if (! $isArray) {
-            return;
-        }
-
-        [$id, $text, $line] = $token;
-        $isNonComment = $id !== T_COMMENT && $id !== T_DOC_COMMENT;
-
-        if ($isNonComment) {
-            return;
-        }
-
-        foreach (self::commentLines($text, $line) as $commentLine) {
-            self::scanCommentLine($id, $commentLine, $issues);
-        }
-    }
-
-    /**
-     * Normalize a comment line and record applicable marker or commented-code findings.
-     *
-     * @param array{line: int, text: string} $commentLine
-     * @param array{
-     *   todoFixme: list<array{line: int, kind: string, text: string}>,
-     *   commentedCode: list<array{line: int, text: string}>
-     * } $issues
-     */
-    private static function scanCommentLine(int $commentToken, array $commentLine, array &$issues): void
-    {
-        $normalized = self::normalizeLine($commentLine['text']);
-
-        if ($normalized === '') {
-            return;
-        }
-
-        self::appendTodoIssue($normalized, $commentLine['line'], $issues);
-        $isDocumentation = $commentToken === T_DOC_COMMENT || ! CommentedCodeDetector::isCommentedCode($normalized);
-
-        if ($isDocumentation) {
-            return;
-        }
-
-        $commented = $issues['commentedCode'] ?? [];
-        $commented[] = [
-            'line' => $commentLine['line'],
-            'text' => $normalized,
-        ];
-        $issues['commentedCode'] = $commented;
-    }
-
-    /**
-     * Record maintenance markers with their source line and comment text.
-     *
-     * @param array{
-     *   todoFixme: list<array{line: int, kind: string, text: string}>,
-     *   commentedCode: list<array{line: int, text: string}>
-     * } $issues
-     */
-    private static function appendTodoIssue(string $normalized, int $line, array &$issues): void
-    {
-        $hasNoMarker = preg_match('/\b(?<kind>TODO|FIXME)\b/i', $normalized, $matches) !== 1;
-        if ($hasNoMarker) {
-            return;
-        }
-
-        $todo = $issues['todoFixme'] ?? [];
-        $todo[] = [
-            'line' => $line,
-            'kind' => strtoupper($matches['kind']),
-            'text' => $normalized,
-        ];
-        $issues['todoFixme'] = $todo;
-    }
-
-    /**
-     * Determine whether comment delimiter only applies to the supplied input.
-     */
-    private static function isCommentDelimiterOnly(string $line): bool
-    {
-        return strlen($line) <= 2 && substr_count($line, '*') === strlen($line);
+        return strlen($clean) <= 2 && trim($clean, '*') === '' ? '' : $clean;
     }
 }

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Cosmira\Soda;
 
 use Cosmira\Soda\Analysis\SourceCommentIssueScanner;
+use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
 
 final class SourceCommentIssueScannerTest extends TestCase
@@ -27,6 +28,37 @@ PHP;
         $this->assertSame(2, $issues['todoFixme'][0]['line']);
         $this->assertSame('FIXME', $issues['todoFixme'][1]['kind']);
         $this->assertSame(4, $issues['todoFixme'][1]['line']);
+    }
+
+    #[TestWith(['// See `TODO: migrate` in the example.', []])]
+    #[TestWith(['/** @var Domain\Todo $todo */', []])]
+    #[TestWith(['// Use Todo::class to find the workflow.', []])]
+    #[TestWith(['// $todo = nextItem();', []])]
+    #[TestWith(['// `TODO` example. FIXME: check the response.', ['FIXME']])]
+    #[TestWith(['// $queue->todo();', []])]
+    #[TestWith(['// Status::TODO is not a new task.', []])]
+    #[TestWith(['// TO`example`DO', []])]
+    #[TestWith(['// $queue->todo(); FIXME update this call', ['FIXME']])]
+    #[TestWith(['// TODO(#123) remove the fallback', ['TODO']])]
+    #[TestWith(['/** @todo update `$todo` */', ['TODO']])]
+    #[TestWith(['// FIXME(@owner) remove retry', ['FIXME']])]
+    #[TestWith(['// todoFixme is a metrics key.', []])]
+    public function testDistinguishesMarkersFromPhpNamesAndExamples(string $comment, array $expected): void
+    {
+        $issues = SourceCommentIssueScanner::scan('<?php '.$comment);
+        self::assertSame($expected, array_column($issues['todoFixme'], 'kind'));
+    }
+
+    #[TestWith(["\n"])]
+    #[TestWith(["\r\n"])]
+    #[TestWith(["\r"])]
+    public function testPhysicalLineNumbers(string $newline): void
+    {
+        $source = implode($newline, ['<?php', '/*', ' * FIXME remove retry', ' * $job->retry();', ' */', '# TODO review']);
+        $issues = SourceCommentIssueScanner::scan($source);
+
+        self::assertSame([3, 6], array_column($issues['todoFixme'], 'line'));
+        self::assertSame([4], array_column($issues['commentedCode'], 'line'));
     }
 
     public function testDetectsCommentedOutCodeButIgnoresPlainLanguage(): void
