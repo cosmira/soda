@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Cosmira\Soda\Analysis\Design;
 
+use PhpParser\Modifiers;
 use PhpParser\Node\Expr;
 use PhpParser\Node\Name;
 use PhpParser\Node\Param;
@@ -131,7 +132,7 @@ trait OwnerStateEvidence
             }
 
             $variables = [];
-            $properties[$parameter->var->name] = ($parameter->flags & Stmt\Class_::MODIFIER_PUBLIC) !== 0;
+            $properties[$parameter->var->name] = ($parameter->flags & Modifiers::PUBLIC) !== 0;
             $contracts[$parameter->var->name] = $this->syntax([$parameter->type, $parameter->default, $parameter->flags], $variables);
             $eligible = $eligible && $parameter->hooks === [];
         }
@@ -176,7 +177,7 @@ trait OwnerStateEvidence
     {
         $fields = [];
         foreach ($parameters as $parameter) {
-            $mutable = $parameter->flags !== 0 && ($parameter->flags & Stmt\Class_::MODIFIER_READONLY) === 0;
+            $mutable = $parameter->flags !== 0 && ($parameter->flags & Modifiers::READONLY) === 0;
             $numeric = $this->numericType($parameter->type);
             $named = $parameter->var instanceof Expr\Variable && is_string($parameter->var->name);
             if ($mutable && $named && $numeric !== null) {

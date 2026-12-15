@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Cosmira\Soda\Analysis;
 
+use PhpParser\Modifiers;
 use PhpParser\Node\Stmt\Class_;
 use PhpParser\Node\Stmt\ClassMethod;
 use PhpParser\Node\Stmt\Trait_;
@@ -62,7 +63,7 @@ final class PropertyMetrics
                     continue;
                 }
 
-                $isPrivate = ($parameter->flags & Class_::MODIFIER_PRIVATE) !== 0;
+                $isPrivate = ($parameter->flags & Modifiers::PRIVATE) !== 0;
                 $keys[] = $isPrivate ? $declaringType.'::$'.$name : '$'.$name;
             }
         }
@@ -87,7 +88,7 @@ final class PropertyMetrics
         }
 
         foreach ($method->params as $parameter) {
-            $isNonPublic = ($parameter->flags & Class_::MODIFIER_PUBLIC) === 0;
+            $isNonPublic = ($parameter->flags & Modifiers::PUBLIC) === 0;
             if ($isNonPublic) {
                 return null;
             }

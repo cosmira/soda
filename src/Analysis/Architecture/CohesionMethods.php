@@ -32,7 +32,7 @@ trait CohesionMethods
 
             $methods[$method->name->toLowerString()] = [
                 'name'       => $method->name->toString(), 'line' => $method->getStartLine(),
-                'visibility' => $this->visibility($method->flags),
+                'visibility' => self::visibility($method->flags),
                 'origin'     => strtolower($owner).'::'.$method->name->toLowerString(),
                 'abstract'   => false, 'scope' => null,
                 ...$this->relations($method->stmts ?? []),

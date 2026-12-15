@@ -6,7 +6,7 @@ namespace Cosmira\Soda\Analysis\Usage;
 
 use Cosmira\Soda\Analysis\CallableIdentity;
 use Cosmira\Soda\Analysis\Composition\BehaviorComposition;
-use PhpParser\Modifiers;
+use Cosmira\Soda\Analysis\Composition\TraitUseFacts;
 use PhpParser\Node;
 use PhpParser\Node\Stmt;
 use PhpParser\NodeFinder;
@@ -22,6 +22,10 @@ use PhpParser\NodeFinder;
  */
 final class UnusedMethodDeclarations
 {
+    use TraitUseFacts {
+        visibility as public;
+    }
+
     /**
      * Names have already been resolved by the shared AST collection stage.
      *
@@ -40,7 +44,7 @@ final class UnusedMethodDeclarations
                 'parent'     => $type instanceof Stmt\Class_ ? $type->extends?->toLowerString() : null,
                 'interfaces' => self::interfaces($type),
                 'methods'    => self::methods($type),
-                'uses'       => self::uses($type),
+                'uses'       => self::traitUses($type),
             ];
         }
 
@@ -134,52 +138,5 @@ final class UnusedMethodDeclarations
         }
 
         return false;
-    }
-
-    /**
-     * Keep aliases and precedence choices attached to their original use group.
-     *
-     * @return list<TraitGroup>
-     */
-    private static function uses(Stmt\ClassLike $type): array
-    {
-        $uses = [];
-        foreach ($type->getTraitUses() as $use) {
-            $uses[] = [
-                'traits'      => array_map(static fn (Node\Name $name): string => $name->toLowerString(), $use->traits),
-                'adaptations' => array_map(self::adaptation(...), $use->adaptations),
-            ];
-        }
-
-        return $uses;
-    }
-
-    /**
-     * Decode only PHP visibility; aliases may retain the original modifier.
-     */
-    public static function visibility(int $flags): string
-    {
-        return match (true) {
-            ($flags & Stmt\Class_::MODIFIER_PRIVATE) !== 0   => 'private',
-            ($flags & Stmt\Class_::MODIFIER_PROTECTED) !== 0 => 'protected',
-            default                                          => 'public',
-        };
-    }
-
-    /**
-     * Preserve both excluded implementations and aliases for later resolution.
-     */
-    private static function adaptation(Stmt\TraitUseAdaptation $adaptation): array
-    {
-        $base = ['trait' => $adaptation->trait?->toLowerString(), 'method' => strtolower($adaptation->method->toString())];
-        if ($adaptation instanceof Stmt\TraitUseAdaptation\Precedence) {
-            return $base + ['kind' => 'precedence', 'instead' => array_map(static fn (Node\Name $name): string => $name->toLowerString(), $adaptation->insteadof)];
-        }
-
-        assert($adaptation instanceof Stmt\TraitUseAdaptation\Alias);
-
-        $visibility = ($adaptation->newModifier ?? 0) & Modifiers::VISIBILITY_MASK;
-
-        return $base + ['kind' => 'alias', 'alias' => $adaptation->newName?->toLowerString(), 'visibility' => $visibility === 0 ? null : self::visibility($visibility)];
     }
 }

@@ -4,9 +4,13 @@ declare(strict_types=1);
 
 namespace Cosmira\Soda\Tests;
 
+use Cosmira\Soda\Analysis\Architecture\Cohesion;
+use Cosmira\Soda\Analysis\Composition\BehaviorComposition;
 use Cosmira\Soda\Analysis\FactCollector;
 use Cosmira\Soda\Analysis\ProjectFacts;
 use Cosmira\Soda\Research\MaxDisconnectedMethodGroups;
+use PhpParser\NodeTraverser;
+use PhpParser\NodeVisitor\NameResolver;
 use PhpParser\Parser;
 use PhpParser\ParserFactory;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -16,6 +20,36 @@ require_once dirname(__DIR__, 2).'/docs/research/MaxDisconnectedMethodGroups.php
 
 final class CohesionTest extends TestCase
 {
+    public function testFinalAliasPreservesProtectedVisibility(): void
+    {
+        $nodes = (new ParserFactory)->createForNewestSupportedVersion()->parse(<<<'PHP'
+<?php
+trait Source { protected function read() {} }
+class Target { use Source { read as final fetch; } }
+PHP);
+        $types = (new Cohesion)->collect((new NodeTraverser(new NameResolver))->traverse($nodes));
+        $resolved = (new BehaviorComposition)->resolve(array_change_key_case($types));
+
+        self::assertSame('protected', $resolved['target']['methods']['fetch']['visibility']);
+    }
+
+    public function testTraitFactsRemainListsAfterFilteringSyntaxNodes(): void
+    {
+        $nodes = (new ParserFactory)->createForNewestSupportedVersion()->parse(
+            '<?php class Target { use A, B { A::read insteadof B; } }'
+        );
+        $nodes = (new NodeTraverser(new NameResolver))->traverse($nodes);
+        $use = $nodes[0]->getTraitUses()[0];
+        $use->traits = [2 => $use->traits[0], 4 => $use->traits[1]];
+        $use->adaptations = [5 => $use->adaptations[0]];
+        $use->adaptations[5]->insteadof = [3 => $use->adaptations[5]->insteadof[0]];
+
+        $groups = (new Cohesion)->collect($nodes)['Target']['uses'];
+
+        self::assertSame(['a', 'b'], $groups[0]['traits']);
+        self::assertSame(['b'], $groups[0]['adaptations'][0]['instead']);
+    }
+
     #[DataProvider('cases')]
     public function testResolvesGraphComponentsAndMarksUnknownRelationships(string $source, array $expected): void
     {

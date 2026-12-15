@@ -8,6 +8,7 @@ use Cosmira\Soda\Analysis\FileFacts;
 use Cosmira\Soda\Contracts\Check;
 use Cosmira\Soda\Reporting\Rule;
 use Cosmira\Soda\Reporting\Violation;
+use PhpParser\Node;
 use PhpParser\Node\Expr;
 use PhpParser\Node\Expr\BinaryOp\Concat;
 use PhpParser\Node\Scalar\String_;
@@ -19,8 +20,6 @@ use PhpParser\NodeFinder;
 )]
 final class NoUselessConcat extends Check
 {
-    use SimpleSprintfFormat;
-
     /**
      * Preserve multiline text layout and expressions requiring evaluation or conversion.
      *
@@ -77,6 +76,50 @@ final class NoUselessConcat extends Check
 
         return $suffix->cond instanceof Expr\Variable && is_string($suffix->cond->name)
             && $suffix->if instanceof String_ && $suffix->else instanceof String_;
+    }
+
+    /**
+     * A same-file namespace function takes precedence over the native fallback.
+     */
+    private function canAppendSprintfSuffix(Expr\FuncCall $call, FileFacts $file): bool
+    {
+        if (! $call->name instanceof Node\Name || $call->name->toLowerString() !== 'sprintf') {
+            return false;
+        }
+
+        /** @var Node\Name|null $local */
+        $local = $call->name->getAttribute('namespacedName');
+        if ($local instanceof Node\Name && array_key_exists($local->toLowerString(), array_change_key_case($file->metrics['methods']))) {
+            return false;
+        }
+
+        return $this->hasSimpleFormat($call);
+    }
+
+    /**
+     * Numbered slots, width arguments and unpacking require full format parsing.
+     */
+    private function hasSimpleFormat(Expr\FuncCall $call): bool
+    {
+        if ($call->isFirstClassCallable()) {
+            return false;
+        }
+
+        $args = $call->getArgs();
+        foreach ($args as $arg) {
+            if ($arg->name !== null || $arg->unpack) {
+                return false;
+            }
+        }
+
+        $format = array_shift($args)?->value;
+        if ($args === [] || ! $format instanceof String_) {
+            return false;
+        }
+
+        $format = str_replace('%%', '', $format->value);
+
+        return substr_count($format, '%') === count($args) && preg_match('/%(?![sd])/', $format) === 0;
     }
 
     /**

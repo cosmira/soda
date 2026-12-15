@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Cosmira\Soda\Rules\Architecture;
 
+use PhpParser\Modifiers;
 use PhpParser\Node;
 use PhpParser\Node\Expr\ArrayDimFetch;
 use PhpParser\Node\Expr\Assign;
@@ -55,7 +56,7 @@ trait BooleanParameterState
     {
         $class = $method->getAttribute(self::PARENT_ATTRIBUTE);
 
-        return ($parameter->flags & Stmt\Class_::MODIFIER_READONLY) !== 0
+        return ($parameter->flags & Modifiers::READONLY) !== 0
             || ($class instanceof Stmt\Class_ && $class->isReadonly());
     }
 

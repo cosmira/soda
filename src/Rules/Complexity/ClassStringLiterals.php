@@ -7,6 +7,7 @@ namespace Cosmira\Soda\Rules\Complexity;
 use PhpParser\Node;
 use PhpParser\Node\Stmt;
 use PhpParser\NodeTraverser;
+use PhpParser\NodeVisitor;
 use PhpParser\NodeVisitorAbstract;
 
 /**
@@ -52,7 +53,7 @@ final class ClassStringLiterals extends NodeVisitorAbstract
     public function enterNode(Node $node): ?int
     {
         if ($this->isExcluded($node)) {
-            return NodeTraverser::DONT_TRAVERSE_CHILDREN;
+            return NodeVisitor::DONT_TRAVERSE_CHILDREN;
         }
 
         if ($node instanceof Node\Scalar\String_ && ! $this->isArrayKey($node)) {

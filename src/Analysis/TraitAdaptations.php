@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Cosmira\Soda\Analysis;
 
+use PhpParser\Modifiers;
 use PhpParser\Node\Identifier;
 use PhpParser\Node\Stmt\Class_;
 use PhpParser\Node\Stmt\Trait_;
@@ -55,7 +56,7 @@ final class TraitAdaptations
                     continue;
                 }
 
-                if (in_array($adaptation->newModifier, [Class_::MODIFIER_PRIVATE, Class_::MODIFIER_PROTECTED], true)) {
+                if (in_array($adaptation->newModifier, [Modifiers::PRIVATE, Modifiers::PROTECTED], true)) {
                     continue;
                 }
 
@@ -85,7 +86,7 @@ final class TraitAdaptations
                     continue;
                 }
 
-                if (in_array($adaptation->newModifier, [Class_::MODIFIER_PRIVATE, Class_::MODIFIER_PROTECTED], true)) {
+                if (in_array($adaptation->newModifier, [Modifiers::PRIVATE, Modifiers::PROTECTED], true)) {
                     $hidden[] = $adaptation->method->toString();
                 }
             }

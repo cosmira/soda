@@ -7,6 +7,7 @@ namespace Cosmira\Soda\Analysis;
 use Cosmira\Soda\Analysis\Composition\BehaviorComposition;
 use Cosmira\Soda\Analysis\Usage\FactoryParameterDispatch;
 use Cosmira\Soda\Analysis\Usage\ParameterUseAnalysis;
+use PhpParser\Modifiers;
 use PhpParser\Node;
 use PhpParser\Node\Name;
 use PhpParser\Node\Stmt;
@@ -504,9 +505,8 @@ final readonly class InheritedParameterContracts
      */
     private function adaptedTraitSignature(array $signature, ?int $modifier): array
     {
-        $visibility = Stmt\Class_::MODIFIER_PUBLIC | Stmt\Class_::MODIFIER_PROTECTED | Stmt\Class_::MODIFIER_PRIVATE;
-        if ($modifier !== null && ($modifier & $visibility) !== 0) {
-            $signature['private'] = ($modifier & Stmt\Class_::MODIFIER_PRIVATE) !== 0;
+        if ($modifier !== null && ($modifier & Modifiers::VISIBILITY_MASK) !== 0) {
+            $signature['private'] = ($modifier & Modifiers::PRIVATE) !== 0;
         }
 
         return $signature;

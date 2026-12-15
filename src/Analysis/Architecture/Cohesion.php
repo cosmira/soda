@@ -6,6 +6,7 @@ namespace Cosmira\Soda\Analysis\Architecture;
 
 use Cosmira\Soda\Analysis\CallableIdentity;
 use Cosmira\Soda\Analysis\Composition\BehaviorComposition;
+use Cosmira\Soda\Analysis\Composition\TraitUseFacts;
 use Cosmira\Soda\Analysis\FileFacts;
 use Cosmira\Soda\Analysis\Usage\ParameterInputFacts;
 use PhpParser\Node;
@@ -26,6 +27,7 @@ final class Cohesion
 {
     use CohesionConnections;
     use CohesionMethods;
+    use TraitUseFacts;
 
     /**
      * Private members belong to their declaring scope.
@@ -82,7 +84,7 @@ final class Cohesion
             foreach ($type->getMethods() as $method) {
                 $key = $method->name->toLowerString();
                 $methods[$key] = [
-                    'name'     => $key, 'visibility' => $this->visibility($method->flags),
+                    'name'     => $key, 'visibility' => self::visibility($method->flags),
                     'abstract' => $method->isAbstract(), 'scope' => null,
                 ];
             }
@@ -107,7 +109,7 @@ final class Cohesion
         return [
             'kind'   => $type instanceof Stmt\Trait_ ? 'trait' : 'class',
             'parent' => $type instanceof Stmt\Class_ ? $type->extends?->toString() : null,
-            'uses'   => $this->traitUses($type),
+            'uses'   => self::traitUses($type),
         ];
     }
 
@@ -125,60 +127,18 @@ final class Cohesion
             }
 
             foreach ($property->props as $item) {
-                $properties[$item->name->toString()] = $this->visibility($property->flags);
+                $properties[$item->name->toString()] = self::visibility($property->flags);
             }
         }
 
         foreach ($type->getMethod('__construct')->params ?? [] as $parameter) {
             $isPromoted = $parameter->flags !== 0 && $parameter->var instanceof Expr\Variable;
             if ($isPromoted) {
-                $properties[$parameter->var->name] = $this->visibility($parameter->flags);
+                $properties[$parameter->var->name] = self::visibility($parameter->flags);
             }
         }
 
         return $properties;
-    }
-
-    /**
-     * Decode PHP visibility without interpreting a role or naming convention.
-     */
-    private function visibility(int $flags): string
-    {
-        return match (true) {
-            ($flags & Stmt\Class_::MODIFIER_PRIVATE) !== 0   => self::PRIVATE_VISIBILITY,
-            ($flags & Stmt\Class_::MODIFIER_PROTECTED) !== 0 => 'protected',
-            default                                          => 'public',
-        };
-    }
-
-    /**
-     * Keep the exact trait adaptation syntax as scalar facts for project resolution.
-     *
-     * @return list<TraitGroup>
-     */
-    private function traitUses(Stmt\ClassLike $type): array
-    {
-        $uses = [];
-        foreach ($type->getTraitUses() as $use) {
-            $adaptations = [];
-            foreach ($use->adaptations as $adaptation) {
-                $row = ['trait' => $adaptation->trait?->toLowerString(), 'method' => $adaptation->method->toLowerString()];
-                if ($adaptation instanceof Stmt\TraitUseAdaptation\Alias) {
-                    $row += ['kind'  => 'alias', 'alias' => $adaptation->newName?->toLowerString(),
-                        'visibility' => $adaptation->newModifier === null ? null : $this->visibility($adaptation->newModifier)];
-                }
-
-                if ($adaptation instanceof Stmt\TraitUseAdaptation\Precedence) {
-                    $row += ['kind' => 'precedence', 'instead' => array_map(fn (Node\Name $name): string => $name->toLowerString(), $adaptation->insteadof)];
-                }
-
-                $adaptations[] = $row;
-            }
-
-            $uses[] = ['traits' => array_map(fn (Node\Name $name): string => $name->toLowerString(), $use->traits), 'adaptations' => $adaptations];
-        }
-
-        return $uses;
     }
 
     /**
