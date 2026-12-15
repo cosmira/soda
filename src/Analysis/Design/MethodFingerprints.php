@@ -31,7 +31,8 @@ final class MethodFingerprints
         $rows = [];
         foreach ((new NodeFinder)->findInstanceOf($nodes, Stmt\ClassMethod::class) as $method) {
             $owner = $method->getAttribute('parent');
-            if (! $owner instanceof Stmt\ClassLike || ! isset($owner->namespacedName)) {
+            $class = $owner instanceof Stmt\ClassLike ? ($owner->namespacedName ?? null) : null;
+            if (! $class instanceof Node\Name) {
                 continue;
             }
 
@@ -42,7 +43,7 @@ final class MethodFingerprints
 
             $rows[] = [
                 ...$fingerprint,
-                'class'  => $owner->namespacedName->toString(),
+                'class'  => $class->toString(),
                 'method' => $method->name->toString(),
                 'line'   => $method->getStartLine(),
             ];
@@ -54,6 +55,8 @@ final class MethodFingerprints
     /**
      * Keep operators and predicate calls in the key even at the lowest similarity.
      * Only the selected leaves can differ between methods in one bucket.
+     *
+     * @return array{key: string, names: list<string>, size: int, usesOwner: bool}|null
      */
     private function fingerprint(Stmt\ClassMethod $method): ?array
     {

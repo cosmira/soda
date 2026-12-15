@@ -158,6 +158,37 @@ final class DuplicateMethodsTest extends TestCase
         self::assertTrue((new Runner)->check($files, [new DuplicateMethods(similarity: 1)])->isPassing());
     }
 
+    public function testReusingTheReceiverVariableDoesNotMakeAPredicateAdaptable(): void
+    {
+        $source = <<<'PHP'
+            function check($account, $enabled) {
+                $account = $account->isActive();
+                if (!$enabled) { return false; }
+                if (!$account) { return false; }
+                return true;
+            }
+            PHP;
+        $files = $this->files(['Active' => $source, 'Blocked' => str_replace('isActive', 'isBlocked', $source)]);
+
+        self::assertTrue((new Runner)->check($files, [new DuplicateMethods(similarity: 1)])->isPassing());
+    }
+
+    public function testReassignmentReadsThePreviousRelationBeforeReplacingIt(): void
+    {
+        $source = <<<'PHP'
+            function publish($owner) {
+                $items = $owner->articles();
+                $items = $items->get();
+                foreach ($items as $item) {
+                    if ($item->active) { $item->publish(); }
+                }
+            }
+            PHP;
+        $files = $this->files(['Articles' => $source, 'Books' => str_replace('articles', 'books', $source)]);
+
+        self::assertCount(1, (new Runner)->check($files, [new DuplicateMethods])->violations);
+    }
+
     public function testAdaptsRelationsUsedAsReceivers(): void
     {
         $source = <<<'PHP'

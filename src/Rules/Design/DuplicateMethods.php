@@ -13,6 +13,9 @@ use InvalidArgumentException;
 
 /**
  * Find copied decision logic even when methods and local variables were renamed.
+ *
+ * @phpstan-type Copy array{file: string, name: string, key: string, names: list<string>, size: int, usesOwner: bool, class: string, method: string, line: int}
+ * @phpstan-type Group array{copies: non-empty-list<Copy>, score: int}
  */
 #[Rule(
     label: 'Duplicate methods:',
@@ -78,11 +81,11 @@ final class DuplicateMethods extends Check
 
             foreach ($this->groups($bucket) as $group) {
                 $copies = $group['copies'];
-                if (count($copies) < $this->minOccurrences) {
+                $copy = $copies[$this->minOccurrences - 1] ?? null;
+                if ($copy === null) {
                     continue;
                 }
 
-                $copy = $copies[$this->minOccurrences - 1];
                 yield new Violation(
                     rule: $this->id(), file: $copy['file'], value: count($copies) - 1, threshold: $this->minOccurrences - 2,
                     method: $copy['method'], class: $copy['class'], line: $copy['line'],
@@ -94,6 +97,8 @@ final class DuplicateMethods extends Check
 
     /**
      * Show each variation against the first declaration without printing source code.
+     *
+     * @param non-empty-list<Copy> $copies
      */
     private function description(array $copies, int $score): string
     {
@@ -113,6 +118,8 @@ final class DuplicateMethods extends Check
 
     /**
      * A shared implementation needs a shared reason to change.
+     *
+     * @param non-empty-list<Copy> $copies
      */
     private function advice(array $copies): string
     {
@@ -129,6 +136,8 @@ final class DuplicateMethods extends Check
 
     /**
      * Partition by control flow before comparing replaceable names.
+     *
+     * @return array<string, non-empty-list<Copy>>
      */
     private function candidates(ProjectFacts $project): array
     {
@@ -167,6 +176,10 @@ final class DuplicateMethods extends Check
 
     /**
      * A close match with one member cannot bridge two unrelated methods.
+     *
+     * @param non-empty-list<Copy> $bucket
+     *
+     * @return list<Group>
      */
     private function groups(array $bucket): array
     {
@@ -195,6 +208,9 @@ final class DuplicateMethods extends Check
 
     /**
      * Repeated names must occupy the same positions. A shared name cannot switch roles.
+     *
+     * @param Copy $candidate
+     * @param Copy $member
      */
     private function pairScore(array $candidate, array $member): int
     {
@@ -217,7 +233,7 @@ final class DuplicateMethods extends Check
                 continue;
             }
 
-            if (isset($rightPositions[$name]) || isset($leftPositions[$other])) {
+            if (array_key_exists($name, $rightPositions) || array_key_exists($other, $leftPositions)) {
                 return 0;
             }
 

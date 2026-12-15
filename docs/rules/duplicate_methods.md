@@ -139,6 +139,11 @@ Soda allows differences in these positions:
 - Properties passed to method calls, including a matching string key immediately before the property.
 - A method that supplies a local variable later used as the receiver of another method call.
 
+In `$items = $items->get()`, the call reads the previous value of `$items`.
+Only the method that produced that earlier value can vary on this evidence.
+For example, `$account = $account->isActive()` followed by a boolean check
+does not make `isActive()` interchangeable with `isBlocked()`.
+
 A rename must be consistent. For example, `between($this->start, $this->end)` cannot match a call that swaps those properties or passes `$this->start` twice. Lowering `similarity` cannot override this check.
 
 ### Which methods qualify
