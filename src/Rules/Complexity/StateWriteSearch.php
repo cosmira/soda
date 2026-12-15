@@ -28,7 +28,7 @@ final readonly class StateWriteSearch
      */
     public static function hasStateWrite(Node $node): bool
     {
-        return self::hasMatch($node, static fn (Node $inner): bool => AssignmentSyntax::isAssignment($inner));
+        return self::hasMatch($node, AssignmentSyntax::isAssignment(...));
     }
 
     /**

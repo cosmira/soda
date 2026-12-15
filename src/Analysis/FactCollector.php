@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Cosmira\Soda\Analysis;
 
+use Cosmira\Soda\Analysis\Usage\ForwardingArrows;
 use PhpParser\Error;
 use PhpParser\Node;
 use PhpParser\Node\Expr\StaticCall;
@@ -19,10 +20,7 @@ use PhpParser\ParserFactory;
  */
 final readonly class FactCollector
 {
-    /**
-     * AST link to the immediately enclosing syntax node.
-     */
-    private const PARENT_ATTRIBUTE = 'parent';
+    use ForwardingArrows;
 
     /**
      * Reuse the PHP parser between files; visitors belong to a single collection.
@@ -53,6 +51,10 @@ final readonly class FactCollector
         $metrics = AstFacts::collect($nodes, $lineMap, $required, $source);
         if ($required === null || in_array('classBehavior', $required, true)) {
             $metrics['staticAccessors'] = $this->staticAccessors($nodes);
+        }
+
+        if ($required === null || in_array('forwardingArrows', $required, true)) {
+            $metrics['forwardingArrows'] = $this->forwardingArrows($nodes, $source);
         }
 
         $needsComments = $required === null || in_array('comments', $required, true);

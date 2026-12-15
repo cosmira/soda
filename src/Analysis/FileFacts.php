@@ -60,8 +60,10 @@ use PhpParser\Node;
  * @phpstan-import-type ComplexCondition from \Cosmira\Soda\Analysis\Complexity\ComplexControlConditionVisitor
  * @phpstan-import-type ElseBranch from \Cosmira\Soda\Analysis\Complexity\ElseBranchVisitor
  * @phpstan-import-type Declaration from \Cosmira\Soda\Analysis\Usage\UnusedMethodDeclarations
+ * @phpstan-import-type Forwarders from \Cosmira\Soda\Analysis\Usage\ForwardingArrows
  *
  * @phpstan-type FileMetrics array{
+ *   forwardingArrows?: Forwarders,
  *   typeDependencies?: array<string, list<string>>,
  *   staticAccessors?: list<array{class: string|null, method: string, line: int}>,
  *   representationFlow?: array{types: array<string, array>, callables: array<string, array>, truncated: list<array>, catchCalls?: array<int,array>, returnedCatches?: array<int,true>},
