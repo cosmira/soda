@@ -12,6 +12,7 @@ use Cosmira\Soda\Config\SodaInitFileEmitter;
 use Cosmira\Soda\Rules\Design\RepeatedForeignStateUpdate;
 use InvalidArgumentException;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
 use StateUpdateBefore\Wallet;
 
@@ -125,6 +126,7 @@ final class RepeatedForeignStateUpdateTest extends TestCase
         yield 'getter by reference' => ['function balance()', 'function &balance()'];
         yield 'static getter' => ['public function balance()', 'public static function balance()'];
         yield 'private getter' => ['public function balance()', 'private function balance()'];
+        yield 'getter narrows numeric union' => ['private int $balance', 'private int|float $balance'];
         yield 'getter calculation' => ['return $this->balance;', 'return $this->balance + 1;'];
         yield 'setter calculation' => ['$this->balance = $value;', '$this->balance = $value + 1;'];
         yield 'setter validates' => ['$this->balance = $value;', 'if ($value < 0) { throw new \\RuntimeException; } $this->balance = $value;'];
@@ -139,6 +141,31 @@ final class RepeatedForeignStateUpdateTest extends TestCase
         yield 'nullable numeric state' => ['private int $balance', 'private ?int $balance'];
         yield 'object state' => ['private int $balance', 'private Number $balance'];
         yield 'undeclared state' => ['private int $balance = 100;', ''];
+    }
+
+    #[TestWith([': bool', 0])]
+    #[TestWith([': float', 0])]
+    #[TestWith([': string', 0])]
+    #[TestWith([': int|float', 1])]
+    #[TestWith([': ?int', 1])]
+    #[TestWith([': mixed', 1])]
+    #[TestWith(['', 1])]
+    public function testGetterMustPreserveTheStoredInteger(string $return, int $count): void
+    {
+        $owner = str_replace('balance(): int', 'balance()'.$return, $this->wallet());
+        $consumers = $this->consumers('$wallet->setBalance($wallet->balance() - $amount);');
+
+        self::assertCount($count, $this->findings([$owner, ...$consumers]));
+    }
+
+    public function testVariadicOwnerParameterIsAnArrayOfWallets(): void
+    {
+        $sources = [$this->wallet()];
+        foreach (['first', 'second', 'third'] as $name) {
+            $sources[] = '<?php function '.$name.'(int $amount, \\Domain\\Wallet ...$wallet) { $wallet->setBalance($wallet->balance() - $amount); }';
+        }
+
+        self::assertSame([], $this->findings($sources));
     }
 
     public function testFinalAccessorsFluentSetterAndPromotedNumericStateAreSupported(): void

@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace Cosmira\Soda\Rules\Design;
 
 use Cosmira\Soda\Analysis\Design\DesignEvidence;
+use Cosmira\Soda\Analysis\Design\ForeignUpdateEvidence;
+use Cosmira\Soda\Analysis\Design\OwnerStateEvidence;
 use Cosmira\Soda\Analysis\ProjectFacts;
 use Cosmira\Soda\Contracts\Check;
 use Cosmira\Soda\Reporting\Rule;
@@ -13,6 +15,10 @@ use InvalidArgumentException;
 
 /**
  * Finds copied arithmetic updates of one owner's numeric state in independent consumers.
+ *
+ * @phpstan-import-type OwnerType from OwnerStateEvidence
+ * @phpstan-import-type OwnerMethod from OwnerStateEvidence
+ * @phpstan-import-type Update from ForeignUpdateEvidence
  */
 #[Rule(
     label: 'Repeated foreign state updates:',
@@ -59,15 +65,18 @@ final class RepeatedForeignStateUpdate extends Check
             $design = $metrics['ownerDesign'] ?? [];
             foreach ($design['updates'] ?? [] as $update) {
                 $owner = $types[$update['type']] ?? null;
-                $field = $owner === null ? null : $this->updatedField($owner, $update);
+                if ($owner === null) {
+                    continue;
+                }
+
+                $field = $this->updatedField($owner, $update);
                 if ($field === null) {
                     continue;
                 }
 
                 $key = $update['type'].':'.$field.':'.$update['key'];
-                $identity = $file.':'.$update['name'];
                 $consumers = $groups[$key] ?? [];
-                $consumers[$identity] ??= [...$update, 'file' => $file, 'owner' => $owner['name'], 'field' => $field];
+                $consumers[$file.':'.$update['name']] ??= [...$update, 'file' => $file, 'owner' => $owner['name'], 'field' => $field];
                 $groups[$key] = $consumers;
             }
         }
@@ -77,13 +86,12 @@ final class RepeatedForeignStateUpdate extends Check
                 continue;
             }
 
-            $rows = array_values($consumers);
-            $first = $rows[0];
+            $first = reset($consumers);
             yield new Violation(
-                rule: $this->id(), file: $first['file'], value: count($rows), threshold: $this->minConsumers - 1,
+                rule: $this->id(), file: $first['file'], value: count($consumers), threshold: $this->minConsumers - 1,
                 line: $first['line'],
-                message: 'The same arithmetic update of '.$first['owner'].'::$'.$first['field'].' is computed outside its owner in '.count($rows)
-                    .' consumers: '.DesignEvidence::locations($rows).'. Expression: '.$first['expression'].'.'
+                message: 'The same arithmetic update of '.$first['owner'].'::$'.$first['field'].' is computed outside its owner in '.count($consumers)
+                    .' consumers: '.DesignEvidence::locations($consumers).'. Expression: '.$first['expression'].'.'
                     .' If these express one domain operation, introduce a named method on '.$first['owner'].' (for example, debit($amount) for a balance subtraction).'
                     .' A concern can organize related owner behavior. Transport records and generic numeric structures may intentionally expose this API; review the contract. No atomicity is inferred.',
             );
@@ -92,21 +100,23 @@ final class RepeatedForeignStateUpdate extends Check
 
     /**
      * Prove that all reads and the sole write target one mutable numeric field.
+     *
+     * @param OwnerType $owner
+     * @param Update    $update
      */
     private function updatedField(array $owner, array $update): ?string
     {
         $methods = $owner['methods'];
         $setter = $methods[$update['setter']] ?? null;
         $contract = $setter['setter'] ?? null;
-        if (! $owner['eligible'] || $contract === null) {
+        if (! $owner['eligible'] || $setter === null || $contract === null) {
             return null;
         }
 
         $field = $contract['field'];
-        $fields = $owner['numericFields'];
         $argumentMatches = $update['argument'] === null || $update['argument'] === $contract['parameter'];
         $final = $owner['final'] || $setter['final'];
-        if (! isset($fields[$field]) || ! $argumentMatches || ! $final) {
+        if (! $argumentMatches || ! $final) {
             return null;
         }
 
@@ -121,6 +131,8 @@ final class RepeatedForeignStateUpdate extends Check
 
     /**
      * Resolve the getter to the written field and exclude possible runtime overrides.
+     *
+     * @param OwnerMethod|null $getter
      */
     private function isMatchingUpdateGetter(?array $getter, string $field, bool $finalOwner): bool
     {
@@ -130,6 +142,6 @@ final class RepeatedForeignStateUpdate extends Check
 
         $final = $finalOwner || $getter['final'];
 
-        return $getter['getter'] === $field && $final;
+        return $getter['numericGetter'] && $getter['getter'] === $field && $final;
     }
 }

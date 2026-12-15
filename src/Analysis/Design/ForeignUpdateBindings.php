@@ -12,14 +12,21 @@ use PhpParser\Node\Stmt;
 /**
  * Tracks assignments and escapes that can change the identity of local receivers.
  *
+ * @phpstan-type Context array{
+ *     bindings: array<string, array{type: string, identity: string}>, numeric: array<string, string>,
+ *     assignments: array<string, int>, name: string, receiver?: string
+ * }
+ *
  * @internal
  */
 trait ForeignUpdateBindings
 {
     /**
      * Keep numeric inputs and owner identities separate from mutable local bindings.
+     *
+     * @return Context
      */
-    private function updateBindings(Stmt\ClassMethod|Stmt\Function_ $callable): array
+    private function updateBindings(Stmt\ClassMethod|Stmt\Function_ $callable, string $identity): array
     {
         $assignments = $this->updateAssignments($callable->stmts ?? []);
         $bindings = [];
@@ -27,11 +34,16 @@ trait ForeignUpdateBindings
             $bindings[$name] = ['type' => $type, 'identity' => $name];
         }
 
-        return ['bindings' => $bindings, 'numeric' => $this->numericUpdateInputs($callable->params, $assignments), 'assignments' => $assignments];
+        return ['name' => $identity, 'bindings' => $bindings, 'numeric' => $this->numericUpdateInputs($callable->params, $assignments), 'assignments' => $assignments];
     }
 
     /**
      * Accept explicitly numeric, non-reference, stable parameters only.
+     *
+     * @param Node\Param[]       $parameters
+     * @param array<string, int> $assignments
+     *
+     * @return array<string, string>
      */
     private function numericUpdateInputs(array $parameters, array $assignments): array
     {
@@ -43,7 +55,7 @@ trait ForeignUpdateBindings
                 continue;
             }
 
-            $stable = ! $parameter->byRef && ! $parameter->variadic && ! isset($assignments[$name]);
+            $stable = ! $parameter->byRef && ! $parameter->variadic && ! array_key_exists($name, $assignments);
             if ($stable) {
                 $numeric[$name] = $type;
             }
@@ -54,6 +66,10 @@ trait ForeignUpdateBindings
 
     /**
      * Establish an alias only when its sole assignment precedes the update.
+     *
+     * @param Context $context
+     *
+     * @return Context
      */
     private function updateAlias(Stmt $statement, array $context): array
     {

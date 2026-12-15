@@ -98,7 +98,11 @@ trait DesignSyntax
     {
         $types = [];
         foreach ($callable->getParams() as $parameter) {
-            if ($parameter->type instanceof Node\Name && $parameter->var instanceof Expr\Variable && is_string($parameter->var->name) && ! $parameter->byRef) {
+            if ($parameter->byRef || $parameter->variadic) {
+                continue;
+            }
+
+            if ($parameter->type instanceof Node\Name && $parameter->var instanceof Expr\Variable && is_string($parameter->var->name)) {
                 $types[$parameter->var->name] = strtolower($parameter->type->toString());
             }
         }

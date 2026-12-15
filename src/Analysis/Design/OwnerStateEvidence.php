@@ -13,15 +13,17 @@ use PhpParser\Node\Stmt;
 /**
  * Captures declared state and rejects unresolved composition.
  *
+ * @phpstan-type OwnerState array{properties: array<string, bool>, contracts: array, eligible: bool, numericFields: array<string, string>}
  * @phpstan-type ConstructorInput array{target: string, parameter: string, line: int}
  * @phpstan-type Accesses list<array{'method'|'property', string}>
  * @phpstan-type OwnerMethod array{
  *     name: string, line: int, public: bool, static: bool, parameterCount: int,
- *     configuration: bool, getter: ?string, unknown: bool, params: array<string, string>,
+ *     setter: array{field: string, parameter: string}|null, final: bool,
+ *     configuration: bool, getter: ?string, numericGetter: bool, unknown: bool, params: array<string, string>,
  *     foreign: array<string, Accesses>, calls: list<string>, meaningful: bool, foreignWrites: bool, ...
  * }
  * @phpstan-type OwnerType array{
- *     name: string, line: int, eligible: bool, final: bool, numericFields: array<string, true>,
+ *     name: string, line: int, eligible: bool, final: bool,
  *     construction: list<ConstructorInput>|null, constructorEmpty: bool, properties: array<string, bool>,
  *     propertyContracts: array, methods: array<string, OwnerMethod>, ...
  * }
@@ -52,7 +54,7 @@ trait OwnerStateEvidence
             }
 
             $eligible = $eligible && ! str_starts_with($methodName, '__');
-            $methods[$methodName] = $this->method($method, count($methods), $state['properties']);
+            $methods[$methodName] = $this->method($method, count($methods), $state);
         }
 
         $constructor = $class->getMethod(self::CONSTRUCTOR);
@@ -60,7 +62,6 @@ trait OwnerStateEvidence
 
         return [
             'name'             => $name, 'line' => $class->getStartLine(), 'eligible' => $eligible && $state['eligible'], 'final' => $class->isFinal(),
-            'numericFields'    => $state['numericFields'],
             'construction'     => $this->construction($class, $name),
             'constructorEmpty' => $empty, 'properties' => $state['properties'], 'propertyContracts' => $state['contracts'], 'methods' => $methods,
         ];
@@ -115,7 +116,7 @@ trait OwnerStateEvidence
     /**
      * Retain field types and defaults so identical bodies over different state do not merge.
      *
-     * @return array{properties: array<string, bool>, contracts: array, eligible: bool, numericFields: array<string, true>}
+     * @return OwnerState
      */
     private function ownerState(Stmt\Class_ $class): array
     {
@@ -149,7 +150,7 @@ trait OwnerStateEvidence
     /**
      * Keep mutable numeric storage separate from the general state contracts.
      *
-     * @return array<string, true>
+     * @return array<string, string>
      */
     private function numericFields(Stmt\Class_ $class): array
     {
@@ -165,7 +166,7 @@ trait OwnerStateEvidence
             }
 
             foreach ($property->props as $item) {
-                $fields[$item->name->toString()] = true;
+                $fields[$item->name->toString()] = $numeric;
             }
         }
 
@@ -177,7 +178,7 @@ trait OwnerStateEvidence
      *
      * @param array<array-key, Param> $parameters
      *
-     * @return array<string, true>
+     * @return array<string, string>
      */
     private function promotedNumericFields(array $parameters): array
     {
@@ -187,7 +188,7 @@ trait OwnerStateEvidence
             $numeric = $this->numericType($parameter->type);
             $named = $parameter->var instanceof Expr\Variable && is_string($parameter->var->name);
             if ($mutable && $named && $numeric !== null) {
-                $fields[$parameter->var->name] = true;
+                $fields[$parameter->var->name] = $numeric;
             }
         }
 
@@ -197,9 +198,11 @@ trait OwnerStateEvidence
     /**
      * Keep declaration contracts and proved syntax relationships in one scalar method row.
      *
+     * @param OwnerState $state
+     *
      * @return OwnerMethod
      */
-    private function method(Stmt\ClassMethod $method, int $order, array $properties): array
+    private function method(Stmt\ClassMethod $method, int $order, array $state): array
     {
         $variables = ['this' => 'owner'];
         $unknown = $method->byRef;
@@ -211,7 +214,8 @@ trait OwnerStateEvidence
             $unknown = $unknown || $parameter->byRef || $parameter->variadic;
         }
 
-        $relations = $this->methodRelations($method->stmts ?? [], $properties);
+        $relations = $this->methodRelations($method->stmts ?? [], $state['properties']);
+        $getter = $this->getter($method);
         $signature = $this->syntax([$method->params, $method->returnType, $method->stmts], $variables);
 
         return [
@@ -222,7 +226,8 @@ trait OwnerStateEvidence
             'public'         => $method->isPublic(), 'static' => $method->isStatic(), 'final' => $method->isFinal(), 'params' => $this->parameterTypes($method),
             'parameterCount' => count($method->params), ...$relations,
             'unknown'        => $unknown || $relations['unknown'], 'body' => hash('sha256', serialize($signature)),
-            'getter'         => $this->getter($method), 'configuration' => $this->isConfiguration($method),
+            'getter'         => $getter, 'configuration' => $this->isConfiguration($method),
+            'numericGetter'  => $this->isNumericGetter($method->returnType, $getter, $state['numericFields']),
             'setter'         => $this->setter($method),
         ];
     }

@@ -17,6 +17,8 @@ trait OwnerAccessors
 {
     /**
      * Prove a numeric setter writes exactly one input to one field, optionally returning this.
+     *
+     * @return array{field: string, parameter: string}|null
      */
     private function setter(Stmt\ClassMethod $method): ?array
     {
@@ -117,6 +119,33 @@ trait OwnerAccessors
         }
 
         return $this->ownField($statement->expr);
+    }
+
+    /**
+     * A scalar return declaration can coerce a direct field read before arithmetic.
+     *
+     * @param array<string, string> $fields
+     */
+    private function isNumericGetter(?Node $type, ?string $field, array $fields): bool
+    {
+        if ($field === null || ! array_key_exists($field, $fields)) {
+            return false;
+        }
+
+        if (! $type instanceof Node) {
+            return true;
+        }
+
+        $base = $type instanceof Node\NullableType ? $type->type : $type;
+        $members = $base instanceof Node\UnionType ? $base->types : [$base];
+        $allowed = [];
+        foreach ($members as $member) {
+            if ($member instanceof Node\Identifier) {
+                $allowed[] = strtolower($member->toString());
+            }
+        }
+
+        return in_array('mixed', $allowed, true) || array_diff(explode('|', $fields[$field]), $allowed) === [];
     }
 
     /**
