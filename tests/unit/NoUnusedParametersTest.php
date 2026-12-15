@@ -24,6 +24,19 @@ final class NoUnusedParametersTest extends TestCase
 {
     use ParsesPhpSnippets;
 
+    public function testPositionalShiftWarningOnlyPrecedesAnotherParameter(): void
+    {
+        $findings = $this->findings('<?php
+            function send($unused, $message, $extra) { echo $message; }
+            class Job { public function run($ignored, ...$args) { return $args; } }
+        ');
+
+        self::assertCount(3, $findings);
+        self::assertStringContainsString('shifts later positional arguments', $findings[0]->message);
+        self::assertStringNotContainsString('shifts', $findings[1]->message);
+        self::assertStringContainsString('shifts later positional arguments', $findings[2]->message);
+    }
+
     public function testMethodWithoutParentLinksRetainsItsLocalName(): void
     {
         $nodes = $this->parseSnippet('class Job { public function run($unused) {} }');

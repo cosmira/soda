@@ -170,12 +170,24 @@ final class NoUnusedParameters extends Check
             yield new Violation(
                 rule: $this->id(), file: $path, value: 1, threshold: 0,
                 method: $candidate['method'], class: $candidate['class'], line: $candidate['line'],
-                message: sprintf(
-                    'Parameter $%s is never used by %s. Remove it if the signature is owned here; preserve required contract or positional callback parameters.',
-                    $candidate['name'], $identity !== '' ? $identity : 'this callable',
-                ),
+                message: $this->message($candidate),
             );
         }
+    }
+
+    /**
+     * Only a trailing parameter can be removed without shifting later arguments.
+     *
+     * @param ParameterInput $candidate
+     */
+    private function message(array $candidate): string
+    {
+        $owner = $candidate['identity'] !== '' ? $candidate['identity'] : 'this callable';
+        $advice = $candidate['hasNext']
+            ? 'Removing it shifts later positional arguments. Update callers together or keep the parameter.'
+            : 'Remove it if the signature is owned here; preserve required contract or positional callback parameters.';
+
+        return sprintf('Parameter $%s is never used by %s. %s', $candidate['name'], $owner, $advice);
     }
 
     /**

@@ -20,7 +20,7 @@ use PhpParser\NodeFinder;
  * }
  * @phpstan-type ParameterInput array{
  *   class: ?string, method: ?string, identity: string, contractClass: ?string,
- *   publicInstance: bool, position: int, name: string, line: int
+ *   publicInstance: bool, position: int, hasNext: bool, name: string, line: int
  * }
  */
 final readonly class ParameterInputFacts
@@ -107,6 +107,7 @@ final readonly class ParameterInputFacts
                     'contractClass'  => $contractClass,
                     'publicInstance' => $callable instanceof Stmt\ClassMethod && $callable->isPublic() && ! $callable->isStatic(),
                     'position'       => $position,
+                    'hasNext'        => $position + 1 < count($callable->getParams()),
                 ] + $parameter;
             }
         }

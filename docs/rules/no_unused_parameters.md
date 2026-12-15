@@ -8,6 +8,8 @@
 
 An unused input is dead weight left by a changed implementation, or an undocumented contract. Readers must reason about a value that never matters, and callers provide arguments that do nothing. The rule reports unused parameters and advises removing them when the signature is owned locally.
 
+In `send($channel, $message)`, removing an unused `$channel` makes the first positional argument become the message. Soda flags this risk even when the next parameter is variadic.
+
 Laravel infers the event from the first class type in `Event::listen(fn (Received $event) => flush())`. Soda preserves the first non-variadic parameter of a single listener closure when its type names an event class. This includes `?Received` and `Received|Sent`. Soda also recognizes a dispatcher parameter and the `$app['events']` binding on a Laravel application parameter. When the event is passed separately, registration does not depend on the closure signature. It also preserves positions required by a local override and empty overridable instance hooks on abstract classes. For hooks used only by external subclasses of a concrete class, list the method in `contracts`.
 
 A variadic parameter covers all positional arguments from its declaration onward.
