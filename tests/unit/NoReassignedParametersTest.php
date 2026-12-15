@@ -8,11 +8,24 @@ use Cosmira\Soda\Analysis\Runner;
 use Cosmira\Soda\Config\RuleCatalog;
 use Cosmira\Soda\Rules\Usage\NoReassignedParameters;
 use InvalidArgumentException;
+use PhpParser\Node\ArgPlaceholder;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
 final class NoReassignedParametersTest extends TestCase
 {
+    public function testCreatingACallableDoesNotNormalizeTheInput(): void
+    {
+        $calls = ['trim(...)'];
+        if (class_exists(ArgPlaceholder::class)) {
+            $calls[] = 'trim($input, ?)';
+        }
+
+        foreach ($calls as $call) {
+            self::assertCount(1, FiveRuleFixture::findings(new NoReassignedParameters, '<?php function run($input) { $input = '.$call.'; }'));
+        }
+    }
+
     public function testOptionalInputMayBeInitializedOnceAtEntry(): void
     {
         $source = '<?php function run(?string $column = null) { $column ??= column(); $column ??= other(); }';

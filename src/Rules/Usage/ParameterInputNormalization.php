@@ -135,7 +135,7 @@ final readonly class ParameterInputNormalization
 
         $subject = $minimum - 1;
 
-        return $arity >= $minimum && $arity <= $maximum && $this->hasNormalizedInputArguments($call->args, $parameter, $subject);
+        return $arity >= $minimum && $arity <= $maximum && $this->hasNormalizedInputArguments($call, $parameter, $subject);
     }
 
     /**
@@ -150,14 +150,12 @@ final readonly class ParameterInputNormalization
 
     /**
      * Require the original input and otherwise only literals or its nested normalization.
-     *
-     * @param array<Node\Arg|Node\VariadicPlaceholder> $arguments
      */
-    private function hasNormalizedInputArguments(array $arguments, string $parameter, int $subject): bool
+    private function hasNormalizedInputArguments(Expr\FuncCall $call, string $parameter, int $subject): bool
     {
         $hasInput = false;
         $subjectName = $subject === 2 ? 'subject' : 'string';
-        foreach ($arguments as $index => $argument) {
+        foreach (array_values($call->args) as $index => $argument) {
             if (! $argument instanceof Node\Arg || $argument->unpack || $argument->byRef) {
                 return false;
             }

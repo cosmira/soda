@@ -20,7 +20,9 @@ use Cosmira\Soda\Rules\Complexity\MaxStatementsPerCallable;
 use Cosmira\Soda\Rules\Complexity\NoDeclarationsBeforeEarlyExit;
 use Cosmira\Soda\Rules\Complexity\NoRepeatedStringLiterals;
 use Cosmira\Soda\Rules\Complexity\PreferCombinedGuards;
+use Cosmira\Soda\Rules\Usage\NoReassignedParameters;
 use PhpParser\Node;
+use PhpParser\NodeFinder;
 use PhpParser\NodeTraverser;
 use PhpParser\NodeVisitor\NameResolver;
 use PhpParser\NodeVisitor\ParentConnectingVisitor;
@@ -78,6 +80,21 @@ final class AstTraversalTest extends TestCase
         $file = new FileFacts('guards.php', $source, $nodes, []);
 
         self::assertSame($lines, array_column(iterator_to_array((new $rule)->checkFile($file)), 'line'));
+    }
+
+    #[TestWith(['trim($input, "x")', [8, 2], 0])]
+    #[TestWith(['trim("x", $input)', [8, 0], 1])]
+    #[TestWith(['str_replace("a", "b", $input)', [2, 8, 3], 0])]
+    public function testNormalizationUsesArgumentOrder(string $expression, array $keys, int $expected): void
+    {
+        $source = '<?php function run($input) { $input = '.$expression.'; }';
+        $nodes = $this->parsePhpFile($source);
+        $call = (new NodeFinder)->findFirstInstanceOf($nodes, Node\Expr\FuncCall::class);
+        self::assertInstanceOf(Node\Expr\FuncCall::class, $call);
+        $call->args = array_combine($keys, $call->args);
+        $file = new FileFacts('normalize.php', $source, $nodes, []);
+
+        self::assertCount($expected, iterator_to_array((new NoReassignedParameters)->checkFile($file)));
     }
 
     public function testInterfaceNamesRemainListsWithSparseParserKeys(): void
