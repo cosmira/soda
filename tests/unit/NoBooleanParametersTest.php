@@ -9,6 +9,7 @@ use Cosmira\Soda\Rules\Architecture\NoBooleanParameters;
 use Cosmira\Soda\Tests\CheckFixture;
 use Cosmira\Soda\Tests\ParsesPhpSnippets;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
 
 final class NoBooleanParametersTest extends TestCase
@@ -46,6 +47,21 @@ final class Preference
     public function __construct(public readonly bool $enabled) {}
 }
 PHP));
+    }
+
+    #[TestWith(['$this->visible = $value;', 0])]
+    #[TestWith(['$this->options["visible"] = $value;', 0])]
+    #[TestWith(['$this->options[$value] = true;', 1])]
+    #[TestWith(['$this->options[$this->key()] = $value;', 1])]
+    #[TestWith(['$this->visible = ! $value;', 1])]
+    #[TestWith(['$this->visible = $value; if ($value) { show(); }', 1])]
+    #[TestWith(['$this->apply($value);', 1])]
+    #[TestWith(['$this->panel->visible = $value;', 1])]
+    #[TestWith(['$this->{$value} = $value;', 1])]
+    public function testFluentStateWrites(string $body, int $expected): void
+    {
+        $source = '<?php class Panel { public function visible(bool $value = true): self { '.$body.' return $this; } }';
+        self::assertCount($expected, $this->violations($source));
     }
 
     public function testStillReportsBehavioralBooleanParameter(): void

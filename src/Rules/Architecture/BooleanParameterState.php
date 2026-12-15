@@ -1,0 +1,166 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Cosmira\Soda\Rules\Architecture;
+
+use PhpParser\Node;
+use PhpParser\Node\Expr\ArrayDimFetch;
+use PhpParser\Node\Expr\Assign;
+use PhpParser\Node\Expr\PropertyFetch;
+use PhpParser\Node\Expr\Variable;
+use PhpParser\Node\Identifier;
+use PhpParser\Node\Stmt;
+use PhpParser\NodeFinder;
+
+/**
+ * Recognizes direct state writes in constructors and fluent setters.
+ *
+ * @internal
+ */
+trait BooleanParameterState
+{
+    /**
+     * Defines the AST attribute key that links a node to its enclosing parent node.
+     */
+    private const PARENT_ATTRIBUTE = 'parent';
+
+    /**
+     * Only direct input values can represent state.
+     */
+    private function isState(Node\Param $parameter): bool
+    {
+        $method = $parameter->getAttribute(self::PARENT_ATTRIBUTE);
+        $input = $parameter->var;
+        if (! $method instanceof Stmt\ClassMethod || $parameter->byRef || $parameter->variadic || ! $input instanceof Variable) {
+            return false;
+        }
+
+        if ($method->name->toLowerString() !== '__construct') {
+            return $this->isFluentState($input, $method);
+        }
+
+        $promoted = $parameter->flags !== 0;
+        if ($promoted && ! $this->isReadonlyPromotion($parameter, $method)) {
+            return false;
+        }
+
+        return $this->isAssignedReadonlyState($input, $method, $promoted);
+    }
+
+    /**
+     * A readonly class implicitly makes promoted properties readonly.
+     */
+    private function isReadonlyPromotion(Node\Param $parameter, Stmt\ClassMethod $method): bool
+    {
+        $class = $method->getAttribute(self::PARENT_ATTRIBUTE);
+
+        return ($parameter->flags & Stmt\Class_::MODIFIER_READONLY) !== 0
+            || ($class instanceof Stmt\Class_ && $class->isReadonly());
+    }
+
+    /**
+     * A fluent setter stores its only input unchanged and returns the receiver.
+     */
+    private function isFluentState(Variable $input, Stmt\ClassMethod $method): bool
+    {
+        if ($method->isStatic() || count($method->params) !== 1 || count($method->stmts ?? []) !== 2) {
+            return false;
+        }
+
+        [$write, $return] = $method->stmts;
+        if (! $return instanceof Stmt\Return_ || ! $this->isReceiver($return->expr)) {
+            return false;
+        }
+
+        return $write instanceof Stmt\Expression && $write->expr instanceof Assign
+            && $this->isStateWrite($write->expr, $input);
+    }
+
+    /**
+     * A computed key, another receiver or a transformed value may encode a choice.
+     */
+    private function isStateWrite(Assign $write, Variable $input): bool
+    {
+        if (! $write->expr instanceof Variable || $write->expr->name !== $input->name) {
+            return false;
+        }
+
+        $target = $write->var;
+        if ($target instanceof ArrayDimFetch && $target->dim instanceof Node\Scalar\String_) {
+            $target = $target->var;
+        }
+
+        return $target instanceof PropertyFetch && $target->name instanceof Identifier
+            && $this->isReceiver($target->var);
+    }
+
+    /**
+     * Both the write and the return must refer to the current object.
+     */
+    private function isReceiver(?Node $value): bool
+    {
+        return $value instanceof Variable && $value->name === 'this';
+    }
+
+    /**
+     * Allow an explicit parameter only when every reference directly initializes readonly state.
+     */
+    private function isAssignedReadonlyState(Variable $input, Stmt\ClassMethod $method, bool $promoted): bool
+    {
+        $references = (new NodeFinder)->find(
+            $method->stmts ?? [],
+            fn (Node $node): bool => $node instanceof Variable && $node->name === $input->name,
+        );
+        if ($references === [] && ! $promoted) {
+            return false;
+        }
+
+        foreach ($references as $reference) {
+            if (! $this->isReadonlyAssignment($reference, $method)) {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    /**
+     * Require a direct constructor assignment, not a capture, condition or transformation.
+     */
+    private function isReadonlyAssignment(Node $reference, Stmt\ClassMethod $method): bool
+    {
+        $assignment = $reference->getAttribute(self::PARENT_ATTRIBUTE);
+        $isDirect = $assignment instanceof Assign && $assignment->expr === $reference;
+        if (! $isDirect) {
+            return false;
+        }
+
+        $statement = $assignment->getAttribute(self::PARENT_ATTRIBUTE);
+        $isTopLevel = $statement instanceof Stmt\Expression && $statement->getAttribute(self::PARENT_ATTRIBUTE) === $method;
+        if (! $isTopLevel) {
+            return false;
+        }
+
+        return $this->isReadonlyProperty($assignment->var, $method->getAttribute(self::PARENT_ATTRIBUTE));
+    }
+
+    /**
+     * Resolve an explicitly declared readonly property on the current class.
+     */
+    private function isReadonlyProperty(Node $target, mixed $class): bool
+    {
+        $isKnownProperty = $target instanceof PropertyFetch && $target->name instanceof Identifier;
+        if (! $isKnownProperty) {
+            return false;
+        }
+
+        if (! $this->isReceiver($target->var) || ! $class instanceof Stmt\Class_) {
+            return false;
+        }
+
+        $property = $class->getProperty($target->name->toString());
+
+        return $property instanceof Stmt\Property && ($property->isReadonly() || $class->isReadonly());
+    }
+}

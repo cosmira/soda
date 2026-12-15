@@ -6,9 +6,31 @@
 
 ## Why
 
-A boolean parameter forces every call site to be read as `send(true)` or `send(false)` to know what happens, and it usually means one callable performs two different jobs. The rule reports parameters declared as `bool`/`true`/`false` (including nullable and union types) and parameters with a boolean default, and advises separating behavior selected by a mode flag into named methods. Boolean state is data: the rule recognizes direct readonly initialization and does not treat it as a flag. Initialization counts as readonly state when the parameter is promoted onto a `readonly` property or into a `readonly` class, or when the constructor assigns it directly to a declared `readonly` property. A promoted `bool` on a mutable class, or an assignment to a property that is not declared `readonly`, is still reported.
+A call like `send(true)` can hide the choice between sending now and queuing a message.
+This optional check reports parameters declared as `bool`, `true` or `false`, including nullable and union types, and parameters with a boolean default.
+Use [no_mode_parameters](no_mode_parameters.md) to focus on parameters that select distinct operations.
+
+Soda accepts two simple ways to store a value directly.
+
+- A constructor promotes the input to a readonly property or assigns it to a declared readonly property. A readonly class also qualifies. Using the input for another purpose can still trigger the check.
+- An instance method accepts one input, writes it unchanged to a property on `$this` or to a fixed string key on that property, then returns `$this`. Passing an input by reference, computing the key, forwarding the input or performing extra work falls outside this exception.
 
 ## Examples
+
+```php
+// ✅ The caller supplies the state to store.
+final class Panel
+{
+    private array $options = [];
+
+    public function visible(bool $value): self
+    {
+        $this->options['visible'] = $value;
+
+        return $this;
+    }
+}
+```
 
 ```php
 // ❌ The caller cannot see what the flag does

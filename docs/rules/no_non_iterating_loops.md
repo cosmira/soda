@@ -12,6 +12,8 @@ A loop suggests that processing can reach another item. An unconditional
 
 Soda checks `foreach`, `for`, `while` and `do-while`. It skips explicit
 `do ... while (false)` blocks and bodies containing `continue` or `goto`, even in nested scopes.
+A `foreach` whose only statement is `break;`, `return true;` or `return false;`
+can start a generator or check for the first item. Soda accepts these forms.
 Preserve the empty case, keys and side effects when simplifying. Index zero
 works for a list. A generator or keyed array can require a different approach.
 
@@ -34,6 +36,18 @@ function firstName(array $names): ?string
 function firstName(array $names): ?string
 {
     return $names[0] ?? null;
+}
+```
+
+```php
+// ✅ Check for results without consuming the entire iterator.
+function hasResults(iterable $results): bool
+{
+    foreach ($results as $result) {
+        return true;
+    }
+
+    return false;
 }
 ```
 

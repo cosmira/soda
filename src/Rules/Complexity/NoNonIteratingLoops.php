@@ -37,19 +37,24 @@ final class NoNonIteratingLoops extends Check
     public function checkFile(FileFacts $file): iterable
     {
         $finder = new NodeFinder;
-        $loops = $finder->find($file->nodes, static fn (Node $node): bool => $node instanceof Stmt\Foreach_
-            || $node instanceof Stmt\For_ || $node instanceof Stmt\While_ || $node instanceof Stmt\Do_);
+        /** @var list<Stmt\Foreach_|Stmt\For_|Stmt\While_|Stmt\Do_> $loops */
+        $loops = $finder->find($file->nodes, static fn (Node $node): bool => in_array($node->getType(), [
+            'Stmt_For', 'Stmt_Foreach', 'Stmt_While', 'Stmt_Do',
+        ], true));
         foreach ($loops as $loop) {
             if ($loop instanceof Stmt\Do_ && $loop->cond instanceof Expr\ConstFetch && $loop->cond->name->toLowerString() === 'false') {
                 continue;
             }
 
-            $body = get_object_vars($loop)['stmts'];
-            if (! StatementLists::doesEndWithExit($body)) {
+            if ($loop instanceof Stmt\Foreach_ && $this->isExistenceCheck($loop)) {
                 continue;
             }
 
-            $jump = $finder->findFirst($body, static fn (Node $node): bool => $node instanceof Stmt\Continue_ || $node instanceof Stmt\Goto_);
+            if (! StatementLists::doesEndWithExit($loop->stmts)) {
+                continue;
+            }
+
+            $jump = $finder->findFirst($loop->stmts, static fn (Node $node): bool => $node instanceof Stmt\Continue_ || $node instanceof Stmt\Goto_);
             if ($jump instanceof Node) {
                 continue;
             }
@@ -60,5 +65,23 @@ final class NoNonIteratingLoops extends Check
                 message: 'Every path exits on the first pass. Express the single operation directly and preserve the empty case.',
             );
         }
+    }
+
+    /**
+     * Starting a lazy iterable can be the entire operation.
+     */
+    private function isExistenceCheck(Stmt\Foreach_ $loop): bool
+    {
+        if (count($loop->stmts) !== 1) {
+            return false;
+        }
+
+        $statement = $loop->stmts[array_key_first($loop->stmts)];
+        if ($statement instanceof Stmt\Break_) {
+            return ! $statement->num instanceof Node;
+        }
+
+        return $statement instanceof Stmt\Return_ && $statement->expr instanceof Expr\ConstFetch
+            && in_array($statement->expr->name->toLowerString(), ['true', 'false'], true);
     }
 }

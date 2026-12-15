@@ -72,11 +72,11 @@ final class StatementLists
     /**
      * Report whether the last statement ends the enclosing path.
      *
-     * @param list<Stmt> $statements
+     * @param array<array-key, Stmt> $statements
      */
     public static function doesEndWithExit(array $statements): bool
     {
-        $last = $statements === [] ? null : $statements[count($statements) - 1];
+        $last = $statements === [] ? null : $statements[array_key_last($statements)];
 
         return $last !== null && self::isExit($last);
     }

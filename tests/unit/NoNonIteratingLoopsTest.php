@@ -4,8 +4,10 @@ declare(strict_types=1);
 
 namespace Cosmira\Soda\Tests;
 
+use Cosmira\Soda\Analysis\FileFacts;
 use Cosmira\Soda\Config\RuleCatalog;
 use Cosmira\Soda\Rules\Complexity\NoNonIteratingLoops;
+use PhpParser\ParserFactory;
 use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
 
@@ -20,6 +22,11 @@ final class NoNonIteratingLoopsTest extends TestCase
     #[TestWith(['while (ready()) { continue; }', 0])]
     #[TestWith(['while (ready()) { $f = function () { return; }; }', 0])]
     #[TestWith(['do { work(); break; } while (false);', 0])]
+    #[TestWith(['foreach ($this->getIterator() as $item) { return true; } return false;', 0])]
+    #[TestWith(['foreach ($items as $item) { return false; } return true;', 0])]
+    #[TestWith(['foreach (globPaths($path, $resource) as $_) { break; }', 0])]
+    #[TestWith(['foreach ($items as $item) { process($item); break; }', 1])]
+    #[TestWith(['foreach ($items as $item) { return check($item); }', 1])]
     public function testFindings(string $code, int $count): void
     {
         $findings = FiveRuleFixture::findings(new NoNonIteratingLoops, '<?php'.PHP_EOL.$code);
@@ -30,6 +37,18 @@ final class NoNonIteratingLoopsTest extends TestCase
             self::assertSame(1, $finding->value);
             self::assertSame(0, $finding->threshold);
         }
+    }
+
+    #[TestWith(['return $item;', 1])]
+    #[TestWith(['return true;', 0])]
+    public function testFilteredLoopBodyRetainsStatementKeys(string $statement, int $count): void
+    {
+        $source = '<?php foreach ($items as $item) { trace(); '.$statement.' }';
+        $nodes = (new ParserFactory)->createForNewestSupportedVersion()->parse($source);
+        $nodes[0]->stmts = array_slice($nodes[0]->stmts, 1, preserve_keys: true);
+        $file = new FileFacts('filtered.php', $source, $nodes, []);
+
+        self::assertCount($count, iterator_to_array((new NoNonIteratingLoops)->checkFile($file)));
     }
 
     public function testStandardRule(): void

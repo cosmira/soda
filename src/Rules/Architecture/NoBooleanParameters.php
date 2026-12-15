@@ -14,11 +14,11 @@ use PhpParser\NodeFinder;
 
 #[Rule(
     label: 'Boolean parameters:',
-    advice: 'Separate behavior selected by a mode flag with named methods when useful. Boolean state is data; the rule recognizes direct readonly initialization, not every valid data flow.',
+    advice: 'Use named methods when callers select distinct actions. Keep a single setter for boolean state.',
 )]
 final class NoBooleanParameters extends Check
 {
-    use ReadonlyConstructorState;
+    use BooleanParameterState;
 
     /**
      * Report each matching PHP construct at its original source position.
@@ -37,7 +37,7 @@ final class NoBooleanParameters extends Check
                 value: 1,
                 threshold: 0,
                 line: $node->getStartLine(),
-                message: 'Boolean parameter outside recognized readonly initialization. Check whether it selects behavior or carries data; use separate named methods for distinct behavior.',
+                message: 'Check whether this boolean selects an action or carries data. Separate named methods can clarify distinct actions.',
             );
         }
     }
@@ -47,8 +47,7 @@ final class NoBooleanParameters extends Check
      */
     private function isBooleanParameter(Node $parameter): bool
     {
-        $isExcludedParameter = ! $parameter instanceof Node\Param;
-        if ($isExcludedParameter) {
+        if (! $parameter instanceof Node\Param) {
             return false;
         }
 
@@ -56,7 +55,7 @@ final class NoBooleanParameters extends Check
             && in_array(strtolower($parameter->default->name->toString()), ['true', 'false'], true);
         $booleanType = $parameter->type instanceof Node && $this->hasBooleanType($parameter->type);
 
-        return ($booleanDefault || $booleanType) && ! $this->isReadonlyState($parameter);
+        return ($booleanDefault || $booleanType) && ! $this->isState($parameter);
     }
 
     /**

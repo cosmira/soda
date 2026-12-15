@@ -10,6 +10,7 @@ evidence separately from violations and do not fail the quality check. See the
 
 ## Studies and corpora
 
+- [Boolean arguments and single-pass loops](boolean-calls-and-loops.md) compares Laravel, Symfony and Orchid.
 - [Soda 2.3](standard-2.3/README.md) checks signature ownership and replays seven pinned projects.
 - [Standard rules](standard-rules/README.md) checks the 111 rules from 2.1 for conflicting advice and false positives.
 - [Laravel changes](laravel-changes/README.md) compares both sides of 18 merged changes across five framework branches.
