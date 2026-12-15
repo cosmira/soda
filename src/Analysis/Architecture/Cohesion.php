@@ -61,6 +61,9 @@ final class Cohesion
      * For signature checks, keep only the method origins needed for trait composition.
      *
      * @internal
+     *
+     * @param Node[]             $nodes
+     * @param array<string, int> $streams
      */
     public function methodOrigins(array $nodes, array $streams): array
     {

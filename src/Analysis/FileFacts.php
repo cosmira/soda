@@ -5,11 +5,14 @@ declare(strict_types=1);
 namespace Cosmira\Soda\Analysis;
 
 use Cosmira\Soda\Analysis\Naming\CompoundVariableNameOccurrence;
+use Cosmira\Soda\Analysis\Usage\ParameterInputFacts;
 use PhpParser\Node;
 
 /**
  * Class/trait measurements and their declared relationships share one row.
  * Relationship fields are optional while base metrics are being collected.
+ *
+ * @phpstan-import-type ParameterInput from ParameterInputFacts
  *
  * @phpstan-type ClassFacts array{
  *   method_groups?: int, cohesion_methods?: int, cohesion_unknown?: int, tcc_pairs?: int, tcc_possible_pairs?: int,
@@ -62,7 +65,7 @@ use PhpParser\Node;
  *   representationFlow?: array{types: array<string, array>, callables: array<string, array>, truncated: list<array>, catchCalls?: array<int,array>, returnedCatches?: array<int,true>},
  *   terminalOutcomes?: array{types: array<string,array>, callables: array<string,array>, catches: array<int,array>, returnedCatches?: array<int,true>},
  *   registeredMiddleware?: array<string, true>,
- *   parameterInputs?: list<array>, parameterContracts?: array<string, array>,
+ *   parameterInputs?: list<ParameterInput>, parameterContracts?: array<string, array>,
  *   modeSelections?: list<array>, modeDeclarations?: array<string, array>,
  *   argumentContracts?: array<string, int>,
  *   methodFingerprints?: list<array{key: string, names: list<string>, size: int, usesOwner: bool, class: string, method: string, line: int}>,

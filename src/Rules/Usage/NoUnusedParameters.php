@@ -21,6 +21,8 @@ use PhpParser\NodeFinder;
 
 /**
  * Reports unused inputs while preserving positions required by known parent contracts.
+ *
+ * @phpstan-import-type ParameterInput from ParameterInputFacts
  */
 #[Rule(
     label: 'Unused parameters:',
@@ -101,6 +103,10 @@ final class NoUnusedParameters extends Check
 
     /**
      * Anonymous source offsets are unique only within their own file.
+     *
+     * @param array<string, array> $types
+     *
+     * @return array<string, array>
      */
     private function fileContracts(string $path, array $types): array
     {
@@ -114,6 +120,12 @@ final class NoUnusedParameters extends Check
 
     /**
      * Preserve required positions without exempting extra inputs on the same method.
+     *
+     * @param list<ParameterInput>    $candidates
+     * @param array<string, true>     $middleware
+     * @param array<string, int|null> $signatures
+     *
+     * @return iterable<Violation>
      */
     private function findings(string $path, array $candidates, InheritedParameterContracts $inherited, array $middleware, array $signatures = []): iterable
     {

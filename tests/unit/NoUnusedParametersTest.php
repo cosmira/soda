@@ -6,9 +6,11 @@ namespace Cosmira\Soda;
 
 use Cosmira\Soda\Analysis\FileFacts;
 use Cosmira\Soda\Analysis\Runner;
+use Cosmira\Soda\Analysis\Usage\ParameterInputFacts;
 use Cosmira\Soda\Config\RuleCatalog;
 use Cosmira\Soda\Rules\Usage\NoUnusedParameters;
 use Cosmira\Soda\Tests\ParsesPhpSnippets;
+use PhpParser\Node\Stmt\Function_;
 use PhpParser\NodeTraverser;
 use PhpParser\NodeVisitor\NameResolver;
 use PhpParser\NodeVisitor\ParentConnectingVisitor;
@@ -19,6 +21,17 @@ use PHPUnit\Framework\TestCase;
 final class NoUnusedParametersTest extends TestCase
 {
     use ParsesPhpSnippets;
+
+    public function testPositionsFollowDeclarationOrderAfterRemovingAParameter(): void
+    {
+        [$function] = $this->parseSnippet('function render($removed, $title, $extra) { return $title; }');
+        self::assertInstanceOf(Function_::class, $function);
+        unset($function->params[0]);
+
+        $inputs = ParameterInputFacts::collect((new NodeTraverser(new NameResolver))->traverse([$function]));
+
+        self::assertSame(['extra' => 1], array_column($inputs, 'position', 'name'));
+    }
 
     public function testListenerTypeAndRequiredOverridePreserveOnlyTheirSlots(): void
     {

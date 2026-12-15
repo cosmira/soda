@@ -32,6 +32,10 @@ final readonly class InheritedParameterContracts
 
     /**
      * Store signatures and parent edges without retaining AST nodes.
+     *
+     * @param Node[] $nodes
+     *
+     * @return array<string, array>
      */
     public static function collect(array $nodes): array
     {

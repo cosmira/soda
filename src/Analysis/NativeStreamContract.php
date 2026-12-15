@@ -29,6 +29,10 @@ final readonly class NativeStreamContract
 
     /**
      * Index proven native hook signatures for metric checks in the same file.
+     *
+     * @param Node[] $nodes
+     *
+     * @return array<string, int>
      */
     public static function signatures(array $nodes): array
     {
@@ -49,6 +53,8 @@ final readonly class NativeStreamContract
 
     /**
      * Only public instance methods can implement stream hooks.
+     *
+     * @return array<string, int>
      */
     private static function hooks(Stmt\Class_ $owner): array
     {

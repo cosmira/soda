@@ -14,6 +14,11 @@ use PhpParser\NodeFinder;
 
 /**
  * Stores incoming positions without retaining callable ASTs in project facts.
+ *
+ * @phpstan-type ParameterInput array{
+ *   class: ?string, method: ?string, identity: string, contractClass: ?string,
+ *   publicInstance: bool, position: int, name: string, line: int
+ * }
  */
 final readonly class ParameterInputFacts
 {
@@ -34,6 +39,10 @@ final readonly class ParameterInputFacts
      * An alias can expose an ordinary trait method under a PHP protocol name.
      *
      * @internal
+     *
+     * @param array<string, int> $streams
+     *
+     * @return array<string, int>
      */
     public static function nativeSignatures(string $owner, array $streams): array
     {
@@ -50,6 +59,10 @@ final readonly class ParameterInputFacts
 
     /**
      * Collect scalar candidates while lexical reads and captures are available.
+     *
+     * @param Node[] $nodes
+     *
+     * @return list<ParameterInput>
      */
     public static function collect(array $nodes): array
     {
@@ -60,6 +73,11 @@ final readonly class ParameterInputFacts
      * A registered stream receives its protocol parameters from PHP.
      *
      * @internal
+     *
+     * @param Node[]             $nodes
+     * @param array<string, int> $streams
+     *
+     * @return list<ParameterInput>
      */
     public static function unused(array $nodes, array $streams): array
     {
@@ -85,9 +103,8 @@ final readonly class ParameterInputFacts
                     'class'          => $class, 'method' => $method, 'identity' => $identity,
                     'contractClass'  => $contractClass,
                     'publicInstance' => $callable instanceof Stmt\ClassMethod && $callable->isPublic() && ! $callable->isStatic(),
-                    'position'       => $position, 'name' => $parameter->var->name,
-                    'line'           => $parameter->getStartLine(),
-                ];
+                    'position'       => $position,
+                ] + $parameter;
             }
         }
 
@@ -98,6 +115,8 @@ final readonly class ParameterInputFacts
      * Preserve the original parameter position when a selector is read through an alias.
      *
      * @internal
+     *
+     * @param Node[] $nodes
      */
     public static function modeSelections(array $nodes): array
     {
@@ -196,6 +215,8 @@ final readonly class ParameterInputFacts
 
     /**
      * Preserve callable ownership for exact contracts and diagnostic locations.
+     *
+     * @return array{?string, ?string, string, ?string}
      */
     private static function identity(Node\FunctionLike $callable): array
     {
@@ -211,22 +232,25 @@ final readonly class ParameterInputFacts
 
     /**
      * Exclude promoted state and report only provably unused named inputs.
+     *
+     * @return array<int, array{name: string, line: int}>
      */
-    private static function unusedInputs(Node\FunctionLike $callable, int $nativeArity): iterable
+    private static function unusedInputs(Node\FunctionLike $callable, int $nativeArity): array
     {
         $unused = [];
-        foreach ($callable->getParams() as $position => $parameter) {
+        foreach (array_values($callable->getParams()) as $position => $parameter) {
             if ($position < $nativeArity) {
                 continue;
             }
 
-            if ($parameter->isPromoted() || ! $parameter->var instanceof Expr\Variable || ! is_string($parameter->var->name)) {
+            $name = $parameter->var instanceof Expr\Variable ? $parameter->var->name : null;
+            if ($parameter->isPromoted() || ! is_string($name)) {
                 continue;
             }
 
             $isUsed = (new ParameterUseAnalysis($parameter))->isUsed($callable);
             if (! $isUsed) {
-                $unused[$position] = $parameter;
+                $unused[$position] = ['name' => $name, 'line' => $parameter->getStartLine()];
 
                 continue;
             }
@@ -236,6 +260,6 @@ final readonly class ParameterInputFacts
             }
         }
 
-        yield from $unused;
+        return $unused;
     }
 }

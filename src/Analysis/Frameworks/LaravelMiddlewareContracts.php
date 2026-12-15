@@ -16,6 +16,10 @@ final class LaravelMiddlewareContracts
 {
     /**
      * Retain exact class registrations for the project-wide terminate hook check.
+     *
+     * @param Node[] $nodes
+     *
+     * @return array<string, true>
      */
     public static function collect(array $nodes): array
     {
