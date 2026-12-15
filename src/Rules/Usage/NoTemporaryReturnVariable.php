@@ -152,35 +152,15 @@ final class NoTemporaryReturnVariable extends Check
         }
 
         foreach (get_object_vars($node) as $name => $value) {
-            if (is_array($value)) {
-                if ($name === 'stmts') {
-                    /** @var list<Node> $value */
-                    yield $value;
+            if ($name === 'stmts' && is_array($value)) {
+                /** @var Node[] $value */
+                yield array_values($value);
+            }
+
+            foreach (is_array($value) ? $value : [$value] as $child) {
+                if ($child instanceof Node && ! $child instanceof FunctionLike) {
+                    yield from $this->statementLists($child);
                 }
-
-                yield from $this->childLists($value);
-
-                continue;
-            }
-
-            if ($value instanceof Node && ! $value instanceof FunctionLike) {
-                yield from $this->statementLists($value);
-            }
-        }
-    }
-
-    /**
-     * Visit children without crossing callable boundaries.
-     *
-     * @param array<array-key, mixed> $children
-     *
-     * @return iterable<list<Node>>
-     */
-    private function childLists(array $children): iterable
-    {
-        foreach ($children as $child) {
-            if ($child instanceof Node && ! $child instanceof FunctionLike) {
-                yield from $this->statementLists($child);
             }
         }
     }

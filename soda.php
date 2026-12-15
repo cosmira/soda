@@ -36,8 +36,8 @@ foreach (RuleCatalog::standard() as $check) {
     $checks[$check->id()] = $check;
 }
 
-// Review composed owner size and repeated PHP-Parser dispatch separately.
-unset($checks['max_effective_class_length'], $checks['max_effective_methods_per_class'], $checks['no_repeated_type_dispatch']);
+// Review composed owner size separately.
+unset($checks['max_effective_class_length'], $checks['max_effective_methods_per_class']);
 
 // Only the complexity traversal needs a local visitor to skip nested scopes.
 $checks['no_anonymous_classes']->exclude([__DIR__.'/src/Analysis/ComplexityVisitor.php']);

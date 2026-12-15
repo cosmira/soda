@@ -11,6 +11,7 @@ use Cosmira\Soda\Rules\Architecture\NoRepeatedTypeDispatch;
 use PhpParser\NodeTraverser;
 use PhpParser\NodeVisitor\NameResolver;
 use PhpParser\ParserFactory;
+use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
 
 final class NoRepeatedTypeDispatchTest extends TestCase
@@ -134,6 +135,30 @@ final class NoRepeatedTypeDispatchTest extends TestCase
 
         self::assertSame([], $this->findings($source));
         self::assertCount(1, $this->findings(str_replace('} $item = read();', '}', $source)));
+    }
+
+    #[TestWith(['foreach ($items as $item) { if ($item instanceof B) {} }'])]
+    #[TestWith(['foreach ($items as $item => $value) { if ($item instanceof B) {} }'])]
+    #[TestWith(['[$item] = $items; if ($item instanceof B) {}'])]
+    #[TestWith(['try { run(); } catch (Throwable $item) { if ($item instanceof B) {} }'])]
+    #[TestWith(['$item =& $other; if ($item instanceof B) {}'])]
+    public function testDifferentBindingsCannotFormOneFamily(string $body): void
+    {
+        self::assertSame([], $this->findings('<?php class Handler {
+            function first($item, $items, $other) { if ($item instanceof A) {} '.$body.' }
+            function second($item) { return $item instanceof A || $item instanceof B; }
+        }'));
+    }
+
+    #[TestWith(['$item = $item instanceof B;'])]
+    #[TestWith(['foreach ([$item instanceof B] as $item) {}'])]
+    #[TestWith(['$copy = $item; [$item] = $items; if ($copy instanceof B) {}'])]
+    public function testOriginalBindingRemainsVisibleToReadsBeforeTheWrite(string $body): void
+    {
+        self::assertCount(1, $this->findings('<?php class Handler {
+            function first($item, $items) { if ($item instanceof A) {} '.$body.' }
+            function second($item) { return $item instanceof A || $item instanceof B; }
+        }'));
     }
 
     public function testAliasesAndEqualityDiscriminators(): void

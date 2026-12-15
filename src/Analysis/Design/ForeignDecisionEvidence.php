@@ -20,6 +20,8 @@ use PhpParser\Node\Stmt;
  */
 trait ForeignDecisionEvidence
 {
+    use DesignSyntax;
+
     /**
      * Only short-circuit operators combine reads into a compound decision.
      */
@@ -81,7 +83,7 @@ trait ForeignDecisionEvidence
      */
     private function foreignExpression(Expr $expression, array $bindings, array &$receivers, array &$accesses): ?array
     {
-        if ($expression instanceof Expr\PropertyFetch || $expression instanceof Expr\MethodCall) {
+        if ($this->isMemberAccess($expression)) {
             return $this->foreignLeaf($expression, $bindings, $receivers, $accesses);
         }
 

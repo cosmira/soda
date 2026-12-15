@@ -14,6 +14,13 @@ properties to each other. Call-derived locals have no shared identity across
 methods. Two separate calls assigned to the same variable also produce distinct
 receivers, even on the same line. A parent's private field remains distinct from a same-named child field.
 
+A variable name can refer to several values. For example, a test of the incoming
+`$item` before a `foreach` and a test of the loop value inside it refer to different
+objects. Soda separates loop keys and values, catch bindings, destructuring
+targets and reference assignments. It evaluates the iterable and the right-hand
+side of an assignment before replacing the binding. A direct copy still refers
+to the original value.
+
 ## Examples
 
 ```php

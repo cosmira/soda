@@ -47,12 +47,13 @@ final readonly class GuardExitKey
             return null;
         }
 
-        $kind = $this->kind($exit);
-        if ($kind === null || $this->doesWriteState($exit)) {
-            return null;
-        }
-
-        return $kind.':'.$this->value($exit);
+        return match (true) {
+            $exit instanceof Return_     => $this->key('return', $exit->expr),
+            $exit instanceof Expr\Throw_ => $this->key('throw', $exit->expr),
+            $exit instanceof Continue_   => $this->key('continue', $exit->num),
+            $exit instanceof Break_      => $this->key('break', $exit->num),
+            default                      => null,
+        };
     }
 
     /**
@@ -75,50 +76,14 @@ final readonly class GuardExitKey
     }
 
     /**
-     * Classify the exit by the statement kind it leaves the path with.
+     * Comparing exits is safe only when evaluating their values cannot write state.
      */
-    private function kind(Stmt|Expr $exit): ?string
+    private function key(string $kind, ?Expr $value): ?string
     {
-        return match (true) {
-            $exit instanceof Return_     => 'return',
-            $exit instanceof Expr\Throw_ => 'throw',
-            $exit instanceof Continue_   => 'continue',
-            $exit instanceof Break_      => 'break',
-            default                      => null,
-        };
-    }
-
-    /**
-     * Render the carried value of the exit for comparison.
-     */
-    private function value(Stmt|Expr $exit): string
-    {
-        if ($exit instanceof Return_ || $exit instanceof Expr\Throw_) {
-            return $exit->expr instanceof Expr ? $this->printer->prettyPrintExpr($exit->expr) : self::NO_VALUE;
+        if ($value instanceof Expr && StateWriteSearch::hasStateWrite($value)) {
+            return null;
         }
 
-        if ($exit instanceof Continue_ || $exit instanceof Break_) {
-            return $exit->num instanceof Expr ? $this->printer->prettyPrintExpr($exit->num) : self::NO_VALUE;
-        }
-
-        return self::NO_VALUE;
-    }
-
-    /**
-     * Skip exits whose value expressions assign while returning or throwing.
-     */
-    private function doesWriteState(Stmt|Expr $exit): bool
-    {
-        $expression = match (true) {
-            $exit instanceof Return_, $exit instanceof Expr\Throw_   => $exit->expr,
-            $exit instanceof Break_, $exit instanceof Continue_      => $exit->num,
-            default                                                  => null,
-        };
-
-        if (! $expression instanceof Expr) {
-            return false;
-        }
-
-        return StateWriteSearch::hasStateWrite($expression);
+        return $kind.':'.($value instanceof Expr ? $this->printer->prettyPrintExpr($value) : self::NO_VALUE);
     }
 }

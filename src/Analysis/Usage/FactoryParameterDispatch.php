@@ -439,13 +439,23 @@ trait FactoryParameterDispatch
             }
 
             $parent = $variable->getAttribute(self::PARENT_ATTRIBUTE);
-            $isReceiver = ($parent instanceof Expr\MethodCall || $parent instanceof Expr\PropertyFetch) && $parent->var === $variable;
+            $isReceiver = self::isMemberAccess($parent) && $parent->var === $variable;
             if (! $isReceiver) {
                 return true;
             }
         }
 
         return false;
+    }
+
+    /**
+     * A direct member access can use the current receiver without passing it as an argument.
+     *
+     * @phpstan-assert-if-true Expr\MethodCall|Expr\PropertyFetch $node
+     */
+    private static function isMemberAccess(mixed $node): bool
+    {
+        return $node instanceof Expr\MethodCall || $node instanceof Expr\PropertyFetch;
     }
 
     /**
@@ -673,7 +683,7 @@ trait FactoryParameterDispatch
     {
         foreach ((new NodeFinder)->findInstanceOf($method->stmts ?? [], Expr\Variable::class) as $variable) {
             $parent = $variable->getAttribute(self::PARENT_ATTRIBUTE);
-            $escapes = self::doesEscapeInput($variable) || $parent instanceof Expr\MethodCall || $parent instanceof Expr\PropertyFetch;
+            $escapes = self::doesEscapeInput($variable) || self::isMemberAccess($parent);
             if ($variable->name === $value->name && $variable->getStartFilePos() < $value->getStartFilePos() && self::isBindingReference($variable, $method) && $escapes) {
                 return true;
             }

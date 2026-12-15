@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Cosmira\Soda\Analysis\Control;
 
+use Cosmira\Soda\Analysis\Usage\ParameterWriteTargets;
 use PhpParser\Node;
 use PhpParser\Node\Expr;
 use PhpParser\Node\Stmt;
@@ -37,39 +38,69 @@ final class TypeDispatchAnalysis
     {
         $this->aliases = [];
         $groups = [];
-        $nodes = array_reverse($method->stmts ?? []);
-        while ($nodes !== []) {
-            $node = array_pop($nodes);
-            if (! $node instanceof Node || $node instanceof Node\FunctionLike || $node instanceof Stmt\ClassLike) {
-                continue;
-            }
-
-            $this->record($node, $groups);
-            foreach (array_reverse($node->getSubNodeNames()) as $field) {
-                $child = get_object_vars($node)[$field];
-                $children = is_array($child) ? array_reverse($child) : [];
-                if ($child instanceof Node) {
-                    $children = [$child];
-                }
-
-                array_push($nodes, ...$children);
-            }
+        foreach ($method->stmts ?? [] as $statement) {
+            $this->visit($statement, $groups);
         }
 
         return $this->families($groups);
     }
 
     /**
-     * Gather decisions and update straightforward receiver aliases in source order.
+     * Read assignment inputs before replacing their bindings. A loop binds its
+     * targets after evaluating the iterable and before executing the body.
+     *
+     * @param Groups $groups
+     */
+    private function visit(Node $node, array &$groups): void
+    {
+        if ($node instanceof Node\FunctionLike || $node instanceof Stmt\ClassLike) {
+            return;
+        }
+
+        $this->record($node, $groups);
+        foreach ($node->getSubNodeNames() as $field) {
+            if ($field === 'stmts') {
+                $this->bind($node);
+            }
+
+            $child = get_object_vars($node)[$field];
+            foreach (is_array($child) ? $child : [$child] as $part) {
+                if ($part instanceof Node) {
+                    $this->visit($part, $groups);
+                }
+            }
+        }
+
+        if (! property_exists($node, 'stmts')) {
+            $this->bind($node);
+        }
+    }
+
+    /**
+     * Only a direct copy preserves identity. Each other write starts a local binding.
+     */
+    private function bind(Node $node): void
+    {
+        if ($node instanceof Expr\Assign && $node->var instanceof Expr\Variable && is_string($node->var->name)) {
+            $this->aliases[$node->var->name] = $this->receiver($node->expr) ?? '$'.$node->var->name.'@'.spl_object_id($node);
+
+            return;
+        }
+
+        foreach (ParameterWriteTargets::from($node) as $target) {
+            foreach (array_keys(ParameterWriteTargets::bindings($target)) as $name) {
+                $this->aliases[$name] = '$'.$name.'@'.spl_object_id($node);
+            }
+        }
+    }
+
+    /**
+     * Group comparisons and explicit dispatches by the current receiver.
      *
      * @param Groups $groups
      */
     private function record(Node $node, array &$groups): void
     {
-        if ($node instanceof Expr\Assign && $node->var instanceof Expr\Variable && is_string($node->var->name)) {
-            $this->aliases[$node->var->name] = $this->receiver($node->expr) ?? '$'.$node->var->name.'@'.spl_object_id($node);
-        }
-
         $isComparison = in_array($node->getType(), ['Expr_BinaryOp_Identical', 'Expr_BinaryOp_Equal'], true);
         if ($node instanceof Expr\BinaryOp && $isComparison) {
             $this->comparison($node, $groups);
@@ -94,7 +125,7 @@ final class TypeDispatchAnalysis
             return $this->aliases[$expression->name] ?? '$'.$expression->name;
         }
 
-        if ($expression instanceof Expr\PropertyFetch && $expression->name instanceof Node\Identifier) {
+        if ($expression instanceof Expr\PropertyFetch && ! $expression->name instanceof Expr) {
             $owner = $this->receiver($expression->var);
 
             return $owner === null ? null : $owner.'->'.$expression->name->toString();

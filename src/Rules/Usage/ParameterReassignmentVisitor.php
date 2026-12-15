@@ -67,17 +67,10 @@ final class ParameterReassignmentVisitor extends NodeVisitorAbstract
      */
     public function enterNode(Node $node): ?int
     {
-        if ($node instanceof Node\Stmt\ClassLike) {
-            $this->scopes[] = [];
-            $this->normalizations[] = [];
-
-            return null;
-        }
-
-        if ($node instanceof Node\FunctionLike) {
-            $parameters = $this->parameters($node);
+        if ($this->isScopeBoundary($node)) {
+            $parameters = $node instanceof Node\FunctionLike ? $this->parameters($node) : [];
             $this->scopes[] = $parameters;
-            $this->normalizations[] = $this->allowInputNormalization
+            $this->normalizations[] = $this->allowInputNormalization && $node instanceof Node\FunctionLike
                 ? $this->normalizer->assignments($node, array_filter($parameters)) : [];
 
             return null;
@@ -92,6 +85,14 @@ final class ParameterReassignmentVisitor extends NodeVisitorAbstract
         $this->recordWrites($node);
 
         return null;
+    }
+
+    /**
+     * Both stacks must enter and leave the same lexical boundaries.
+     */
+    private function isScopeBoundary(Node $node): bool
+    {
+        return $node instanceof Node\FunctionLike || $node instanceof Node\Stmt\ClassLike;
     }
 
     /**
@@ -175,7 +176,7 @@ final class ParameterReassignmentVisitor extends NodeVisitorAbstract
      */
     public function leaveNode(Node $node): ?int
     {
-        if ($node instanceof Node\FunctionLike || $node instanceof Node\Stmt\ClassLike) {
+        if ($this->isScopeBoundary($node)) {
             array_pop($this->scopes);
             array_pop($this->normalizations);
         }

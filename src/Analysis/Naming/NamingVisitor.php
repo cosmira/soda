@@ -66,8 +66,7 @@ final class NamingVisitor extends FactVisitor
     #[\Override]
     protected function doEnterNode(Node $node): void
     {
-        $isType = $node instanceof Class_ || $node instanceof Trait_ || $node instanceof Interface_;
-        if ($isType) {
+        if ($this->isNamingType($node)) {
             $this->enterType($node);
 
             return;
@@ -90,9 +89,19 @@ final class NamingVisitor extends FactVisitor
     #[\Override]
     protected function doLeaveNode(Node $node): void
     {
-        if ($node instanceof Class_ || $node instanceof Trait_ || $node instanceof Interface_) {
+        if ($this->isNamingType($node)) {
             $this->leaveType($node);
         }
+    }
+
+    /**
+     * Only these declarations participate in the naming inheritance graph.
+     *
+     * @phpstan-assert-if-true Class_|Trait_|Interface_ $node
+     */
+    private function isNamingType(mixed $node): bool
+    {
+        return $node instanceof Class_ || $node instanceof Trait_ || $node instanceof Interface_;
     }
 
     /**
@@ -186,7 +195,7 @@ final class NamingVisitor extends FactVisitor
             return;
         }
 
-        $class = $owner instanceof Class_ || $owner instanceof Trait_ ? ($owner->namespacedName ?? $owner->name)?->toString() : null;
+        $class = $this->isNamingType($owner) ? ($owner->namespacedName ?? $owner->name)?->toString() : null;
 
         $methods = $this->result['methods'];
         $method = NamingMethodFacts::fromClassMethod($node, $class);

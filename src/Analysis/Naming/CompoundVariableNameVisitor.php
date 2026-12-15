@@ -107,7 +107,9 @@ final class CompoundVariableNameVisitor extends FactVisitor
     #[\Override]
     protected function doLeaveNode(Node $node): void
     {
-        $this->leaveCallableIfNeeded($node);
+        if ($this->isCallable($node)) {
+            $this->leaveCallable();
+        }
 
         if ($node instanceof ClassLike) {
             $this->leaveClass();
@@ -144,20 +146,6 @@ final class CompoundVariableNameVisitor extends FactVisitor
 
         if ($previous !== null) {
             $this->scope = $previous;
-        }
-    }
-
-    /**
-     * Leave callable if needed using the current analysis state.
-     */
-    private function leaveCallableIfNeeded(Node $node): void
-    {
-        $isCallable = $node instanceof ClassMethod
-            || $node instanceof Function_
-            || $node instanceof Closure
-            || $node instanceof ArrowFunction;
-        if ($isCallable) {
-            $this->leaveCallable();
         }
     }
 

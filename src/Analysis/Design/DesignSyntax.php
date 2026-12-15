@@ -27,12 +27,30 @@ trait DesignSyntax
     {
         foreach ($nodes as $node) {
             yield $node;
-            if ($node instanceof Node\FunctionLike || $node instanceof Stmt\ClassLike) {
+            if ($this->isScopeBoundary($node)) {
                 continue;
             }
 
             yield from $this->bodyNodes($this->children($node));
         }
+    }
+
+    /**
+     * Nested declarations own their statements even when they occur inside an expression.
+     */
+    private function isScopeBoundary(Node $node): bool
+    {
+        return $node instanceof Node\FunctionLike || $node instanceof Stmt\ClassLike;
+    }
+
+    /**
+     * Nullsafe and static accesses have separate evaluation and binding rules.
+     *
+     * @phpstan-assert-if-true Expr\PropertyFetch|Expr\MethodCall $node
+     */
+    private function isMemberAccess(mixed $node): bool
+    {
+        return $node instanceof Expr\PropertyFetch || $node instanceof Expr\MethodCall;
     }
 
     /**

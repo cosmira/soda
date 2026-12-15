@@ -34,9 +34,9 @@ trait ConfigurationEvidence
         foreach ($this->bodyNodes($body) as $node) {
             $parts = get_object_vars($node);
             $statements = $parts['stmts'] ?? null;
-            $nested = $node instanceof Node\FunctionLike || $node instanceof Stmt\ClassLike;
-            if (! $nested && is_array($statements)) {
-                $lists[] = $statements;
+            if (is_array($statements) && ! $this->isScopeBoundary($node)) {
+                /** @var Stmt[] $statements */
+                $lists[] = array_values($statements);
             }
         }
 

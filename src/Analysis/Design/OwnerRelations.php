@@ -23,6 +23,8 @@ use PhpParser\Node\Stmt;
  */
 trait OwnerRelations
 {
+    use DesignSyntax;
+
     /**
      * Accumulate fields, local calls, and writes while preserving unresolved syntax.
      *
@@ -66,7 +68,7 @@ trait OwnerRelations
      */
     private function memberRelations(Node $node, array $properties, array $relations): array
     {
-        if (! $node instanceof Expr\PropertyFetch && ! $node instanceof Expr\MethodCall) {
+        if (! $this->isMemberAccess($node)) {
             return $relations;
         }
 
@@ -148,7 +150,7 @@ trait OwnerRelations
             'Expr_NullsafeMethodCall', 'Expr_NullsafePropertyFetch', 'Expr_AssignRef',
             'Expr_Yield', 'Expr_YieldFrom', 'Expr_Clone', 'Stmt_Unset', 'Stmt_Global', 'Stmt_Static',
         ], true);
-        $nested = $node instanceof Node\FunctionLike || $node instanceof Stmt\ClassLike || $node instanceof Node\Scalar\MagicConst;
+        $nested = $this->isScopeBoundary($node) || $node instanceof Node\Scalar\MagicConst;
 
         return $unsupported || $nested || $this->hasIndirectSyntax($node) || $this->hasUnknownConstantBinding($node);
     }
@@ -183,7 +185,7 @@ trait OwnerRelations
         }
 
         $parent = $node->getAttribute('parent');
-        $direct = $parent instanceof Expr\PropertyFetch || $parent instanceof Expr\MethodCall;
+        $direct = $this->isMemberAccess($parent) && $parent->var === $node;
         $global = in_array($node->name, ['GLOBALS', '_SERVER', '_ENV', '_GET', '_POST', '_COOKIE', '_SESSION', '_REQUEST', '_FILES'], true);
 
         return $global || ($node->name === 'this' && ! $direct);
