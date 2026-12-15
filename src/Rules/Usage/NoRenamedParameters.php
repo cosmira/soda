@@ -121,25 +121,23 @@ final class NoRenamedParameters extends Check
         while ($pending !== []) {
             $key = array_pop($pending);
             $type = $contracts[$key] ?? null;
-            if ($type === null || ($type['ambiguous'] ?? false) || array_key_exists($key, $seen)) {
+            if (($type['ambiguous'] ?? false) || array_key_exists($key, $seen)) {
                 continue;
             }
 
             $seen[$key] = true;
-            $methods = $type['methods'];
+            $methods = $type['methods'] ?? [];
             $signature = $methods[$method] ?? null;
-            if ($signature === null) {
+            if ($type !== null && $signature === null) {
                 array_push($pending, ...$type['parents']);
 
                 continue;
             }
 
-            if (! $this->isContract($method, $signature)) {
-                continue;
-            }
-
-            foreach ($signature['parameters'] as $position => $parameter) {
-                $name = $parameter['name'];
+            $parameters = $signature === null
+                ? $this->nativeNames($key, $method)
+                : $this->declaredNames($method, $signature);
+            foreach ($parameters as $position => $name) {
                 $names[$position] = array_key_exists($position, $names) && $names[$position] !== $name ? null : $name;
             }
         }
@@ -151,9 +149,48 @@ final class NoRenamedParameters extends Check
      * Concrete constructors and private methods do not impose an override signature.
      *
      * @param MethodSignature $signature
+     *
+     * @return array<int, string>
      */
-    private function isContract(string $method, array $signature): bool
+    private function declaredNames(string $method, array $signature): array
     {
-        return ! $signature['private'] && ($method !== '__construct' || $signature['constructorContract']);
+        if ($signature['private'] || ($method === '__construct' && ! $signature['constructorContract'])) {
+            return [];
+        }
+
+        return array_column($signature['parameters'], 'name');
+    }
+
+    /**
+     * Only the running PHP's internal declarations are authoritative outside the source graph.
+     *
+     * @return array<int, string>
+     */
+    private function nativeNames(string $type, string $method): array
+    {
+        if (! class_exists($type, false) && ! interface_exists($type, false)) {
+            return [];
+        }
+
+        try {
+            $signature = new \ReflectionMethod($type, $method);
+        } catch (\ReflectionException) {
+            return [];
+        }
+
+        if (! $signature->isInternal() || $signature->isPrivate() || ($signature->isConstructor() && ! $signature->isAbstract())) {
+            return [];
+        }
+
+        $names = [];
+        foreach ($signature->getParameters() as $parameter) {
+            if ($parameter->isVariadic()) {
+                break;
+            }
+
+            $names[] = $parameter->getName();
+        }
+
+        return $names;
     }
 }

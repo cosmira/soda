@@ -28,6 +28,11 @@ final class NoRenamedParametersTest extends TestCase
     #[TestWith(['interface A { function run($x); } interface B extends A {} class C implements A, B { function run($y) {} }', 1])]
     #[TestWith(['interface A { function run($x); } class C implements A { function run($x, $extra = null) {} }', 0])]
     #[TestWith(['interface A { function run($x); } class C implements A { function run($y) {} } class C implements A { function run($z) {} }', 0])]
+    #[TestWith(['abstract class Bag implements ArrayAccess { function offsetGet($index): mixed {} }', 1])]
+    #[TestWith(['class Bag extends ArrayObject { function offsetGet($index): mixed {} }', 1])]
+    #[TestWith(['class Bag extends ArrayObject { function offsetGet($key): mixed {} }', 0])]
+    #[TestWith(['class Bag extends ArrayObject { function __construct($items) {} }', 0])]
+    #[TestWith(['interface Lookup { function offsetGet($key); } abstract class Bag implements ArrayAccess, Lookup { function offsetGet($index): mixed {} }', 0])]
     public function testOverrideBoundaries(string $code, int $count): void
     {
         self::assertCount($count, FiveRuleFixture::findings(new NoRenamedParameters, '<?php '.$code));

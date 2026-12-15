@@ -50,7 +50,9 @@ Positional calls keep their meaning.
 
 Soda compares parameter names by position and case, following each class or
 interface path to the nearest declaration. It also reads reachable Composer
-sources without executing them. Each finding points to the overriding parameter.
+sources without executing them. For built-in classes and interfaces, Soda
+uses the signatures available in the PHP process running the check. It never
+autoloads application classes to discover parameter names. Each finding points to the overriding parameter.
 
 Private methods, variadic slots, additional parameters and concrete parent
 constructors are skipped. Interface and abstract constructors can impose a
