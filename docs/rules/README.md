@@ -111,7 +111,7 @@ for `RuleCatalog::checks()`. Its sections are `structural`, `complexity`, and
 | [no_unneeded_ternary](no_unneeded_ternary.md) | Unneeded boolean ternaries | yes | yes |
 | [no_non_iterating_loops](no_non_iterating_loops.md) | Loops that always exit on the first pass | yes | yes |
 | [no_redundant_nullsafe](no_redundant_nullsafe.md) | Redundant nullsafe property reads before `??` | yes | yes |
-| [no_useless_concat](no_useless_concat.md) | Adjacent string literal concatenations | yes | yes |
+| [no_useless_concat](no_useless_concat.md) | Adjacent literals and simple sprintf suffixes | yes | yes |
 | [no_useless_return](no_useless_return.md) | Redundant final bare returns | yes | yes |
 | [prefer_combined_conditions](prefer_combined_conditions.md) | Nested conditions that can be combined | yes | yes |
 | [prefer_combined_guards](prefer_combined_guards.md) | Split identical guards | no | yes |

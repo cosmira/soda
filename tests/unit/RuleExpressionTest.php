@@ -10,10 +10,20 @@ use Phplrt\Compiler\Compiler;
 use Phplrt\Compiler\Generator\TargetPhpVersion;
 use Phplrt\Source\FileSource;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
 
 final class RuleExpressionTest extends TestCase
 {
+    #[TestWith(['method where args > "three"', "Rule at line 1, byte column 14: Field 'args' requires a finite number."])]
+    #[TestWith(['class where name == 3', "Rule at line 1, byte column 13: Field 'name' requires a string."])]
+    public function testOperandTypeErrorPreservesTheFieldAndLocation(string $expression, string $message): void
+    {
+        $this->expectException(ConfigException::class);
+        $this->expectExceptionMessage($message);
+        new RuleExpression($expression);
+    }
+
     #[DataProvider('expressions')]
     public function testExpressions(string $source, array $row, bool $expected): void
     {

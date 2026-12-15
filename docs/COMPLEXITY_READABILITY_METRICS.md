@@ -43,7 +43,7 @@ Redundant nullsafe property reads before `??`. See [examples and limits](rules/n
 
 ### no_useless_concat
 
-Reports same-line concatenations whose two operands are string literals. Read [examples, options, and analysis boundaries](rules/no_useless_concat.md).
+Reports adjacent literals and simple `sprintf` suffixes on one line. Read [examples, options, and analysis boundaries](rules/no_useless_concat.md).
 
 ### prefer_combined_conditions
 

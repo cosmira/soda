@@ -117,7 +117,7 @@ final class RuleExpression
 
         $valid = $numeric ? is_float($value) && is_finite($value) : is_string($value);
         if (! $valid) {
-            throw $this->error(sprintf("Field '%s' requires a ", $field).($numeric ? 'finite number.' : 'string.'), $node->offset);
+            throw $this->error(sprintf("Field '%s' requires a %s.", $field, $numeric ? 'finite number' : 'string'), $node->offset);
         }
 
         $this->fields[] = $field;
