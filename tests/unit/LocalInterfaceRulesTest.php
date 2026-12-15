@@ -119,6 +119,18 @@ final class LocalInterfaceRulesTest extends TestCase
         }
     }
 
+    #[TestWith(['@property list<Подпись> $items', 0])]
+    #[TestWith(['@method Подпись получить()', 0])]
+    #[TestWith(['@template Тип of Подпись', 0])]
+    #[TestWith(['@property ПодписьДругая $item', 1])]
+    #[TestWith(["@template Подпись\n * @property Подпись \$item", 1])]
+    public function testGroupedPhpDocAlias(string $tags, int $expected): void
+    {
+        $declaration = '<?php namespace App; interface Signer { function sign(); }';
+        $consumer = '<?php namespace Client; use App\{Signer as Подпись}; /** '.$tags.' */ class Consumer {}';
+        self::assertCount($expected, $this->findings(new NoRedundantLocalInterfaces, [$declaration, $consumer]));
+    }
+
     public function testProseAndDisconnectedPhpDocCycleDoNotInventConsumers(): void
     {
         $declaration = '<?php namespace App; interface Signer { function sign(); }';

@@ -705,7 +705,7 @@ PHP);
     #[DataProvider('factoryBindingCases')]
     public function testFactoryDispatchBindingBoundaries(string $binding, string $factory, string $invocation, int $expected): void
     {
-        $source = '<?php namespace Sample; abstract class Bound {} class Known extends Bound { public function resolve($input) { return $input; } } class Quiet extends Bound { public function resolve($unused, $extra = null) {} } class Other { public function resolve($input) { return $input; } } final class Dispatch { public function run($class, $node) { '.$binding.' return '.$invocation.'; } '.$factory.' }';
+        $source = '<?php namespace Sample; use Sample\Bound as Основа; abstract class Bound {} class Known extends Bound { public function resolve($input) { return $input; } } class Quiet extends Bound { public function resolve($unused, $extra = null) {} } class Other { public function resolve($input) { return $input; } } final class Dispatch { public function run($class, $node) { '.$binding.' return '.$invocation.'; } '.$factory.' }';
         $path = tempnam(sys_get_temp_dir(), 'soda-dispatch-binding-');
         file_put_contents($path, $source);
 
@@ -761,6 +761,7 @@ PHP);
         yield 'spaced union' => [$binding, '/** @phpstan-return Bound | Other */ private function make($class) { return new $class; }', $call, 2];
         yield 'spaced intersection' => [$binding, '/** @psalm-return Bound & Other */ private function make($class) { return new $class; }', $call, 2];
         yield 'multiline union' => [$binding, "/**\n * @return Bound\n * | Other\n */".' private function make($class) { return new $class; }', $call, 2];
+        yield 'non-ASCII factory alias' => [$binding, '/** @return Основа */ private function make($class) { return new $class; }', $call, 1];
         yield 'conflicting factory declarations' => [$binding, "/**\n * @phpstan-return Bound\n * @return Other\n */".' private function make($class) { return new $class; }', $call, 2];
         yield 'wrong documented family' => [$binding, '/** @return Other */ private function make($class) { return new $class; }', $call, 2];
         yield 'prose is not a return annotation' => [$binding, '/** Mention @return Bound in explanatory prose. */ private function make($class) { return new $class; }', $call, 2];

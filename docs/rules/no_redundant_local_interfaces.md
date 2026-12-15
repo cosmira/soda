@@ -15,6 +15,8 @@ Return and parameter types in a class or trait's
 also consume the declared contract. Descriptions after the signature and parameter
 default values do not declare types. PHPDoc names resolve through the declaration's
 namespace and preceding class imports, including grouped imports.
+For example, after `use App\{Signer as Подпись};`, a function annotated with
+`@return list<Подпись>` consumes `App\Signer`.
 
 Function and
 constant imports do not supply class aliases; template variables shadow class names

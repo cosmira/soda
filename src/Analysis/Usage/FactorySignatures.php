@@ -96,7 +96,7 @@ trait FactorySignatures
         }
 
         $doc = preg_replace('~^\h*\*\h?~m', '', $doc) ?? self::failDocblock();
-        $found = preg_match('~^\h*(?:/\*\*\h*)?@(?:phpstan-|psalm-)?return\s+(\\\\?[a-z_][a-z0-9_\\\\]*)(?=\s|\*/)(?!\s*[|&<\[])~mi', $doc, $match);
+        $found = preg_match('~^\h*(?:/\*\*\h*)?@(?:phpstan-|psalm-)?return\s+(\\\\?[a-z_\x80-\xff][a-z0-9_\x80-\xff\\\\]*)(?=\s|\*/)(?!\s*[|&<\[])~mi', $doc, $match);
         if ($found === false) {
             self::failDocblock();
         }
