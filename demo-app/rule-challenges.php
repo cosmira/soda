@@ -59,6 +59,10 @@ return [
         'iteration' => 100,
         'attack'    => 'Preserve real null results, unknown calls and overridable hooks.',
     ],
+    'prefer_first_class_callable' => [
+        'iteration' => 100,
+        'attack'    => 'Forward one argument unchanged beside a callback that adapts it.',
+    ],
     'unused_methods'                     => ['iteration' => 4, 'attack' => 'Invoke dead-looking methods dynamically or only through framework convention.'],
     'no_temporary_return_variable'       => ['iteration' => 4, 'attack' => 'Annotate a temporary call result with @var before immediately returning it.'],
     'useless_variable'                   => ['iteration' => 4, 'attack' => 'Pass an alias through closure capture before returning it unchanged.'],
@@ -169,6 +173,14 @@ return [
     'no_useless_return' => [
         'iteration' => 100,
         'attack'    => 'Hide a trailing bare return in a closure beside meaningful outer guards.',
+    ],
+    'no_non_iterating_loops' => [
+        'iteration' => 100,
+        'attack'    => 'Exit every branch after a guard that can continue the loop.',
+    ],
+    'no_redundant_nullsafe' => [
+        'iteration' => 100,
+        'attack'    => 'Compare a property before ?? with a nullsafe method call.',
     ],
     'no_useless_concat' => [
         'iteration' => 100,

@@ -146,10 +146,12 @@ trait FactoryReceiverBinding
         }
 
         foreach ((new NodeFinder)->findInstanceOf($method->stmts ?? [], Expr\Variable::class) as $variable) {
-            if ($variable->name === $value->name && $variable->getStartFilePos() < $value->getStartFilePos() && self::isBindingReference($variable, $method)) {
-                if (self::doesEscapeInput($variable)) {
-                    return false;
-                }
+            if ($variable->name !== $value->name || $variable->getStartFilePos() >= $value->getStartFilePos()) {
+                continue;
+            }
+
+            if (self::isBindingReference($variable, $method) && self::doesEscapeInput($variable)) {
+                return false;
             }
         }
 

@@ -78,11 +78,13 @@ final readonly class RedundantNamingAnalyzer
         }
 
         foreach ($data['methods'] as $methodData) {
-            if ($methodData['isPublic']) {
-                $v = $methodChecker->check($methodData);
-                if ($v !== null) {
-                    $violations[] = $v;
-                }
+            if (! $methodData['isPublic']) {
+                continue;
+            }
+
+            $v = $methodChecker->check($methodData);
+            if ($v !== null) {
+                $violations[] = $v;
             }
         }
 

@@ -48,8 +48,10 @@ use Cosmira\Soda\Rules\Complexity\NoElseBranches;
 use Cosmira\Soda\Rules\Complexity\NoEmptyFinallyBlocks;
 use Cosmira\Soda\Rules\Complexity\NoIdenticalBranches;
 use Cosmira\Soda\Rules\Complexity\NoNestedTernary;
+use Cosmira\Soda\Rules\Complexity\NoNonIteratingLoops;
 use Cosmira\Soda\Rules\Complexity\NoRedundantBooleanComparisons;
 use Cosmira\Soda\Rules\Complexity\NoRedundantBooleanReturns;
+use Cosmira\Soda\Rules\Complexity\NoRedundantNullsafe;
 use Cosmira\Soda\Rules\Complexity\NoRepeatedCompoundConditions;
 use Cosmira\Soda\Rules\Complexity\NoRepeatedStringLiterals;
 use Cosmira\Soda\Rules\Complexity\NoReturnInFinally;
@@ -102,6 +104,7 @@ use Cosmira\Soda\Rules\Usage\NoUnusedMethods;
 use Cosmira\Soda\Rules\Usage\NoUnusedParameters;
 use Cosmira\Soda\Rules\Usage\NoUnusedPrivateState;
 use Cosmira\Soda\Rules\Usage\OnlyListArraysAllowed;
+use Cosmira\Soda\Rules\Usage\PreferFirstClassCallable;
 use Cosmira\Soda\Rules\Usage\PreferIncludes;
 use Cosmira\Soda\Rules\Usage\PreferStringStartsEndsWith;
 use Cosmira\Soda\Rules\Usage\UselessVariableRule;
@@ -137,6 +140,7 @@ return Soda::configure()
         new NoNumericArrayIndex(),
         new NoRedundantArrayKeys(),
         new NoNullableCollections(),
+        new PreferFirstClassCallable(),
         new NoUnusedMethods(),
         new NoTemporaryReturnVariable(),
         new UselessVariableRule(),
@@ -194,6 +198,8 @@ return Soda::configure()
         new NoRedundantBooleanComparisons(),
         new NoRedundantBooleanReturns(),
         new NoUselessReturn(),
+        new NoNonIteratingLoops(),
+        new NoRedundantNullsafe(),
         new NoUselessConcat(),
         new NoReturnInFinally(),
         new NoReassignedParameters(),

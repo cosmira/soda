@@ -133,7 +133,7 @@ trait RecognizesModeParameters
             return [$this->directOperation($node->if), $this->directOperation($node->else)];
         }
 
-        if ($node->elseifs !== [] || count($node->stmts) !== 1 || count($node->else?->stmts ?? []) !== 1) {
+        if ($node->elseifs !== [] || count($node->stmts) !== 1 || count($node->else->stmts ?? []) !== 1) {
             return [null, null];
         }
 

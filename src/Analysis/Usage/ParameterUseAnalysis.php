@@ -160,7 +160,7 @@ final readonly class ParameterUseAnalysis
             $paths[] = $this->scan($branch->stmts, $remaining);
         }
 
-        $paths[] = $this->scan($node->else?->stmts ?? [], $remaining);
+        $paths[] = $this->scan($node->else->stmts ?? [], $remaining);
 
         return $this->join($paths);
     }

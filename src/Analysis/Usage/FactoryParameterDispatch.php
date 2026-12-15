@@ -220,7 +220,7 @@ trait FactoryParameterDispatch
             }
 
             $assignment = self::ownSelector($call, $method);
-            $pattern = self::boundedSelector($assignment?->expr ?? $call->name, $method);
+            $pattern = self::boundedSelector($assignment->expr ?? $call->name, $method);
             $guards = $assignment instanceof Assign ? self::selectorGuards($assignment, $call, $method) : [];
             if ($pattern !== null && $guards !== null) {
                 $owner = $class->namespacedName?->toLowerString() ?? $class->name->toLowerString();

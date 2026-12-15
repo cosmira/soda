@@ -22,14 +22,12 @@ final class CompoundConditionScope
     {
         $properties = [];
         foreach ($class->getProperties() as $property) {
-            if ($property->hooks !== []) {
+            if ($property->hooks !== [] || $property->isStatic()) {
                 continue;
             }
 
-            if (! $property->isStatic()) {
-                foreach ($property->props as $item) {
-                    $properties[$item->name->toString()] = true;
-                }
+            foreach ($property->props as $item) {
+                $properties[$item->name->toString()] = true;
             }
         }
 
@@ -46,7 +44,7 @@ final class CompoundConditionScope
     private function promotedProperties(Stmt\Class_ $class): array
     {
         $properties = [];
-        foreach ($class->getMethod('__construct')?->params ?? [] as $parameter) {
+        foreach ($class->getMethod('__construct')->params ?? [] as $parameter) {
             if ($parameter->hooks !== []) {
                 continue;
             }

@@ -120,7 +120,7 @@ final class Cohesion
             }
         }
 
-        foreach ($type->getMethod('__construct')?->params ?? [] as $parameter) {
+        foreach ($type->getMethod('__construct')->params ?? [] as $parameter) {
             $isPromoted = $parameter->flags !== 0 && $parameter->var instanceof Expr\Variable;
             if ($isPromoted) {
                 $properties[$parameter->var->name] = $this->visibility($parameter->flags);

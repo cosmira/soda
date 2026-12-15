@@ -9,7 +9,6 @@ use PhpParser\Node\Expr\PropertyFetch;
 use PhpParser\Node\Expr\Variable;
 use PhpParser\Node\Identifier;
 use PhpParser\Node\Name;
-use PhpParser\Node\Stmt;
 use PhpParser\Node\Stmt\Class_;
 use PhpParser\Node\Stmt\Expression;
 
@@ -44,16 +43,15 @@ final class TrivialDelegatingClassPolicy
      */
     public function doesConstructorOnlyWireDelegate(Class_ $class, string $delegate): bool
     {
-        $statements = $class->getMethod('__construct')?->stmts ?? [];
+        $statements = $class->getMethod('__construct')->stmts ?? [];
 
         if ($statements === []) {
             return true;
         }
 
-        $statement = $this->onlyStatement($statements);
-
-        return $statement instanceof Expression
-            && $this->isDelegateAssignment($statement->expr, $delegate);
+        return count($statements) === 1
+            && $statements[0] instanceof Expression
+            && $this->isDelegateAssignment($statements[0]->expr, $delegate);
     }
 
     /**
@@ -71,7 +69,7 @@ final class TrivialDelegatingClassPolicy
             }
         }
 
-        foreach ($class->getMethod('__construct')?->params ?? [] as $parameter) {
+        foreach ($class->getMethod('__construct')->params ?? [] as $parameter) {
             $isPromotedName = $parameter->flags !== 0 && $parameter->var instanceof Variable && is_string($parameter->var->name);
             if ($isPromotedName) {
                 $properties[$parameter->var->name] = true;
@@ -79,25 +77,6 @@ final class TrivialDelegatingClassPolicy
         }
 
         return array_keys($properties);
-    }
-
-    /**
-     * Return a method body statement only when exactly one statement is present.
-     *
-     * @param list<Stmt> $statements
-     */
-    private function onlyStatement(array $statements): ?Stmt
-    {
-        $hasMultipleStatements = count($statements) !== 1;
-        if ($hasMultipleStatements) {
-            return null;
-        }
-
-        foreach ($statements as $statement) {
-            return $statement;
-        }
-
-        return null;
     }
 
     /**

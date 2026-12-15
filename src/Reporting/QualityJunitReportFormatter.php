@@ -28,7 +28,7 @@ final readonly class QualityJunitReportFormatter
      */
     public function format(QualityResult $result): string
     {
-        $cases = $result->violations->map(fn (Violation $violation): string => $this->testCase($violation))->all();
+        $cases = $result->violations->map($this->testCase(...))->all();
         $count = (string) count($cases);
 
         return "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n"

@@ -119,7 +119,7 @@ PHP);
 
         try {
             $config = require $path;
-            self::assertCount(102, $config->checks());
+            self::assertCount(105, $config->checks());
             self::assertSame([dirname($path).'/src'], $config->paths());
         } finally {
             unlink($path);
