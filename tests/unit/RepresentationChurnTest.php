@@ -8,6 +8,7 @@ use Cosmira\Soda\Analysis\Runner;
 use Cosmira\Soda\Config\Soda;
 use Cosmira\Soda\Rules\Design\RepresentationChurn;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
 use SodaRepresentationFixture\Text\Cleaner;
 use SodaRepresentationFixture\Text\Formatter;
@@ -57,6 +58,25 @@ final class RepresentationChurnTest extends TestCase
         } finally {
             unlink($file);
         }
+    }
+
+    #[TestWith(["[['name' => 'Ada']]", 1])]
+    #[TestWith(["['first' => ['name' => 'Ada']]", 0])]
+    public function testArrayValuesReindexesOnlyOuterKeys(string $items, int $expected): void
+    {
+        $report = $this->sourceReport(sprintf(<<<'PHP'
+            final readonly class Rows {
+                public function __construct(private array $items) {}
+                public function all(): array { return $this->items; }
+            }
+            function run(): Rows {
+                $rows = new Rows(%s);
+
+                return new Rows(\array_values($rows->all()));
+            }
+            PHP, $items));
+
+        self::assertCount($expected, $report['candidates']);
     }
 
     public function testCrossFileInjectedPipelineReportsAnEvidencePathWithoutClaimingAViolation(): void

@@ -6,6 +6,12 @@ namespace Cosmira\Soda\Analysis\Representation;
 
 /**
  * Expression transfer rules belonging to the bounded representation interpreter.
+ *
+ * @phpstan-import-type Point from RepresentationFlow
+ * @phpstan-import-type Value from RepresentationFlow
+ * @phpstan-import-type Argument from RepresentationFlow
+ *
+ * @phpstan-type Profile array{kind: string, min: int, max: int, names: list<string>, source: string}
  */
 trait RepresentationExpressions
 {
@@ -71,6 +77,8 @@ trait RepresentationExpressions
 
     /**
      * Evaluate one scalar IR expression without executing application code.
+     *
+     * @return Value
      */
     private function expression(array $node, array &$env, array $frame): array
     {
@@ -83,6 +91,8 @@ trait RepresentationExpressions
 
     /**
      * Dispatch the collected expression protocol after its work budget is charged.
+     *
+     * @return Value
      */
     private function evaluateExpression(array $node, array &$env, array $frame): array
     {
@@ -117,6 +127,8 @@ trait RepresentationExpressions
 
     /**
      * Seed an entry contract with independent origins and known native field types.
+     *
+     * @return Value
      */
     private function seed(?string $type, string $origin, int $depth = 0): array
     {
@@ -138,8 +150,9 @@ trait RepresentationExpressions
             return $this->value(in_array($type, [self::TYPE_STRING, self::TYPE_INT, self::TYPE_FLOAT, self::TYPE_BOOL, self::TYPE_ARRAY, self::TYPE_NULL], true) ? $type : self::TYPE_UNKNOWN);
         }
 
-        $object = [...$this->value(self::TYPE_OBJECT), 'class' => $type, 'origin' => $origin.':'.++$this->serial,
-            'exact'                                            => $declaration['final'], 'fields' => []];
+        $object = $this->value(self::TYPE_OBJECT) + [
+            'class' => $type, 'origin' => $origin.':'.++$this->serial, 'exact' => $declaration['final'],
+        ];
         $fields = [];
         $properties = $declaration['eligible'] ? $declaration['properties'] : [];
         foreach ($properties as $name => $fieldType) {
@@ -153,6 +166,8 @@ trait RepresentationExpressions
 
     /**
      * Create an abstract native value with bounded evidence containers.
+     *
+     * @return Value
      */
     private function value(string $type): array
     {
@@ -161,6 +176,8 @@ trait RepresentationExpressions
 
     /**
      * Obtain the representation descriptor without equating unknown element contracts.
+     *
+     * @param Value $value
      */
     private function descriptor(array $value): string
     {
@@ -247,6 +264,10 @@ trait RepresentationExpressions
 
     /**
      * Evaluate each argument at its own source location before binding named inputs.
+     *
+     * @param list<array{name: ?string, value: array, unpack: bool, byRef: bool}> $arguments
+     *
+     * @return list<Argument>
      */
     private function arguments(array $arguments, array &$env, array $frame): array
     {
@@ -286,6 +307,10 @@ trait RepresentationExpressions
 
     /**
      * Apply versioned pure core profiles to exact global function names only.
+     *
+     * @param list<Argument> $args
+     *
+     * @return Value
      */
     private function core(array $node, array $args, array $frame): array
     {
@@ -307,6 +332,8 @@ trait RepresentationExpressions
 
     /**
      * Describe exact global core profiles with named argument and result contracts.
+     *
+     * @return Profile|null
      */
     private function coreContract(string $name): ?array
     {
@@ -329,6 +356,11 @@ trait RepresentationExpressions
 
     /**
      * Bind supported profile arguments without coercion, unpacking or ambiguous slots.
+     *
+     * @param Profile        $contract
+     * @param list<Argument> $args
+     *
+     * @return array<string, Value>|null
      */
     private function bindProfile(array $contract, array $args): ?array
     {
@@ -352,6 +384,12 @@ trait RepresentationExpressions
 
     /**
      * Keep concept-changing profiles separate from ordinary text or container processing.
+     *
+     * @param Value                $source
+     * @param array<string, Value> $bound
+     * @param Point                $point
+     *
+     * @return Value
      */
     private function profileValue(string $kind, array $source, array $bound, array $point): array
     {
@@ -364,7 +402,8 @@ trait RepresentationExpressions
         $changed = str_starts_with($kind, 'changed:') || $kind === 'hash';
         $changedType = $kind === 'changed:int' ? self::TYPE_INT : self::TYPE_STRING;
         $type = $changed ? $changedType : $source['type'];
-        $value = [...$source, 'type' => $type];
+        $value = $source;
+        $value['type'] = $type;
         if ($source['type'] !== self::TYPE_ARRAY) {
             $value['descriptor'] = $type;
         }
@@ -376,11 +415,16 @@ trait RepresentationExpressions
 
     /**
      * Preserve only proven array key contracts when applying container profiles.
+     *
+     * @param Value                $value
+     * @param array<string, Value> $bound
+     *
+     * @return Value
      */
     private function profileDescriptor(array $value, string $kind, array $bound): array
     {
         if ($kind === self::PROFILE_VALUES) {
-            $value['descriptor'] = $value['descriptor'] === self::TYPE_UNKNOWN ? self::TYPE_UNKNOWN : preg_replace('/keys=[^;]+/', 'keys=int', $value['descriptor']);
+            $value['descriptor'] = preg_replace('/^array;keys=[^;]+/', 'array;keys=int', $value['descriptor']) ?? self::TYPE_UNKNOWN;
         }
 
         $preserveKeys = $bound['preserve_keys'] ?? [];
@@ -394,6 +438,8 @@ trait RepresentationExpressions
 
     /**
      * Validate every optional profile input without implicit scalar or object coercion.
+     *
+     * @param array<string, Value> $bound
      */
     private function hasProfileInputs(array $bound, bool $arrayOperation): bool
     {
@@ -424,13 +470,18 @@ trait RepresentationExpressions
         }
 
         $type = $node['operator'] === '.' ? self::TYPE_STRING : self::TYPE_FLOAT;
-        $value = [...$this->value($type), 'traces' => [...$left['traces'], ...$right['traces']], 'history' => [...$left['history'], ...$right['history']]];
+        $value = $this->value($type);
+        $value['traces'] = [...$left['traces'], ...$right['traces']];
+        $value['history'] = [...$left['history'], ...$right['history']];
 
         return $this->processed($value, $this->point($frame, $node, 'binary '.$node['operator']));
     }
 
     /**
      * Prove concatenation or floating arithmetic without assuming bounds for integer overflow.
+     *
+     * @param Value $left
+     * @param Value $right
      */
     private function checkBinaryOperands(string $operator, array $left, array $right): bool
     {
@@ -485,6 +536,11 @@ trait RepresentationExpressions
 
     /**
      * Mark actual processing and known changes of concept without guessing domain semantics.
+     *
+     * @param Value $value
+     * @param Point $point
+     *
+     * @return Value
      */
     private function processed(array $value, array $point, bool $changed = false): array
     {
@@ -500,6 +556,11 @@ trait RepresentationExpressions
 
     /**
      * Append bounded locations through calls, processing and object construction.
+     *
+     * @param Value $value
+     * @param Point $point
+     *
+     * @return Value
      */
     private function visit(array $value, array $point): array
     {

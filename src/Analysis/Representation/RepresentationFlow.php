@@ -8,6 +8,16 @@ use Cosmira\Soda\Analysis\ProjectFacts;
 
 /**
  * Executes bounded scalar callable facts with a separate environment for every invocation.
+ *
+ * @phpstan-type Point array{file: string, line: int, callable: string, operation: string}
+ * @phpstan-type Trace array{
+ *   origin: string, representation: string, field: string, fields: array<string, string>,
+ *   extraction: Point, path: list<Point>, processed: bool, concept: string, epoch: int
+ * }
+ * @phpstan-type Value array{type: string, descriptor: string, traces: list<Trace>, history: list<Point>, literal?: scalar|null, ...}
+ * @phpstan-type Parameter array{name: string, type: ?string, byRef: bool, default: ?array}
+ * @phpstan-type Argument array{name: ?string, value: Value, unpack: bool, byRef: bool}
+ * @phpstan-type Instance array{class: string, fields: array<string, Value>, ...}
  */
 final class RepresentationFlow
 {
@@ -192,6 +202,8 @@ final class RepresentationFlow
 
     /**
      * Evaluate one invocation with isolated argument bindings and sequential local versions.
+     *
+     * @return Value
      */
     private function execute(array $callable, array $env, int $depth): array
     {
@@ -215,6 +227,11 @@ final class RepresentationFlow
 
     /**
      * Commit only complete native return contracts and known constructor initialization.
+     *
+     * @param array<string, Value> $env
+     * @param Value                $value
+     *
+     * @return Value
      */
     private function completeFrame(array $callable, array $env, array $value, array $checkpoint): array
     {
@@ -319,6 +336,8 @@ final class RepresentationFlow
 
     /**
      * Bind positional and named arguments for exactly one resolved invocation.
+     *
+     * @param list<Argument> $args
      */
     private function invoke(array $callable, array $args, ?array $receiver, array $frame, array $site): array
     {
@@ -354,6 +373,11 @@ final class RepresentationFlow
 
     /**
      * Resolve an invocation environment from positional, named and default argument contracts.
+     *
+     * @param list<Parameter> $parameters
+     * @param list<Argument>  $args
+     *
+     * @return array<string, Value>|null
      */
     private function invocationBindings(array $parameters, array $args, array $frame, array $site): ?array
     {
@@ -396,6 +420,9 @@ final class RepresentationFlow
 
     /**
      * Reject impossible typed calls and unsupported type relations before interpreting their bodies.
+     *
+     * @param list<Parameter>      $parameters
+     * @param array<string, Value> $env
      */
     private function checkParameterValues(array $parameters, array $env): bool
     {
@@ -410,6 +437,8 @@ final class RepresentationFlow
 
     /**
      * Match strict native types or exact declared classes; mixed inputs retain unknown domain meaning.
+     *
+     * @param Value $value
      */
     private function checkParameterValue(?string $type, array $value): bool
     {
@@ -431,6 +460,10 @@ final class RepresentationFlow
 
     /**
      * Locate an argument by declared name or positional slot.
+     *
+     * @param list<Parameter> $parameters
+     *
+     * @return Parameter|null
      */
     private function parameter(array $parameters, ?string $name, int $position): ?array
     {
@@ -449,6 +482,10 @@ final class RepresentationFlow
 
     /**
      * Compare jointly correlated reconstruction slots before retaining a structural witness.
+     *
+     * @param Instance $object
+     *
+     * @return Instance
      */
     private function reconstructed(array $object, array $frame, array $site): array
     {
@@ -490,6 +527,9 @@ final class RepresentationFlow
 
     /**
      * Require field identity, original instance correlation and known native representations.
+     *
+     * @param Instance $object
+     * @param Trace    $trace
      */
     private function checkCompatible(array $object, array $trace): bool
     {
@@ -517,6 +557,9 @@ final class RepresentationFlow
 
     /**
      * Deduplicate declaration transitions while retaining a complete canonical path.
+     *
+     * @param Trace $trace
+     * @param Point $point
      */
     private function candidate(array $trace, array $point): void
     {
@@ -551,6 +594,10 @@ final class RepresentationFlow
 
     /**
      * Make unresolved operations visible and invalidate all possibly affected evidence.
+     *
+     * @param Point $point
+     *
+     * @return Value
      */
     private function unknown(string $reason, array $point, ?string $limit = null): array
     {
@@ -570,6 +617,8 @@ final class RepresentationFlow
 
     /**
      * Associate every evidence step with its declaration and expression position.
+     *
+     * @return Point
      */
     private function point(array $frame, array $site = [], string $operation = 'processing'): array
     {
