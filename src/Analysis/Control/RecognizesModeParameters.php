@@ -11,6 +11,9 @@ use PhpParser\Node\Stmt;
 /**
  * Distinguish operation selection from data selection after resolving input aliases.
  *
+ * @phpstan-import-type Dispatch from LiteralDispatch
+ * @phpstan-import-type Origins from ParameterControlAnalysis
+ *
  * @internal
  */
 trait RecognizesModeParameters
@@ -54,6 +57,10 @@ trait RecognizesModeParameters
 
     /**
      * Negation preserves the choice for a declared flag but collapses other inputs to truthiness.
+     *
+     * @param Origins $origins
+     *
+     * @return array<int, string>
      */
     private function aliasOrigins(Expr $expression, array $origins): array
     {
@@ -66,6 +73,8 @@ trait RecognizesModeParameters
 
     /**
      * Keep each parameter's dispatch sites together, including direct aliases.
+     *
+     * @param Origins $origins
      */
     private function record(Node $node, array $origins): void
     {
@@ -83,6 +92,11 @@ trait RecognizesModeParameters
 
     /**
      * Require two distinct working operations, not just two different literal inputs.
+     *
+     * @param Dispatch $dispatch
+     * @param Origins  $origins
+     *
+     * @return array<int, string>
      */
     private function literalModes(array $dispatch, array $origins): array
     {
@@ -103,6 +117,10 @@ trait RecognizesModeParameters
 
     /**
      * A direct flag can select between calls without spelling out true or false.
+     *
+     * @param Origins $origins
+     *
+     * @return array<int, string>
      */
     private function booleanModes(Node $node, array $origins): array
     {
@@ -126,6 +144,8 @@ trait RecognizesModeParameters
 
     /**
      * A one-sided guard or a block with additional work does not prove a two-way choice.
+     *
+     * @return array{?string, ?string}
      */
     private function alternatives(Expr\Ternary|Stmt\If_ $node): array
     {

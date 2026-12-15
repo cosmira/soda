@@ -10,6 +10,8 @@ use PhpParser\Node\Stmt;
 
 /**
  * Tracks reads of an incoming parameter before its value is definitely overwritten.
+ *
+ * @phpstan-type State array{alive: bool, used: bool, continues: bool}
  */
 final readonly class ParameterUseAnalysis
 {
@@ -32,6 +34,10 @@ final readonly class ParameterUseAnalysis
 
     /**
      * Distinguish value reads, writes, nested scopes, and branch exits.
+     *
+     * @param State $state
+     *
+     * @return State
      */
     private function node(Node $node, array $state): array
     {
@@ -39,8 +45,12 @@ final readonly class ParameterUseAnalysis
             return $state;
         }
 
-        if ($node instanceof Stmt\Expression) {
-            return $node->expr->getType() === 'Expr_Variable' ? $state : $this->expression($node->expr, $state);
+        if ($node instanceof Stmt\Foreach_) {
+            return $this->iteration($node, $state);
+        }
+
+        if (in_array($node->getType(), ['Stmt_Unset', 'Stmt_Global'], true)) {
+            return $this->unbind(ParameterWriteTargets::from($node), $state);
         }
 
         if ($node instanceof Stmt\If_) {
@@ -60,12 +70,17 @@ final readonly class ParameterUseAnalysis
 
     /**
      * An exit in try does not prevent a catch or finally body from reading an incoming value.
+     *
+     * @param State $state
+     *
+     * @return State
      */
     private function tryCatch(Stmt\TryCatch $node, array $state): array
     {
         $paths = [$this->scan($node->stmts, $state)];
         foreach ($node->catches as $catch) {
-            $paths[] = $this->scan($catch->stmts, $state);
+            $entry = $catch->var === null ? $state : $this->write($catch->var, $state);
+            $paths[] = $this->scan($catch->stmts, $entry);
         }
 
         $joined = $this->join($paths);
@@ -74,14 +89,63 @@ final readonly class ParameterUseAnalysis
         }
 
         // An exception can reach finally before the try body overwrites an input.
-        $beforeFinally = $this->join([$state, ...array_map(static fn (array $path): array => array_replace($path, ['continues' => true]), $paths)]);
-        $finally = $this->scan($node->finally->stmts, $beforeFinally);
+        $finally = $this->scan($node->finally->stmts, $state);
 
-        return array_replace($finally, ['continues' => $joined['continues'] && $finally['continues']]);
+        return [
+            'alive'     => $joined['alive'] && $finally['alive'],
+            'used'      => $joined['used'] || $finally['used'],
+            'continues' => $joined['continues'] && $finally['continues'],
+        ];
+    }
+
+    /**
+     * The iterable is evaluated even when there is no first key or value.
+     *
+     * @param State $state
+     *
+     * @return State
+     */
+    private function iteration(Stmt\Foreach_ $loop, array $state): array
+    {
+        $entry = $this->scan([$loop->expr], $state);
+        $body = $loop->byRef ? $this->unbind([$loop->valueVar], $entry) : $this->write($loop->valueVar, $entry);
+        if ($loop->keyVar instanceof Expr) {
+            $body = $this->write($loop->keyVar, $body);
+        }
+
+        return $this->join([$entry, $this->scan($loop->stmts, $body)]);
+    }
+
+    /**
+     * Unset and global detach a local name without writing through an incoming reference.
+     *
+     * @param list<Node> $targets
+     * @param State      $state
+     *
+     * @return State
+     */
+    private function unbind(array $targets, array $state): array
+    {
+        $result = $state;
+        foreach ($targets as $target) {
+            if (ParameterRead::isVariable($target, $this->parameter)) {
+                $result['alive'] = false;
+
+                continue;
+            }
+
+            $result = $this->scan([$target], $result);
+        }
+
+        return $result;
     }
 
     /**
      * A switch selects alternative entry points rather than executing every case in order.
+     *
+     * @param State $state
+     *
+     * @return State
      */
     private function switchPaths(Stmt\Switch_ $node, array $state): array
     {
@@ -102,6 +166,10 @@ final readonly class ParameterUseAnalysis
 
     /**
      * Conditions short-circuit within an arm; default is selected only after all conditions fail.
+     *
+     * @param State $state
+     *
+     * @return State
      */
     private function matchPaths(Expr\Match_ $node, array $state): array
     {
@@ -134,22 +202,30 @@ final readonly class ParameterUseAnalysis
 
     /**
      * Model expression reads and writes separately from statement-level branch exits.
+     *
+     * @param State $state
+     *
+     * @return State
      */
     private function expression(Expr $node, array $state): array
     {
         return match (true) {
-            $node instanceof Node\FunctionLike                                                                                         => $this->capture($node, $state),
-            $node instanceof Expr\Ternary                                                                                              => $this->ternary($node, $state),
-            $node instanceof Expr\Match_                                                                                               => $this->matchPaths($node, $state),
-            $node instanceof Expr\BinaryOp                                                                                             => $this->binary($node, $state),
-            $node instanceof Expr\Assign, $node instanceof Expr\AssignRef                                                              => $this->assignment($node, $state),
-            ParameterRead::isScopeSnapshot($node, $this->parameter), ParameterRead::isVariable($node, $this->parameter)                => array_replace($state, ['used' => $state['alive']]),
-            default                                                                                                                    => $this->children($node, $state),
+            $node instanceof Node\FunctionLike                                                                                               => $this->capture($node, $state),
+            $node instanceof Expr\Ternary                                                                                                    => $this->ternary($node, $state),
+            $node instanceof Expr\Match_                                                                                                     => $this->matchPaths($node, $state),
+            $node instanceof Expr\BinaryOp                                                                                                   => $this->binary($node, $state),
+            in_array($node->getType(), ['Expr_Assign', 'Expr_AssignRef'], true)                                                              => $this->assignment($node, $state),
+            ParameterRead::isScopeSnapshot($node, $this->parameter), ParameterRead::isVariable($node, $this->parameter)                      => array_replace($state, ['used' => $state['alive']]),
+            default                                                                                                                          => $this->children($node, $state),
         };
     }
 
     /**
      * All paths must overwrite the parameter to make a later read independent of its input.
+     *
+     * @param State $state
+     *
+     * @return State
      */
     private function branches(Stmt\If_ $node, array $state): array
     {
@@ -167,6 +243,10 @@ final readonly class ParameterUseAnalysis
 
     /**
      * Closures explicitly capture values; arrow parameters shadow implicit capture.
+     *
+     * @param State $state
+     *
+     * @return State
      */
     private function capture(Node\FunctionLike $node, array $state): array
     {
@@ -185,6 +265,10 @@ final readonly class ParameterUseAnalysis
 
     /**
      * The selected ternary arm can overwrite the input only if both paths do so.
+     *
+     * @param State $state
+     *
+     * @return State
      */
     private function ternary(Expr\Ternary $node, array $state): array
     {
@@ -195,6 +279,10 @@ final readonly class ParameterUseAnalysis
 
     /**
      * A short-circuit operator can skip its right operand and preserve the incoming value.
+     *
+     * @param State $state
+     *
+     * @return State
      */
     private function binary(Expr\BinaryOp $node, array $state): array
     {
@@ -211,19 +299,58 @@ final readonly class ParameterUseAnalysis
 
     /**
      * Evaluate the right-hand value before replacing a parameter; reference writes are useful output.
+     *
+     * @param Expr\Assign|Expr\AssignRef $node
+     * @param State                      $state
+     *
+     * @return State
      */
-    private function assignment(Expr\Assign|Expr\AssignRef $node, array $state): array
+    private function assignment(Expr $node, array $state): array
     {
-        $remaining = $this->scan([$node->expr], $state);
-        if (! ParameterRead::isVariable($node->var, $this->parameter)) {
-            return $this->scan([$node->var], $remaining);
+        $current = $this->scan([$node->expr], $state);
+
+        return $node->getType() === 'Expr_AssignRef' ? $this->unbind([$node->var], $current) : $this->write($node->var, $current);
+    }
+
+    /**
+     * Destructuring binds values in order. Keys and offset expressions still read locals.
+     *
+     * @param State $state
+     *
+     * @return State
+     */
+    private function write(Expr $target, array $state): array
+    {
+        if (ParameterRead::isVariable($target, $this->parameter)) {
+            $state['used'] = $state['used'] || ($state['alive'] && $this->parameter->byRef);
+            $state['alive'] = false;
+
+            return $state;
         }
 
-        return array_replace($remaining, ['used' => $remaining['used'] || $this->parameter->byRef, 'alive' => false]);
+        if (! $target instanceof Expr\List_) {
+            return $this->scan([$target], $state);
+        }
+
+        $result = $state;
+        foreach ($target->items as $item) {
+            if ($item === null) {
+                continue;
+            }
+
+            $result = $this->scan([$item->key], $result);
+            $result = $item->byRef ? $this->unbind([$item->value], $result) : $this->write($item->value, $result);
+        }
+
+        return $result;
     }
 
     /**
      * Explicit closure capture reads an incoming value at closure creation.
+     *
+     * @param State $state
+     *
+     * @return State
      */
     private function closure(Expr\Closure $node, array $state): array
     {
@@ -252,12 +379,21 @@ final readonly class ParameterUseAnalysis
 
     /**
      * Process straight-line statements in order and join conditional paths conservatively.
+     *
+     * @param array<array-key, mixed> $nodes
+     * @param State                   $state
+     *
+     * @return State
      */
     private function scan(array $nodes, array $state): array
     {
         $result = $state;
         foreach ($nodes as $node) {
-            if (! $node instanceof Node || ! $result['continues'] || $result['used']) {
+            if ($result['used'] || ! $result['continues']) {
+                break;
+            }
+
+            if (! $node instanceof Node) {
                 continue;
             }
 
@@ -269,6 +405,10 @@ final readonly class ParameterUseAnalysis
 
     /**
      * Retain input values surviving any continuing path and reads from every path.
+     *
+     * @param list<State> $paths
+     *
+     * @return State
      */
     private function join(array $paths): array
     {
@@ -283,13 +423,21 @@ final readonly class ParameterUseAnalysis
     }
 
     /**
-     * Preserve input on paths that may bypass a loop, switch case or exceptional write.
+     * A bare variable statement has no consumer. Loop bodies can be skipped entirely.
+     *
+     * @param State $state
+     *
+     * @return State
      */
     private function children(Node $node, array $state): array
     {
         $result = $state;
         foreach ($node->getSubNodeNames() as $field) {
             $child = get_object_vars($node)[$field];
+            if ($node->getType() === 'Stmt_Expression' && $child instanceof Expr && $child->getType() === 'Expr_Variable') {
+                continue;
+            }
+
             $children = is_array($child) ? $child : [];
             if ($child instanceof Node) {
                 $children = [$child];
@@ -298,12 +446,12 @@ final readonly class ParameterUseAnalysis
             $result = $this->scan($children, $result);
         }
 
-        $isExit = in_array($node->getType(), ['Stmt_Return', 'Expr_Throw'], true);
+        $isExit = in_array($node->getType(), ['Stmt_Return', 'Expr_Throw', 'Expr_Exit'], true);
         if ($isExit) {
             $result['continues'] = false;
         }
 
-        $canBypass = in_array($node->getType(), ['Stmt_While', 'Stmt_For', 'Stmt_Foreach', 'Stmt_Switch', 'Stmt_TryCatch'], true);
+        $canBypass = in_array($node->getType(), ['Stmt_While', 'Stmt_For'], true);
         if ($canBypass) {
             $result['alive'] = $result['alive'] || $state['alive'];
             $result['continues'] = $state['continues'];
@@ -314,6 +462,10 @@ final readonly class ParameterUseAnalysis
 
     /**
      * Join the evaluated right operand with the path that skips it.
+     *
+     * @param State $state
+     *
+     * @return State
      */
     private function shortCircuit(Expr\BinaryOp $node, array $state): array
     {

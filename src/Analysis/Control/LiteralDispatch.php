@@ -10,16 +10,20 @@ use PhpParser\Node\Stmt;
 
 /**
  * Normalizes literal alternatives without evaluating the selected expression.
+ *
+ * @phpstan-type Dispatch array{Expr, array<array-key, array{?Expr, Node[]}>}
  */
 final class LiteralDispatch
 {
     /**
      * Normalize switch, match and equality-based if chains without evaluating expressions.
+     *
+     * @return ($node is Stmt\Switch_|Expr\Match_ ? Dispatch : Dispatch|null)
      */
     public function of(Node $node): ?array
     {
         if ($node instanceof Stmt\Switch_) {
-            return [$node->cond, array_map(fn (Stmt\Case_ $case): array => [$case->cond, $case->stmts], $node->cases)];
+            return [$node->cond, array_map(static fn (Stmt\Case_ $case): array => [$case->cond, $case->stmts], $node->cases)];
         }
 
         if ($node instanceof Expr\Match_) {
@@ -38,6 +42,8 @@ final class LiteralDispatch
 
     /**
      * Every equality arm must select the same unmodified variable.
+     *
+     * @return Dispatch|null
      */
     private function ifChain(Stmt\If_ $node): ?array
     {
@@ -63,11 +69,13 @@ final class LiteralDispatch
             $arms[] = [null, $defaultStatements];
         }
 
-        return $selector === null ? null : [$selector, $arms];
+        return [$selector, $arms];
     }
 
     /**
      * Normalize a literal equality to a variable selector and its selected value.
+     *
+     * @return array{Expr\Variable, Expr}|null
      */
     private function comparison(Expr $condition): ?array
     {

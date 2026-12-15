@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Cosmira\Soda\Analysis\Control;
 
 use Cosmira\Soda\Analysis\Usage\AssignmentSyntax;
+use Cosmira\Soda\Analysis\Usage\ParameterWriteTargets;
 use PhpParser\Node;
 use PhpParser\Node\Expr;
 use PhpParser\Node\Stmt;
@@ -12,6 +13,8 @@ use PhpParser\NodeFinder;
 
 /**
  * Tracks parameter aliases and dispatch to distinct operations.
+ *
+ * @phpstan-type Origins array<string, array<int, string>>
  */
 final class ParameterControlAnalysis
 {
@@ -19,11 +22,15 @@ final class ParameterControlAnalysis
 
     /**
      * Mode-selection locations grouped by incoming parameter.
+     *
+     * @var array<string, non-empty-list<int>>
      */
     private array $findings = [];
 
     /**
      * Only a declared boolean distinguishes a flag from a truthiness check on input data.
+     *
+     * @var list<string>
      */
     private array $booleanInputs = [];
 
@@ -34,6 +41,8 @@ final class ParameterControlAnalysis
 
     /**
      * Return parameter names and the dispatch source lines, keeping each callable isolated.
+     *
+     * @return array{modes: array<string, non-empty-list<int>>, flags: list<string>}
      */
     public function analyze(Node\FunctionLike $callable): array
     {
@@ -60,6 +69,11 @@ final class ParameterControlAnalysis
 
     /**
      * Sequential assignments replace aliases; branches conservatively merge possible origins.
+     *
+     * @param array<array-key, mixed> $nodes
+     * @param Origins                 $origins
+     *
+     * @return Origins|null
      */
     private function scan(array $nodes, array $origins): ?array
     {
@@ -87,6 +101,10 @@ final class ParameterControlAnalysis
 
     /**
      * Only direct aliases retain an input identity; computed discriminators are separate values.
+     *
+     * @param Origins $origins
+     *
+     * @return array<int, string>
      */
     private function origins(Expr $expression, array $origins): array
     {
@@ -95,6 +113,10 @@ final class ParameterControlAnalysis
 
     /**
      * Join aliases from conditional child paths without claiming a definite branch outcome.
+     *
+     * @param Origins $origins
+     *
+     * @return Origins|null
      */
     private function branches(Node $node, array $origins): ?array
     {
@@ -135,12 +157,28 @@ final class ParameterControlAnalysis
 
     /**
      * Assignment right-hand sides run before their target binding is replaced.
+     *
+     * @param Origins $origins
+     *
+     * @return Origins|null
      */
     private function nextOrigins(Node $node, array $origins): ?array
     {
+        if ($node instanceof Stmt\Foreach_) {
+            return $this->loopOrigins($node, $origins);
+        }
+
         $assignment = $this->expression($node);
         if (! $assignment instanceof Expr\Assign || ! $assignment->var instanceof Expr\Variable || ! is_string($assignment->var->name)) {
             $current = $this->branches($node, $origins);
+            if ($current === null) {
+                return null;
+            }
+
+            if ($assignment instanceof Expr\Assign || in_array($node->getType(), ['Stmt_Unset', 'Stmt_Global'], true)) {
+                return $this->withoutBindings($assignment ?? $node, $current);
+            }
+
             $target = AssignmentSyntax::computedTarget($assignment);
             if ($target !== null) {
                 unset($current[$target]);
@@ -160,7 +198,28 @@ final class ParameterControlAnalysis
     }
 
     /**
+     * The body sees new bindings, while an empty iterable preserves the old ones.
+     *
+     * @param Origins $origins
+     *
+     * @return Origins|null
+     */
+    private function loopOrigins(Stmt\Foreach_ $node, array $origins): ?array
+    {
+        $entry = $this->scan([$node->expr], $origins);
+        if ($entry === null) {
+            return null;
+        }
+
+        return $this->joinedOrigins([$entry, $this->scan($node->stmts, $this->withoutBindings($node, $entry))]);
+    }
+
+    /**
      * Only paths reaching the next statement can donate an input identity to it.
+     *
+     * @param Origins $origins
+     *
+     * @return Origins|null
      */
     private function conditionalOrigins(Stmt\If_ $conditional, array $origins): ?array
     {
@@ -186,6 +245,11 @@ final class ParameterControlAnalysis
 
     /**
      * A variable condition may carry control dependence even after its direct alias was replaced.
+     *
+     * @param list<Origins|null> $paths
+     * @param Origins            $origins
+     *
+     * @return Origins|null
      */
     private function conditionalJoin(Stmt\If_ $conditional, array $paths, array $origins): ?array
     {
@@ -215,6 +279,9 @@ final class ParameterControlAnalysis
     /**
      * A computed discriminator may still depend on the input. Only direct bindings prove independence.
      *
+     * @param list<Expr> $conditions
+     * @param Origins    $origins
+     *
      * @return list<string>|null
      */
     private function conditionInputs(array $conditions, array $origins): ?array
@@ -240,6 +307,8 @@ final class ParameterControlAnalysis
 
     /**
      * The same final literal on every reaching arm is independent of which condition selected it.
+     *
+     * @param list<Origins|null> $paths
      */
     private function hasUniformFinalLiteral(Stmt\If_ $conditional, array $paths, string $name): bool
     {
@@ -250,14 +319,12 @@ final class ParameterControlAnalysis
 
         $bodies[] = $conditional->else->stmts ?? [];
         $values = [];
-        foreach ($paths as $index => $path) {
-            if ($path === null) {
+        foreach ($bodies as $index => $body) {
+            if (($paths[$index] ?? null) === null) {
                 continue;
             }
 
-            $body = $bodies[$index];
-            $statement = $body === [] ? null : $body[array_key_last($body)];
-            $assignment = $this->expression($statement);
+            $assignment = $this->expression(array_pop($body));
             $value = (new LiteralDispatch)->literal(AssignmentSyntax::assignedScalar($assignment, $name));
             if ($value === null) {
                 return false;
@@ -270,7 +337,28 @@ final class ParameterControlAnalysis
     }
 
     /**
+     * Replacing a local leaves aliases copied before the write intact.
+     *
+     * @param Origins $origins
+     *
+     * @return Origins
+     */
+    private function withoutBindings(Node $node, array $origins): array
+    {
+        $current = $origins;
+        foreach (ParameterWriteTargets::from($node) as $target) {
+            $current = array_diff_key($current, ParameterWriteTargets::bindings($target));
+        }
+
+        return $current;
+    }
+
+    /**
      * Missing alternatives contribute their unchanged path; exhausted paths contribute nothing.
+     *
+     * @param list<Origins|null> $paths
+     *
+     * @return Origins|null
      */
     private function joinedOrigins(array $paths): ?array
     {
@@ -291,6 +379,10 @@ final class ParameterControlAnalysis
 
     /**
      * A failure can precede a write. Only handlers that continue can preserve the old value.
+     *
+     * @param Origins $origins
+     *
+     * @return Origins|null
      */
     private function tryOrigins(Stmt\TryCatch $node, array $origins): ?array
     {
@@ -299,7 +391,7 @@ final class ParameterControlAnalysis
         $paths = [$success];
 
         foreach ($node->catches as $catch) {
-            $paths[] = $this->scan($catch->stmts, $failure);
+            $paths[] = $this->scan($catch->stmts, $this->withoutBindings($catch, $failure ?? $origins));
         }
 
         return $this->joinedOrigins($paths);
@@ -312,6 +404,6 @@ final class ParameterControlAnalysis
     {
         $expression = $this->expression($node);
 
-        return $node instanceof Stmt\Return_ || $expression instanceof Expr\Throw_ || $expression instanceof Expr\Exit_;
+        return $node->getType() === 'Stmt_Return' || in_array($expression?->getType(), ['Expr_Throw', 'Expr_Exit'], true);
     }
 }

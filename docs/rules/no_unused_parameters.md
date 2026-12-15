@@ -12,6 +12,8 @@ Laravel infers the event from the first class type in `Event::listen(fn (Receive
 
 Positions required by an implemented interface or parent method are preserved. Callback positions before the last used slot, promoted constructor properties, and explicitly configured external contracts are also preserved. This includes stream and array-callback signatures. A parameter overwritten before its first read counts as unused because the incoming value never reaches a read.
 
+Loop bindings, caught exceptions and destructuring can overwrite a parameter before its first read. Writing through a reference counts as output. After unset or rebinding to another reference, writes no longer reach the caller.
+
 PHP's fixed magic-method positions are also preserved; `__invoke` and ordinary
 constructors retain their own signatures. Reads through `func_get_args()`,
 `func_get_arg()`, `compact()` and included code count within their owning callable.

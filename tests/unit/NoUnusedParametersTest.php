@@ -165,6 +165,26 @@ final class NoUnusedParametersTest extends TestCase
 
     public static function cases(): iterable
     {
+        yield 'catch replaces the parameter with the exception' => ['try { work(); } catch (Exception $input) { report($input); }', 1];
+        yield 'catch preserves the successful path' => ['try { work(); } catch (Exception $input) {} return $input;', 0];
+        yield 'only catch continues' => ['try { return work(); } catch (Exception $input) {} return $input;', 1];
+        yield 'finally does not restore overwritten input' => ['try { $input = work(); } finally { logDone(); } return $input;', 1];
+        yield 'foreach value replaces input' => ['foreach (rows() as $input) { report($input); }', 1];
+        yield 'foreach key replaces input' => ['foreach (rows() as $input => $value) { report($input, $value); }', 1];
+        yield 'foreach source reads input first' => ['foreach ($input as $input) { report($input); }', 0];
+        yield 'empty loop retains original input' => ['foreach (rows() as $input) {} return $input;', 0];
+        yield 'iterable assignment runs even for empty loop' => ['foreach (($input = rows()) as $row) {} return $input;', 1];
+        yield 'nested foreach destructuring' => ['foreach (rows() as [[$input]]) { echo $input; }', 1];
+        yield 'destructuring overwrites input' => ['[, [$input]] = row(); return $input;', 1];
+        yield 'list assignment reads right side first' => ['list($input) = transform($input); return $input;', 0];
+        yield 'destructuring key reads input' => ['[$input => $item] = row(); return $item;', 0];
+        yield 'destructuring offset reads input' => ['[$items[$input]] = row();', 0];
+        yield 'unset drops the binding' => ['unset($input);', 1];
+        yield 'unset offset reads its key' => ['unset($items[$input]);', 0];
+        yield 'global replaces input' => ['global $input; return $input;', 1];
+        yield 'exit ends the current path' => ['exit(1); return $input;', 1];
+        yield 'die reads its argument' => ['die($input);', 0];
+        yield 'conditional exit preserves other path' => ['if (failed()) { exit(1); } return $input;', 0];
         yield 'throwing match default does not end a selected arm' => ['$mode = match (kind()) { 1 => "one", default => throw new Exception }; return $input;', 0];
         yield 'throwing match arm does not hide the default read' => ['return match (kind()) { 1 => throw new Exception, default => $input };', 0];
         yield 'match arms cannot overwrite each other' => ['return match (kind()) { 1 => ($input = 1), default => $input };', 0];
@@ -242,6 +262,12 @@ final class NoUnusedParametersTest extends TestCase
         ] as $body) {
             self::assertSame([], $this->findings('<?php function operation($input) { '.$body.' }'), $body);
         }
+        self::assertCount(1, $this->findings('<?php function fill(&$output) { unset($output); $output = 1; }'));
+        self::assertCount(1, $this->findings('<?php function fill(&$output) { $output =& $local; }'));
+        self::assertCount(1, $this->findings('<?php function fill(&$output) { foreach (rows() as &$output) {} }'));
+        self::assertSame([], $this->findings('<?php function fill(&$output) { [$output] = row(); }'));
+        self::assertSame([], $this->findings('<?php function fill(&$output) { foreach (rows() as $output) {} }'));
+        self::assertSame([], $this->findings('<?php function fill(&$output) { try { work(); } catch (Exception $output) {} }'));
         self::assertSame([], $this->findings('<?php function fill(&$output) { $output = 1; }'));
     }
 

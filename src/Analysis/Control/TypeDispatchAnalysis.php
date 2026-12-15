@@ -125,7 +125,7 @@ final class TypeDispatchAnalysis
     /**
      * Normalize switch and match arms into class or scalar discriminator families.
      */
-    private function dispatch(Node $node, array &$groups): void
+    private function dispatch(Expr\Match_|Stmt\Switch_ $node, array &$groups): void
     {
         [$selector, $arms] = (new LiteralDispatch)->of($node);
         $subject = DispatchedTypeValues::subject($selector);
