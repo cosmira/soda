@@ -23,7 +23,7 @@ use Cosmira\Soda\Analysis\TraitAdaptations;
  * @phpstan-type Surface array{
  *   methods: Methods, properties: array<string, string>, unknown: list<string>,
  *   contracts?: list<string>, propertyTypes?: array<string, string>, propertyOrigins?: array<string, string>,
- *   untypedProperties?: array<string, bool>, readonlyProperties?: array<string, bool>,
+ *   untypedProperties?: array<string, bool>, readonly?: bool, readonlyProperties?: array<string, bool>,
  *   blockedReads?: array<string, bool>, ambiguousProperties?: array<string, true>, ...
  * }
  * @phpstan-type Declaration Surface&array{name?: string, kind: 'class'|'trait', parent: ?string, uses: list<TraitGroup>, ...}

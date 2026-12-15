@@ -376,6 +376,8 @@ final readonly class InheritedParameterContracts
     /**
      * Find an ancestor's effective declaration, including its imported trait methods.
      *
+     * @param array<string, true> $seen
+     *
      * @return Signature|array{}
      */
     private function signature(string $type, string $method, array $seen): array
@@ -395,7 +397,7 @@ final readonly class InheritedParameterContracts
             return $methods[$method] + ['origin' => $type.'::'.$method];
         }
 
-        $matches = $this->importedTraitSignatures($declaration, $method, $seen, true);
+        $matches = $this->importedTraitSignatures($declaration, $method, $seen);
         $concrete = array_filter($matches, static fn (array $signature): bool => ! ($signature['abstract'] ?? false));
         if ($concrete !== []) {
             $origins = array_unique(array_column($concrete, 'origin'));
@@ -446,6 +448,8 @@ final readonly class InheritedParameterContracts
     /**
      * An intermediate trait's concrete implementation discharges its exported abstract requirement.
      *
+     * @param array<string, true> $seen
+     *
      * @return Signature|array{}
      */
     private function traitSignature(string $name, string $method, array $seen): array
@@ -462,13 +466,14 @@ final readonly class InheritedParameterContracts
      * Renamed imports retain their original use group's sources instead of borrowing another group's method.
      *
      * @param ParameterType|array{} $type
+     * @param array<string, true>   $seen
      *
      * @return list<Signature>
      */
-    private function importedTraitSignatures(array $type, string $method, array $seen, bool $selected = false): array
+    private function importedTraitSignatures(array $type, string $method, array $seen): array
     {
         $signatures = [];
-        foreach ($this->traitImports($type, $method, $selected) as $import) {
+        foreach ($this->traitImports($type, $method) as $import) {
             foreach ($import['traits'] as $trait) {
                 $signature = $this->traitSignature(strtolower($trait), $import['method'], $seen);
                 $excluded = $import['excluded'] ?? [];
@@ -489,10 +494,10 @@ final readonly class InheritedParameterContracts
      *
      * @return list<TraitImport>
      */
-    private function traitImports(array $type, string $method, bool $selected): array
+    private function traitImports(array $type, string $method): array
     {
         $traits = array_map(strtolower(...), $type['traitNames'] ?? []);
-        $excluded = $selected ? ($type['traitExclusions'] ?? [])[$method] ?? [] : [];
+        $excluded = ($type['traitExclusions'] ?? [])[$method] ?? [];
         $imports = [];
         foreach (($type['traitAliases'] ?? [])[$method] ?? [] as $alias) {
             if (! $alias['renamed']) {

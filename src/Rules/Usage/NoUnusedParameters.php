@@ -453,7 +453,7 @@ final class NoUnusedParameters extends Check
     private function propertyDispatches(array $calls, array $types, array $surfaces, array $functions): iterable
     {
         foreach ($calls as $call) {
-            if (! isset($call['property'])) {
+            if (! isset($call['property'], $call['caller'])) {
                 yield $call;
 
                 continue;
@@ -471,8 +471,7 @@ final class NoUnusedParameters extends Check
                     continue;
                 }
 
-                $source = $this->openSourceBound($bound['source'], $surfaces, $types);
-                if ($source !== null && $this->isReceiverFamily($source, $bound['type'], $types, [])) {
+                foreach ($this->compatibleSources($bound, $surfaces, $types) as $source) {
                     yield array_replace($call, ['caller' => null, 'type' => $source, 'pattern' => true]);
                 }
             }
@@ -598,36 +597,60 @@ final class NoUnusedParameters extends Check
     }
 
     /**
+     * A getter may expose multiple input families, each constrained by the destination field.
+     *
+     * @param array{type: string, source: FieldSource} $bound
+     * @param BehaviorTypes                            $surfaces
+     * @param ParameterTypes                           $types
+     *
+     * @return iterable<string>
+     */
+    private function compatibleSources(array $bound, array $surfaces, array $types): iterable
+    {
+        foreach ($this->openSourceBounds($bound['source'], $surfaces, $types) as $source) {
+            if (! $this->isReceiverFamily($source, $bound['type'], $types, [])) {
+                continue;
+            }
+
+            yield $source;
+        }
+    }
+
+    /**
      * A pure public getter can return a native input supplied by a selected public setter.
      *
      * @param FieldSource    $source
      * @param BehaviorTypes  $surfaces
      * @param ParameterTypes $types
+     *
+     * @return iterable<string>
      */
-    private function openSourceBound(array $source, array $surfaces, array $types): ?string
+    private function openSourceBounds(array $source, array $surfaces, array $types): iterable
     {
         if (! isset($source['getter'])) {
-            return $source['type'];
+            yield $source['type'];
+
+            return;
         }
 
         $surface = $surfaces[$source['type']] ?? null;
         if ($surface === null) {
-            return null;
+            return;
         }
 
         $methods = $surface['methods'];
         $getter = $methods[$source['getter']] ?? null;
         if ($getter === null || $getter['visibility'] !== self::PUBLIC_VISIBILITY) {
-            return null;
+            return;
         }
 
         $getterFlow = $this->methodFlow($getter, $types);
         $field = $getterFlow['return'] ?? null;
         if ($field === null || ! $this->isKnownField($field, $surface, $getter)) {
-            return null;
+            return;
         }
 
-        return $this->openSetterBound($field, $surface, $types);
+        yield from $this->openSetterBounds($field, $surface, $types);
     }
 
     /**
@@ -635,8 +658,10 @@ final class NoUnusedParameters extends Check
      *
      * @param Surface        $surface
      * @param ParameterTypes $types
+     *
+     * @return iterable<string>
      */
-    private function openSetterBound(string $field, array $surface, array $types): ?string
+    private function openSetterBounds(string $field, array $surface, array $types): iterable
     {
         foreach ($surface['methods'] as $method) {
             if ($method['visibility'] !== self::PUBLIC_VISIBILITY || ! $this->isKnownField($field, $surface, $method)) {
@@ -646,42 +671,57 @@ final class NoUnusedParameters extends Check
             $flow = $this->methodFlow($method, $types);
             $writes = $flow['writes'] ?? [];
             $stores = $writes[$field] ?? [];
-            foreach ($stores as $store) {
-                $input = $this->setterInput($store, $field, $surface, $types, count($stores) === 1);
-                if ($input !== null) {
-                    return $input;
-                }
+            if (! $this->canInitializeField($stores, $field, $surface)) {
+                continue;
             }
-        }
 
-        return null;
+            yield from $this->setterInputs($stores, $field, $surface, $types);
+        }
     }
 
     /**
-     * A readonly slot accepts constructor injection, while later setters cannot replace its initialized value.
+     * Readonly storage admits a single constructor write.
      *
-     * @param FieldStore     $store
-     * @param Surface        $surface
-     * @param ParameterTypes $types
+     * @param list<FieldStore> $stores
+     * @param Surface          $surface
      */
-    private function setterInput(array $store, string $field, array $surface, array $types, bool $singleWrite): ?string
+    private function canInitializeField(array $stores, string $field, array $surface): bool
     {
-        $readonly = $surface['readonly'] || (($surface['readonlyProperties'] ?? [])[$field] ?? false);
-        if (! ($store['setter'] ?? false) || ($readonly && (! $store['constructor'] || ! $singleWrite))) {
-            return null;
-        }
+        $readonly = ($surface['readonly'] ?? false) || (($surface['readonlyProperties'] ?? [])[$field] ?? false);
 
-        $input = $store['source'];
+        return ! $readonly || array_column($stores, 'constructor') === [true];
+    }
+
+    /**
+     * Native field types restrict the values a setter can store.
+     *
+     * @param list<FieldStore> $stores
+     * @param Surface          $surface
+     * @param ParameterTypes   $types
+     *
+     * @return iterable<string>
+     */
+    private function setterInputs(array $stores, string $field, array $surface, array $types): iterable
+    {
         $native = ($surface['propertyTypes'] ?? [])[$field] ?? null;
         $untyped = ($surface['untypedProperties'] ?? [])[$field] ?? false;
+        foreach ($stores as $store) {
+            $input = $store['source'];
+            if ($input === null || ! $store['setter']) {
+                continue;
+            }
 
-        return $untyped || ($native !== null && $this->isReceiverFamily($input['type'], $native, $types, [])) ? $input['type'] : null;
+            if ($untyped || ($native !== null && $this->isReceiverFamily($input['type'], $native, $types, []))) {
+                yield $input['type'];
+            }
+        }
     }
 
     /**
      * Real inheritance edges distinguish a receiver family from same-named unrelated methods.
      *
-     * @param ParameterTypes $types
+     * @param ParameterTypes      $types
+     * @param array<string, true> $seen
      */
     private function isReceiverFamily(string $class, string $bound, array $types, array $seen): bool
     {

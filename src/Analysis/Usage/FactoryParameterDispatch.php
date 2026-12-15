@@ -446,7 +446,7 @@ trait FactoryParameterDispatch
                 if ($parameter->isPromoted() && $variable instanceof Expr\Variable && is_string($variable->name)) {
                     $field = $variable->name;
                     $source = self::parameterSource($variable, $method);
-                    self::recordFieldWrite($flow, $field, ['source' => $source, 'constructor' => true, 'setter' => $statements === [] && $source !== null, 'prefix' => []]);
+                    self::recordFieldWrite($flow, $field, ['source' => $source, 'constructor' => true, 'setter' => $statements === [], 'prefix' => []]);
                 }
             }
 
@@ -538,7 +538,7 @@ trait FactoryParameterDispatch
         $returnsThis = $last instanceof Stmt\Return_ && $last->expr instanceof Expr\Variable && $last->expr->name === self::THIS_VARIABLE;
         $pure = ($body[0] ?? null) === $assignment->getAttribute(self::PARENT_ATTRIBUTE) && (count($body) === 1 || $returnsThis);
 
-        return ['source' => $source, 'constructor' => $method->name->toLowerString() === '__construct', 'setter' => $pure && $source !== null && ! isset($source['getter']), 'prefix' => $prefix ?? []];
+        return ['source' => $source, 'constructor' => $method->name->toLowerString() === '__construct', 'setter' => $pure && ! isset($source['getter']), 'prefix' => $prefix ?? []];
     }
 
     /**

@@ -78,8 +78,9 @@ receiver protocol. The selected public constructor must store its original typed
 input, or read a pure zero-argument getter on an original typed dependency. That
 getter must return the same storage slot written by a selected public setter from
 its original native input. A variadic parameter supplies an array of values, so it
-cannot establish a single receiver. The setter's declared input type limits which
-methods share argument positions, even when the field accepts a broader type.
+cannot establish a single receiver. Soda considers every public setter that writes to the slot, in any
+declaration order. Only receivers accepted by at least one of those setters
+share argument positions, even when the field accepts a broader type.
 
 Private field ownership follows the selected method's lexical scope, including
 inherited methods and traits. Additional writes, unknown reference escapes,
