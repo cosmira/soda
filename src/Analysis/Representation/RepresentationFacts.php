@@ -98,19 +98,19 @@ final class RepresentationFacts
         self::classes($nodes, $unconditional, $types, $callables, $truncated);
         self::functions($nodes, $unconditional, $callables, $truncated);
 
-        return ['types'       => $types, 'callables' => $callables, 'truncated' => $truncated, 'catchCalls' => self::catchCalls($nodes),
-            'returnedCatches' => self::returnedCatches($nodes)];
+        return ['types' => $types, 'callables' => $callables, 'truncated' => $truncated, ...self::catchOutcomes($nodes)];
     }
 
     /**
-     * Empty catches and catch-defined locals can continue into the next explicit return.
+     * Collect deferred static calls and local fallback proofs in one traversal.
      *
      * @param Node[] $nodes
      *
-     * @return array<int, true>
+     * @return array{catchCalls: array<int, CatchCall>, returnedCatches: array<int, true>}
      */
-    private static function returnedCatches(array $nodes): array
+    private static function catchOutcomes(array $nodes): array
     {
+        $calls = [];
         $returned = [];
         foreach ((new NodeFinder)->findInstanceOf($nodes, Stmt\TryCatch::class) as $try) {
             $retry = self::retryCatch($try);
@@ -121,18 +121,23 @@ final class RepresentationFacts
             }
 
             $following = self::followingReturn($try, $nodes);
-            if (! $following instanceof Node) {
-                continue;
-            }
-
             foreach ($try->catches as $catch) {
-                if (self::doesReturnCatchValue($catch->stmts, $following)) {
-                    $returned[$catch->getStartFilePos()] = true;
+                $position = $catch->getStartFilePos();
+                $call = self::catchCall($catch);
+                if ($call !== null) {
+                    $calls[$position] = $call;
+                }
+
+                if ($following instanceof Node && self::doesReturnCatchValue($catch->stmts, $following)) {
+                    $returned[$position] = true;
                 }
             }
         }
 
-        return $returned;
+        // A nested try can precede its enclosing catch in source order.
+        ksort($calls);
+
+        return ['catchCalls' => $calls, 'returnedCatches' => $returned];
     }
 
     /**
@@ -471,15 +476,19 @@ final class RepresentationFacts
     {
         $remaining = self::MAX_FACTS;
         [$parameters, $statements] = self::parameters($node, $class, $remaining);
+        $last = null;
         foreach ($node->stmts ?? [] as $statement) {
+            if ($statement instanceof Stmt\Nop) {
+                continue;
+            }
+
             $remaining--;
             if ($remaining < 0) {
                 break;
             }
 
-            if (! $statement instanceof Stmt\Nop) {
-                $statements[] = self::statement($statement, $class, $remaining);
-            }
+            $last = $statement;
+            $statements[] = self::statement($statement, $class, $remaining);
         }
 
         if ($node->stmts === null) {
@@ -491,10 +500,12 @@ final class RepresentationFacts
             $truncated[] = ['callable' => strtolower($name), 'line' => $node->getStartLine(), 'reason' => 'fact budget exceeded', 'limit' => self::MAX_FACTS];
         }
 
+        $returnType = self::nativeType($node->returnType, $class);
+
         return ['id'                                => strtolower($name), 'name' => $name, 'class' => $class, 'line' => $node->getStartLine(),
             ...self::modifiers($node), 'parameters' => $parameters,
-            'returnType'                            => self::nativeType($node->returnType, $class), 'byRef' => $node->byRef, 'statements' => $statements,
-            'terminal'                              => self::isTerminal($node, $statements, $class, $remaining)];
+            'returnType'                            => $returnType, 'byRef' => $node->byRef, 'statements' => $statements,
+            'terminal'                              => $remaining >= 0 && self::isTerminal($last, $returnType, $statements, $class, $remaining)];
     }
 
     /**
@@ -502,14 +513,8 @@ final class RepresentationFacts
      *
      * @param list<Statement> $statements
      */
-    private static function isTerminal(Stmt\ClassMethod|Stmt\Function_ $node, array $statements, ?string $class, int $remaining): bool
+    private static function isTerminal(?Node $last, ?string $returnType, array $statements, ?string $class, int $remaining): bool
     {
-        if ($node->stmts === null || $remaining < 0) {
-            return false;
-        }
-
-        $body = StatementLists::executable($node->stmts);
-        $last = $body === [] ? null : $body[array_key_last($body)];
         $terminal = $last instanceof Stmt\Expression ? $last->expr : null;
         if ($terminal instanceof Expr\Exit_ || $terminal instanceof Throw_) {
             $prefix = array_slice($statements, 0, -1);
@@ -518,7 +523,7 @@ final class RepresentationFacts
             return ! self::hasOutcomeGap([...$prefix, ...$operand]);
         }
 
-        return self::nativeType($node->returnType, $class) === 'never' && ! self::hasOutcomeGap($statements);
+        return $returnType === 'never' && ! self::hasOutcomeGap($statements);
     }
 
     /**

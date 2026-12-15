@@ -121,6 +121,25 @@ PHP);
         $this->assertSame('unknown', $statements[4]['value']['op']);
     }
 
+    public function testNestedCatchCallsKeepSourceOrder(): void
+    {
+        $facts = $this->collect('<?php
+            try {
+                try { work(); } catch (\Throwable $inner) { Boundary::inner(); }
+            } catch (\Throwable $outer) { Boundary::outer(); }');
+        self::assertSame(['inner', 'outer'], array_column($facts['catchCalls'], 'method'));
+    }
+
+    public function testTrailingCommentDoesNotConsumeTheLastFact(): void
+    {
+        $body = '<?php function run() { '.str_repeat('work();', 256);
+        $facts = $this->collect($body.'}');
+        self::assertSame([], $facts['truncated']);
+        self::assertCount(256, $facts['callables']['run']['statements']);
+        self::assertSame($facts, $this->collect($body.'/* note */}'));
+        self::assertCount(1, $this->collect($body.'work();}')['truncated']);
+    }
+
     public function testBudgetReportsTruncationAndStopsRetainingFacts(): void
     {
         $facts = $this->collect('<?php function longFlow() { '.str_repeat('$value = "text";', 1000).' }');

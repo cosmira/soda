@@ -205,6 +205,7 @@ final class NoCatchAllExceptionsTest extends TestCase
     {
         $exit = 'class Terminator { public static function stop($error) { report($error); exit(1); } }';
 
+        yield 'terminal at the fact limit with trailing comment' => ['class Terminator { public static function stop() { '.str_repeat('report();', 255).'exit; /* unreachable */ } }', 'Terminator::stop();', 0];
         yield 'explicit class native exit body' => [$exit, 'Terminator::stop($error);', 0];
         yield 'class caller observes exact static terminal' => [$exit, 'Terminator::stop($error);', 0, true];
         yield 'imported alias identifies native exit body' => [$exit, 'Boundary::stop($error);', 0];

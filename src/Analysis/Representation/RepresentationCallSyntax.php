@@ -5,11 +5,11 @@ declare(strict_types=1);
 namespace Cosmira\Soda\Analysis\Representation;
 
 use Cosmira\Soda\Analysis\CallableIdentity;
+use Cosmira\Soda\Analysis\Complexity\StatementLists;
 use PhpParser\Node;
 use PhpParser\Node\Expr;
 use PhpParser\Node\Name;
 use PhpParser\Node\Stmt;
-use PhpParser\NodeFinder;
 
 /**
  * Records exact call syntax and declared object storage for RepresentationFacts.
@@ -168,33 +168,13 @@ trait RepresentationCallSyntax
     }
 
     /**
-     * Sole actual static calls can be linked after every source declaration has been collected.
-     *
-     * @param Node[] $nodes
-     *
-     * @return array<int, CatchCall>
-     */
-    private static function catchCalls(array $nodes): array
-    {
-        $calls = [];
-        foreach ((new NodeFinder)->findInstanceOf($nodes, Stmt\Catch_::class) as $catch) {
-            $call = self::catchCall($catch);
-            if ($call !== null) {
-                $calls[$catch->getStartFilePos()] = $call;
-            }
-        }
-
-        return $calls;
-    }
-
-    /**
      * Relative dispatch and argument unpacking do not identify one exact executed declaration.
      *
      * @return CatchCall|null
      */
     private static function catchCall(Stmt\Catch_ $catch): ?array
     {
-        $body = array_values(array_filter($catch->stmts, static fn (Node $node): bool => $node->getType() !== 'Stmt_Nop'));
+        $body = StatementLists::executable($catch->stmts);
         if (count($body) !== 1 || ! $body[0] instanceof Stmt\Expression) {
             return null;
         }
