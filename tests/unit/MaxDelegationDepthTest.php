@@ -87,6 +87,15 @@ final class MaxDelegationDepthTest extends TestCase
         self::assertStringContainsString('workflow::first -> workflow::second -> workflow::first', $findings[0]->message);
     }
 
+    public function testNullableDependenciesHaveOnePossibleClass(): void
+    {
+        $step = '<?php class Step { function send($x) { return Terminal::run($x); } }';
+        foreach (['?Step' => 1, 'Step|null' => 1, 'null|Step' => 1, 'Step|Other' => 0, 'Step|Other|null' => 0] as $type => $count) {
+            $source = '<?php class Workflow { public '.$type.' $next; function run($x) { return $this->next->send($x); } }';
+            self::assertCount($count, $this->findings([$source, $step], 1), $type);
+        }
+    }
+
     public function testPropertyGetterCanPerformWorkBeforeDelegation(): void
     {
         $step = '<?php class Step { function send($x) { return Terminal::run($x); } }';

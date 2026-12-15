@@ -58,6 +58,12 @@ final class StateReceivers
      */
     public static function isOwnerType(Node $type, string $owner): bool
     {
+        if ($type instanceof Node\UnionType) {
+            $members = array_filter($type->types, static fn (Node $part): bool => ! $part instanceof Node\Identifier || $part->toLowerString() !== 'null');
+
+            return count($members) === 1 && self::isOwnerType(array_values($members)[0], $owner);
+        }
+
         if ($type instanceof Node\NullableType) {
             return self::isOwnerType($type->type, $owner);
         }

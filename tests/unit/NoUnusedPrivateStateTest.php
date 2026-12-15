@@ -141,6 +141,18 @@ final class NoUnusedPrivateStateTest extends TestCase
         self::assertSame([3], array_column($findings, 'line'));
     }
 
+    #[TestWith(['?self'])]
+    #[TestWith(['self|null'])]
+    #[TestWith(['null|Owner'])]
+    public function testNullableOwnerReadsThroughParametersAndFactories(string $type): void
+    {
+        self::assertSame([], $this->findings(['<?php class Owner {
+            private int $id, $value;
+            static function find(): '.$type.' { return new self; }
+            function read('.$type.' $other) { return [$other?->id, self::find()?->value]; }
+        }']));
+    }
+
     public function testConditionalDeclarationsDoNotProveUnusedFields(): void
     {
         $first = '<?php if ($flag) { class Record { private int $id; function id() { return $this->id; } } }';

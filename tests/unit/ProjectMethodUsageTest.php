@@ -39,6 +39,11 @@ final class ProjectMethodUsageTest extends TestCase
 
     public static function projects(): iterable
     {
+        foreach (['?self', 'self|null', 'null|Owner'] as $type) {
+            yield 'nullable receiver '.$type => [
+                ['class Owner { private function save() {} function run('.$type.' $item) { $item?->save(); } }'], [],
+            ];
+        }
         yield 'owner calls separate concern' => [
             ['namespace App; trait Concern { private function save() {} }', 'namespace App; class Owner { use Concern; public function run() { $this->SAVE(); } }'], [],
         ];
