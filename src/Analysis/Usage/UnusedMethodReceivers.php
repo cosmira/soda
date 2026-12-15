@@ -57,7 +57,7 @@ trait UnusedMethodReceivers
     /**
      * Parameter declarations establish known receivers; an untyped shadow clears a capture.
      *
-     * @param list<Node\Param> $params
+     * @param Node\Param[] $params
      *
      * @return array<string, string|null>
      */

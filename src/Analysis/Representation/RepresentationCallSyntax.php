@@ -113,7 +113,7 @@ trait RepresentationCallSyntax
     /**
      * Preserve named and unpacked arguments under the caller budget.
      *
-     * @param list<Node\Arg> $arguments
+     * @param Node\Arg[] $arguments
      *
      * @return list<Input>
      */

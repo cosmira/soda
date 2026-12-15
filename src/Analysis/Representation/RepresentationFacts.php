@@ -429,7 +429,7 @@ final class RepresentationFacts
     /**
      * Only namespace-level declarations are unconditional; do not flatten executable scopes.
      *
-     * @param list<Node> $nodes
+     * @param Node[] $nodes
      *
      * @return array<int, true>
      */

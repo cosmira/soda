@@ -76,7 +76,7 @@ final class NoRedundantBooleanReturns extends Check
     /**
      * Any additional statement prevents treating the branch as just a boolean result.
      *
-     * @param list<Stmt> $statements
+     * @param Stmt[] $statements
      */
     private function singleReturn(array $statements): ?Stmt\Return_
     {

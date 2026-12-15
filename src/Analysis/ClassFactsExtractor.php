@@ -104,17 +104,19 @@ final class ClassFactsExtractor
     /**
      * Prefer resolved qualified names while retaining unresolved declarations.
      *
-     * @param list<Name> $names
+     * @param Name[] $names
      *
      * @return list<string>
      */
     private static function resolvedNames(array $names): array
     {
-        return array_map(static function (Name $name): string {
+        $result = [];
+        foreach ($names as $name) {
             $resolved = $name->getAttribute(self::RESOLVED_NAME);
+            $result[] = $resolved instanceof Name ? $resolved->toString() : $name->toString();
+        }
 
-            return $resolved instanceof Name ? $resolved->toString() : $name->toString();
-        }, $names);
+        return $result;
     }
 
     /**

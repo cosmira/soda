@@ -162,7 +162,7 @@ final readonly class UselessVariableAnalyzer
     /**
      * Included code and symbol-table operations can consume locals without variable nodes.
      *
-     * @param list<Node> $nodes
+     * @param Node[] $nodes
      */
     private function isScopeObserved(array $nodes): bool
     {

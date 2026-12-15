@@ -6,6 +6,7 @@ namespace Cosmira\Soda\Tests;
 
 use Cosmira\Soda\Analysis\CallableIdentity;
 use Cosmira\Soda\Analysis\CallableMetricsVisitor;
+use Cosmira\Soda\Analysis\ClassFactsExtractor;
 use Cosmira\Soda\Analysis\Composition\ClassBehaviorFacts;
 use Cosmira\Soda\Analysis\EfferentCouplingVisitor;
 use Cosmira\Soda\Analysis\FileFacts;
@@ -77,6 +78,16 @@ final class AstTraversalTest extends TestCase
         $file = new FileFacts('guards.php', $source, $nodes, []);
 
         self::assertSame($lines, array_column(iterator_to_array((new $rule)->checkFile($file)), 'line'));
+    }
+
+    public function testInterfaceNamesRemainListsWithSparseParserKeys(): void
+    {
+        [$class, $interface] = $this->parseSnippet('class Job implements First, Second {} interface Task extends First, Second {}');
+        $class->implements = array_combine([8, 2], $class->implements);
+        $interface->extends = array_combine([8, 2], $interface->extends);
+
+        self::assertSame(['First', 'Second'], ClassFactsExtractor::implementedInterfaceNames($class));
+        self::assertSame(['First', 'Second'], ClassFactsExtractor::extendedInterfaceNames($interface));
     }
 
     public function testVisitorsDoNotIndexUnresolvedNamesAsGlobalDeclarations(): void

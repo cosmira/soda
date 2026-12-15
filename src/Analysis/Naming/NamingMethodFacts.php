@@ -7,7 +7,6 @@ namespace Cosmira\Soda\Analysis\Naming;
 use Cosmira\Soda\Analysis\FileFacts;
 
 use function implode;
-use function ltrim;
 
 use PhpParser\Node;
 use PhpParser\Node\AttributeGroup;
@@ -17,8 +16,6 @@ use PhpParser\Node\NullableType;
 use PhpParser\Node\Stmt\ClassMethod;
 use PhpParser\Node\Stmt\Function_;
 use PhpParser\Node\UnionType;
-
-use function strtolower;
 
 /**
  * @internal
@@ -57,9 +54,7 @@ final class NamingMethodFacts
     public static function fromFunction(Function_ $node): ?array
     {
         $name = ($node->namespacedName ?? null)?->toString();
-        $hasNoName = $name === null || $name === '';
-
-        if ($hasNoName) {
+        if ($name === null) {
             return null;
         }
 
@@ -84,8 +79,7 @@ final class NamingMethodFacts
     {
         foreach ($attributeGroups as $attributeGroup) {
             foreach ($attributeGroup->attrs as $attribute) {
-                $isOverride = strtolower(ltrim($attribute->name->toString(), '\\')) === 'override';
-                if ($isOverride) {
+                if ($attribute->name->toLowerString() === 'override') {
                     return true;
                 }
             }

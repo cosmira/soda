@@ -102,7 +102,7 @@ final readonly class TellDontAskCommandCollector
     /**
      * Collect command calls from the supplied branch statements.
      *
-     * @param list<Node> $statements
+     * @param Node[] $statements
      *
      * @return list<array{receiver: string, receiverKey: string, method: string, arguments: list<string>}>
      */

@@ -139,6 +139,13 @@ final class ProjectMethodUsageTest extends TestCase
         yield 'unresolved alias isolated' => [
             ['trait Concern { private function save() {} }', 'class Owner { use Concern { missing as alias; } private function work() {} }', 'class Other { private function save() {} }'], ['Other::save'],
         ];
+        yield 'local override attribute is not a native contract' => [
+            ['namespace App; class Owner { #[Override] protected function save() {} }'], ['App\Owner::save'],
+        ];
+        yield 'imported override attribute names' => [
+            ['namespace App; use Vendor\Metadata\Override; use Override as Native;
+              class Owner { #[Override] protected function save() {} #[Native] protected function load() {} }'], ['App\Owner::save'],
+        ];
         yield 'case insensitive external override and magic names' => [
             ['class Owner { #[\Override] protected function save() {} private function __TOSTRING() {} }'], [],
         ];

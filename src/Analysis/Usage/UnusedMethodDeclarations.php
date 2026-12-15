@@ -130,8 +130,7 @@ final class UnusedMethodDeclarations
     {
         foreach ($method->attrGroups as $group) {
             foreach ($group->attrs as $attribute) {
-                $name = strtolower($attribute->name->getLast());
-                if ($name === 'override') {
+                if ($attribute->name->toLowerString() === 'override') {
                     return true;
                 }
             }

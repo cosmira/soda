@@ -20,7 +20,7 @@ final class UnusedMethodCalls
     /**
      * Closures inherit scope; nested classes and named functions have their own scope.
      *
-     * @param list<Node> $nodes
+     * @param Node[] $nodes
      *
      * @return list<MethodCall>
      */

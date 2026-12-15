@@ -8,6 +8,8 @@
 
 Dynamic properties let code attach arbitrary fields to an object at runtime. The class declaration no longer describes the object's shape. Readers, static analysis, and serialization must then depend on which code paths ran first. The rule reports each `#[AllowDynamicProperties]` attribute. Declare typed properties or hydrate a named value object with a stable shape instead.
 
+Soda resolves imports and aliases. Only PHP’s `#[\AllowDynamicProperties]` enables dynamic properties. A local `#[App\AllowDynamicProperties]` has no such effect.
+
 ## Examples
 
 ```php

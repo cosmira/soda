@@ -361,7 +361,7 @@ final class NoNumericArrayIndex extends Check
      * Accept only straight-line scalar reads. All other syntax is unknown,
      * including writes, reference escapes, callbacks and conditional evaluation.
      *
-     * @param list<Node>      $nodes
+     * @param Node[]          $nodes
      * @param list<int>       $positions
      * @param array<int, int> $reads
      */
