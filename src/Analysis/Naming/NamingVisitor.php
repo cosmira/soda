@@ -100,7 +100,7 @@ final class NamingVisitor extends FactVisitor
      */
     private function enterType(Class_|Trait_|Interface_ $node): void
     {
-        $name = $node->namespacedName?->toString();
+        $name = ($node->namespacedName ?? null)?->toString();
         $hasNoName = $name === null || $name === '';
         if ($hasNoName) {
             return;
@@ -153,7 +153,7 @@ final class NamingVisitor extends FactVisitor
      */
     private function leaveType(Class_|Trait_|Interface_ $node): void
     {
-        $name = $node->namespacedName?->toString();
+        $name = ($node->namespacedName ?? null)?->toString();
         if ($name === null || ! isset($this->types[$name])) {
             return;
         }
@@ -186,7 +186,7 @@ final class NamingVisitor extends FactVisitor
             return;
         }
 
-        $class = $owner instanceof Class_ || $owner instanceof Trait_ ? $owner->namespacedName?->toString() : null;
+        $class = $owner instanceof Class_ || $owner instanceof Trait_ ? ($owner->namespacedName ?? $owner->name)?->toString() : null;
 
         $methods = $this->result['methods'];
         $method = NamingMethodFacts::fromClassMethod($node, $class);

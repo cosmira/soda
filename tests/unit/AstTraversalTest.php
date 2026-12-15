@@ -4,15 +4,88 @@ declare(strict_types=1);
 
 namespace Cosmira\Soda\Tests;
 
+use Cosmira\Soda\Analysis\CallableIdentity;
+use Cosmira\Soda\Analysis\CallableMetricsVisitor;
+use Cosmira\Soda\Analysis\Composition\ClassBehaviorFacts;
+use Cosmira\Soda\Analysis\EfferentCouplingVisitor;
+use Cosmira\Soda\Analysis\FileFacts;
+use Cosmira\Soda\Analysis\InterfaceFacts;
+use Cosmira\Soda\Analysis\Naming\NamingVisitor;
+use Cosmira\Soda\Analysis\PrivateStateFacts;
+use Cosmira\Soda\Analysis\PropertyMetrics;
+use Cosmira\Soda\Analysis\Representation\RepresentationFacts;
+use Cosmira\Soda\Analysis\StructureVisitor;
+use Cosmira\Soda\Rules\Complexity\MaxStatementsPerCallable;
+use Cosmira\Soda\Rules\Complexity\NoRepeatedStringLiterals;
 use PhpParser\Node;
 use PhpParser\NodeTraverser;
+use PhpParser\NodeVisitor\NameResolver;
 use PhpParser\NodeVisitor\ParentConnectingVisitor;
 use PhpParser\NodeVisitorAbstract;
+use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
 
 final class AstTraversalTest extends TestCase
 {
     use ParsesPhpSnippets;
+
+    #[TestWith([PrivateStateFacts::class])]
+    #[TestWith([ClassBehaviorFacts::class])]
+    #[TestWith([InterfaceFacts::class])]
+    #[TestWith([RepresentationFacts::class])]
+    public function testGlobalDeclarationsHaveTheSameFactsBeforeNameResolution(string $collector): void
+    {
+        $source = 'interface Size {} class Box { private int $id; } function size() {}';
+        $resolved = (new NodeTraverser(new NameResolver))->traverse($this->parseSnippet($source));
+        self::assertSame($collector::collect($resolved), $collector::collect($this->parseSnippet($source)));
+    }
+
+    public function testDeclarationIdentitiesUseLocalThenResolvedNames(): void
+    {
+        $nodes = $this->parseSnippet('namespace App; class Box { private int $id; } function size() {} new class {};');
+        [$class, $function, $expression] = $nodes[0]->stmts;
+        $anonymous = $expression->expr->class;
+        $identity = CallableIdentity::type($anonymous);
+        self::assertStringStartsWith('{anonymous}@', $identity);
+        self::assertSame('Box', CallableIdentity::type($class));
+        self::assertSame(['Box::$id'], PropertyMetrics::keys($class));
+        self::assertSame('size', CallableIdentity::name($function));
+
+        (new NodeTraverser(new NameResolver))->traverse($nodes);
+        self::assertSame($identity, CallableIdentity::type($anonymous));
+        self::assertSame('App\Box', CallableIdentity::type($class));
+        self::assertSame(['App\Box::$id'], PropertyMetrics::keys($class));
+        self::assertSame('App\size', CallableIdentity::name($function));
+    }
+
+    public function testVisitorsDoNotIndexUnresolvedNamesAsGlobalDeclarations(): void
+    {
+        $nodes = $this->parseSnippet('namespace App; interface Size {} class Box { function size() { return 1; } } function size() {}');
+        $structure = new StructureVisitor(1);
+        $metrics = new CallableMetricsVisitor;
+        $coupling = new EfferentCouplingVisitor;
+        $naming = new NamingVisitor;
+        (new NodeTraverser(new ParentConnectingVisitor, $structure, $metrics, $coupling, $naming))->traverse($nodes);
+
+        self::assertSame([], $structure->metrics()['classes']);
+        self::assertSame([], $structure->metrics()['methods']);
+        self::assertSame([], $metrics->returnsByMethod());
+        self::assertSame([], $coupling->dependenciesByClass());
+        self::assertSame(['Box::size'], array_column($naming->facts()['methods'], 'name'));
+        self::assertSame([], $naming->facts()['classes']);
+    }
+
+    public function testFileRulesKeepTheOriginalDeclarationNamesWithoutAResolver(): void
+    {
+        $source = '<?php class Box { function show() { send("ready"); send("ready"); send("ready"); } } function size() { logSize(); return 1; }';
+        $nodes = (new NodeTraverser(new ParentConnectingVisitor))->traverse($this->parsePhpFile($source));
+        $file = new FileFacts('box.php', $source, $nodes, []);
+        $literals = iterator_to_array((new NoRepeatedStringLiterals)->checkFile($file));
+        $methods = iterator_to_array((new MaxStatementsPerCallable(1))->checkFile($file));
+
+        self::assertSame(['Box'], array_column($literals, 'class'));
+        self::assertSame(['Box::show', 'size'], array_column($methods, 'method'));
+    }
 
     public function testTraverseRunsVisitorOverNodes(): void
     {

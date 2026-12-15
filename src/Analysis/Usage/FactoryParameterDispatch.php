@@ -100,7 +100,7 @@ trait FactoryParameterDispatch
             return [];
         }
 
-        $owner = strtolower($class->namespacedName?->toString() ?? $class->name->toString());
+        $owner = strtolower(($class->namespacedName ?? $class->name)->toString());
         $calls = [];
         foreach ($class->getMethods() as $method) {
             foreach (self::sharedTaskCalls($method) as $call) {
@@ -229,7 +229,7 @@ trait FactoryParameterDispatch
             return [];
         }
 
-        $owner = $class->namespacedName?->toLowerString() ?? $class->name->toLowerString();
+        $owner = ($class->namespacedName ?? $class->name)->toLowerString();
         $dispatches = [];
         foreach ((new NodeFinder)->findInstanceOf($method->stmts ?? [], Expr\MethodCall::class) as $call) {
             $selector = $call->name;

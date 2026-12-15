@@ -42,7 +42,7 @@ final readonly class EfferentCouplingClassScanner
             return;
         }
 
-        $name = $node->namespacedName?->toString();
+        $name = ($node->namespacedName ?? null)?->toString();
         $hasNoName = $name === null || $name === '';
 
         if ($hasNoName) {
@@ -132,7 +132,7 @@ final readonly class EfferentCouplingClassScanner
             return;
         }
 
-        $name = $node->namespacedName?->toString();
+        $name = ($node->namespacedName ?? null)?->toString();
         $hasNoName = $name === null || $name === '';
 
         if ($hasNoName) {

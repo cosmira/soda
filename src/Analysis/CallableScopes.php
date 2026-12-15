@@ -69,7 +69,7 @@ trait CallableScopes
     protected function resolveMethodName(ClassMethod|Function_ $node): ?string
     {
         if ($node instanceof Function_) {
-            return $node->namespacedName?->toString();
+            return ($node->namespacedName ?? null)?->toString();
         }
 
         $isExcluded = $node->isAbstract() || AnonymousClassBoundary::isDirectMember($node);
@@ -82,7 +82,7 @@ trait CallableScopes
             return null;
         }
 
-        $class = $owner instanceof ClassLike ? $owner->namespacedName?->toString() : null;
+        $class = $owner instanceof ClassLike ? ($owner->namespacedName ?? null)?->toString() : null;
 
         return $class === null ? null : $class.'::'.$node->name->toString();
     }

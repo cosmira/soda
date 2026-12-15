@@ -47,7 +47,7 @@ trait ForwardedConstruction
                 continue;
             }
 
-            $name = $class->namespacedName?->toString() ?? $class->name->toString();
+            $name = ($class->namespacedName ?? $class->name)->toString();
             $declaration = self::factoryDeclaration($class, $name);
             $key = strtolower($name);
             $types[$key] = array_key_exists($key, $types)

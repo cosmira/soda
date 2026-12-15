@@ -109,7 +109,7 @@ final readonly class NativeStreamContract
 
         $name = $value->class->toLowerString();
 
-        return $name === 'self' ? self::declaringClass($call) === $owner : $name === $owner->namespacedName?->toLowerString();
+        return $name === 'self' ? self::declaringClass($call) === $owner : $name === ($owner->namespacedName ?? null)?->toLowerString();
     }
 
     /**

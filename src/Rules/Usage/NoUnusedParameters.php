@@ -78,7 +78,7 @@ final class NoUnusedParameters extends Check
         $inherited = new InheritedParameterContracts($types);
         $surfaces = (new BehaviorComposition)->resolve(ClassBehaviorFacts::collect($file->nodes));
         $declared = (new NodeFinder)->findInstanceOf($file->nodes, Function_::class);
-        $functions = array_fill_keys(array_map(static fn (Function_ $function): string => strtolower($function->namespacedName?->toString() ?? $function->name->toString()), $declared), true);
+        $functions = array_fill_keys(array_map(static fn (Function_ $function): string => strtolower(($function->namespacedName ?? $function->name)->toString()), $declared), true);
         yield from $this->findings(
             $file->path, ParameterInputFacts::collect($file->nodes), $inherited,
             LaravelMiddlewareContracts::collect($file->nodes), $this->composedSignatures($types, $surfaces, $inherited, $functions),

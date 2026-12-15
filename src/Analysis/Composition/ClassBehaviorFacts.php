@@ -40,7 +40,7 @@ final class ClassBehaviorFacts
                 continue;
             }
 
-            $name = $class->namespacedName?->toString() ?? $class->name->toString();
+            $name = ($class->namespacedName ?? $class->name)->toString();
             $types[strtolower($name)] = self::declaration($class, $skeletons[$name], $name);
         }
 

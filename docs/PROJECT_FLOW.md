@@ -31,6 +31,11 @@ facts. Visitors are local to this operation and are not exposed through a
 pipeline container. `SingleVisitorTraversal` supports rule-specific walks over
 the same AST.
 
+When working directly with PHP-Parser nodes, run `NameResolver` before collecting
+project-wide facts. A freshly parsed declaration can have an uninitialized
+`namespacedName` property. Local checks can use the spelling in the source,
+but a short name alone cannot identify a declaration across namespaces.
+
 Every file check receives the same `FileFacts` instance: path, source, AST and
 metrics. Dedicated checks can walk that AST but never parse the file again.
 `FileFacts` declares the internal array shapes (`FileMetrics`, `ClassFacts`,

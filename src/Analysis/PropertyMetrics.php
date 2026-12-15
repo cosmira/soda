@@ -20,7 +20,7 @@ final class PropertyMetrics
      */
     public static function keys(Class_|Trait_ $node): array
     {
-        $declaringType = $node->namespacedName?->toString() ?? 'anonymous';
+        $declaringType = ($node->namespacedName ?? $node->name)?->toString() ?? 'anonymous';
         $keys = [...self::declaredKeys($node, $declaringType), ...self::promotedKeys($node, $declaringType)];
 
         return array_values(array_unique($keys));

@@ -72,7 +72,7 @@ final class ModuleBoundaries extends Check
     {
         $dependencies = $file->metrics['typeDependencies'] ?? [];
         foreach ((new NodeFinder)->findInstanceOf($file->nodes, ClassLike::class) as $type) {
-            $name = $type->namespacedName?->toString();
+            $name = ($type->namespacedName ?? null)?->toString();
             if ($name === null) {
                 continue;
             }

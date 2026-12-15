@@ -77,7 +77,7 @@ final class InterfaceFacts
     {
         $interfaces = [];
         foreach ((new NodeFinder)->findInstanceOf($nodes, Stmt\Interface_::class) as $interface) {
-            $name = $interface->namespacedName?->toString() ?? $interface->name->toString();
+            $name = ($interface->namespacedName ?? $interface->name)->toString();
             $methods = [];
             foreach ($interface->getMethods() as $method) {
                 $methods[] = strtolower($method->name->toString());
@@ -182,7 +182,7 @@ final class InterfaceFacts
         $parent = $node;
         while ($parent instanceof Node) {
             if ($parent instanceof Stmt\Interface_) {
-                return strtolower($parent->namespacedName?->toString() ?? $parent->name->toString());
+                return strtolower(($parent->namespacedName ?? $parent->name)->toString());
             }
 
             $parent = $parent->getAttribute(self::PARENT_ATTRIBUTE);

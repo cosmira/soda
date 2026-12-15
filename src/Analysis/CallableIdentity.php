@@ -49,7 +49,7 @@ final class CallableIdentity
         }
 
         if ($node instanceof Stmt\Function_) {
-            return $node->namespacedName?->toString() ?? $node->name->toString();
+            return ($node->namespacedName ?? $node->name)->toString();
         }
 
         return sprintf('{callable}@%d:%d', $node->getStartLine(), $node->getStartFilePos());
@@ -88,7 +88,7 @@ final class CallableIdentity
      */
     public static function type(Stmt\ClassLike $node): string
     {
-        return $node->namespacedName?->toString()
+        return ($node->namespacedName ?? $node->name)?->toString()
             ?? sprintf('{anonymous}@%d:%d', $node->getStartLine(), $node->getStartFilePos());
     }
 }

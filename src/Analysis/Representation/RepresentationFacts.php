@@ -343,7 +343,7 @@ final class RepresentationFacts
                 continue;
             }
 
-            $name = $type->namespacedName?->toString() ?? $type->name->toString();
+            $name = ($type->namespacedName ?? $type->name)->toString();
             $id = strtolower($name);
             $reason = self::declarationReason($type, $unconditional, $types, $id, $duplicates);
             $row = self::type($type, $name, $reason);
@@ -388,7 +388,7 @@ final class RepresentationFacts
     private static function functions(array $nodes, array $unconditional, array &$callables, array &$truncated): void
     {
         foreach ((new NodeFinder)->findInstanceOf($nodes, Stmt\Function_::class) as $function) {
-            $name = $function->namespacedName?->toString() ?? $function->name->toString();
+            $name = ($function->namespacedName ?? $function->name)->toString();
             $declarationId = spl_object_id($function);
             $reason = isset($unconditional[$declarationId]) ? null : self::CONDITIONAL_DECLARATION;
             self::store($callables, self::callable($function, $name, null, $truncated), $reason);

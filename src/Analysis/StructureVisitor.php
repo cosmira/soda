@@ -88,7 +88,7 @@ final class StructureVisitor extends FactVisitor
             return;
         }
 
-        $name = $node->namespacedName?->toString();
+        $name = ($node->namespacedName ?? null)?->toString();
         $hasNoName = $name === null || $name === '';
         /**
          * @psalm-suppress TypeDoesNotContainType - Name::toString() can return '' for anonymous
@@ -155,7 +155,7 @@ final class StructureVisitor extends FactVisitor
      */
     private function handleInterface(Interface_ $node): void
     {
-        $name = $node->namespacedName?->toString();
+        $name = ($node->namespacedName ?? null)?->toString();
         $hasNoName = $name === null || $name === '';
         if ($hasNoName) {
             return;
@@ -193,7 +193,7 @@ final class StructureVisitor extends FactVisitor
         }
 
         $owner = $node->getAttribute(self::PARENT);
-        $class = $owner instanceof ClassLike ? $owner->namespacedName?->toString() : null;
+        $class = $owner instanceof ClassLike ? ($owner->namespacedName ?? null)?->toString() : null;
         if ($class === null) {
             return;
         }
@@ -252,7 +252,7 @@ final class StructureVisitor extends FactVisitor
      */
     private function handleFunction(Function_ $node): void
     {
-        $name = $node->namespacedName?->toString();
+        $name = ($node->namespacedName ?? null)?->toString();
         $hasNoName = $name === null || $name === '';
         /**
          * @psalm-suppress TypeDoesNotContainType - Name::toString() can return '' for anonymous

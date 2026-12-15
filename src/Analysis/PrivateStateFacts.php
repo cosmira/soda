@@ -32,7 +32,7 @@ final class PrivateStateFacts
                 continue;
             }
 
-            $name = $type->namespacedName?->toString() ?? $type->name->toString();
+            $name = ($type->namespacedName ?? $type->name)->toString();
             $declarations = self::declarations($type);
             $traits = [];
             foreach ($type->getTraitUses() as $use) {

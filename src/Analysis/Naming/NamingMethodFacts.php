@@ -58,7 +58,7 @@ final class NamingMethodFacts
      */
     public static function fromFunction(Function_ $node): ?array
     {
-        $name = $node->namespacedName?->toString();
+        $name = ($node->namespacedName ?? null)?->toString();
         $hasNoName = $name === null || $name === '';
 
         if ($hasNoName) {

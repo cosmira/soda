@@ -77,7 +77,7 @@ final class NoReassignedParameters extends Check
     {
         $functions = [];
         foreach ((new NodeFinder)->findInstanceOf($file->nodes, Function_::class) as $function) {
-            $functions[] = strtolower($function->namespacedName?->toString() ?? $function->name->toString());
+            $functions[] = strtolower(($function->namespacedName ?? $function->name)->toString());
         }
 
         return $functions;

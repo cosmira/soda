@@ -65,7 +65,7 @@ final class NoRepeatedTypeDispatch extends Check
 
                 yield new Violation(
                     rule: $this->id(), file: $file->path, value: count($methods), threshold: $this->minMethods - 1,
-                    class: $class->namespacedName?->toString() ?? $class->name->toString(),
+                    class: ($class->namespacedName ?? $class->name)->toString(),
                     line: min(array_column($methods, 'line')),
                     message: sprintf(
                         'Type/discriminator set %s is dispatched in methods %s. Centralize the type-specific operation instead of repeating the dispatch.',

@@ -100,12 +100,12 @@ final class MaxStatementsPerCallable extends Check
     private function callableName(FunctionLike $node): string
     {
         if ($node instanceof Stmt\Function_) {
-            return $node->namespacedName?->toString() ?? $node->name->toString();
+            return ($node->namespacedName ?? $node->name)->toString();
         }
 
         if ($node instanceof Stmt\ClassMethod) {
             $owner = $node->getAttribute('parent');
-            $class = $owner instanceof Stmt\ClassLike ? $owner->namespacedName?->toString() : null;
+            $class = $owner instanceof Stmt\ClassLike ? ($owner->namespacedName ?? $owner->name)?->toString() : null;
 
             return ($class ?? '{anonymous-class}').'::'.$node->name->toString();
         }
