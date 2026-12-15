@@ -7,7 +7,10 @@ namespace Cosmira\Soda\Tests;
 use Cosmira\Soda\Analysis\FileFacts;
 use Cosmira\Soda\Config\RuleCatalog;
 use Cosmira\Soda\Rules\Usage\NoRedundantArrayKeys;
+use PhpParser\Node\Expr\Array_;
+use PhpParser\NodeFinder;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
 
 final class NoRedundantArrayKeysTest extends TestCase
@@ -31,6 +34,20 @@ final class NoRedundantArrayKeysTest extends TestCase
             self::assertGreaterThan(0, $violation->line);
             self::assertStringContainsString('Remove', $violation->message);
         }
+    }
+
+    #[TestWith(['return [0 => 10, 1 => 20];', 1])]
+    #[TestWith(['return [7 => 10, 9 => 20];', 0])]
+    #[TestWith(['return [10, 1 => 20];', 1])]
+    public function testImplicitKeysFollowSourceOrderWithSparseParserOffsets(string $source, int $count): void
+    {
+        $nodes = $this->parseSnippet($source);
+        $array = (new NodeFinder)->findFirstInstanceOf($nodes, Array_::class);
+        self::assertInstanceOf(Array_::class, $array);
+        $array->items = array_combine([7, 9], $array->items);
+        $file = new FileFacts('fixture.php', '<?php '.$source, $nodes, []);
+
+        self::assertCount($count, iterator_to_array((new NoRedundantArrayKeys)->checkFile($file)));
     }
 
     public static function arrays(): iterable
@@ -57,6 +74,7 @@ final class NoRedundantArrayKeysTest extends TestCase
         yield 'float key' => ['return [0.0 => 10, 1.0 => 20];', 0];
         yield 'unpack before' => ['return [...$values, 1 => 20];', 0];
         yield 'unpack after' => ['return [0 => 10, ...$values];', 0];
+        yield 'skipped target with explicit source keys' => ['[, $second] = [0 => 10, 1 => 20];', 1];
         yield 'destructuring' => ['[0 => $first, 1 => $second] = $values;', 0];
         yield 'foreach destructuring' => ['foreach ($values as [0 => $first, 1 => $second]) {}', 0];
     }

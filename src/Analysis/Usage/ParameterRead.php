@@ -89,7 +89,7 @@ final readonly class ParameterRead
 
         if ($expression instanceof Expr\Array_) {
             foreach ($expression->items as $item) {
-                if ($item !== null && self::canNameParameter($item->value, $parameter)) {
+                if (self::canNameParameter($item->value, $parameter)) {
                     return true;
                 }
             }

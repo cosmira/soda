@@ -203,7 +203,7 @@ final readonly class ParameterInputNormalization
         }
 
         foreach ($value->items as $item) {
-            if ($item === null || $item->unpack || $item->byRef || ! $this->isScalarLiteral($item->value)) {
+            if ($item->unpack || $item->byRef || ! $this->isScalarLiteral($item->value)) {
                 return false;
             }
 

@@ -313,7 +313,7 @@ trait RepresentationValueSyntax
         $items = [];
         $keys = [];
         foreach ($node->items as $item) {
-            if ($item === null || $item->unpack || $item->byRef) {
+            if ($item->unpack || $item->byRef) {
                 return self::unknown('unsupported array item', $node->getStartLine());
             }
 

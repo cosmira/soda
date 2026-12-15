@@ -95,7 +95,7 @@ final readonly class StateWriteSearch
     private static function isPureArray(Expr\Array_ $value): bool
     {
         foreach ($value->items as $item) {
-            if ($item === null || $item->byRef || $item->unpack || ! self::isPureValue($item->value)) {
+            if ($item->byRef || $item->unpack || ! self::isPureValue($item->value)) {
                 return false;
             }
 

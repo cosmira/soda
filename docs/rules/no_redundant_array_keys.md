@@ -19,7 +19,7 @@ $visibilities = ['public', 'protected', 'private'];
 ```
 
 Mixed implicit and explicit keys, such as `['public', 1 => 'protected']`, are also
-reported when every explicit key equals its zero-based position. Each array produces
+reported when every explicit key equals its zero-based position in source order. Each array produces
 one finding, including nested arrays. Both `[]` and `array()` syntax are supported.
 
 Arrays with gaps, reordered or duplicate keys, string keys, computed keys, or unpacking

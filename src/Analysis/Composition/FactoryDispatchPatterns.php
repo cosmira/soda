@@ -202,10 +202,6 @@ trait FactoryDispatchPatterns
 
         $names = [];
         foreach ($expression->items as $item) {
-            if ($item === null) {
-                return [];
-            }
-
             if ($item->key !== null || $item->unpack || $item->byRef || ! $item->value instanceof String_) {
                 return [];
             }

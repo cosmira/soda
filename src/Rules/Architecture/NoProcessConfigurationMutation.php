@@ -81,7 +81,7 @@ final class NoProcessConfigurationMutation extends Check
     private function firstLocale(Expr\Array_ $locales): ?Expr
     {
         foreach ($locales->items as $item) {
-            if ($item === null || $item->key !== null) {
+            if ($item->key !== null) {
                 return null;
             }
         }

@@ -52,8 +52,8 @@ final class NoRedundantArrayKeys extends Check
     private function hasRedundantKeys(Array_ $array): bool
     {
         $hasExplicitKeys = false;
-        foreach ($array->items as $index => $item) {
-            if ($item === null || $item->unpack) {
+        foreach (array_values($array->items) as $index => $item) {
+            if ($item->unpack) {
                 return false;
             }
 
