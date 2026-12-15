@@ -40,10 +40,12 @@ final class NoRedundantNullsafe extends Check
                 continue;
             }
 
+            $receiver = $read->var instanceof Expr\Variable && is_string($read->var->name) ? '$'.$read->var->name : '';
+
             yield new Violation(
                 rule: $this->id(), file: $file->path, value: 1, threshold: 0,
                 line: $read->name->getStartLine(),
-                message: sprintf('Use ->%s here. The ?? fallback already handles a null receiver.', $read->name),
+                message: sprintf('Use %s->%s here. The ?? fallback already handles a null receiver.', $receiver, $read->name),
             );
         }
     }

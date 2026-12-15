@@ -9,6 +9,8 @@
 When reading a property with a fixed name directly to the left of `??`,
 PHP already selects the fallback for a null receiver or a missing property.
 Keep the fallback and simplify only the final property operator.
+For simple variables, the message names the receiver so reads of the same
+property on one line are distinguishable. Call arguments stay out of the message.
 
 The check skips method calls, dynamic property names and accesses earlier
 in a chain. Those can change which expressions run when the receiver is null.

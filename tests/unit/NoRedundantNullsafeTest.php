@@ -30,6 +30,26 @@ final class NoRedundantNullsafeTest extends TestCase
         }
     }
 
+    public function testSameLineReadsIdentifyEachReceiver(): void
+    {
+        $findings = FiveRuleFixture::findings(new NoRedundantNullsafe, '<?php $top = ($border?->top ?? 0) + ($padding?->top ?? 0);');
+
+        self::assertSame([1, 1], array_column($findings, 'line'));
+        self::assertStringContainsString('$border->top', $findings[0]->message);
+        self::assertStringContainsString('$padding->top', $findings[1]->message);
+    }
+
+    #[TestWith(['$service->load("private")'])]
+    #[TestWith(['${$name}'])]
+    public function testComplexReceiversAreNotCopiedIntoAdvice(string $expression): void
+    {
+        $findings = FiveRuleFixture::findings(new NoRedundantNullsafe, '<?php $top = '.$expression.'?->top ?? 0;');
+
+        self::assertCount(1, $findings);
+        self::assertStringContainsString('->top', $findings[0]->message);
+        self::assertStringNotContainsString($expression, $findings[0]->message);
+    }
+
     public function testStandardRule(): void
     {
         self::assertSame(NoRedundantNullsafe::class, RuleCatalog::standardDefinitions()['no_redundant_nullsafe']['class']);
