@@ -72,7 +72,12 @@ final class NoNullableCollections extends Check
     public function checkFile(FileFacts $file): iterable
     {
         foreach ((new NodeFinder)->findInstanceOf($file->nodes, FunctionLike::class) as $scope) {
-            $type = $this->collectionType($scope->getReturnType());
+            $returnType = $scope->getReturnType();
+            if (! $returnType instanceof Node) {
+                continue;
+            }
+
+            $type = $this->collectionType($returnType);
             if ($type === null || ! $this->canNarrow($scope) || ! $this->isProven($scope, $type)) {
                 continue;
             }
@@ -80,7 +85,7 @@ final class NoNullableCollections extends Check
             yield new Violation(
                 rule: $this->id(), file: $file->path, value: 1, threshold: 0,
                 method: $scope instanceof ClassMethod ? CallableIdentity::name($scope) : null,
-                line: $scope->getReturnType()->getStartLine(),
+                line: $returnType->getStartLine(),
                 message: 'Remove null from this collection return type; every proven return produces a collection.',
             );
         }
@@ -89,24 +94,28 @@ final class NoNullableCollections extends Check
     /**
      * Additional union members can encode a different result protocol and are outside this check.
      */
-    private function collectionType(?Node $type): ?string
+    private function collectionType(Node $type): ?string
     {
-        if (! $type instanceof Node) {
+        if ($type->getType() === 'NullableType') {
+            /** @var Node\NullableType $type */
+            $name = $this->typeName($type->type);
+
+            return array_key_exists($name, self::PARENTS) ? $name : null;
+        }
+
+        if ($type->getType() !== 'UnionType') {
             return null;
         }
 
-        $fields = get_object_vars($type);
-        $name = '';
-        if ($type->getType() === 'NullableType') {
-            $name = $this->typeName($fields['type']);
-        } elseif ($type->getType() === 'UnionType' && count($fields['types']) === 2) {
-            $names = array_map($this->typeName(...), $fields['types']);
-            if (in_array('null', $names, true)) {
-                $name = $names[0] === 'null' ? $names[1] : $names[0];
-            }
+        /** @var Node\UnionType $type */
+        $names = array_map($this->typeName(...), $type->types);
+        if (count($names) !== 2 || ! in_array('null', $names, true)) {
+            return null;
         }
 
-        return array_key_exists($name, self::PARENTS) ? $name : null;
+        $collections = array_intersect_key(self::PARENTS, array_flip($names));
+
+        return array_key_first($collections);
     }
 
     /**
@@ -148,50 +157,53 @@ final class NoNullableCollections extends Check
      */
     private function isProven(FunctionLike $scope, string $type): bool
     {
-        $body = $scope->getStmts();
-        if ($body === null) {
-            return false;
-        }
-
-        $body = $this->reachableBody($body);
-        $isArrow = $scope->getType() === 'Expr_ArrowFunction';
-        $hasReturn = $isArrow && $this->isCollection(get_object_vars($scope)['expr'], $type);
-        $nodes = $isArrow ? [get_object_vars($scope)['expr']] : $body;
-        $flow = (new NodeFinder)->find($nodes, fn (Node $node): bool => in_array($node->getType(), [
+        $body = $this->terminatingBody($scope->getStmts() ?? []);
+        // PHP-Parser synthesizes a parentless return for an arrow function.
+        $flow = (new NodeFinder)->find($body, fn (Node $node): bool => in_array($node->getType(), [
             'Stmt_Return', 'Stmt_Goto', 'Stmt_TryCatch', 'Stmt_Break', 'Stmt_Continue',
-        ], true) && $this->isInScope($node, $scope));
+        ], true) && ($this->isInScope($node, $scope) || in_array($node, $body, true)));
+
+        $hasReturn = false;
         foreach ($flow as $node) {
             if ($node->getType() !== 'Stmt_Return') {
                 return false;
             }
 
-            $value = get_object_vars($node)['expr'];
-            if (! $value instanceof Expr || ! $this->isCollection($value, $type)) {
+            /** @var Node\Stmt\Return_ $node */
+            if (! $node->expr instanceof Expr) {
                 return false;
             }
 
-            $hasReturn = true;
-        }
+            foreach ($this->normalValues($node->expr) as $value) {
+                if (! $this->isCollection($value, $type)) {
+                    return false;
+                }
 
-        return $hasReturn && ($isArrow || StatementLists::doesEndWithExit($body));
-    }
-
-    /**
-     * Statements after an unconditional exit cannot contribute a return value.
-     *
-     * @param list<Node\Stmt> $body
-     *
-     * @return list<Node\Stmt>
-     */
-    private function reachableBody(array $body): array
-    {
-        foreach ($body as $index => $statement) {
-            if (StatementLists::isExit($statement)) {
-                return array_slice($body, 0, $index + 1);
+                $hasReturn = true;
             }
         }
 
-        return $body;
+        return $hasReturn;
+    }
+
+    /**
+     * Stop at the first unconditional exit. A body with fallthrough proves nothing.
+     *
+     * @param Node\Stmt[] $body
+     *
+     * @return list<Node\Stmt>
+     */
+    private function terminatingBody(array $body): array
+    {
+        $reachable = [];
+        foreach ($body as $statement) {
+            $reachable[] = $statement;
+            if (StatementLists::isExit($statement)) {
+                return $reachable;
+            }
+        }
+
+        return [];
     }
 
     /**
@@ -208,37 +220,52 @@ final class NoNullableCollections extends Check
     }
 
     /**
+     * A throwing or terminating arm contributes no value to the return contract.
+     *
+     * @return iterable<Expr>
+     */
+    private function normalValues(Expr $expression): iterable
+    {
+        switch ($expression->getType()) {
+            case 'Expr_Throw':
+            case 'Expr_Exit':
+                return;
+            case 'Expr_Ternary':
+                /** @var Expr\Ternary $expression */
+                yield from $this->normalValues($expression->if ?? $expression->cond);
+                yield from $this->normalValues($expression->else);
+
+                return;
+            case 'Expr_Match':
+                /** @var Expr\Match_ $expression */
+                $arms = $expression->arms;
+                foreach ($arms as $arm) {
+                    yield from $this->normalValues($arm->body);
+                }
+
+                return;
+            default:
+                yield $expression;
+        }
+    }
+
+    /**
      * Calls and variable bindings require more evidence than a literal, cast or known constructor.
      */
     private function isCollection(Expr $expression, string $type): bool
     {
-        $fields = get_object_vars($expression);
-
-        return match ($expression->getType()) {
-            'Expr_Array', 'Expr_Cast_Array' => $this->isSubtype('array', $type),
-            'Expr_New'                      => $fields['class'] instanceof Name
-                && $fields['class']->toLowerString() !== self::ENUMERABLE
-                && $this->isSubtype($fields['class']->toLowerString(), $type),
-            'Expr_Ternary' => $this->areCollections([$fields['if'] ?? $fields['cond'], $fields['else']], $type),
-            'Expr_Match'   => $this->areCollections(array_map(fn ($arm): Expr => $arm->body, $fields['arms']), $type),
-            default        => false,
-        };
-    }
-
-    /**
-     * Every alternative must independently produce the declared collection kind.
-     *
-     * @param list<Expr> $expressions
-     */
-    private function areCollections(array $expressions, string $type): bool
-    {
-        foreach ($expressions as $expression) {
-            if (! $this->isCollection($expression, $type)) {
-                return false;
-            }
+        if (in_array($expression->getType(), ['Expr_Array', 'Expr_Cast_Array'], true)) {
+            return $this->isSubtype('array', $type);
         }
 
-        return $expressions !== [];
+        if ($expression->getType() !== 'Expr_New') {
+            return false;
+        }
+
+        /** @var Expr\New_ $expression */
+        $name = $expression->class instanceof Name ? $expression->class->toLowerString() : '';
+
+        return $name !== self::ENUMERABLE && $this->isSubtype($name, $type);
     }
 
     /**
@@ -247,7 +274,7 @@ final class NoNullableCollections extends Check
     private function isSubtype(string $actual, string $expected): bool
     {
         $candidate = $actual;
-        while (isset(self::PARENTS[$candidate])) {
+        while (array_key_exists($candidate, self::PARENTS)) {
             if ($candidate === $expected) {
                 return true;
             }

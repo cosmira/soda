@@ -56,12 +56,23 @@ function items(): Collection
 }
 ```
 
+For example, the failure branch throws, so callers can only receive an array.
+
+```php
+function entries(bool $ready): array
+{
+    return $ready ? [] : throw new RuntimeException('Not ready');
+}
+```
+
 ## Proof boundaries
 
 - Recognizes `?array`, `array|null`, `?iterable`, `iterable|null`, and nullable known
   Laravel `Collection`, Eloquent `Collection`, `LazyCollection`, and `Enumerable`.
 - Accepts array literals, array casts, known collection/iterator constructors, and
-  ternary or match expressions whose alternatives all produce the declared kind.
+  ternary or match expressions whose normal results all have the declared kind.
+- A branch that throws or exits produces no value. At least one branch must
+  return a collection. A function that only throws receives no suggestion.
 - Checks each callable independently. Nested callable returns are not outer returns.
 - Requires a terminating body; implicit fallthrough is not treated as a collection.
 - Skips generators, goto, try/catch/finally, references, and unknown return expressions.

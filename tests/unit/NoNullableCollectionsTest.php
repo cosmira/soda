@@ -44,6 +44,18 @@ final class NoNullableCollectionsTest extends TestCase
         yield 'cast' => ['function run($x): ?array { return (array) $x; }', 1];
         yield 'ternary' => ['function run($x): ?array { return $x ? [] : [1]; }', 1];
         yield 'match' => ['function run($x): ?array { return match ($x) { 1 => [], default => [1] }; }', 1];
+        yield 'throwing ternary arm' => ['function run($x): ?array { return $x ? [] : throw new RuntimeException; }', 1];
+        yield 'throw before collection' => ['function run($x): ?array { return $x ? throw new Error : [1]; }', 1];
+        yield 'throwing match arm' => ['function run($x): ?array { return match ($x) { 1 => [], default => throw new Error }; }', 1];
+        yield 'terminating arrow arm' => ['$run = fn ($x): ?iterable => $x ? new ArrayIterator : exit(1);', 1];
+        yield 'nested alternatives' => ['$run = fn ($x): ?array => match ($x) { 1 => $x ? [] : throw new Error, default => exit };', 1];
+        yield 'return throw alongside collection' => ['function run($x): ?array { if ($x) { return throw new Error; } return []; }', 1];
+        yield 'no normal result' => ['$run = fn ($x): ?array => $x ? throw new Error : exit;', 0];
+        yield 'empty match' => ['$run = fn ($x): ?array => match ($x) {};', 0];
+        yield 'nested nullable arm' => ['$run = fn ($x): ?array => $x ? [] : match ($x) { 1 => null, default => throw new Error };', 0];
+        yield 'unknown alongside throw' => ['$run = fn ($x): ?array => $x ?: throw new Error;', 0];
+        yield 'unrelated constructor' => ['$run = fn ($x): ?array => $x ? new ArrayIterator : throw new Error;', 0];
+        yield 'nested generator arrow' => ['$run = fn (): ?array => [fn () => yield 1];', 1];
         yield 'guard and return' => ['function run($x): ?array { if ($x) { return []; } return [1]; }', 1];
         yield 'complete branches' => ['function run($x): ?array { if ($x) { return []; } else { return [1]; } }', 1];
         yield 'throwing guard' => ['function run($x): ?array { if ($x) { throw new RuntimeException; } return []; }', 1];
