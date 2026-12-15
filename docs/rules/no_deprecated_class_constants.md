@@ -1,0 +1,58 @@
+# no_deprecated_class_constants
+
+📝 Reports direct reads of class constants marked `@deprecated` in PHPDoc.
+
+💼🚫 This rule is not enabled by default. Add it to your `soda.php` config to enable it.
+
+## Why
+
+A library can keep an old name working while it moves callers to a new one.
+Soda reports the read and includes the first line of the deprecation note when
+available. Review that note before upgrading the dependency.
+
+## Examples
+
+```php
+final class Payment
+{
+    /** @deprecated Use PAID. */
+    public const COMPLETE = 'paid';
+    public const PAID = 'paid';
+}
+
+// ❌ the old name is still available
+$status = Payment::COMPLETE;
+
+// ✅ the supported name
+$status = Payment::PAID;
+```
+
+## Analysis boundaries
+
+Soda checks named classes, interfaces, traits and enums in the analyzed files.
+It resolves aliases, `self` and `parent` in classes, and `static` in final classes.
+Constant names are case-sensitive. The tag applies to all names in the same
+declaration. A mention in the middle of a sentence does not count.
+
+For missing owners, Soda reads Composer metadata and parses a unique matching
+source without running its PHP code. It skips unresolved or ambiguous owners,
+dynamic names, `::class`, inherited constants accessed through a subclass,
+and deprecations expressed only by attributes. Dependency files supply
+declarations only. Findings point to the source line of each read.
+
+## Configuration
+
+```php
+use Cosmira\Soda\Config\Soda;
+use Cosmira\Soda\Rules\Usage\NoDeprecatedClassConstants;
+
+return Soda::configure()
+    ->withPaths(['src/'])
+    ->with([
+        new NoDeprecatedClassConstants,
+    ]);
+```
+
+## Related rules
+
+- [no_unused_imports](no_unused_imports.md) finds imports left behind after a migration.

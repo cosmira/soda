@@ -8,9 +8,9 @@ use PhpParser\Node;
 use PhpParser\Node\Stmt;
 
 /**
- * Scores conditional branches and boolean runs within the owning cognitive calculation.
+ * Scores branches, jumps and boolean runs within the owning cognitive calculation.
  */
-trait CognitiveConditions
+trait CognitiveControlFlow
 {
     /**
      * Elseif and else add a flat point; their bodies share the original if's nesting.
@@ -87,5 +87,18 @@ trait CognitiveConditions
             'Expr_BinaryOp_LogicalXor'                             => 'xor',
             default                                                => null,
         };
+    }
+
+    /**
+     * Only goto and explicitly multilevel loop jumps add a point; guards do not.
+     */
+    private function recordJump(Node $node): void
+    {
+        $isLoopJump = $node instanceof Stmt\Break_ || $node instanceof Stmt\Continue_;
+        $isMultilevel = $isLoopJump && $node->num instanceof Node\Scalar\Int_ && $node->num->value > 1;
+        $isJump = $node instanceof Stmt\Goto_ || $isMultilevel;
+        if ($isJump) {
+            $this->record($node, 1, 'multilevel jump');
+        }
     }
 }

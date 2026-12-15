@@ -10,7 +10,7 @@ use PhpParser\Node\Stmt;
 use PhpParser\NodeFinder;
 
 /**
- * Compare local wrappers while the AST is available. Only scalar signatures cross files.
+ * Resolve member references and forwarding callbacks while the AST is available. Only scalar signatures cross files.
  *
  * @internal
  *
@@ -21,7 +21,7 @@ use PhpParser\NodeFinder;
  *     calls: list<array{line: int, name: string, class: string, method: string, signature: string}>
  * }
  */
-trait ForwardingArrows
+trait MemberReferences
 {
     /**
      * AST link to the immediately enclosing syntax node.
@@ -235,5 +235,76 @@ trait ForwardingArrows
         }
 
         return implode(':', $types);
+    }
+
+    /**
+     * Keep the original class spelling for case-sensitive PSR-4 paths.
+     *
+     * @param list<Node> $nodes
+     *
+     * @return list<array{class: string, name: string, line: int}>
+     */
+    private function constantReads(array $nodes): array
+    {
+        $reads = [];
+        foreach ((new NodeFinder)->findInstanceOf($nodes, Expr\ClassConstFetch::class) as $fetch) {
+            if (! $fetch->class instanceof Node\Name || ! $fetch->name instanceof Node\Identifier || $fetch->name->toLowerString() === 'class') {
+                continue;
+            }
+
+            $class = $this->referencedClass($fetch->class);
+            if ($class !== null) {
+                $reads[] = ['class' => $class, 'name' => $fetch->name->toString(), 'line' => $fetch->getStartLine()];
+            }
+        }
+
+        return $reads;
+    }
+
+    /**
+     * Keep named accessor calls as scalars for resolution after all declarations are known.
+     *
+     * @param list<Node> $nodes
+     *
+     * @return list<array{class: string|null, method: string, line: int}>
+     */
+    private function staticAccessors(array $nodes): array
+    {
+        $calls = [];
+        foreach ((new NodeFinder)->findInstanceOf($nodes, Expr\StaticCall::class) as $call) {
+            if (! $call->class instanceof Node\Name || ! $call->name instanceof Node\Identifier || $call->isFirstClassCallable()) {
+                continue;
+            }
+
+            $method = $call->name->toLowerString();
+            if (in_array($method, ['instance', 'getinstance'], true)) {
+                $class = $this->referencedClass($call->class);
+                $calls[] = ['class' => $class === null ? null : strtolower($class), 'method' => $method, 'line' => $call->getStartLine()];
+            }
+        }
+
+        return $calls;
+    }
+
+    /**
+     * Late-bound receivers can select overrides outside the lexical declaration.
+     */
+    private function referencedClass(Node\Name $class): ?string
+    {
+        if (! $class->isSpecialClassName()) {
+            return $class->toString();
+        }
+
+        $name = $class->toLowerString();
+        $owner = $class->getAttribute(self::PARENT_ATTRIBUTE);
+        while ($owner instanceof Node && ! $owner instanceof Stmt\Class_) {
+            $owner = $owner->getAttribute(self::PARENT_ATTRIBUTE);
+        }
+
+        if (! $owner instanceof Stmt\Class_ || ($name === 'static' && ! $owner->isFinal())) {
+            return null;
+        }
+
+        return $name === 'parent' ? $owner->extends?->toString() : $owner->namespacedName?->toString();
     }
 }

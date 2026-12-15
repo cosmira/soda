@@ -78,6 +78,7 @@ use Cosmira\Soda\Rules\Structure\NoEmptyCatchBlocks;
 use Cosmira\Soda\Rules\Structure\NoTodoFixmeComments;
 use Cosmira\Soda\Rules\Structure\NoTrivialDelegatingClasses;
 use Cosmira\Soda\Rules\Structure\NoTrivialFactories;
+use Cosmira\Soda\Rules\Usage\NoDeprecatedClassConstants;
 use Cosmira\Soda\Rules\Usage\NoNullableCollections;
 use Cosmira\Soda\Rules\Usage\NoNumericArrayIndex;
 use Cosmira\Soda\Rules\Usage\NoReassignedParameters;
@@ -113,6 +114,7 @@ return Soda::configure()
         new NoTodoFixmeComments(),
         new NoCommentedOutCode(),
         new OnlyListArraysAllowed(),
+        new NoDeprecatedClassConstants(),
         new NoNumericArrayIndex(),
         new NoRedundantArrayKeys(),
         new NoNullableCollections(),

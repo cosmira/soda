@@ -4,13 +4,9 @@ declare(strict_types=1);
 
 namespace Cosmira\Soda\Analysis;
 
-use Cosmira\Soda\Analysis\Usage\ForwardingArrows;
+use Cosmira\Soda\Analysis\Usage\MemberReferences;
 use PhpParser\Error;
 use PhpParser\Node;
-use PhpParser\Node\Expr\StaticCall;
-use PhpParser\Node\Identifier;
-use PhpParser\Node\Name;
-use PhpParser\Node\Stmt\Class_;
 use PhpParser\NodeFinder;
 use PhpParser\Parser;
 use PhpParser\ParserFactory;
@@ -20,7 +16,7 @@ use PhpParser\ParserFactory;
  */
 final readonly class FactCollector
 {
-    use ForwardingArrows;
+    use MemberReferences;
 
     /**
      * Reuse the PHP parser between files; visitors belong to a single collection.
@@ -57,6 +53,11 @@ final readonly class FactCollector
             $metrics['forwardingArrows'] = $this->forwardingArrows($nodes, $source);
         }
 
+        if ($required === null || in_array('classConstants', $required, true)) {
+            $metrics['constantOwners'] = $this->constantOwners($nodes);
+            $metrics['constantReads'] = $this->constantReads($nodes);
+        }
+
         $needsComments = $required === null || in_array('comments', $required, true);
         $commentIssues = $needsComments
             ? SourceCommentIssueScanner::scan($source)
@@ -68,45 +69,40 @@ final readonly class FactCollector
     }
 
     /**
-     * Keep named accessor calls as scalars for resolution after all declarations are known.
+     * Keep empty owners too, so local declarations take priority over installed sources.
+     *
+     * @param list<Node> $nodes
+     *
+     * @return array<string, array<string, string>>
      */
-    private function staticAccessors(array $nodes): array
+    private function constantOwners(array $nodes): array
     {
-        $calls = [];
-        foreach ((new NodeFinder)->findInstanceOf($nodes, StaticCall::class) as $call) {
-            if (! $call->class instanceof Name || ! $call->name instanceof Identifier || $call->isFirstClassCallable()) {
+        $owners = [];
+        foreach ((new NodeFinder)->findInstanceOf($nodes, Node\Stmt\ClassLike::class) as $type) {
+            $owner = $type->namespacedName;
+            if ($owner === null) {
                 continue;
             }
 
-            $method = $call->name->toLowerString();
-            if (in_array($method, ['instance', 'getinstance'], true)) {
-                $calls[] = ['class' => $this->accessorClass($call), 'method' => $method, 'line' => $call->getStartLine()];
+            $deprecated = [];
+            foreach ($type->getConstants() as $declaration) {
+                $doc = (string) $declaration->getDocComment();
+                if (preg_match('~^\s*(?:/\*\*|\*)\h*@deprecated(?=\s|\*/)\h*([^\r\n]*?)(?:\*/|$)~m', $doc, $match) !== 1) {
+                    continue;
+                }
+
+                /** @var array{0: string, 1: string} $match */
+                $note = trim($match[1]);
+                foreach ($declaration->consts as $constant) {
+                    $deprecated[$constant->name->toString()] = $note;
+                }
             }
+
+            $key = $owner->toLowerString();
+            $owners[$key] = array_key_exists($key, $owners) ? [] : $deprecated;
         }
 
-        return $calls;
-    }
-
-    /**
-     * Late-bound receivers can select overrides outside the lexical declaration.
-     */
-    private function accessorClass(StaticCall $call): ?string
-    {
-        $name = $call->class instanceof Name ? $call->class->toLowerString() : null;
-        if (! in_array($name, ['self', 'static', 'parent'], true)) {
-            return $name;
-        }
-
-        $owner = $call->getAttribute(self::PARENT_ATTRIBUTE);
-        while ($owner instanceof Node && ! $owner instanceof Class_) {
-            $owner = $owner->getAttribute(self::PARENT_ATTRIBUTE);
-        }
-
-        if (! $owner instanceof Class_ || ($name === 'static' && ! $owner->isFinal())) {
-            return null;
-        }
-
-        return $name === 'parent' ? $owner->extends?->toLowerString() : $owner->namespacedName?->toLowerString();
+        return $owners;
     }
 
     /**

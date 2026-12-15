@@ -192,6 +192,7 @@ for `RuleCatalog::checks()`. Its sections are `structural`, `complexity`, and
 
 | Rule | Description | Enabled by default | Affects quality result when enabled |
 | --- | --- | --- | --- |
+| [no_deprecated_class_constants](no_deprecated_class_constants.md) | Deprecated class constants | no | yes |
 | [no_numeric_array_index](no_numeric_array_index.md) | Numeric array index | yes | yes |
 | [prefer_first_class_callable](prefer_first_class_callable.md) | Forwarding arrows used as callbacks | yes | yes |
 | [no_nullable_collections](no_nullable_collections.md) | Nullable collection types with proven non-null returns | yes | yes |

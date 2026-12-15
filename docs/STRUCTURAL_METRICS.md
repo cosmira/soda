@@ -371,6 +371,10 @@ Centralize repeated dispatch on the same type or discriminator family behind one
 
 Declare a native type on every parameter, using `mixed` to preserve an untyped inherited contract. Read [examples, options, and analysis boundaries](rules/no_untyped_parameters.md).
 
+### no_deprecated_class_constants
+
+Reports direct reads of constants marked as deprecated in PHPDoc. This optional rule can also inspect Composer dependency sources. See [examples and limits](rules/no_deprecated_class_constants.md).
+
 ### no_unused_imports
 
 Reports unreferenced imports in each namespace block. See [examples and limits](rules/no_unused_imports.md).

@@ -6,6 +6,7 @@ namespace Cosmira\Soda\Analysis\Complexity;
 
 use Cosmira\Soda\Analysis\CallableIdentity;
 use PhpParser\Node;
+use PhpParser\Node\Expr;
 use PhpParser\Node\FunctionLike;
 use PhpParser\Node\Stmt;
 use PhpParser\NodeFinder;
@@ -17,8 +18,7 @@ use PhpParser\NodeFinder;
  */
 final class CognitiveComplexity
 {
-    use CognitiveConditions;
-    use CognitiveRecursion;
+    use CognitiveControlFlow;
 
     /**
      * Contributions belong to the current callable only and retain no AST nodes.
@@ -76,7 +76,7 @@ final class CognitiveComplexity
      */
     private function structuralIncrement(Node $node, int $depth): int
     {
-        $isShortTernary = $node instanceof Node\Expr\Ternary && ! $node->if instanceof Node\Expr;
+        $isShortTernary = $node instanceof Expr\Ternary && ! $node->if instanceof Expr;
         if ($isShortTernary) {
             return 0;
         }
@@ -94,19 +94,6 @@ final class CognitiveComplexity
     private function record(Node $node, int $increment, string $reason): void
     {
         $this->contributions[] = ['line' => $node->getStartLine(), 'increment' => $increment, 'reason' => $reason];
-    }
-
-    /**
-     * Only goto and explicitly multilevel loop jumps add a point; guards do not.
-     */
-    private function recordJump(Node $node): void
-    {
-        $isLoopJump = $node instanceof Stmt\Break_ || $node instanceof Stmt\Continue_;
-        $isMultilevel = $isLoopJump && $node->num instanceof Node\Scalar\Int_ && $node->num->value > 1;
-        $isJump = $node instanceof Stmt\Goto_ || $isMultilevel;
-        if ($isJump) {
-            $this->record($node, 1, 'multilevel jump');
-        }
     }
 
     /**
@@ -158,5 +145,55 @@ final class CognitiveComplexity
                 }
             }
         }
+    }
+
+    /**
+     * Add one recursion contribution per callable, rather than one per call site.
+     */
+    private function recordRecursion(Node $node): void
+    {
+        $isDirect = $this->isDirectCall($node);
+        $shouldSkip = $this->recursive || ! $isDirect;
+        if ($shouldSkip) {
+            return;
+        }
+
+        $this->record($node, 1, 'syntactic direct recursion');
+        $this->recursive = true;
+    }
+
+    /**
+     * Resolve named functions and literal self/this calls without guessing dynamic targets.
+     */
+    private function isDirectCall(Node $node): bool
+    {
+        $isFunction = $node instanceof Expr\FuncCall && $node->name instanceof Node\Name;
+        if ($isFunction) {
+            $name = $node->name->getAttribute('namespacedName') ?? $node->name;
+
+            return strtolower($name->toString()) === strtolower($this->name);
+        }
+
+        $calledMethod = $this->localMethodName($node);
+        if ($calledMethod === null) {
+            return false;
+        }
+
+        $separator = strrpos($this->name, '::');
+
+        return $separator !== false && strtolower(substr($this->name, $separator + 2)) === $calledMethod;
+    }
+
+    /**
+     * Accept literal this/self receivers and literal method names only.
+     */
+    private function localMethodName(Node $node): ?string
+    {
+        $isMethod = $node instanceof Expr\MethodCall && $node->var instanceof Expr\Variable && $node->var->name === 'this';
+        $isStatic = $node instanceof Expr\StaticCall && $node->class instanceof Node\Name && strtolower($node->class->toString()) === 'self';
+
+        $isKnown = ($isMethod || $isStatic) && $node->name instanceof Node\Identifier;
+
+        return $isKnown ? $node->name->toLowerString() : null;
     }
 }
