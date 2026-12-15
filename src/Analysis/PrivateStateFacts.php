@@ -81,8 +81,9 @@ final class PrivateStateFacts
                 continue;
             }
 
+            $kind = $property->isStatic() ? 'static property' : 'property';
             foreach ($property->props as $item) {
-                $declarations['property:'.$item->name->toString()] = $item->getStartLine();
+                $declarations[$kind.':'.$item->name->toString()] = $item->getStartLine();
             }
         }
 

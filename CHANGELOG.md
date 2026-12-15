@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+## 3.0.3 - 2026-12-16
+
+- Separate static and instance property reads in the unused private state check.
+  A literal asterisk no longer hides unused members.
+
 ## 3.0.2 - 2026-12-16
 
 - Resolve literal property and constant names in braces. A read of one private

@@ -38,9 +38,12 @@ final class NoUnusedPrivateStateTest extends TestCase
     #[TestWith(['$this?->{"used"}', 'private $used, $unused;'])]
     #[TestWith(['self::${"used"}', 'private static $used, $unused;'])]
     #[TestWith(['self::{"used"}', 'private const used = 1, unused = 2;'])]
-    public function testLiteralMemberNamesProtectOnlyTheSelectedSlot(string $read, string $members): void
+    #[TestWith(['$this->{"*"} ?? null', 'private $unused;'])]
+    #[TestWith(['$this->{$key}', 'private $used; private static $unused;'])]
+    #[TestWith(['self::${$key}', 'private static $used; private $unused;'])]
+    public function testMemberReadsProtectOnlyMatchingSlots(string $read, string $members): void
     {
-        $hits = $this->findings(['<?php class Owner { '.$members.' function run() { return '.$read.'; } }']);
+        $hits = $this->findings(['<?php class Owner { '.$members.' function run($key) { return '.$read.'; } }']);
         self::assertCount(1, $hits);
         self::assertStringContainsString(' unused is never read', $hits[0]->message);
     }

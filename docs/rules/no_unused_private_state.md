@@ -10,7 +10,7 @@ A private field that only receives writes can hide a missing read. A constant wi
 
 Soda skips duplicate class declarations and treats duplicate traits as unresolved. This keeps fields and readers from different implementations separate.
 
-A literal such as `$this->{"id"}` counts as a read of `id` alone. A variable name such as `$this->{$field}` can refer to any property.
+A literal such as `$this->{"id"}` counts as a read of `id` alone. A variable name such as `$this->{$field}` can refer to any instance property. A computed static access covers only static properties.
 
 For a partial scan, Soda reads missing traits from unambiguous Composer sources without executing them. It reports only declarations in the scan. If a trait cannot be resolved, check it for reads before removing the member.
 

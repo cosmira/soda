@@ -57,7 +57,7 @@ final class NoUnusedPrivateState extends Check
             $reads = $surface['reads'] + $this->selectedReads($class['methods'], $key, $methodReads);
             foreach ($surface['declarations'] as $member => $declaration) {
                 [$kind, $name] = explode(':', $member, 2);
-                if (array_key_exists($member, $reads) || array_key_exists($kind.':*', $reads)) {
+                if (array_key_exists($member, $reads) || array_key_exists($kind, $reads)) {
                     continue;
                 }
 
