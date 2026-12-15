@@ -85,6 +85,7 @@ final class SodaConfigTest extends TestCase
         $this->assertSame([], Soda::configure()->excludedPaths());
     }
 
+    #[TestWith(["bad\0path"])]
     #[TestWith([''])]
     #[TestWith([42])]
     public function testExcludeRejectsInvalidPaths(mixed $path): void
@@ -92,6 +93,45 @@ final class SodaConfigTest extends TestCase
         $this->expectException(InvalidArgumentException::class);
 
         Soda::configure()->exclude([$path]);
+    }
+
+    public function testInvalidRuleDoesNotRegisterEarlierRulesInTheBatch(): void
+    {
+        $first = new MaxFileLoc(30);
+        $config = Soda::configure()->with([$first]);
+
+        try {
+            $config->with([new MaxMethodLength(10), 42]);
+            self::fail('Expected invalid rule to be rejected.');
+        } catch (InvalidArgumentException) {
+            self::assertSame([$first], $config->checks());
+        }
+    }
+
+    #[TestWith([42])]
+    #[TestWith(["bad\0path"])]
+    public function testRejectedRootsLeaveConfigurationIntact(mixed $path): void
+    {
+        $config = Soda::configure()->withPaths(['src']);
+
+        try {
+            $config->withPaths(['app', $path]);
+            self::fail('Expected invalid root to be rejected.');
+        } catch (InvalidArgumentException) {
+            self::assertSame(['src'], $config->paths());
+        }
+    }
+
+    public function testRejectedExclusionsLeaveConfigurationIntact(): void
+    {
+        $config = Soda::configure()->exclude(['vendor']);
+
+        try {
+            $config->exclude(['*', "bad\0path"]);
+            self::fail('Expected invalid path to be rejected.');
+        } catch (InvalidArgumentException) {
+            self::assertSame(['vendor'], $config->excludedPaths());
+        }
     }
 
     public function testFromPhpConfiguratorFileLoadsInstance(): void

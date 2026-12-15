@@ -41,6 +41,7 @@ final class RuleExpressionTest extends TestCase
         yield ['method where args != 2 and args < 4', ['args' => 3], true];
         yield ['class where name matches "App\\\\Domain\\\\*"', ['name' => 'App\\Domain\\Order'], true];
         yield ['class where depends_on matches "Illuminate\\\\*"', ['depends_on' => ['Vendor\\Client', 'Illuminate\\Database\\Model']], true];
+        yield ['class where depends_on matches "Foo"', ['depends_on' => ['Foo', 'Bar']], true];
         yield ['class where not depends_on matches "Illuminate\\\\*"', ['depends_on' => []], true];
         yield ['file where path != "123"', ['path' => '0123'], true];
         yield ['file where path == "a\\nb"', ['path' => "a\nb"], true];
@@ -95,6 +96,11 @@ final class RuleExpressionTest extends TestCase
         $rule->isMatch(['depends_on' => [str_repeat('X', PHP_MAXPATHLEN)]]);
     }
 
+    #[TestWith(['file where loc != 0', ['loc' => NAN]])]
+    #[TestWith(['file where loc > 0', ['loc' => INF]])]
+    #[TestWith(['file where not loc >= 0', ['loc' => -INF]])]
+    #[TestWith(['class where depends_on matches "*"', ['depends_on' => ['Foo', null]]])]
+    #[TestWith(['class where not depends_on matches "*"', ['depends_on' => ['Foo', "Bar\0"]]])]
     #[TestWith(['file where loc == 0', ['loc' => null]])]
     #[TestWith(['file where loc > 0', ['loc' => '1']])]
     #[TestWith(['class where depends_on matches "*"', ['depends_on' => 'Foo']])]

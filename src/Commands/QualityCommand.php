@@ -139,6 +139,7 @@ final class QualityCommand extends Command
         $option = $this->option('config');
         $configPath = is_string($option) && $option !== '' ? $option : null;
         throw_if($configPath === null && $this->input->hasParameterOption('--config'), ConfigException::class, '--config requires a file path.');
+        $paths = $this->cliExclusions();
         $config = $requested === [] ? (new ConfigLoader)->resolve([$root], $configPath) : null;
         $directories = $config?->paths() ?? $requested;
 
@@ -146,7 +147,7 @@ final class QualityCommand extends Command
 
         $suffix = $this->option('suffix');
         $suffixes = is_string($suffix) && $suffix !== '' ? ['.php', $suffix] : ['.php'];
-        $files = $this->sourceFiles($directories, $suffixes);
+        $files = $this->sourceFiles($directories, $suffixes, $paths);
         $config ??= (new ConfigLoader)->resolve($files, $configPath);
         if ($config->excludedPaths() !== []) {
             $files = $this->withoutExcludedFiles($files, $directories, $config->excludedPaths(), $suffixes);
@@ -158,16 +159,13 @@ final class QualityCommand extends Command
     }
 
     /**
-     * CLI exclusions and vendor apply before searching the remaining files for soda.php.
-     *
-     * @param list<non-empty-string> $directories
-     * @param list<non-empty-string> $suffixes
+     * Reject unusable masks before loading project configuration.
      *
      * @throws ConfigException
      *
      * @return list<non-empty-string>
      */
-    private function sourceFiles(array $directories, array $suffixes): array
+    private function cliExclusions(): array
     {
         /** @var list<string|null> $exclusions */
         $exclusions = $this->option('exclude');
@@ -177,9 +175,26 @@ final class QualityCommand extends Command
                 continue;
             }
 
+            throw_unless(FnmatchPathExclusion::isValidOperand($path), ConfigException::class, 'Invalid --exclude path or pattern.');
             $paths[] = $path;
         }
 
+        return $paths;
+    }
+
+    /**
+     * CLI exclusions and vendor apply before searching the remaining files for soda.php.
+     *
+     * @param list<non-empty-string> $directories
+     * @param list<non-empty-string> $suffixes
+     * @param list<non-empty-string> $paths
+     *
+     * @throws ConfigException
+     *
+     * @return list<non-empty-string>
+     */
+    private function sourceFiles(array $directories, array $suffixes, array $paths): array
+    {
         $finder = new Facade;
         $files = [];
         foreach (array_unique($directories) as $directory) {
@@ -230,11 +245,17 @@ final class QualityCommand extends Command
      * @param list<non-empty-string> $requested
      * @param list<non-empty-string> $suffixes
      *
+     * @throws ConfigException
+     *
      * @return list<non-empty-string>
      */
     private function withoutExcludedFiles(array $files, array $directories, array $requested, array $suffixes): array
     {
         $exclude = $this->exclusionPaths($directories, $requested);
+        foreach ($exclude as $path) {
+            throw_unless(FnmatchPathExclusion::isValidOperand($path), ConfigException::class, 'Invalid --exclude path or pattern.');
+        }
+
         $excludedFiles = [
             ...(new Facade)->getFilesAsArray($exclude, $suffixes),
             ...array_filter(array_map(realpath(...), $exclude), is_string(...)),

@@ -170,9 +170,9 @@ final class RuleExpression
         return static function (array $row) use ($field, $operator, $value): bool {
             $actual = $row[$field] ?? throw new LogicException(sprintf("Missing rule fact '%s'.", $field));
             $measured = match (true) {
-                is_float($value) && (is_float($actual) || is_int($actual)) => (float) $actual,
-                is_string($value) && is_string($actual)                    => $actual,
-                default                                                    => throw new LogicException(sprintf("Invalid rule fact '%s'.", $field)),
+                is_float($value) && (is_int($actual) || (is_float($actual) && is_finite($actual))) => (float) $actual,
+                is_string($value) && is_string($actual)                                            => $actual,
+                default                                                                            => throw new LogicException(sprintf("Invalid rule fact '%s'.", $field)),
             };
 
             return match ($operator) {
@@ -200,7 +200,7 @@ final class RuleExpression
             throw $this->error(sprintf("Field '%s' requires a string.", $field), $offset);
         }
 
-        if (str_contains($pattern, "\0") || strlen($pattern) >= PHP_MAXPATHLEN) {
+        if (! FnmatchPathExclusion::isValidOperand($pattern)) {
             throw $this->error(sprintf("Glob for '%s' must contain no null bytes and be shorter than %d bytes.", $field, PHP_MAXPATHLEN), $offset);
         }
 
@@ -210,17 +210,16 @@ final class RuleExpression
                 throw new LogicException(sprintf("Invalid rule fact '%s'.", $field));
             }
 
+            $matched = false;
             foreach (is_array($actual) ? $actual : [$actual] as $candidate) {
-                if (! is_string($candidate) || str_contains($candidate, "\0") || strlen($candidate) >= PHP_MAXPATHLEN) {
+                if (! is_string($candidate) || ! FnmatchPathExclusion::isValidOperand($candidate)) {
                     throw new LogicException(sprintf("Invalid glob candidate for '%s'.", $field));
                 }
 
-                if (fnmatch($pattern, $candidate, FNM_NOESCAPE)) {
-                    return true;
-                }
+                $matched = $matched || fnmatch($pattern, $candidate, FNM_NOESCAPE);
             }
 
-            return false;
+            return $matched;
         };
     }
 

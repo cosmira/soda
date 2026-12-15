@@ -57,7 +57,9 @@ conditions using the existing `and`, `or`, `not` and parentheses syntax.
 
 Soda checks glob patterns when compiling the rule. The decoded pattern and
 each candidate must contain no null bytes and use fewer than `PHP_MAXPATHLEN` bytes.
-This limit depends on the platform. A malformed fact raises a logic error
+This limit depends on the platform. Soda validates every dependency in an
+evaluated list, even after a match. Numeric facts must be finite.
+Boolean operators still short-circuit. A malformed fact raises a logic error
 when evaluated, so negating a condition cannot turn an invalid glob into a match.
 
 Discover fields, units, semantics and their calculation sources with:

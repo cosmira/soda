@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Cosmira\Soda\Config;
 
 use Cosmira\Soda\Contracts\Check;
+use Cosmira\Soda\Support\FnmatchPathExclusion;
 
 /**
  * Configuration container for `soda.php`.
@@ -83,11 +84,7 @@ final class SodaConfig
      */
     public function withPaths(array $paths): self
     {
-        foreach ($paths as $path) {
-            throw_if(! is_string($path) || $path === '', \InvalidArgumentException::class, 'Each entry in withPaths() must be a non-empty path.');
-
-            $this->paths[] = $path;
-        }
+        array_push($this->paths, ...$this->validatedPaths($paths));
 
         return $this;
     }
@@ -99,11 +96,7 @@ final class SodaConfig
      */
     public function exclude(array $paths): self
     {
-        foreach ($paths as $path) {
-            throw_if(! is_string($path) || $path === '', \InvalidArgumentException::class, 'Each entry in exclude() must be a non-empty path.');
-
-            $this->excludedPaths[] = $path;
-        }
+        array_push($this->excludedPaths, ...$this->validatedPaths($paths));
 
         return $this;
     }
@@ -139,18 +132,16 @@ final class SodaConfig
     public function with(array $rules): self
     {
         foreach ($rules as $rule) {
-            if ($rule instanceof Check) {
-                $this->checkers[] = $rule;
-
-                continue;
+            if (! $rule instanceof Check) {
+                throw new \InvalidArgumentException(sprintf(
+                    'Each entry in with() must extend %s, got %s.',
+                    Check::class,
+                    get_debug_type($rule),
+                ));
             }
-
-            throw new \InvalidArgumentException(sprintf(
-                'Each entry in with() must extend %s, got %s.',
-                Check::class,
-                get_debug_type($rule),
-            ));
         }
+
+        array_push($this->checkers, ...array_values($rules));
 
         return $this;
     }
@@ -173,5 +164,26 @@ final class SodaConfig
     public function paths(): array
     {
         return $this->paths;
+    }
+
+    /**
+     * Validate the entire batch before changing the configured search roots or exclusions.
+     *
+     * @param array<array-key, mixed> $paths
+     *
+     * @return list<non-empty-string>
+     */
+    private function validatedPaths(array $paths): array
+    {
+        $valid = [];
+        foreach ($paths as $path) {
+            if (! is_string($path) || $path === '' || ! FnmatchPathExclusion::isValidOperand($path)) {
+                throw new \InvalidArgumentException(sprintf('Paths must be non-empty strings without null bytes and shorter than %d bytes.', PHP_MAXPATHLEN));
+            }
+
+            $valid[] = $path;
+        }
+
+        return $valid;
     }
 }

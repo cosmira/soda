@@ -9,6 +9,33 @@ use PHPUnit\Framework\TestCase;
 
 final class FnmatchPathExclusionTest extends TestCase
 {
+    public function testRejectsOversizedPatternsBeforeMatching(): void
+    {
+        $this->expectException(\InvalidArgumentException::class);
+        new FnmatchPathExclusion([str_repeat('*', PHP_MAXPATHLEN)], []);
+    }
+
+    public function testRelativeMaskCanExceedTheLimitAfterResolution(): void
+    {
+        $mask = './'.str_repeat('*', PHP_MAXPATHLEN - 3);
+        $this->expectException(\InvalidArgumentException::class);
+        new FnmatchPathExclusion([$mask], []);
+    }
+
+    public function testRejectsInvalidPrefixesBeforeResolvingThem(): void
+    {
+        $this->expectException(\InvalidArgumentException::class);
+        new FnmatchPathExclusion([], ["app\0"]);
+    }
+
+    public function testCandidateLengthIsMeasuredInBytes(): void
+    {
+        $matcher = new FnmatchPathExclusion(['*'], []);
+        self::assertTrue($matcher->isExcludedPath(str_repeat('a', PHP_MAXPATHLEN - 1)));
+        $this->expectException(\InvalidArgumentException::class);
+        $matcher->isExcludedPath(str_repeat('é', intdiv(PHP_MAXPATHLEN, 2)));
+    }
+
     public function testFilesystemRootIncludesAbsolutePathsButAnEmptyPrefixDoesNot(): void
     {
         self::assertTrue((new FnmatchPathExclusion([], ['/']))->isExcludedPath(__FILE__));

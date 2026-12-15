@@ -249,6 +249,7 @@ final class QualityCommandTest extends TestCase
         }
     }
 
+    #[TestWith([['--exclude' => ["*\0.php"]], '--exclude'])]
     #[TestWith([['--config' => ''], '--config'])]
     #[TestWith([['--config' => null], '--config'])]
     #[TestWith([['--report-file' => 'quality.json'], '--report-type'])]

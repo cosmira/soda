@@ -215,6 +215,8 @@ final class DuplicateMethodsTest extends TestCase
 
     public static function invalidOptions(): iterable
     {
+        yield [['ignore' => ["App*\0hidden"]]];
+        yield [['ignore' => [str_repeat('*', PHP_MAXPATHLEN)]]];
         yield [['similarity' => 0]];
         yield [['similarity' => 101]];
         yield [['minNodes' => 0]];

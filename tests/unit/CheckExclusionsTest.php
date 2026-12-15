@@ -92,6 +92,20 @@ final class CheckExclusionsTest extends TestCase
         self::assertFalse($rule->isExcludedPath($this->files[3]));
     }
 
+    public function testRejectedMaskDoesNotPolluteFutureExclusions(): void
+    {
+        $rule = (new NoEnvironmentReads)->exclude(['Example.php']);
+
+        try {
+            $rule->exclude(['*', "bad\0mask"]);
+            self::fail('Expected invalid mask to be rejected.');
+        } catch (\InvalidArgumentException) {
+            $rule->exclude(['Other.php']);
+            self::assertTrue($rule->isExcludedPath('Example.php'));
+            self::assertFalse($rule->isExcludedPath('Keep.php'));
+        }
+    }
+
     public function testRelativeMasksMatchDirectorySegmentsAtAnyDepth(): void
     {
         $rule = (new NoEnvironmentReads)->exclude(['*/Clients/*']);

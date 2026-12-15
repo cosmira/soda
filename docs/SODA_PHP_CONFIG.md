@@ -161,7 +161,12 @@ vendor/bin/soda quality app/ --exclude=Generated --exclude=cache
 ```
 
 An empty `--suffix=` keeps the default `.php` filter. A non-empty suffix adds another file extension.
-Empty `--exclude` entries are ignored.
+Empty `--exclude` entries are ignored. Paths, glob masks and candidate names
+must contain no null bytes and use fewer than `PHP_MAXPATHLEN` bytes, including
+any directory added when resolving a relative mask.
+
+Each call to `withPaths()`, `exclude()` or `with()` validates the whole batch
+before adding entries. A rejected batch leaves earlier calls intact.
 
 Relative exclusions expand against each source root. Absolute exclusions apply
 directly. A basename mask such as `*.blade.php` matches files at every depth.

@@ -39,7 +39,7 @@ final class ForbiddenMethodVisibility extends Check
         private readonly array $visibilities = ['private', 'protected'],
     ) {
         foreach ([...$paths, ...$classes] as $target) {
-            throw_if(! is_string($target) || trim($target) === '', InvalidArgumentException::class, 'Method restriction targets must be non-empty strings.');
+            throw_if(! is_string($target) || trim($target) === '' || ! FnmatchPathExclusion::isValidOperand($target), InvalidArgumentException::class, 'Invalid path or class mask for method restriction.');
         }
 
         foreach ($visibilities as $visibility) {
@@ -92,6 +92,7 @@ final class ForbiddenMethodVisibility extends Check
     private function isSelectedClass(string $name): bool
     {
         foreach ($this->classes as $target) {
+            throw_unless(FnmatchPathExclusion::isValidOperand($name), InvalidArgumentException::class, 'Invalid class or method name for glob matching.');
             if (fnmatch(strtolower(ltrim($target, '\\')), strtolower($name), FNM_NOESCAPE)) {
                 return true;
             }

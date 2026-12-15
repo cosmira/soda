@@ -9,6 +9,7 @@ use Cosmira\Soda\Analysis\ProjectFacts;
 use Cosmira\Soda\Contracts\Check;
 use Cosmira\Soda\Reporting\Rule;
 use Cosmira\Soda\Reporting\Violation;
+use Cosmira\Soda\Support\FnmatchPathExclusion;
 use InvalidArgumentException;
 
 /**
@@ -49,7 +50,7 @@ final class DuplicateMethods extends Check
         throw_if($similarity < 1 || $similarity > 100, InvalidArgumentException::class, 'similarity must be between 1 and 100.');
         throw_if($minNodes < 1 || $minOccurrences < 2, InvalidArgumentException::class, 'minNodes must be positive and minOccurrences at least 2.');
         foreach ($ignore as $mask) {
-            throw_if(! is_string($mask) || trim($mask) === '', InvalidArgumentException::class, 'ignore requires non-empty class or method masks.');
+            throw_if(! is_string($mask) || trim($mask) === '' || ! FnmatchPathExclusion::isValidOperand($mask), InvalidArgumentException::class, 'Invalid class or method mask in ignore.');
         }
     }
 
@@ -166,6 +167,7 @@ final class DuplicateMethods extends Check
     {
         foreach ($this->ignore as $mask) {
             $name = str_contains($mask, '::') ? $method : $class;
+            throw_unless(FnmatchPathExclusion::isValidOperand($name), InvalidArgumentException::class, 'Invalid class or method name for glob matching.');
             if (fnmatch(strtolower(ltrim($mask, '\\')), strtolower($name), FNM_NOESCAPE)) {
                 return true;
             }

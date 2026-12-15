@@ -62,6 +62,8 @@ final class ForbiddenMethodVisibilityTest extends TestCase
 
     public static function invalidOptions(): iterable
     {
+        yield [['classes' => ["App*\0hidden"]]];
+        yield [['classes' => [str_repeat('*', PHP_MAXPATHLEN)]]];
         yield 'empty path' => [['paths' => ['']]];
         yield 'blank path' => [['paths' => ['  ']]];
         yield 'non-string path' => [['paths' => [42]]];

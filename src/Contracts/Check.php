@@ -38,12 +38,13 @@ abstract class Check
             );
         }
 
-        $this->excludedPaths = array_values(array_unique([...$this->excludedPaths, ...$paths]));
+        $excludedPaths = array_values(array_unique([...$this->excludedPaths, ...$paths]));
         $this->exclusion = new FnmatchPathExclusion(
-            $this->excludedPaths,
-            $this->excludedPaths,
+            $excludedPaths,
+            $excludedPaths,
             flags: 0,
         );
+        $this->excludedPaths = $excludedPaths;
 
         return $this;
     }

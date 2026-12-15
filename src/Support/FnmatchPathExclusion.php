@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Cosmira\Soda\Support;
 
+use InvalidArgumentException;
+
 /**
  * Exclude file paths by absolute/resolved prefix and/or fnmatch patterns (full path + basename).
  *
@@ -36,7 +38,21 @@ final readonly class FnmatchPathExclusion
          */
         private int $flags = FNM_PATHNAME,
     ) {
+        foreach ([...$patterns, ...$pathPrefixes] as $pattern) {
+            throw_unless(self::isValidOperand($pattern), InvalidArgumentException::class, 'Invalid exclusion pattern or prefix.');
+        }
+
         $this->patterns = array_values(array_unique([...$patterns, ...array_map($this->resolvedPattern(...), $patterns)]));
+    }
+
+    /**
+     * PHP limits both fnmatch arguments in bytes and rejects embedded nulls.
+     *
+     * @internal
+     */
+    public static function isValidOperand(string $value): bool
+    {
+        return strlen($value) < PHP_MAXPATHLEN && ! str_contains($value, "\0");
     }
 
     /**
@@ -44,6 +60,11 @@ final readonly class FnmatchPathExclusion
      */
     public function isExcludedPath(string $file): bool
     {
+        if ($this->patterns === [] && $this->pathPrefixes === []) {
+            return false;
+        }
+
+        throw_unless(self::isValidOperand($file), InvalidArgumentException::class, 'Invalid path for exclusion matching.');
         if ($this->pathPrefixes !== [] && $this->isUnderAnyPrefix($this->resolvedPath($file))) {
             return true;
         }
@@ -152,7 +173,10 @@ final readonly class FnmatchPathExclusion
             return $path;
         }
 
-        return rtrim(str_replace('\\', '/', $directory), '/').'/'.substr($path, $boundary + 1);
+        $resolved = rtrim(str_replace('\\', '/', $directory), '/').'/'.substr($path, $boundary + 1);
+        throw_unless(self::isValidOperand($resolved), InvalidArgumentException::class, 'Resolved exclusion pattern is too long.');
+
+        return $resolved;
     }
 
     /**
