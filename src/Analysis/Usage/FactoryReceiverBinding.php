@@ -46,9 +46,10 @@ trait FactoryReceiverBinding
             return null;
         }
 
+        $name = $assignment->var->name;
         $guards = [];
         foreach ((new NodeFinder)->findInstanceOf($method->stmts ?? [], Expr\Variable::class) as $variable) {
-            if ($variable->name !== $assignment->var->name || ! self::isBindingReference($variable, $method)) {
+            if ($variable->name !== $name || ! self::isBindingReference($variable, $method)) {
                 continue;
             }
 
@@ -105,23 +106,27 @@ trait FactoryReceiverBinding
      */
     private static function isBindingWrite(Node $variable, ?Expr\Assign $assignment): bool
     {
+        /** @var Node|null $parent */
         $parent = $variable->getAttribute(self::PARENT_ATTRIBUTE);
         if ($parent === $assignment) {
             return false;
         }
 
-        if ($parent instanceof Expr\AssignRef || $parent instanceof Expr\AssignOp || $parent instanceof Expr\Assign) {
-            return $parent instanceof Expr\AssignRef || $parent->var === $variable;
+        if ($parent instanceof Expr\AssignOp || $parent instanceof Expr\Assign) {
+            return $parent->var === $variable;
         }
 
         if ($parent instanceof Stmt\Foreach_) {
             return self::isIterationWrite($variable, $parent);
         }
 
+        if ($parent instanceof Node\Arg || $parent instanceof Expr\ClosureUse) {
+            return $parent->byRef;
+        }
+
         return match ($parent?->getType()) {
-            'Stmt_Catch', 'Stmt_Unset', 'Stmt_Global', 'StaticVar',
+            'Stmt_Catch', 'Stmt_Unset', 'Stmt_Global', 'StaticVar', 'Expr_AssignRef',
             'Expr_PreInc', 'Expr_PostInc', 'Expr_PreDec', 'Expr_PostDec', 'ArrayItem' => true,
-            'ClosureUse', 'Arg'                                                       => $parent->byRef,
             default                                                                   => false,
         };
     }
@@ -203,13 +208,25 @@ trait FactoryReceiverBinding
         $body = $loop->stmts;
         $statement = count($body) === 1 ? reset($body) : null;
         $call = $statement instanceof Stmt\Expression ? $statement->expr : null;
-        if (! $call instanceof MethodCall || ! $call->name instanceof Expr\Variable || ! self::isOwnDispatch($call, $method) || $call->isFirstClassCallable()) {
+        if (! $call instanceof MethodCall || $call->isFirstClassCallable() || self::dispatchVariable($call, $method) !== $selector) {
             return null;
         }
 
         $arguments = array_map(self::argument(...), $call->getArgs());
 
-        return $call->name->name === $selector && self::hasDistinctTaskArguments($arguments, $method) ? $call : null;
+        return self::hasDistinctTaskArguments($arguments, $method) ? $call : null;
+    }
+
+    /**
+     * A local selector on this instance distinguishes dispatch from collaborator calls.
+     */
+    private static function dispatchVariable(MethodCall $call, Stmt\ClassMethod $method): ?string
+    {
+        if (! $call->var instanceof Expr\Variable || $call->var->name !== self::THIS_VARIABLE || ! self::isOwnedBy($call, $method)) {
+            return null;
+        }
+
+        return $call->name instanceof Expr\Variable && is_string($call->name->name) ? $call->name->name : null;
     }
 
     /**

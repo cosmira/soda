@@ -55,21 +55,20 @@ trait NativeBindingGuards
             return '';
         }
 
-        $call = $argument->getAttribute(self::PARENT_ATTRIBUTE);
+        return self::guardShadow($argument->getAttribute(self::PARENT_ATTRIBUTE));
+    }
+
+    /**
+     * Null rejects a non-native call. An empty name means no namespace can shadow it.
+     */
+    private static function guardShadow(mixed $call): ?string
+    {
         if (! $call instanceof FuncCall || ! $call->name instanceof Name || $call->name->toLowerString() !== self::EXISTENCE_FUNCTION) {
             return null;
         }
 
-        return self::guardShadow($call->name);
-    }
-
-    /**
-     * NameResolver only sets namespacedName for an unqualified fallback.
-     */
-    private static function guardShadow(Name $name): string
-    {
         /** @var Name|null $shadow */
-        $shadow = $name->getAttribute(self::NAMESPACED_NAME);
+        $shadow = $call->name->getAttribute(self::NAMESPACED_NAME);
 
         return $shadow?->toLowerString() ?? '';
     }
@@ -85,10 +84,10 @@ trait NativeBindingGuards
 
         $child = $reference;
         for ($owner = $reference->getAttribute(self::PARENT_ATTRIBUTE); $owner instanceof Node; $owner = $owner->getAttribute(self::PARENT_ATTRIBUTE)) {
-            if ($owner instanceof Expr\BinaryOp\BooleanOr && $owner->right === $child) {
+            if ($owner instanceof Expr\BinaryOp && $owner->right === $child && in_array($owner->getOperatorSigil(), ['||', 'or'], true)) {
                 $guard = self::matchingExistenceFallback($owner, $invocation);
                 if ($guard instanceof Node) {
-                    return self::guardShadow($guard->name);
+                    return self::guardShadow($guard);
                 }
             }
 
@@ -119,7 +118,7 @@ trait NativeBindingGuards
     /**
      * The observed call must belong to the true body of this exact native OR condition.
      */
-    private static function matchingExistenceFallback(Expr\BinaryOp\BooleanOr $expression, Expr\MethodCall $invocation): ?FuncCall
+    private static function matchingExistenceFallback(Expr\BinaryOp $expression, Expr\MethodCall $invocation): ?FuncCall
     {
         $condition = $expression->getAttribute(self::PARENT_ATTRIBUTE);
         if (! $condition instanceof Stmt\If_ || $condition->cond !== $expression || ! self::isInsideCondition($invocation, $condition)) {
@@ -128,38 +127,30 @@ trait NativeBindingGuards
 
         $guard = $expression->left;
 
-        return $guard instanceof FuncCall && self::isPlainExistenceGuard($guard) && self::isExistenceTarget($guard, $invocation) ? $guard : null;
-    }
-
-    /**
-     * Two positional native arguments keep the receiver and method-name slots unambiguous.
-     */
-    private static function isPlainExistenceGuard(FuncCall $guard): bool
-    {
-        if (! $guard->name instanceof Name || $guard->name->toLowerString() !== self::EXISTENCE_FUNCTION || count($guard->args) !== 2) {
-            return false;
+        if (! $guard instanceof FuncCall || count($guard->args) !== 2) {
+            return null;
         }
 
-        foreach ($guard->getArgs() as $argument) {
-            if (! $argument instanceof Node\Arg || $argument->name instanceof Node || $argument->unpack || $argument->byRef) {
-                return false;
-            }
+        /** @var array{Node\Arg, Node\Arg} $arguments */
+        $arguments = $guard->getArgs();
+        [$object, $method] = $arguments;
+        if ($object->name instanceof Node || $object->unpack || $object->byRef) {
+            return null;
         }
 
-        return true;
+        return self::isExistenceTarget($object->value, $method, $invocation) ? $guard : null;
     }
 
     /**
      * The native check must describe the same lexical receiver and selector as the observed call.
      */
-    private static function isExistenceTarget(FuncCall $guard, Expr\MethodCall $invocation): bool
+    private static function isExistenceTarget(Node $receiver, Node\Arg $method, Expr\MethodCall $invocation): bool
     {
-        $selector = $guard->getArgs()[1]->value;
-        if (! $selector instanceof Expr\Variable || ! $invocation->name instanceof Expr\Variable || $selector->name !== $invocation->name->name) {
+        $selector = self::argument($method);
+        if ($selector === null || ! $invocation->name instanceof Expr\Variable || $selector !== $invocation->name->name) {
             return false;
         }
 
-        $receiver = $guard->getArgs()[0]->value;
         $field = self::ownProperty($receiver);
         if ($field !== null) {
             return $field === self::ownProperty($invocation->var);
@@ -178,7 +169,8 @@ trait NativeBindingGuards
     {
         $argument = $assignment->getAttribute(self::PARENT_ATTRIBUTE);
         $call = $argument instanceof Node\Arg ? $argument->getAttribute(self::PARENT_ATTRIBUTE) : null;
-        if (! $call instanceof FuncCall || ! $call->name instanceof Name || $call->name->toLowerString() !== self::EXISTENCE_FUNCTION) {
+        $shadow = self::guardShadow($call);
+        if ($shadow === null || ! $call instanceof FuncCall) {
             return null;
         }
 
@@ -187,7 +179,7 @@ trait NativeBindingGuards
             return null;
         }
 
-        return ['condition' => $condition, 'shadow' => self::guardShadow($call->name)];
+        return ['condition' => $condition, 'shadow' => $shadow];
     }
 
     /**

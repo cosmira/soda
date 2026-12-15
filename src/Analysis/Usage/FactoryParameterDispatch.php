@@ -36,12 +36,13 @@ trait FactoryParameterDispatch
             $nodes = $method->stmts ?? [];
             $assignments = $finder->findInstanceOf($nodes, Assign::class);
             foreach ($finder->findInstanceOf($nodes, Expr\MethodCall::class) as $call) {
-                if (! self::isOwnDispatch($call, $method)) {
+                $selector = self::dispatchVariable($call, $method);
+                if ($selector === null) {
                     continue;
                 }
 
                 $matches = array_filter($assignments, static fn (Assign $assignment): bool => $assignment->var instanceof Expr\Variable
-                    && $assignment->var->name === $call->name->name
+                    && $assignment->var->name === $selector
                     && $assignment->getStartFilePos() < $call->getStartFilePos() && self::isOwnedBy($assignment, $method));
                 if (count($matches) !== 1) {
                     continue;
@@ -80,17 +81,6 @@ trait FactoryParameterDispatch
         }
 
         return $patterns;
-    }
-
-    /**
-     * Distinguish this object's dispatch from calls on another collaborator.
-     */
-    private static function isOwnDispatch(Expr\MethodCall $call, ClassMethod $method): bool
-    {
-        $isThis = $call->var instanceof Expr\Variable && $call->var->name === 'this';
-        $isNamedVariable = $call->name instanceof Expr\Variable && is_string($call->name->name);
-
-        return $isThis && $isNamedVariable && self::isOwnedBy($call, $method);
     }
 
     /**
@@ -206,8 +196,9 @@ trait FactoryParameterDispatch
             }
 
             foreach ((new NodeFinder)->findInstanceOf($method->stmts ?? [], Expr\MethodCall::class) as $call) {
-                if (self::isBoundCall($call, $assignment, $method)) {
-                    $dispatches[] = ['type' => $bound, 'method' => $call->name->toLowerString(), 'arity' => count($call->args), 'guards' => $guards];
+                $name = self::boundMethodName($call, $assignment, $method);
+                if ($name !== null) {
+                    $dispatches[] = ['type' => $bound, 'method' => $name, 'arity' => count($call->args), 'guards' => $guards];
                 }
             }
         }
@@ -226,6 +217,7 @@ trait FactoryParameterDispatch
             return [];
         }
 
+        $owner = $class->namespacedName?->toLowerString() ?? $class->name->toLowerString();
         $dispatches = [];
         foreach ((new NodeFinder)->findInstanceOf($method->stmts ?? [], Expr\MethodCall::class) as $call) {
             if ($call->name instanceof Identifier || ! self::isOwnPositionalCall($call, $method)) {
@@ -236,7 +228,6 @@ trait FactoryParameterDispatch
             $pattern = self::boundedSelector($assignment->expr ?? $call->name, $method);
             $guards = $assignment instanceof Assign ? self::selectorGuards($assignment, $call, $method) : [];
             if ($pattern !== null && $guards !== null) {
-                $owner = $class->namespacedName?->toLowerString() ?? $class->name->toLowerString();
                 $dispatches[] = ['caller' => $owner.'::'.$method->name->toLowerString(), 'property' => self::ownProperty($call->var), 'method' => $pattern, 'arity' => count($call->args), 'guards' => $guards];
             }
         }
@@ -249,13 +240,14 @@ trait FactoryParameterDispatch
      */
     private static function ownSelector(Expr\MethodCall $call, ClassMethod $method): ?Assign
     {
-        if (! $call->name instanceof Expr\Variable) {
+        $selector = $call->name;
+        if (! $selector instanceof Expr\Variable) {
             return null;
         }
 
         $assignments = (new NodeFinder)->findInstanceOf($method->stmts ?? [], Assign::class);
         $matches = array_filter($assignments, static fn (Assign $node): bool => $node->var instanceof Expr\Variable
-            && $node->var->name === $call->name->name && $node->getEndFilePos() < $call->getStartFilePos() && self::isOwnedBy($node, $method));
+            && $node->var->name === $selector->name && $node->getEndFilePos() < $call->getStartFilePos() && self::isOwnedBy($node, $method));
 
         return count($matches) === 1 ? array_pop($matches) : null;
     }
@@ -644,15 +636,15 @@ trait FactoryParameterDispatch
     /**
      * Named or unpacked arguments do not establish a contiguous positional prefix.
      */
-    private static function isBoundCall(Expr\MethodCall $call, Assign $assignment, ClassMethod $method): bool
+    private static function boundMethodName(Expr\MethodCall $call, Assign $assignment, ClassMethod $method): ?string
     {
         if (! $call->name instanceof Identifier || $call->isFirstClassCallable() || $call->getStartFilePos() <= $assignment->getEndFilePos()) {
-            return false;
+            return null;
         }
 
         $same = $call->var instanceof Expr\Variable && $assignment->var instanceof Expr\Variable && $call->var->name === $assignment->var->name;
 
-        return self::isOwnedBy($call, $method) && $same && self::hasPositionalArguments($call);
+        return self::isOwnedBy($call, $method) && $same && self::hasPositionalArguments($call) ? $call->name->toLowerString() : null;
     }
 
     /**

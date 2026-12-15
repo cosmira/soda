@@ -87,7 +87,7 @@ outside plain input wiring are not used to infer this protocol. Nested callback
 receivers remain separate; a lexical arrow can be rebound before invocation.
 
 A successful native `method_exists($receiver, $selector)` on the exact collaborator
-also proves that an OR fallback is skipped for its declared target methods. This
+skips the right operand of both `||` and `or` for declared target methods. This
 requires the invocation in that `if` body's successful branch, an unchanged selector
 and receiver, and an unshadowed native guard. Other OR operands, earlier escapes,
 and unrelated guards do not establish this path. Readonly backing fields accept

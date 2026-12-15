@@ -905,6 +905,9 @@ PHP);
         $guardCases = [
             'existing field contract without OR'             => ['return $this->grammar->$method($input);', false, '', 2],
             'native exact receiver and selector'             => [$normal, true],
+            'keyword OR skips fallback'                      => [str_replace(' || ', ' or ', $normal), true],
+            'keyword AND evaluates fallback'                 => [str_replace(' || ', ' and ', $normal), false],
+            'keyword XOR evaluates fallback'                 => [str_replace(' || ', ' xor ', $normal), false],
             'explicit global native exact guard'             => [str_replace('method_exists(', '\\method_exists(', $normal), true],
             'unknown RHS can throw or rebind but is skipped' => [str_replace('unknownRhs($method)', 'unknownRhs($method, function () use (&$method) { $method = "outside"; })', $normal), true],
             'different receiver'                             => [str_replace('method_exists($this->grammar,', 'method_exists($other,', $normal), false],
