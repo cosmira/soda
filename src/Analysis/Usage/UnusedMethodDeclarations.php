@@ -64,7 +64,7 @@ final class UnusedMethodDeclarations
             default                                                   => [],
         };
 
-        return array_map(static fn (Node\Name $name): string => $name->toLowerString(), $names);
+        return array_map(static fn (Node\Name $name): string => $name->toLowerString(), array_values($names));
     }
 
     /**

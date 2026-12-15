@@ -25,6 +25,7 @@ use Cosmira\Soda\Analysis\Usage\UnusedMethodDeclarations;
  *   origin: string, scope: string, name: string, declaredName: string, class: string, file: string,
  *   visibility: string, line: int, candidate: bool, calls: list<MethodCall>, ...
  * }
+ * @phpstan-type LocalBodies array<string, array{parent: ?string, methods: array<string, Body>}>
  * @phpstan-type Finding array{file: string, class: string, method: string, visibility: string, line: int}
  */
 final class UnusedMethodAnalyzer
@@ -62,7 +63,10 @@ final class UnusedMethodAnalyzer
         $this->used = [];
         $local = [];
         foreach ($this->surfaces as $name => $type) {
-            $local[$name] = array_filter($type['methods'], static fn (array $method): bool => $method['scope'] === $name);
+            $local[$name] = [
+                'parent'  => $type['parent'],
+                'methods' => array_filter($type['methods'], static fn (array $method): bool => $method['scope'] === $name),
+            ];
         }
 
         $candidates = [];
@@ -93,7 +97,7 @@ final class UnusedMethodAnalyzer
                 }
 
                 $located = $this->locate($type, $name, $file);
-                if (isset($types[$name])) {
+                if (array_key_exists($name, $types)) {
                     $located['unknown'] = ['duplicate declaration '.$name];
                 }
 
@@ -131,7 +135,7 @@ final class UnusedMethodAnalyzer
     /**
      * A parent body can still dispatch to the child even when the child overrides it.
      *
-     * @param array<string, array<string, Body>> $local
+     * @param LocalBodies $local
      *
      * @return iterable<Body>
      */
@@ -139,19 +143,19 @@ final class UnusedMethodAnalyzer
     {
         $scope = $consumer;
         $seen = [];
-        while ($scope !== null && isset($this->surfaces[$scope]) && ! isset($seen[$scope])) {
+        while ($scope !== null && array_key_exists($scope, $local) && ! array_key_exists($scope, $seen)) {
             $seen[$scope] = true;
-            $surface = $this->surfaces[$scope];
-            yield from $local[$scope];
+            $declaration = $local[$scope];
+            yield from $declaration['methods'];
 
-            $scope = $surface['parent'];
+            $scope = $declaration['parent'];
         }
     }
 
     /**
      * Inspect every alias before deduplicating findings at the original declaration.
      *
-     * @param array<string, array<string, Body>> $local
+     * @param LocalBodies $local
      *
      * @return array<string, Finding>
      */
@@ -191,38 +195,25 @@ final class UnusedMethodAnalyzer
             return false;
         }
 
-        $type = $this->types[$method['scope']];
-        $ancestors = [...$type['interfaces'], ...($type['parent'] === null ? [] : [$type['parent']])];
-
-        return $this->hasNamedContract($ancestors, strtolower($method['name']));
-    }
-
-    /**
-     * Missing contracts remain unknown; no vendor path is inspected implicitly.
-     *
-     * @param list<string> $names
-     */
-    private function hasNamedContract(array $names, string $method, array $seen = []): bool
-    {
-        foreach ($names as $name) {
-            if (isset($seen[$name])) {
+        $scope = $method['scope'];
+        $pending = [$scope];
+        $name = strtolower($method['name']);
+        $seen = [];
+        while ($pending !== []) {
+            $ancestor = array_pop($pending);
+            if (array_key_exists($ancestor, $seen)) {
                 continue;
             }
 
-            $seen[$name] = true;
-            $type = $this->types[$name] ?? null;
-            if ($type === null) {
+            $seen[$ancestor] = true;
+            $type = $this->types[$ancestor] ?? null;
+            if ($type === null || ($ancestor !== $scope && $type['abstract'] && array_key_exists($name, $type['methods']))) {
                 return true;
             }
 
-            $methods = $type['methods'];
-            if ($type['abstract'] && isset($methods[$method])) {
-                return true;
-            }
-
-            $parents = [...$type['interfaces'], ...($type['parent'] === null ? [] : [$type['parent']])];
-            if ($this->hasNamedContract($parents, $method, $seen)) {
-                return true;
+            array_push($pending, ...$type['interfaces']);
+            if ($type['parent'] !== null) {
+                $pending[] = $type['parent'];
             }
         }
 
@@ -298,7 +289,7 @@ final class UnusedMethodAnalyzer
     {
         $seen = [];
         $current = $child;
-        while (isset($this->types[$current]) && ! isset($seen[$current])) {
+        while (array_key_exists($current, $this->types) && ! array_key_exists($current, $seen)) {
             $seen[$current] = true;
             $type = $this->types[$current];
             $parent = $type['parent'];

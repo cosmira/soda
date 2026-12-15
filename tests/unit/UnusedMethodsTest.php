@@ -37,6 +37,18 @@ final class UnusedMethodsTest extends TestCase
         return $this->analyze($this->parseSnippet($code)) !== [];
     }
 
+    public function testSharedInterfaceParentsDoNotHideUnusedProtectedMethods(): void
+    {
+        $source = 'interface RootRole {} interface LeftRole extends RootRole {} interface RightRole extends RootRole {}
+            abstract class Base { abstract protected function requiredHook(); }
+            class Worker extends Base implements LeftRole, RightRole {
+                protected function requiredHook() {}
+                protected function unusedHook() {}
+            }';
+
+        self::assertSame(['unusedHook'], array_column($this->analyze($this->parseSnippet($source)), 'method'));
+    }
+
     #[DataProvider('callForms')]
     public function testPreservesRecognizedCallForms(string $call, bool $unused): void
     {

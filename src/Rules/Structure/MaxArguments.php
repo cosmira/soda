@@ -50,20 +50,23 @@ final class MaxArguments extends ExpressionCheck
 
     /**
      * Apply local data and explicit protocol exceptions to candidate measurements.
+     *
+     * @return iterable<Violation>
      */
     private function findings(FileFacts $file): iterable
     {
         $nativeContracts = $file->metrics['argumentContracts'] ?? NativeStreamContract::signatures($file->nodes);
         $contracts = array_fill_keys(array_map(static fn (string $name): string => strtolower(ltrim($name, '\\')), $this->contracts), true);
         foreach (parent::checkFile($file) as $violation) {
-            $identity = strtolower(ltrim($violation->method ?? '', '\\'));
+            $name = $violation->method ?? '';
+            $identity = strtolower(ltrim($name, '\\'));
             $nativeArity = $nativeContracts[$identity] ?? 0;
-            if (isset($contracts[$identity]) || $violation->value <= $nativeArity) {
+            if (array_key_exists($identity, $contracts) || $violation->value <= $nativeArity) {
                 continue;
             }
 
             $methods = $file->metrics['methods'];
-            $method = $methods[$violation->method] ?? [];
+            $method = $methods[$name] ?? [];
             $fields = $method['readonlyDataFields'] ?? null;
             $isDataShape = $fields !== null && $this->properties?->canContain($fields);
             if ($isDataShape) {
@@ -78,6 +81,8 @@ final class MaxArguments extends ExpressionCheck
      * Resolve inherited signatures, including the class that imports a trait method.
      *
      * @throws ConfigException
+     *
+     * @return iterable<Violation>
      */
     public function checkProject(ProjectFacts $project): iterable
     {
@@ -86,9 +91,11 @@ final class MaxArguments extends ExpressionCheck
 
         foreach ($project->files as $path => $facts) {
             foreach ($this->findings(new FileFacts($path, '', [], $facts)) as $finding) {
-                if ($this->isAboveArity($finding, $contracts, $arities)) {
-                    yield $finding;
+                if (! $this->isAboveArity($finding, $contracts, $arities)) {
+                    continue;
                 }
+
+                yield $finding;
             }
         }
     }
@@ -101,7 +108,7 @@ final class MaxArguments extends ExpressionCheck
     private function isAboveArity(Violation $finding, InheritedParameterContracts $contracts, array $arities): bool
     {
         $identity = strtolower($finding->method ?? '');
-        $method = str_contains($identity, '::') ? substr($identity, strpos($identity, '::') + 2) : null;
+        $method = explode('::', $identity, 2)[1] ?? null;
         $forwarded = $method === '__construct' ? $contracts->forwardedConstructorArity($finding->class) : 0;
         $arity = max($arities[$identity] ?? 0, $contracts->arity($finding->class, $method), $forwarded);
 
@@ -151,13 +158,16 @@ final class MaxArguments extends ExpressionCheck
     #[\Override]
     protected function violation(FileFacts $file, array $row): Violation
     {
+        $name = (string) $row['name'];
+        $separator = strpos($name, '::');
+
         return new Violation(
             rule: $this->id(),
             file: $file->path,
             value: (int) $row['args'],
             threshold: $this->limit,
-            method: $row['name'],
-            class: str_contains((string) $row['name'], '::') ? strstr((string) $row['name'], '::', true) : null,
+            method: $name,
+            class: $separator === false ? null : substr($name, 0, $separator),
         );
     }
 }

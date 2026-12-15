@@ -14,6 +14,10 @@ otherwise return an empty iterable. `requiredAnalyses(): array` returns `[]` by
 default: shared PHP syntax and structural facts are always available. Override it
 only to request additional collector groups. Returning `null` is not supported.
 
+Soda keeps every finding in iteration order, even when a generator repeats a key.
+Exceptions from a check stop analysis. Only failures while collecting source facts
+are reported as `parse_error`.
+
 A PHP rule can inspect the ready AST without reopening or parsing the file:
 
 ```php

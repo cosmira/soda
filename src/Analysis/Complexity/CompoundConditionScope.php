@@ -108,8 +108,8 @@ final class CompoundConditionScope
             yield $node->cond;
         }
 
-        if ($node instanceof Stmt\For_ && $node->cond !== []) {
-            yield $node->cond[array_key_last($node->cond)];
+        if ($node instanceof Stmt\For_) {
+            yield from array_slice($node->cond, -1);
         }
     }
 

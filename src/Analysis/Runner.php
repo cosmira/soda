@@ -71,21 +71,24 @@ class Runner
     {
         try {
             $file = $this->collector->collect($path, $required);
-            $violations = [];
-            foreach ($checks as $check) {
-                if ($check->isExcludedPath($path)) {
-                    continue;
-                }
-
-                array_push($violations, ...$check->checkFile($file));
-            }
-
-            $project->add($file);
-
-            return $violations;
         } catch (ParserException|Error $error) {
             return [$this->parseErrorViolation($path, $error)];
         }
+
+        $violations = [];
+        foreach ($checks as $check) {
+            if ($check->isExcludedPath($path)) {
+                continue;
+            }
+
+            foreach ($check->checkFile($file) as $violation) {
+                $violations[] = $violation;
+            }
+        }
+
+        $project->add($file);
+
+        return $violations;
     }
 
     /**
@@ -109,7 +112,7 @@ class Runner
      *
      * @throws ConfigException
      *
-     * @return array{0: list<Violation>, 1: array<string, mixed>}
+     * @return array{0: list<Violation>, 1: array<string, array<string, mixed>>}
      */
     private function analyseProject(array $checks, ProjectFacts $project): array
     {
@@ -154,12 +157,8 @@ class Runner
      */
     private function requiredAnalyses(array $checks): array
     {
-        $required = [];
-        foreach ($checks as $check) {
-            $analyses = $check->requiredAnalyses();
-            array_push($required, ...$analyses);
-        }
+        $groups = array_map(static fn (Check $check): array => $check->requiredAnalyses(), $checks);
 
-        return array_values(array_unique($required));
+        return array_values(array_unique(array_merge(...$groups)));
     }
 }

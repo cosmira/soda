@@ -252,7 +252,7 @@ final class ExplicitBehaviorCandidatesTest extends TestCase
         $condition = '$this->active && ! $this->suspended';
         foreach ([
             'if (false) {} elseif (COND) {}', 'while (COND) {}', 'do {} while (COND);',
-            'for (; COND;) {}', '$result = COND ? 1 : 0;',
+            'for (; COND;) {}', 'for (; true, COND;) {}', '$result = COND ? 1 : 0;',
         ] as $control) {
             $source = str_replace('if ('.$condition.') {}', str_replace('COND', $condition, $control), $this->repeated());
             self::assertCount(1, $this->findings(new NoRepeatedCompoundConditions, $source), $control);
@@ -261,7 +261,7 @@ final class ExplicitBehaviorCandidatesTest extends TestCase
             '$f = function () { if (COND) {} };', '$f = fn () => COND ? 1 : 0;',
             'function nested() { if (COND) {} }',
             '$f = new class { private $active; private $suspended; public function run() { if (COND) {} } };',
-            'for (; COND, true;) {}',
+            'for (; COND, true;) {}', 'for (COND;;) {}',
         ] as $control) {
             $source = str_replace('if ('.$condition.') {}', str_replace('COND', $condition, $control), $this->repeated());
             self::assertSame([], $this->findings(new NoRepeatedCompoundConditions, $source), $control);
