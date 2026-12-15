@@ -30,7 +30,7 @@ final readonly class QualityJsonReportFormatter
         return [
             'schema_version' => 4,
             'passed'         => $result->isPassing(),
-            'violations'     => $result->violations->map(function (Violation $violation) use ($metadata): array {
+            'violations'     => $result->violations->map(static function (Violation $violation) use ($metadata): array {
                 return [
                     ...$violation->toArray(),
                     'recommendation' => $metadata->advice($violation->rule),

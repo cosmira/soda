@@ -122,7 +122,7 @@ final readonly class MethodRedundancyChecker
         $words = $this->splitCamelCase($classShort);
         $suffix = collect(array_filter(
             self::CLASS_ENTITY_SUFFIXES,
-            fn (string $s) => str_ends_with($classShort, $s),
+            static fn (string $s) => str_ends_with($classShort, $s),
         ))->first();
 
         if ($suffix === null) {
@@ -237,7 +237,7 @@ final readonly class MethodRedundancyChecker
      */
     private function splitCamelCase(string $name): array
     {
-        return array_values(array_filter(Str::ucsplit($name), fn (string $p) => $p !== ''));
+        return array_values(array_filter(Str::ucsplit($name), static fn (string $p) => $p !== ''));
     }
 
     /**

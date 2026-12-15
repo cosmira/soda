@@ -36,7 +36,7 @@ final class NoIdenticalBranches extends Check
     public function checkFile(FileFacts $file): iterable
     {
         $finder = new NodeFinder;
-        $nodes = $finder->find($file->nodes, fn (Node $node): bool => $node instanceof Expr\Ternary || $node instanceof Expr\Match_);
+        $nodes = $finder->find($file->nodes, static fn (Node $node): bool => $node instanceof Expr\Ternary || $node instanceof Expr\Match_);
         foreach ($nodes as $node) {
             foreach ($this->duplicates($node) as $lines) {
                 yield new Violation(
@@ -68,7 +68,7 @@ final class NoIdenticalBranches extends Check
             $groups[$key] = $lines;
         }
 
-        return array_values(array_filter($groups, fn (array $lines): bool => count($lines) > 1));
+        return array_values(array_filter($groups, static fn (array $lines): bool => count($lines) > 1));
     }
 
     /**
@@ -83,9 +83,9 @@ final class NoIdenticalBranches extends Check
         }
 
         if ($node instanceof Expr\Match_) {
-            $arms = array_filter($node->arms, fn (Node\MatchArm $arm): bool => $arm->conds !== null);
+            $arms = array_filter($node->arms, static fn (Node\MatchArm $arm): bool => $arm->conds !== null);
 
-            return array_values(array_map(fn (Node\MatchArm $arm): Expr => $arm->body, $arms));
+            return array_values(array_map(static fn (Node\MatchArm $arm): Expr => $arm->body, $arms));
         }
 
         return [];
@@ -96,7 +96,7 @@ final class NoIdenticalBranches extends Check
      */
     private function isComparable(Expr $branch): bool
     {
-        $sensitive = (new NodeFinder)->findFirst([$branch], fn (Node $node): bool => $node instanceof Node\Scalar\MagicConst
+        $sensitive = (new NodeFinder)->findFirst([$branch], static fn (Node $node): bool => $node instanceof Node\Scalar\MagicConst
             || $node instanceof Node\FunctionLike || $node instanceof Node\Stmt\ClassLike);
 
         return ! $sensitive instanceof Node;

@@ -47,12 +47,8 @@ final class NoNumericArrayIndex extends Check
     public function checkFile(FileFacts $file): iterable
     {
         $finder = new NodeFinder;
-        $callables = $finder->find($file->nodes, static fn (Node $node): bool => $node instanceof FunctionLike);
+        $callables = $finder->findInstanceOf($file->nodes, FunctionLike::class);
         foreach ($callables as $callable) {
-            if (! $callable instanceof FunctionLike) {
-                continue;
-            }
-
             foreach ($this->tuples($callable) as $name => $positions) {
                 $reads = [];
                 $known = $this->checkReads($callable->getStmts() ?? [], $name, $positions, $reads);

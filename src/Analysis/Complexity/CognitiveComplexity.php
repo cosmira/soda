@@ -47,13 +47,8 @@ final class CognitiveComplexity
     public function collect(array $nodes): array
     {
         $result = [];
-        $callables = (new NodeFinder)->find($nodes, fn (Node $node): bool => $node instanceof FunctionLike);
+        $callables = (new NodeFinder)->findInstanceOf($nodes, FunctionLike::class);
         foreach ($callables as $callable) {
-            $isCallable = $callable instanceof FunctionLike;
-            if (! $isCallable) {
-                continue;
-            }
-
             $this->name = CallableIdentity::name($callable);
             $this->contributions = [];
             $this->recursive = false;

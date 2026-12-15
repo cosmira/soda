@@ -243,7 +243,7 @@ final class RepresentationFlow
             return $this->unknown('Call expansion is truncated or recursive.', $this->point($frame), 'maxDepth');
         }
 
-        if ($callable['byRef'] || array_filter($callable['parameters'], fn (array $p): bool => $p['byRef']) !== []) {
+        if ($callable['byRef'] || array_filter($callable['parameters'], static fn (array $p): bool => $p['byRef']) !== []) {
             return $this->unknown('By-reference callable binding is unsupported.', $this->point($frame));
         }
 

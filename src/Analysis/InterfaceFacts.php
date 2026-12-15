@@ -87,10 +87,10 @@ final class InterfaceFacts
                 'name'          => $name,
                 'isInterface'   => true,
                 'hasProperties' => $interface->getProperties() !== [],
-                'parentNames'   => array_map(fn (Node\Name $parent): string => $parent->toString(), $interface->extends),
+                'parentNames'   => array_map(static fn (Node\Name $parent): string => $parent->toString(), $interface->extends),
                 'line'          => $interface->getStartLine(),
                 'methods'       => $methods,
-                'parents'       => array_map(fn (Node\Name $parent): string => strtolower($parent->toString()), $interface->extends),
+                'parents'       => array_map(static fn (Node\Name $parent): string => strtolower($parent->toString()), $interface->extends),
             ];
         }
 

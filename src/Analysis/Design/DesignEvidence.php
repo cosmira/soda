@@ -58,7 +58,7 @@ final class DesignEvidence
             $types[strtolower($name)] = $evidence->type($class, $name);
         }
 
-        foreach ((new NodeFinder)->find($nodes, fn (Node $node): bool => $node instanceof Stmt\ClassMethod || $node instanceof Stmt\Function_) as $callable) {
+        foreach ((new NodeFinder)->find($nodes, static fn (Node $node): bool => $node instanceof Stmt\ClassMethod || $node instanceof Stmt\Function_) as $callable) {
             $identity = $evidence->identity($callable);
             array_push($decisions, ...$evidence->decisions($callable, $identity));
             array_push($updates, ...$evidence->updates($callable, $identity));
@@ -114,6 +114,6 @@ final class DesignEvidence
      */
     public static function locations(array $rows): string
     {
-        return implode('; ', array_map(fn (array $row): string => $row['name'].' at '.$row['file'].':'.$row['line'], $rows));
+        return implode('; ', array_map(static fn (array $row): string => $row['name'].' at '.$row['file'].':'.$row['line'], $rows));
     }
 }

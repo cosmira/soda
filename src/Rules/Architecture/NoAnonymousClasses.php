@@ -28,7 +28,7 @@ final class NoAnonymousClasses extends Check
     #[\Override]
     public function checkFile(FileFacts $file): iterable
     {
-        $nodes = (new NodeFinder)->find($file->nodes, fn (Node $node): bool => ($node instanceof Stmt\Class_ && ! $node->name instanceof Identifier
+        $nodes = (new NodeFinder)->find($file->nodes, static fn (Node $node): bool => ($node instanceof Stmt\Class_ && ! $node->name instanceof Identifier
             && ! LaravelMigrationConvention::isMigration($node)));
 
         foreach ($nodes as $node) {

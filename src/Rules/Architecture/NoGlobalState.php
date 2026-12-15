@@ -27,7 +27,7 @@ final class NoGlobalState extends Check
     #[\Override]
     public function checkFile(FileFacts $file): iterable
     {
-        $nodes = (new NodeFinder)->find($file->nodes, fn (Node $node): bool => $node instanceof Stmt\Global_ || ($node instanceof Expr\ArrayDimFetch && $node->var instanceof Expr\Variable && $node->var->name === 'GLOBALS'));
+        $nodes = (new NodeFinder)->find($file->nodes, static fn (Node $node): bool => $node instanceof Stmt\Global_ || ($node instanceof Expr\ArrayDimFetch && $node->var instanceof Expr\Variable && $node->var->name === 'GLOBALS'));
 
         foreach ($nodes as $node) {
             yield new Violation(

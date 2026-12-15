@@ -69,7 +69,7 @@ final class MaxCognitiveComplexity extends ExpressionCheck
     protected function violation(FileFacts $file, array $row): Violation
     {
         $contributions = array_map(
-            fn (array $point): string => sprintf('line %d +%d %s', $point['line'], $point['increment'], $point['reason']),
+            static fn (array $point): string => sprintf('line %d +%d %s', $point['line'], $point['increment'], $point['reason']),
             $row['cognitive_contributions'],
         );
 

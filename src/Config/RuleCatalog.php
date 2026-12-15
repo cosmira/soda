@@ -25,7 +25,7 @@ final class RuleCatalog
             return $cached;
         }
 
-        $standard = array_fill_keys(array_map(fn (Check $check): string => $check::class, self::standard()), true);
+        $standard = array_fill_keys(array_map(static fn (Check $check): string => $check::class, self::standard()), true);
         $definitions = [];
         foreach (self::classes() as $reflection) {
             $class = $reflection->getName();
@@ -96,7 +96,7 @@ final class RuleCatalog
 
         $definitions = self::definitions();
         $sections = array_column($definitions, 'section', 'class');
-        $selected = array_values(array_filter($checks, fn (Check $check): bool => $sections[$check::class] === $section));
+        $selected = array_values(array_filter($checks, static fn (Check $check): bool => $sections[$check::class] === $section));
         if ($selected !== []) {
             return $selected;
         }

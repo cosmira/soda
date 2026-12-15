@@ -39,7 +39,7 @@ final class ConfigLoader
             return $explicitPath;
         }
 
-        $directories = array_unique(array_map(fn (string $file) => is_dir($file) ? $file : dirname($file), $files));
+        $directories = array_unique(array_map(static fn (string $file) => is_dir($file) ? $file : dirname($file), $files));
         $paths = [];
         foreach ($directories as $directory) {
             $path = $this->firstConfigInAncestors($directory);

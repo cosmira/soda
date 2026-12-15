@@ -84,7 +84,7 @@ final readonly class ReportFormatter
     private function writeViolationsGrouped(OutputStyle $output, Collection $violations, string $projectRoot): void
     {
         /** @var Collection<string, Collection<int, Violation>> $byFile */
-        $byFile = $violations->groupBy(fn (Violation $v) => $v->file)->sortKeys();
+        $byFile = $violations->groupBy(static fn (Violation $v) => $v->file)->sortKeys();
 
         foreach ($byFile as $file => $list) {
             $rel = $this->shortenPath($file, $projectRoot);

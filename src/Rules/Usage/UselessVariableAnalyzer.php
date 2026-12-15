@@ -142,7 +142,7 @@ final readonly class UselessVariableAnalyzer
      */
     private function isMutated(string $var, array $nodes): bool
     {
-        return $this->walkScope($nodes, fn (Node $n): bool => VariableMutation::isMutationOf($n, $var)) !== [];
+        return $this->walkScope($nodes, static fn (Node $n): bool => VariableMutation::isMutationOf($n, $var)) !== [];
     }
 
     /**

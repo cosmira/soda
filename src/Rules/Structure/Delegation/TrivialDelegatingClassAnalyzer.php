@@ -88,7 +88,7 @@ final readonly class TrivialDelegatingClassAnalyzer
 
         return $name === null ? null : new TrivialDelegatingClassFinding(
             $name,
-            array_map(fn (ClassMethod $method): string => $method->name->toString(), $methods),
+            array_map(static fn (ClassMethod $method): string => $method->name->toString(), $methods),
             $delegate,
             $class->getStartLine(),
         );
@@ -103,7 +103,7 @@ final readonly class TrivialDelegatingClassAnalyzer
     {
         return array_values(array_filter(
             $class->getMethods(),
-            fn (ClassMethod $method): bool => $method->name->toLowerString() !== '__construct',
+            static fn (ClassMethod $method): bool => $method->name->toLowerString() !== '__construct',
         ));
     }
 }

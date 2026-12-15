@@ -163,7 +163,7 @@ trait RepresentationValueSyntax
         }
 
         if ($type instanceof Node\UnionType || $type instanceof Node\IntersectionType) {
-            return implode($type instanceof Node\UnionType ? '|' : '&', array_map(fn (Node $part): string => self::nativeType($part, $class) ?? '', $type->types));
+            return implode($type instanceof Node\UnionType ? '|' : '&', array_map(static fn (Node $part): string => self::nativeType($part, $class) ?? '', $type->types));
         }
 
         $name = strtolower((string) $type);

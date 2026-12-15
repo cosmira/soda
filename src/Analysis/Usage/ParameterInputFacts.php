@@ -85,9 +85,9 @@ final readonly class ParameterInputFacts
     public static function unused(array $nodes, array $streams): array
     {
         $candidates = [];
-        $callables = (new NodeFinder)->find($nodes, static fn (Node $node): bool => $node instanceof Node\FunctionLike);
+        $callables = (new NodeFinder)->findInstanceOf($nodes, Node\FunctionLike::class);
         foreach ($callables as $callable) {
-            if (! $callable instanceof Node\FunctionLike || $callable->getStmts() === null) {
+            if ($callable->getStmts() === null) {
                 continue;
             }
 

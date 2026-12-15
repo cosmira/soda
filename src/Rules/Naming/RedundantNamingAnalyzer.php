@@ -170,6 +170,6 @@ final readonly class RedundantNamingAnalyzer
      */
     private function splitCamelCase(string $name): array
     {
-        return array_values(array_filter(Str::ucsplit($name), fn (string $p) => $p !== ''));
+        return array_values(array_filter(Str::ucsplit($name), static fn (string $p) => $p !== ''));
     }
 }

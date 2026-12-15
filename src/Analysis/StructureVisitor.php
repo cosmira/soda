@@ -108,7 +108,7 @@ final class StructureVisitor extends FactVisitor
     private function classRow(Class_|Trait_ $node): array
     {
         $row = ClassFactsExtractor::extract($node, $this->logicalLineMap);
-        $row['concrete_method_names'] = array_values(array_map(fn (ClassMethod $method): string => $method->name->toLowerString(), array_filter($node->getMethods(), fn (ClassMethod $method): bool => ! $method->isAbstract())));
+        $row['concrete_method_names'] = array_values(array_map(static fn (ClassMethod $method): string => $method->name->toLowerString(), array_filter($node->getMethods(), static fn (ClassMethod $method): bool => ! $method->isAbstract())));
         $row['trait_method_aliases'] = TraitAdaptations::methodAliases($node);
         $row['public_method_names'] = ClassFactsExtractor::publicMethodNames($node);
         $row['trait_names'] = ClassFactsExtractor::usedTraitNames($node);

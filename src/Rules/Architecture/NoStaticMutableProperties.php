@@ -26,7 +26,7 @@ final class NoStaticMutableProperties extends Check
     #[\Override]
     public function checkFile(FileFacts $file): iterable
     {
-        $nodes = (new NodeFinder)->find($file->nodes, fn (Node $node): bool => ($node instanceof Stmt\Property && $node->isStatic()) || $node instanceof Stmt\Static_);
+        $nodes = (new NodeFinder)->find($file->nodes, static fn (Node $node): bool => ($node instanceof Stmt\Property && $node->isStatic()) || $node instanceof Stmt\Static_);
 
         foreach ($nodes as $node) {
             yield new Violation(

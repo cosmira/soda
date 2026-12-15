@@ -44,7 +44,7 @@ trait DesignSyntax
         foreach ($node->getSubNodeNames() as $key) {
             $value = $properties[$key];
             $values = is_array($value) ? $value : [$value];
-            array_push($children, ...array_filter($values, fn (mixed $child): bool => $child instanceof Node));
+            array_push($children, ...array_filter($values, static fn (mixed $child): bool => $child instanceof Node));
         }
 
         return $children;

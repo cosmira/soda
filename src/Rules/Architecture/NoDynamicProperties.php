@@ -25,7 +25,7 @@ final class NoDynamicProperties extends Check
     #[\Override]
     public function checkFile(FileFacts $file): iterable
     {
-        $nodes = (new NodeFinder)->find($file->nodes, fn (Node $node): bool => ($node instanceof Node\Attribute && strtolower($node->name->getLast()) === 'allowdynamicproperties'));
+        $nodes = (new NodeFinder)->find($file->nodes, static fn (Node $node): bool => ($node instanceof Node\Attribute && strtolower($node->name->getLast()) === 'allowdynamicproperties'));
 
         foreach ($nodes as $node) {
             yield new Violation(

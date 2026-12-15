@@ -8,7 +8,6 @@ use Cosmira\Soda\Analysis\FileFacts;
 use Cosmira\Soda\Contracts\Check;
 use Cosmira\Soda\Reporting\Rule;
 use Cosmira\Soda\Reporting\Violation;
-use PhpParser\Node;
 use PhpParser\Node\Expr;
 use PhpParser\NodeFinder;
 
@@ -26,7 +25,7 @@ final class NoObjectCloning extends Check
     #[\Override]
     public function checkFile(FileFacts $file): iterable
     {
-        $nodes = (new NodeFinder)->find($file->nodes, fn (Node $node): bool => $node instanceof Expr\Clone_);
+        $nodes = (new NodeFinder)->findInstanceOf($file->nodes, Expr\Clone_::class);
 
         foreach ($nodes as $node) {
             yield new Violation(

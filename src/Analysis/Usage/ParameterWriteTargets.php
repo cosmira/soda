@@ -42,7 +42,7 @@ final class ParameterWriteTargets
     {
         return match (true) {
             $node instanceof Stmt\Unset_, $node instanceof Stmt\Global_ => $node->vars,
-            $node instanceof Stmt\Static_                               => array_map(fn (Node\StaticVar $variable): Expr\Variable => $variable->var, $node->vars),
+            $node instanceof Stmt\Static_                               => array_map(static fn (Node\StaticVar $variable): Expr\Variable => $variable->var, $node->vars),
             $node instanceof Stmt\Foreach_                              => array_values(array_filter([$node->keyVar, $node->valueVar])),
             $node instanceof Stmt\Catch_                                => $node->var instanceof Expr\Variable ? [$node->var] : [],
             default                                                     => [],

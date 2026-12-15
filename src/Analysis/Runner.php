@@ -133,7 +133,7 @@ class Runner
         $filtered = clone $project;
         $filtered->files = array_filter(
             $project->files,
-            fn (string $path): bool => ! $check->isExcludedPath($path),
+            static fn (string $path): bool => ! $check->isExcludedPath($path),
             ARRAY_FILTER_USE_KEY,
         );
 

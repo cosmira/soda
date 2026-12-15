@@ -52,7 +52,7 @@ final class NoRedundantRethrow extends Check
      */
     private function isOnlyRethrow(Stmt\Catch_ $catch): bool
     {
-        $statements = array_filter($catch->stmts, fn (Node $node): bool => ! $node instanceof Stmt\Nop);
+        $statements = array_filter($catch->stmts, static fn (Node $node): bool => ! $node instanceof Stmt\Nop);
         $statement = reset($statements);
         $isThrow = count($statements) === 1 && $statement instanceof Stmt\Expression
             && $statement->expr instanceof Expr\Throw_;

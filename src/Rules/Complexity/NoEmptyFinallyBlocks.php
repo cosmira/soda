@@ -39,7 +39,7 @@ final class NoEmptyFinallyBlocks extends Check
         foreach ((new NodeFinder)->findInstanceOf($file->nodes, Stmt\TryCatch::class) as $try) {
             $finally = $try->finally;
             $isEmpty = $finally !== null
-                && array_filter($finally->stmts, fn (Node $node): bool => ! $node instanceof Stmt\Nop) === [];
+                && array_filter($finally->stmts, static fn (Node $node): bool => ! $node instanceof Stmt\Nop) === [];
             if (! $isEmpty) {
                 continue;
             }
