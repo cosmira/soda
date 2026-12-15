@@ -74,80 +74,86 @@ final class QualityCommand extends Command
      */
     public function handle(): int
     {
-        if (! $this->hasValidReportType()) {
-            $this->error('The report type must be one of: json, junit, teamcity.');
-
-            return self::FAILURE;
-        }
-
         /** @var list<non-empty-string> $directories */
         $directories = $this->argument('path');
 
         $root = getcwd();
-        $root = ($root !== false && $root !== '') ? $root : '/';
+        if ($root === false) {
+            $this->error('Cannot determine current directory');
 
-        $result = $this->analyze($directories, $root);
-        if (! $result instanceof QualityResult) {
             return self::FAILURE;
         }
 
-        (new ReportFormatter(new RuleMetadata(RuleCatalog::definitions())))->write($this->output, $result, $root);
-        $this->writeReport($result);
-        $this->writeResearchJson($result);
+        try {
+            $file = $this->reportPath('report-file');
+            $research = $this->reportPath('research-json');
+            $this->validateReports($file, $research);
+            $result = $this->analyze($directories, $root);
+            $metadata = new RuleMetadata(RuleCatalog::definitions());
+            $report = $this->writeReports($result, $metadata, $file, $research);
+        } catch (ConfigException $configException) {
+            $this->error($configException->getMessage());
+
+            return self::FAILURE;
+        }
+
+        (new ReportFormatter($metadata))->write($this->output, $result, $root);
+        if ($report !== null) {
+            foreach (explode("\n", rtrim($report, "\n")) as $line) {
+                $this->output->writeln(OutputFormatter::escape($line));
+            }
+        }
 
         return $result->isPassing() ? self::SUCCESS : self::FAILURE;
     }
 
     /**
-     * Verify the requested report type names a supported format.
+     * Reject inconsistent output options before loading application configuration.
+     *
+     * @throws ConfigException
      */
-    private function hasValidReportType(): bool
+    private function validateReports(?string $file, ?string $research): void
     {
         $type = $this->option('report-type');
+        $omitted = $type === null && ! $this->input->hasParameterOption('--report-type');
+        throw_if(! $omitted && ! in_array($type, self::REPORT_TYPES, true), ConfigException::class, 'The report type must be one of: json, junit, teamcity.');
+        throw_if($file !== null && $omitted, ConfigException::class, '--report-file requires --report-type.');
+        if ($file === null || $research === null) {
+            return;
+        }
 
-        return in_array($type, self::REPORT_TYPES, true)
-            || ($type === null && ! $this->input->hasParameterOption('--report-type'));
+        $sameFile = $file === $research || (is_file($file) && is_file($research) && stat($file) === stat($research));
+        throw_if($sameFile, ConfigException::class, '--report-file and --research-json must use different files.');
     }
 
     /**
      * Load configuration, expand the requested inputs and run every configured check.
      *
      * @param list<non-empty-string> $requested
+     * @param non-empty-string       $root
+     *
+     * @throws ConfigException
      */
-    private function analyze(array $requested, string $root): ?QualityResult
+    private function analyze(array $requested, string $root): QualityResult
     {
-        try {
-            $configOption = $this->option('config');
-            $configPath = is_string($configOption) && $configOption !== '' ? $configOption : null;
-            $config = $requested === [] ? (new ConfigLoader)->resolve([$root], $configPath) : null;
-            $directories = $config?->paths() ?? $requested;
+        $configOption = $this->option('config');
+        $configPath = is_string($configOption) && $configOption !== '' ? $configOption : null;
+        $config = $requested === [] ? (new ConfigLoader)->resolve([$root], $configPath) : null;
+        $directories = $config?->paths() ?? $requested;
 
-            if ($directories === []) {
-                $this->error('No directory specified. Add withPaths([...]) to soda.php or pass a path.');
+        throw_if($directories === [], ConfigException::class, 'No directory specified. Add withPaths([...]) to soda.php or pass a path.');
 
-                return null;
-            }
-
-            $suffix = $this->option('suffix');
-            $suffixes = is_string($suffix) && $suffix !== '' ? ['.php', $suffix] : ['.php'];
-            $files = $this->sourceFiles($directories, $suffixes);
-            $config ??= (new ConfigLoader)->resolve($files, $configPath);
-            if ($config->excludedPaths() !== []) {
-                $files = $this->withoutExcludedFiles($files, $directories, $config->excludedPaths(), $suffixes);
-            }
-
-            if ($files === []) {
-                $this->error('No files found to scan');
-
-                return null;
-            }
-
-            return $this->runner->check($files, $config->checks());
-        } catch (ConfigException $configException) {
-            $this->error($configException->getMessage());
-
-            return null;
+        $suffix = $this->option('suffix');
+        $suffixes = is_string($suffix) && $suffix !== '' ? ['.php', $suffix] : ['.php'];
+        $files = $this->sourceFiles($directories, $suffixes);
+        $config ??= (new ConfigLoader)->resolve($files, $configPath);
+        if ($config->excludedPaths() !== []) {
+            $files = $this->withoutExcludedFiles($files, $directories, $config->excludedPaths(), $suffixes);
         }
+
+        throw_if($files === [], ConfigException::class, 'No files found to scan');
+
+        return $this->runner->check($files, $config->checks());
     }
 
     /**
@@ -164,9 +170,11 @@ final class QualityCommand extends Command
         $exclusions = $this->option('exclude');
         $paths = ['vendor'];
         foreach ($exclusions as $path) {
-            if (is_string($path) && $path !== '') {
-                $paths[] = $path;
+            if (! is_string($path) || $path === '') {
+                continue;
             }
+
+            $paths[] = $path;
         }
 
         $files = (new Facade)->getFilesAsArray($directories, $suffixes);
@@ -232,56 +240,70 @@ final class QualityCommand extends Command
     }
 
     /**
-     * Emit the requested report to stdout or the requested file.
+     * Resolve the parent before analysis so equivalent paths cannot overwrite one another.
+     *
+     * @throws ConfigException
      */
-    private function writeReport(QualityResult $result): void
+    private function reportPath(string $option): ?string
     {
-        $type = $this->option('report-type');
-        if (! is_string($type)) {
-            return;
+        $value = $this->option($option);
+        if ($value === null && ! $this->input->hasParameterOption('--'.$option)) {
+            return null;
         }
 
-        $metadata = new RuleMetadata(RuleCatalog::definitions());
-        $report = match ($type) {
-            'json'     => $this->jsonReport($result, $metadata),
+        $path = is_string($value) && $value !== '' ? $value : throw new ConfigException('--'.$option.' requires a file path.');
+        $parent = realpath(dirname($path));
+        $existing = realpath($path);
+        $writable = $existing === false ? is_writable(dirname($path)) : is_file($path) && is_writable($path);
+
+        return match (true) {
+            $parent === false, ! is_dir($parent), ! $writable, str_ends_with($path, DIRECTORY_SEPARATOR) => throw new ConfigException('Cannot write --'.$option.' to '.$path),
+            $existing !== false                                                                          => $existing,
+            default                                                                                      => $parent.DIRECTORY_SEPARATOR.basename($path),
+        };
+    }
+
+    /**
+     * Return only the report destined for stdout after all requested files are written.
+     *
+     * @throws ConfigException
+     */
+    private function writeReports(QualityResult $result, RuleMetadata $metadata, ?string $file, ?string $research): ?string
+    {
+        $report = match ($this->option('report-type')) {
+            'json'     => $this->json((new QualityJsonReportFormatter($metadata))->format($result))."\n",
             'junit'    => (new QualityJunitReportFormatter($metadata))->format($result),
             'teamcity' => implode("\n", (new QualityTeamCityReportFormatter($metadata))->format($result))."\n",
+            default    => null,
         };
 
-        $file = $this->option('report-file');
-        if (is_string($file) && $file !== '') {
-            file_put_contents($file, $report);
-
-            return;
+        $outputs = [];
+        if ($file !== null && $report !== null) {
+            $outputs[$file] = $report;
         }
 
-        foreach (explode("\n", rtrim($report, "\n")) as $line) {
-            $this->output->writeln(OutputFormatter::escape($line));
+        if ($research !== null) {
+            $outputs[$research] = $this->json((new ResearchJsonReportFormatter)->format($result));
         }
+
+        foreach ($outputs as $path => $content) {
+            throw_if(file_put_contents($path, $content) !== strlen($content), ConfigException::class, 'Failed to write report to '.$path);
+        }
+
+        return $file === null ? $report : null;
     }
 
     /**
-     * Serialize the machine-readable JSON report.
+     * Both JSON formats must reject unencodable findings before writing a file.
+     *
+     * @param array<string, mixed> $data
+     *
+     * @throws ConfigException
      */
-    private function jsonReport(QualityResult $result, RuleMetadata $metadata): string
+    private function json(array $data): string
     {
-        $data = (new QualityJsonReportFormatter($metadata))->format($result);
+        $json = json_encode($data, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES);
 
-        return json_encode($data, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR)."\n";
-    }
-
-    /**
-     * Write opt-in research evidence without changing the quality JSON schema.
-     */
-    private function writeResearchJson(QualityResult $result): void
-    {
-        $path = $this->option('research-json');
-        if (! is_string($path) || $path === '') {
-            return;
-        }
-
-        $data = (new ResearchJsonReportFormatter)->format($result);
-        $json = json_encode($data, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR);
-        file_put_contents($path, $json);
+        return $json === false ? throw new ConfigException('Cannot encode report: '.json_last_error_msg()) : $json;
     }
 }

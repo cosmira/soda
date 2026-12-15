@@ -212,6 +212,83 @@ final class QualityCommandTest extends TestCase
         }
     }
 
+    #[TestWith([['--report-file' => 'quality.json'], '--report-type'])]
+    #[TestWith([['--report-type' => 'json', '--report-file' => ''], '--report-file'])]
+    #[TestWith([['--research-json' => ''], '--research-json'])]
+    #[TestWith([['--report-type' => 'junit', '--report-file' => 'missing/report.xml'], 'missing/report.xml'])]
+    #[TestWith([['--report-type' => 'teamcity', '--report-file' => '.'], '--report-file'])]
+    #[TestWith([['--report-type' => 'json', '--report-file' => 'quality.json', '--research-json' => 'missing/research.json'], 'missing/research.json'])]
+    #[TestWith([['--report-type' => 'json', '--report-file' => 'quality.json', '--research-json' => './quality.json'], '--research-json'])]
+    public function testInvalidReportDestinationsStopBeforeLoadingConfiguration(array $options, string $reason): void
+    {
+        $project = $this->minimalConfiguredProject('soda-invalid-report');
+        $dir = $project['dir'];
+        $marker = $dir.'/loaded';
+        file_put_contents($project['soda'], '<?php touch(__DIR__."/loaded"); return \Cosmira\Soda\Config\Soda::configure()->with([]);');
+        foreach (['--report-file', '--research-json'] as $option) {
+            if (! empty($options[$option])) {
+                $options[$option] = $dir.'/'.$options[$option];
+            }
+        }
+
+        try {
+            $container = new Application();
+            $artisan = new ConsoleApplication($container, new Dispatcher($container), '8.0');
+            $artisan->setAutoExit(false);
+            $artisan->add($container->make(QualityCommand::class));
+            $input = new ArrayInput(['command' => 'quality', 'path' => [$dir], ...$options]);
+            $output = new BufferedOutput();
+
+            self::assertSame(1, $artisan->run($input, new OutputStyle($input, $output)));
+            $text = $output->fetch();
+            self::assertStringContainsString($reason, $text);
+            self::assertStringNotContainsString('[OK]', $text);
+            self::assertFileDoesNotExist($marker);
+            self::assertFileDoesNotExist($dir.'/quality.json');
+        } finally {
+            foreach ([$marker, $dir.'/quality.json'] as $path) {
+                if (is_file($path)) {
+                    unlink($path);
+                }
+            }
+            $this->cleanupMinimalConfiguredProject($project);
+        }
+    }
+
+    public function testHardLinkedReportsCannotOverwriteEachOther(): void
+    {
+        $project = $this->minimalConfiguredProject('soda-linked-reports');
+        $quality = $project['dir'].'/quality.json';
+        $research = $project['dir'].'/research.json';
+        file_put_contents($quality, 'previous report');
+
+        try {
+            self::assertTrue(link($quality, $research));
+            $container = new Application();
+            $artisan = new ConsoleApplication($container, new Dispatcher($container), '8.0');
+            $artisan->setAutoExit(false);
+            $artisan->add($container->make(QualityCommand::class));
+            $input = new ArrayInput([
+                'command'         => 'quality',
+                'path'            => [$project['dir']],
+                '--report-type'   => 'json',
+                '--report-file'   => $quality,
+                '--research-json' => $research,
+            ]);
+            $output = new BufferedOutput();
+
+            self::assertSame(1, $artisan->run($input, new OutputStyle($input, $output)));
+            self::assertStringContainsString('different files', $output->fetch());
+            self::assertSame('previous report', file_get_contents($quality));
+        } finally {
+            unlink($quality);
+            if (is_file($research)) {
+                unlink($research);
+            }
+            $this->cleanupMinimalConfiguredProject($project);
+        }
+    }
+
     #[TestWith(['xml'])]
     #[TestWith([null])]
     public function testUnknownReportTypeFailsBeforeAnalysis(?string $type): void

@@ -14,7 +14,7 @@ The top-level `schema_version` is an integer. The current schema is **4**.
 | Field | Type | Description |
 |------|-----|----------|
 | `schema_version` | int | Report schema version. Increment this for breaking output changes. |
-| `passed` | bool | Quality gate result. Matches the command exit status: `true` when no violations were produced. |
+| `passed` | bool | Quality gate result. `true` when no violations were produced. |
 | `violations` | array | Quality rule violations with file, rule, threshold, and location data. |
 
 Each `violations[]` entry uses this shape:
@@ -68,6 +68,7 @@ when none are configured). Each report retains candidates, partial paths,
 exclusions, coverage, limits and profiles. Unknown and truncated evidence is
 research uncertainty, not a violation or proof of absence. Console output shows
 quality violations and the final status. Research evidence is available only
-through `--research-json` and does not affect `passed` or the exit status.
+through `--research-json` and does not affect `passed`. The command exit status is 1
+if either requested file cannot be written, even when `passed` is `true`.
 `--report-type=json` remains schema 4 with the same three top-level fields and
 only ordinary violations.

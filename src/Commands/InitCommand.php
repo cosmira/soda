@@ -35,7 +35,7 @@ final class InitCommand extends Command
 
         $path = getcwd().'/soda.php';
         $content = SodaInitFileEmitter::emit();
-        $writeFailed = file_put_contents($path, $content) === false;
+        $writeFailed = file_put_contents($path, $content) !== strlen($content);
 
         if ($writeFailed) {
             $this->error('Failed to write soda.php');

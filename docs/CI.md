@@ -67,9 +67,13 @@ mkdir -p build
 vendor/bin/soda --report-type=json --report-file=build/soda-quality.json
 ```
 
-The report contains the quality result and individual violations. Requesting a
-report does not change the command's exit status. Configure your CI provider to
-collect the file even when the quality check fails.
+The report contains the quality result and individual violations. Configure your
+CI provider to collect it even when the quality check fails.
+
+`--report-file` requires `--report-type`. Choose distinct file paths for quality
+and research reports. Soda checks the destinations before loading the project
+configuration. If it cannot encode or fully write a requested report, the command
+exits with status 1 even when no rule found a violation.
 
 See [JSON reports](QUALITY_REPORT_JSON.md) for the schema. Configuration and input
 errors can stop the check before a report is written.
