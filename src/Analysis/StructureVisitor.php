@@ -70,7 +70,6 @@ final class StructureVisitor extends FactVisitor
     protected function doEnterNode(Node $node): void
     {
         match (true) {
-            $node instanceof Class_, $node instanceof Trait_ => $this->handleType($node),
             $node instanceof Interface_                      => $this->handleInterface($node),
             $node instanceof ClassMethod                     => $this->handleClassMethod($node),
             $node instanceof Function_                       => $this->handleFunction($node),
@@ -79,10 +78,15 @@ final class StructureVisitor extends FactVisitor
     }
 
     /**
-     * Handle type using the current analysis state.
+     * Trait imports have resolved names only after visiting the declaration body.
      */
-    private function handleType(Class_|Trait_ $node): void
+    #[\Override]
+    protected function doLeaveNode(Node $node): void
     {
+        if (! $node instanceof Class_ && ! $node instanceof Trait_) {
+            return;
+        }
+
         $isAnonymousClass = $node->getAttribute(self::PARENT) instanceof New_;
         if ($isAnonymousClass) {
             return;
@@ -108,7 +112,21 @@ final class StructureVisitor extends FactVisitor
     private function classRow(Class_|Trait_ $node): array
     {
         $row = ClassFactsExtractor::extract($node, $this->logicalLineMap);
-        $row['concrete_method_names'] = array_values(array_map(static fn (ClassMethod $method): string => $method->name->toLowerString(), array_filter($node->getMethods(), static fn (ClassMethod $method): bool => ! $method->isAbstract())));
+        $concrete = [];
+        $abstract = [];
+        foreach ($node->getMethods() as $method) {
+            if ($method->isAbstract()) {
+                $abstract[] = $method->name->toLowerString();
+
+                continue;
+            }
+
+            $concrete[] = $method->name->toLowerString();
+        }
+
+        $row['methods'] = count($concrete);
+        $row['concrete_method_names'] = $concrete;
+        $row['abstract_method_names'] = $abstract;
         $row['trait_method_aliases'] = TraitAdaptations::methodAliases($node);
         $row['public_method_names'] = ClassFactsExtractor::publicMethodNames($node);
         $row['trait_names'] = ClassFactsExtractor::usedTraitNames($node);
@@ -199,7 +217,6 @@ final class StructureVisitor extends FactVisitor
         }
 
         $this->recordMethod($node, $class);
-        $this->incrementClassMethods($class);
     }
 
     /**
@@ -229,22 +246,6 @@ final class StructureVisitor extends FactVisitor
         }
 
         $this->result['methods'] = $methods;
-    }
-
-    /**
-     * Count the method against its declaring class when the class row already exists.
-     */
-    private function incrementClassMethods(string $class): void
-    {
-        $classes = $this->result['classes'];
-        if (! isset($classes[$class])) {
-            return;
-        }
-
-        $row = $classes[$class];
-        $row['methods']++;
-        $classes[$class] = $row;
-        $this->result['classes'] = $classes;
     }
 
     /**

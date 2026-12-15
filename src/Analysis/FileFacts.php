@@ -32,7 +32,7 @@ use PhpParser\Node;
  *   public_methods: int, dependencies: int, efferent_coupling: int,
  *   traits: int, interfaces: int, namespace: string, namespace_depth: int,
  *   depends_on?: list<string>, parent?: string,
- *   concrete_method_names?: list<string>, trait_method_aliases?: array<string, string>,
+ *   concrete_method_names?: list<string>, abstract_method_names?: list<string>, trait_method_aliases?: array<string, string>,
  *   public_method_names?: list<string>, property_keys?: list<string>,
  *   trait_names?: list<string>, interface_names?: list<string>,
  *   public_trait_aliases?: list<string>, hidden_trait_methods?: list<string>
@@ -153,7 +153,7 @@ final readonly class FileFacts
 
         $key = $scope === 'class' ? 'classes' : 'methods';
         foreach ($this->metrics[$key] as $name => $row) {
-            unset($row['trait_method_aliases']);
+            unset($row['trait_method_aliases'], $row['abstract_method_names']);
             [$owner] = explode('::', $name);
             $separator = strrpos($owner, '\\');
             yield [

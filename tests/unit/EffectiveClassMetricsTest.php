@@ -53,6 +53,33 @@ final class EffectiveClassMetricsTest extends TestCase
         self::assertSame(0, $metrics[0]['methods']);
     }
 
+    public function testImportedTraitContributesItsMethodsAndSource(): void
+    {
+        $project = $this->project([
+            '<?php namespace Vendor; trait Steps { private int $id; function run() {} }',
+            '<?php namespace App; use Vendor\Steps as Stages; class Workflow { use Stages; }',
+        ]);
+        $project->resolveClasses();
+        $workflow = array_values($project->files)[1]['classes']['App\Workflow'];
+        self::assertSame(1, $workflow['public_methods']);
+        self::assertSame(1, $workflow['properties']);
+
+        $metrics = (new ComposedClassMetrics)->collect($project);
+        self::assertSame(1, $metrics[0]['methods']);
+        self::assertSame(2, $metrics[0]['loc']);
+    }
+
+    public function testAbstractOverrideKeepsOnlyTheConcreteAlias(): void
+    {
+        $project = $this->project([
+            '<?php trait Steps { function run() {} }',
+            '<?php abstract class Workflow { use Steps { run as other; } abstract public function RUN(); }',
+        ]);
+        $metrics = (new ComposedClassMetrics)->collect($project);
+        self::assertSame(1, $metrics[0]['methods']);
+        self::assertSame(2, $metrics[0]['loc']);
+    }
+
     public function testDisabledThresholdIsRejected(): void
     {
         $this->expectException(\InvalidArgumentException::class);
