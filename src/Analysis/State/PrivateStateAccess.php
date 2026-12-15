@@ -14,6 +14,8 @@ final class PrivateStateAccess
 {
     /**
      * Reads and explicit releases on a known owner both establish storage use.
+     *
+     * @param array<string, bool> $receivers
      */
     public static function member(Node $node, string $owner, array $receivers): ?string
     {
@@ -33,14 +35,15 @@ final class PrivateStateAccess
 
     /**
      * Resolve named or dynamic field reads on a proven instance or static owner.
+     *
+     * @param array<string, bool> $receivers
      */
     private static function property(Expr\PropertyFetch|Expr\NullsafePropertyFetch|Expr\StaticPropertyFetch $node, string $owner, array $receivers): ?string
     {
         $isOwner = $node instanceof Expr\StaticPropertyFetch
             ? StateReceivers::isOwnerType($node->class, $owner)
             : StateReceivers::isReceiver($node->var, $owner, $receivers);
-        $isNamed = $node->name instanceof Node\Identifier || $node->name instanceof Node\VarLikeIdentifier;
-        $property = $isNamed ? $node->name->toString() : '*';
+        $property = $node->name instanceof Node\Identifier ? $node->name->toString() : '*';
 
         return $isOwner ? 'property:'.$property : null;
     }
@@ -50,17 +53,32 @@ final class PrivateStateAccess
      */
     private static function isWriteOnly(Node $node): bool
     {
-        $current = $node;
-        $parent = $current->getAttribute('parent');
-        while ($parent instanceof Expr\ArrayDimFetch && $parent->var === $current) {
-            $current = $parent;
-            $parent = $current->getAttribute('parent');
+        /** @var Node|null $parent */
+        $parent = $node->getAttribute('parent');
+        if ($parent instanceof Expr\ArrayDimFetch && $parent->var === $node) {
+            return self::isWriteOnly($parent);
         }
 
+        if ($parent instanceof Node\Stmt\Foreach_) {
+            return $parent->keyVar === $node || $parent->valueVar === $node;
+        }
+
+        if ($parent instanceof Node\ArrayItem) {
+            return $parent->value === $node && $parent->getAttribute('parent') instanceof Expr\List_;
+        }
+
+        return self::isAssignmentTarget($parent, $node);
+    }
+
+    /**
+     * Assigning null releases the old value, even without a later read.
+     */
+    private static function isAssignmentTarget(?Node $parent, Node $node): bool
+    {
         $isAssignment = $parent instanceof Expr\Assign || $parent instanceof Expr\AssignRef;
         $isRelease = $parent instanceof Expr\Assign && $parent->expr instanceof Expr\ConstFetch
             && $parent->expr->name->toLowerString() === 'null';
 
-        return $isAssignment && $parent->var === $current && ! $isRelease;
+        return $isAssignment && $parent->var === $node && ! $isRelease;
     }
 }

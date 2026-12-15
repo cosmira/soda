@@ -85,6 +85,7 @@ use Cosmira\Soda\Rules\Usage\NoReassignedParameters;
 use Cosmira\Soda\Rules\Usage\NoRedundantArrayKeys;
 use Cosmira\Soda\Rules\Usage\NoUnusedImports;
 use Cosmira\Soda\Rules\Usage\NoUnusedMethods;
+use Cosmira\Soda\Rules\Usage\NoUnusedPrivateState;
 use Cosmira\Soda\Rules\Usage\OnlyListArraysAllowed;
 use Cosmira\Soda\Rules\Usage\PreferFirstClassCallable;
 use Cosmira\Soda\Rules\Usage\UselessVariableRule;
@@ -126,6 +127,7 @@ return Soda::configure()
         new NoNestedTernary(),
         new NoUnusedImports(),
         new NoUnusedMethods(),
+        new NoUnusedPrivateState(),
         new NoEmptyCatchBlocks(),
         new NoErrorSuppression(),
         new ModuleBoundaries('Cosmira\\Soda\\Rules', exports: []),

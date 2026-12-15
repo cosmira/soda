@@ -12,6 +12,8 @@ use Cosmira\Soda\Reporting\Violation;
 
 /**
  * A private declaration or a write does not establish a useful state responsibility.
+ *
+ * @phpstan-import-type Methods from BehaviorComposition
  */
 #[Rule(
     label: 'Unread private state:',
@@ -22,6 +24,8 @@ final class NoUnusedPrivateState extends Check
 {
     /**
      * Report private fields and constants without reads or releases in the composed class.
+     *
+     * @return iterable<Violation>
      */
     public function checkProject(ProjectFacts $project): iterable
     {
@@ -46,7 +50,7 @@ final class NoUnusedPrivateState extends Check
             foreach ($surface['declarations'] as $member => $declaration) {
                 [$kind, $name] = explode(':', $member, 2);
                 $dynamic = $kind.':*';
-                if (isset($reads[$member]) || isset($reads[$dynamic])) {
+                if (array_key_exists($member, $reads) || array_key_exists($dynamic, $reads)) {
                     continue;
                 }
 
@@ -61,34 +65,42 @@ final class NoUnusedPrivateState extends Check
 
     /**
      * Compose only trait state: a parent's private members remain owned by the parent.
+     *
+     * @param array<string, array{file: string, traits: list<string>, declarations: array<string, int>, reads: array<string, true>, ...}> $types
+     * @param array<string, true>                                                                                                         $seen
+     *
+     * @return array{declarations: array<string, array{line: int, file: string}>, reads: array<string, true>}
      */
     private function surface(string $key, array $types, array $seen = []): array
     {
-        $surface = ['declarations' => [], 'reads' => []];
-        if (isset($seen[$key]) || ! isset($types[$key])) {
-            return $surface;
+        if (array_key_exists($key, $seen) || ! array_key_exists($key, $types)) {
+            return ['declarations' => [], 'reads' => []];
         }
 
         $seen[$key] = true;
         $type = $types[$key];
-        $surface['reads'] = $type['reads'];
+        $reads = $type['reads'];
         $declarations = [];
         foreach ($type['declarations'] as $member => $line) {
             $declarations[$member] = ['line' => $line, 'file' => $type['file']];
         }
 
-        $surface['declarations'] = $declarations;
         foreach ($type['traits'] as $trait) {
             $composed = $this->surface($trait, $types, $seen);
-            $surface['declarations'] += $composed['declarations'];
-            $surface['reads'] += $composed['reads'];
+            $declarations += $composed['declarations'];
+            $reads += $composed['reads'];
         }
 
-        return $surface;
+        return ['declarations' => $declarations, 'reads' => $reads];
     }
 
     /**
      * Only the selected bodies in the field owner's lexical scope establish reads of its private slots.
+     *
+     * @param Methods                            $methods
+     * @param array<string, array<string, true>> $methodReads
+     *
+     * @return array<string, true>
      */
     private function selectedReads(array $methods, string $owner, array $methodReads): array
     {

@@ -15,23 +15,23 @@ final class PrivateStateReads
 {
     /**
      * Start a lexical scope with its own receiver map; no syntax escapes this analysis.
+     *
+     * @param array<Node>         $nodes
+     * @param array<string, bool> $receivers
+     *
+     * @return array<string, true>
      */
     public function collect(array $nodes, string $owner, array $receivers = ['this' => true]): array
     {
-        $reads = [];
-        foreach ($nodes as $node) {
-            if (! $node instanceof Node || $node instanceof Stmt\ClassLike || $node instanceof Stmt\Function_) {
-                continue;
-            }
-
-            $reads += $this->node($node, $owner, $receivers);
-        }
-
-        return $reads;
+        return $this->branch($nodes, $owner, $receivers)['reads'];
     }
 
     /**
      * Assignments evaluate the old receiver on their right before changing the target identity.
+     *
+     * @param array<string, bool> $receivers
+     *
+     * @return array<string, true>
      */
     private function node(Node $node, string $owner, array &$receivers): array
     {
@@ -58,13 +58,18 @@ final class PrivateStateReads
 
     /**
      * Collect the current access and join receiver effects from conditional child paths.
+     *
+     * @param array<string, bool> $receivers
+     *
+     * @return array<string, true>
      */
     private function children(Node $node, string $owner, array &$receivers): array
     {
         $member = PrivateStateAccess::member($node, $owner, $receivers);
         $reads = $member === null ? [] : [$member => true];
+        $fields = get_object_vars($node);
         foreach ($node->getSubNodeNames() as $field) {
-            $child = get_object_vars($node)[$field];
+            $child = $fields[$field];
             $children = is_array($child) ? $child : [];
             if ($child instanceof Node) {
                 $children = [$child];
@@ -82,6 +87,11 @@ final class PrivateStateReads
 
     /**
      * A branch may establish a same-class alias; retain that possible receiver for later reads.
+     *
+     * @param array<array-key, mixed> $nodes
+     * @param array<string, bool>     $receivers
+     *
+     * @return array{reads: array<string, true>, receivers: array<string, bool>}
      */
     private function branch(array $nodes, string $owner, array $receivers): array
     {

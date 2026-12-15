@@ -12,6 +12,8 @@ use PhpParser\NodeFinder;
 
 /**
  * Records private declarations and reads in each lexical class or trait.
+ *
+ * @phpstan-type PrivateState array{name: string, trait: bool, declarations: array<string, int>, traits: list<string>, reads: array<string, true>, methodReads: array<string, array<string, true>>}
  */
 final class PrivateStateFacts
 {
@@ -19,6 +21,8 @@ final class PrivateStateFacts
      * Collect private state declarations and references from named class-like declarations.
      *
      * @param list<Node> $nodes
+     *
+     * @return array<string, PrivateState>
      */
     public static function collect(array $nodes): array
     {
@@ -40,7 +44,7 @@ final class PrivateStateFacts
             $types[strtolower($name)] = [
                 'name'         => $name, 'trait' => $type instanceof Stmt\Trait_,
                 'declarations' => $declarations, 'traits' => $traits,
-                'reads'        => (new PrivateStateReads)->collect(array_filter($type->stmts, fn (Node $node): bool => ! $node instanceof Stmt\ClassMethod), $name),
+                'reads'        => (new PrivateStateReads)->collect(array_filter($type->stmts, static fn (Node $node): bool => ! $node instanceof Stmt\ClassMethod), $name),
                 'methodReads'  => self::methodReads($type, $name),
             ];
         }
@@ -50,6 +54,8 @@ final class PrivateStateFacts
 
     /**
      * Preserve method provenance so overridden trait readers cannot protect unused state.
+     *
+     * @return array<string, array<string, true>>
      */
     private static function methodReads(Stmt\ClassLike $type, string $owner): array
     {
@@ -64,6 +70,8 @@ final class PrivateStateFacts
 
     /**
      * Collect lexical private fields, promoted fields and constants independently of use sites.
+     *
+     * @return array<string, int>
      */
     private static function declarations(Stmt\ClassLike $type): array
     {
@@ -94,6 +102,8 @@ final class PrivateStateFacts
 
     /**
      * Constructor promotion declares private state even when its body is empty.
+     *
+     * @return array<string, int>
      */
     private static function promotedFields(Stmt\ClassLike $type): array
     {

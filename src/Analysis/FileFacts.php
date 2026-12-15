@@ -61,6 +61,7 @@ use PhpParser\Node;
  * @phpstan-import-type ElseBranch from \Cosmira\Soda\Analysis\Complexity\ElseBranchVisitor
  * @phpstan-import-type Declaration from \Cosmira\Soda\Analysis\Usage\UnusedMethodDeclarations
  * @phpstan-import-type Forwarders from \Cosmira\Soda\Analysis\Usage\MemberReferences
+ * @phpstan-import-type PrivateState from PrivateStateFacts
  *
  * @phpstan-type FileMetrics array{
  *   constantOwners?: array<string, array<string, string>>,
@@ -77,7 +78,7 @@ use PhpParser\Node;
  *   methodFingerprints?: list<array{key: string, names: list<string>, size: int, usesOwner: bool, class: string, method: string, line: int}>,
  *   ownerDesign?: OwnerFacts,
  *   classBehavior?: BehaviorTypes, factoryConstruction?: array,
- *   privateState?: array<string, array{name: string, trait: bool, declarations: array<string, int>, traits: list<string>, reads: array<string, true>, methodReads: array<string, array<string, true>>}>,
+ *   privateState?: array<string, PrivateState>,
  *   interfaceUsage?: array{
  *     declarations?: array<string, array{
  *       name: string, line: int, isInterface: bool, hasProperties: bool,

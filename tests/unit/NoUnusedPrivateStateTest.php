@@ -10,10 +10,40 @@ use Cosmira\Soda\Analysis\Runner;
 use Cosmira\Soda\Config\RuleCatalog;
 use Cosmira\Soda\Rules\Usage\NoUnusedPrivateState;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
 
 final class NoUnusedPrivateStateTest extends TestCase
 {
+    #[TestWith(['[$this->value] = $items;', 1])]
+    #[TestWith(['list($this->value) = $items;', 1])]
+    #[TestWith(['[[$this->value[]]] = $items;', 1])]
+    #[TestWith(['foreach ($items as $this->value) {}', 1])]
+    #[TestWith(['foreach ($items as $this->value => $item) {}', 1])]
+    #[TestWith(['foreach ($items as [$this->value]) {}', 1])]
+    #[TestWith(['foreach ($this->value as $item) {}', 0])]
+    #[TestWith(['[$this->value => $item] = $items;', 0])]
+    #[TestWith(['[$items[$this->value]] = $items;', 0])]
+    #[TestWith(['[$item] = [$this->value];', 0])]
+    #[TestWith(['foreach ($items as $this->value) { echo $this->value; }', 0])]
+    public function testLoopAndDestructuringTargets(string $body, int $count): void
+    {
+        $source = '<?php class Record { private $value; function run($items) { '.$body.' } }';
+
+        self::assertCount($count, $this->findings([$source]));
+    }
+
+    public function testTraitReadsOnlyProtectThePromotedFieldsTheyUse(): void
+    {
+        $findings = $this->findings([
+            '<?php trait Bounds { function fits($n) { return $n >= $this->min && $n <= $this->max; } }',
+            '<?php class RangeCheck { use Bounds; function __construct(private int $min, private int $max, private int $unused) {} }',
+        ]);
+
+        self::assertCount(1, $findings);
+        self::assertStringContainsString('property unused', $findings[0]->message);
+    }
+
     public function testWritesAndDecorativeConstantsDoNotCountAsReads(): void
     {
         $findings = $this->findings(['<?php class Worker {

@@ -15,6 +15,8 @@ final class StateReceivers
 {
     /**
      * Distinguish this and proven same-class aliases from unrelated objects with the same field name.
+     *
+     * @param array<string, bool> $receivers
      */
     public static function isReceiver(Expr $expression, string $owner, array $receivers): bool
     {
@@ -38,12 +40,14 @@ final class StateReceivers
             return false;
         }
 
-        $type = $call->getAttribute('parent');
-        while ($type !== null && ! $type instanceof Stmt\ClassLike) {
+        $method = $call->name->toString();
+        $type = $call;
+        do {
+            /** @var Node|null $type */
             $type = $type->getAttribute('parent');
-        }
+        } while ($type !== null && ! $type instanceof Stmt\ClassLike);
 
-        $result = $type?->getMethod($call->name->toString())?->getReturnType();
+        $result = $type?->getMethod($method)?->getReturnType();
 
         return $result instanceof Node && self::isOwnerType($result, $owner);
     }
@@ -62,6 +66,10 @@ final class StateReceivers
 
     /**
      * Reset method locals and honor closure capture and parameter shadowing.
+     *
+     * @param array<string, bool> $outer
+     *
+     * @return array<string, bool>
      */
     public static function callableReceivers(Node\FunctionLike $callable, string $owner, array $outer): array
     {
@@ -77,6 +85,10 @@ final class StateReceivers
 
     /**
      * Closure capture starts from the outer receivers; method locals start with this alone.
+     *
+     * @param array<string, bool> $outer
+     *
+     * @return array<string, bool>
      */
     private static function captures(Node\FunctionLike $callable, array $outer): array
     {
