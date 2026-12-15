@@ -7,7 +7,6 @@ namespace Cosmira\Soda\Analysis\Structure;
 use Cosmira\Soda\Analysis\CallableIdentity;
 
 use function is_string;
-use function method_exists;
 
 use PhpParser\Node;
 use PhpParser\Node\Expr;
@@ -120,7 +119,7 @@ final class TellDontAskReceiverFingerprint
      */
     private function memberName(Node $name): ?string
     {
-        return method_exists($name, 'toString') ? $name->toString() : null;
+        return $name instanceof Node\Identifier ? $name->toString() : null;
     }
 
     /**
@@ -199,8 +198,8 @@ final class TellDontAskReceiverFingerprint
             return $value->class->toString().'::class';
         }
 
-        if ($value instanceof Variable && is_string($value->name) && is_string($value->getAttribute(self::RECEIVER_BINDING))) {
-            return '$'.$value->name;
+        if ($value instanceof Variable && is_string($value->getAttribute(self::RECEIVER_BINDING))) {
+            return $this->valueExprFingerprint($value);
         }
 
         return null;

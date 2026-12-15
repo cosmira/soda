@@ -34,14 +34,6 @@ final readonly class TellDontAskQuestionProbe
     ) {}
 
     /**
-     * Determine whether named variable applies to the supplied input.
-     */
-    private function isNamedVariable(Expr $expr): bool
-    {
-        return $expr instanceof Variable && is_string($expr->name);
-    }
-
-    /**
      * Resolve a variable to queries recorded in the nearest enclosing alias scope.
      *
      * @param list<array<string, list<array{receiver: string, receiverKey: string, method: string, result?: string}>>> $questionAliases
@@ -60,14 +52,6 @@ final readonly class TellDontAskQuestionProbe
         }
 
         return [];
-    }
-
-    /**
-     * Determine whether call expression type applies to the supplied input.
-     */
-    private function isCallExpressionType(string $exprType): bool
-    {
-        return in_array($exprType, ['Expr_MethodCall', 'Expr_NullsafeMethodCall', 'Expr_StaticCall'], true);
     }
 
     /**
@@ -102,38 +86,15 @@ final readonly class TellDontAskQuestionProbe
      */
     public function questions(Expr $expr, array $questionAliases): array
     {
-        $questions = [];
-        $exprType = $expr->getType();
-        $isNamedVariable = $exprType === 'Expr_Variable' && $this->isNamedVariable($expr);
-
-        if ($isNamedVariable) {
-            /** @var Variable $expr */
-            $questions = $this->aliasedQuestions('$'.$expr->name, $questionAliases);
-        }
-
-        if ($this->isCallExpressionType($exprType)) {
-            /** @var MethodCall|NullsafeMethodCall|StaticCall $expr */
-            $questions = $this->questionFromCall($expr);
-        }
-
-        if ($exprType === 'Expr_BooleanNot') {
-            /** @var BooleanNot $expr */
-            $questions = $this->questions($expr->expr, $questionAliases);
-        }
-
-        if ($this->isLogicalBinaryOpType($exprType)) {
-            /** @var BinaryOp $expr */
-            $questions = [...$this->questions($expr->left, $questionAliases), ...$this->questions($expr->right, $questionAliases)];
-        }
-
-        return $questions;
-    }
-
-    /**
-     * Determine whether logical binary op type applies to the supplied input.
-     */
-    private function isLogicalBinaryOpType(string $exprType): bool
-    {
-        return in_array($exprType, ['Expr_BinaryOp_BooleanAnd', 'Expr_BinaryOp_BooleanOr', 'Expr_BinaryOp_LogicalAnd', 'Expr_BinaryOp_LogicalOr', 'Expr_BinaryOp_LogicalXor'], true);
+        return match (true) {
+            $expr instanceof Variable && is_string($expr->name)                                                      => $this->aliasedQuestions('$'.$expr->name, $questionAliases),
+            $expr instanceof MethodCall, $expr instanceof NullsafeMethodCall, $expr instanceof StaticCall            => $this->questionFromCall($expr),
+            $expr instanceof BooleanNot                                                                              => $this->questions($expr->expr, $questionAliases),
+            $expr instanceof BinaryOp && in_array($expr->getOperatorSigil(), ['&&', '||', 'and', 'or', 'xor'], true) => [
+                ...$this->questions($expr->left, $questionAliases),
+                ...$this->questions($expr->right, $questionAliases),
+            ],
+            default => [],
+        };
     }
 }

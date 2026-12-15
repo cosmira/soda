@@ -408,6 +408,19 @@ PHP;
         $this->assertSame('notify', $result[0]['command']);
     }
 
+    #[TestWith(['!$ready', 1])]
+    #[TestWith(['$flag xor $ready', 1])]
+    #[TestWith(['$$ready', 0])]
+    #[TestWith(['$flag + $ready', 0])]
+    public function testQuestionAliasesInConditions(string $condition, int $count): void
+    {
+        $hits = $this->parseAndCollect('<?php function run($service, $flag) {
+            $ready = $service->isReady();
+            if ('.$condition.') { $service->notify(); }
+        }');
+        self::assertCount($count, $hits);
+    }
+
     public function testLogicalExpressionInIf(): void
     {
         $code = <<<'PHP'
