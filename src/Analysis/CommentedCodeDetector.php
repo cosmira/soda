@@ -86,8 +86,12 @@ final class CommentedCodeDetector
      */
     private static function isPhpSyntax(string $line): bool
     {
-        $parser = (new ParserFactory)->createForNewestSupportedVersion();
         $closing = self::closingDelimiters($line);
+        if ($closing === '' && self::isIllustration($line)) {
+            return false;
+        }
+
+        $parser = (new ParserFactory)->createForNewestSupportedVersion();
         foreach ([['', ';'], ['', ' {}'], ['abstract class Commented {', '}'],
             ['abstract class Commented {', ' {}}'], ['$value = [', '];'], ['$value', ';'], ['try {}', ''],
             ['if (true) {}', ''], ['switch ($value) {', '}'],
@@ -102,6 +106,21 @@ final class CommentedCodeDetector
         }
 
         return false;
+    }
+
+    /**
+     * Adding a semicolon or body can turn sample values, equations and headings into valid PHP.
+     */
+    private static function isIllustration(string $line): bool
+    {
+        if (self::isPatternMatch('~[;,}]\s*(?://.*|#.*|/\*.*\*/)?$~', $line)) {
+            return false;
+        }
+
+        return self::isPatternMatch('/^(?:class|interface|trait|enum)\s+[a-z]\w*$/', $line)
+            || self::isPatternMatch('/^[a-zA-Z_]\w*:\s+/', $line)
+            || self::isPatternMatch('/^\$\w+\s*=\s*(?:\[.*\]|".*"|\'.*\')$/', $line)
+            || self::isPatternMatch('/^(?:[\w.]+\.\s+)?\$\w+\s*[<>]=?\s*\$\w+/', $line);
     }
 
     /**

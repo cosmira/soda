@@ -10,6 +10,8 @@ Commented-out code is dead weight that still looks alive: readers must parse it,
 
 Only ordinary PHP comments are inspected. Docblocks, text inside string literals and inline examples enclosed in backticks within explanatory prose remain documentation. A reported line must parse as PHP syntax: a statement, declaration or an expression fragment such as an array item or chained call. Unfinished argument lists and declaration or control headers can continue on following comment lines. Words such as `class`, `interface` and `function` inside explanatory prose do not establish disabled code.
 
+Soda skips standalone examples such as `// $item = "the/dir"` and comparisons such as `// $offset < $length` without a statement terminator. Soda also treats a bare declaration with a lowercase name as a heading, such as `// enum cases`. An opening brace supplies that evidence for lowercase names too.
+
 Findings belong to the source file, with the original physical comment line and no callable or type owner. Their `value` is the one-based position among that file's findings; the threshold is zero. Removing a prose false positive can therefore renumber later findings without changing their source locations or messages.
 
 ## Examples

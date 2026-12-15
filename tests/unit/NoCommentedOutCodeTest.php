@@ -29,6 +29,12 @@ final class NoCommentedOutCodeTest extends TestCase
 
     public static function explanations(): iterable
     {
+        yield 'example input' => ['$item = "the/dir"'];
+        yield 'example shape' => ['$item = ["namespace" => "the/namespace", "value" => "the/dir"]'];
+        yield 'formula' => ['$diff <= $insertionLength'];
+        yield 'annotated formula' => ['i.e. $offset < $length - $diff = $newLength'];
+        yield 'usage example' => ['usage: sprintf(Caster::PATTERN_PRIVATE, $class, $property)'];
+        yield 'section title' => ['enum cases'];
         yield 'interface prose' => ['We will mark this supervisor as terminating so that any user interface can'];
         yield 'function prose' => ['so we will execute the value function which will resolve it if needed.'];
         yield 'leading function prose' => ['function which we were given. Then, we will sort the returned values and'];
@@ -57,6 +63,14 @@ final class NoCommentedOutCodeTest extends TestCase
 
     public static function disabledLines(): iterable
     {
+        yield 'assignment with terminator' => ["\$source = 'test|input.ab6bd_field';"];
+        yield 'comparison in a condition' => ['if ($offset < $length)'];
+        yield 'return fragment' => ['return $value'];
+        yield 'if without brace' => ['if ($ready)'];
+        yield 'foreach without brace' => ['foreach ($items as $item)'];
+        yield 'method call without terminator' => ['$object->run()'];
+        yield 'enum header' => ['enum Status'];
+        yield 'lowercase declaration with body' => ['enum cases {}'];
         yield 'variable statement' => ['$result = run();'];
         yield 'shell execution assignment' => ['$result = `whoami`;'];
         yield 'trailing explanation' => ['$result = run(); // see `run()`'];
