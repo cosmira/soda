@@ -121,8 +121,10 @@ trait FactoryParameterDispatch
             }
 
             foreach ($property->props as $item) {
-                if ($item->default !== null && self::isStableTaskList($item->name->toString(), $class)) {
-                    $lists[$item->name->toString()] = self::literalTasks($item->default);
+                $default = $item->default;
+                $name = $item->name->toString();
+                if ($default !== null && self::isStableTaskList($name, $class)) {
+                    $lists[$name] = self::literalTasks($default);
                 }
             }
         }
@@ -222,12 +224,13 @@ trait FactoryParameterDispatch
         $owner = $class->namespacedName?->toLowerString() ?? $class->name->toLowerString();
         $dispatches = [];
         foreach ((new NodeFinder)->findInstanceOf($method->stmts ?? [], Expr\MethodCall::class) as $call) {
-            if ($call->name instanceof Identifier || ! self::isOwnPositionalCall($call, $method)) {
+            $selector = $call->name;
+            if ($selector instanceof Identifier || ! self::isOwnPositionalCall($call, $method)) {
                 continue;
             }
 
             $assignment = self::ownSelector($call, $method);
-            $pattern = self::boundedSelector($assignment->expr ?? $call->name, $method);
+            $pattern = self::boundedSelector($assignment->expr ?? $selector, $method);
             $guards = $assignment instanceof Assign ? self::selectorGuards($assignment, $call, $method) : [];
             if ($pattern !== null && $guards !== null) {
                 $dispatches[] = ['caller' => $owner.'::'.$method->name->toLowerString(), 'property' => self::ownProperty($call->var), 'method' => $pattern, 'arity' => count($call->args), 'guards' => $guards];

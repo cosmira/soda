@@ -46,8 +46,7 @@ final readonly class FactCollector
      */
     public function collect(string $file, ?array $required = null): FileFacts
     {
-        $source = @file_get_contents($file);
-        throw_if($source === false, ParserException::class, 'Cannot read '.$file, 0);
+        $source = $this->read($file);
         $nodes = $this->parse($source, $file);
         $lineMap = LogicalLineMap::fromSource($source);
 
@@ -109,6 +108,19 @@ final readonly class FactCollector
     }
 
     /**
+     * Custom streams can support reading without implementing url_stat.
+     *
+     * @throws ParserException
+     */
+    private function read(string $file): string
+    {
+        $local = ! str_contains($file, '://') || str_starts_with($file, 'file://');
+        $source = $local && (! is_file($file) || ! is_readable($file)) ? false : file_get_contents($file);
+
+        return $source === false ? throw new ParserException('Cannot read '.$file) : $source;
+    }
+
+    /**
      * Parse PHP while preserving the source path and original parser error.
      *
      * @return list<Node>
@@ -125,8 +137,6 @@ final readonly class FactCollector
             );
         }
 
-        throw_if($nodes === null, ParserException::class, 'Cannot parse '.$file, 0);
-
-        return $nodes;
+        return $nodes ?? throw new ParserException('Cannot parse '.$file);
     }
 }

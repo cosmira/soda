@@ -73,13 +73,13 @@ trait FactoryReceiverBinding
     {
         $parent = $variable->getAttribute(self::PARENT_ATTRIBUTE);
 
-        return self::isOwnedBy($variable, $method) || ($parent instanceof Expr\ClosureUse && $parent->byRef && self::doesCaptureOuterBinding($parent, $method));
+        return self::isOwnedBy($variable, $method) || ($parent instanceof Node\ClosureUse && $parent->byRef && self::doesCaptureOuterBinding($parent, $method));
     }
 
     /**
      * A capture chain reaches this method only through explicit by-reference closure uses.
      */
-    private static function doesCaptureOuterBinding(Expr\ClosureUse $use, Stmt\ClassMethod $method): bool
+    private static function doesCaptureOuterBinding(Node\ClosureUse $use, Stmt\ClassMethod $method): bool
     {
         /** @var Expr\Closure $closure */
         $closure = $use->getAttribute(self::PARENT_ATTRIBUTE);
@@ -120,7 +120,7 @@ trait FactoryReceiverBinding
             return self::isIterationWrite($variable, $parent);
         }
 
-        if ($parent instanceof Node\Arg || $parent instanceof Expr\ClosureUse) {
+        if ($parent instanceof Node\Arg || $parent instanceof Node\ClosureUse) {
             return $parent->byRef;
         }
 

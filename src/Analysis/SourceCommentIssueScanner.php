@@ -35,13 +35,7 @@ final class SourceCommentIssueScanner
             'commentedCode' => [],
         ];
 
-        $tokens = @token_get_all($source);
-        $isArray = is_array($tokens);
-        if (! $isArray) {
-            return $issues;
-        }
-
-        foreach ($tokens as $token) {
+        foreach (token_get_all($source) as $token) {
             self::scanToken($token, $issues);
         }
 

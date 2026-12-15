@@ -6,6 +6,7 @@ use Cosmira\Soda\Analyzer;
 use Cosmira\Soda\Config\Soda;
 use Cosmira\Soda\Rules\Architecture\ModuleBoundaries;
 use Cosmira\Soda\Rules\Architecture\NoDependencyCycles;
+use Cosmira\Soda\Rules\Architecture\NoErrorSuppression;
 use Cosmira\Soda\Rules\Complexity\MaxBooleanConditions;
 use Cosmira\Soda\Rules\Complexity\MaxCognitiveComplexity;
 use Cosmira\Soda\Rules\Complexity\MaxConsecutiveLocalAssignments;
@@ -122,6 +123,7 @@ return Soda::configure()
         new NoNestedTernary(),
         new NoUnusedMethods(),
         new NoEmptyCatchBlocks(),
+        new NoErrorSuppression(),
         new ModuleBoundaries('Cosmira\\Soda\\Rules', exports: []),
         new NoDependencyCycles([
             'Cosmira\Soda\Analysis',

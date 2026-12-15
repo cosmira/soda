@@ -85,6 +85,14 @@ PHP);
         }
     }
 
+    public function testDirectoryCannotPassAsAnEmptySourceFile(): void
+    {
+        $this->expectException(ParserException::class);
+        $this->expectExceptionMessage('Cannot read '.__DIR__);
+
+        (new FactCollector())->collect(__DIR__);
+    }
+
     public function testParseThrowsForUnreadableFile(): void
     {
         $file = sys_get_temp_dir().'/soda-missing-'.uniqid().'.php';
