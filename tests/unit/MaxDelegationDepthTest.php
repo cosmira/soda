@@ -62,6 +62,38 @@ final class MaxDelegationDepthTest extends TestCase
         self::assertStringContainsString('cycle', $findings[0]->message);
     }
 
+    public function testEntryPathsDoNotMultiplyCyclesOrChangeTheirLocations(): void
+    {
+        $findings = $this->findings(['<?php class Workflow {
+            function run($x) { return $this->first($x); }
+            function resume($x) { return $this->second($x); }
+            function first($x) { return $this->second($x); }
+            function second($x) { return $this->first($x); }
+            function retry($x) { return $this->retry($x); }
+        }'], 1);
+
+        self::assertSame(['first', 'retry'], array_column($findings, 'method'));
+        self::assertSame([4, 6], array_column($findings, 'line'));
+        self::assertSame([2, 1], array_column($findings, 'value'));
+        self::assertSame([0, 0], array_column($findings, 'threshold'));
+        self::assertStringContainsString('workflow::first -> workflow::second -> workflow::first', $findings[0]->message);
+    }
+
+    public function testPropertyGetterCanPerformWorkBeforeDelegation(): void
+    {
+        $step = '<?php class Step { function send($x) { return Terminal::run($x); } }';
+        $plain = '<?php class Workflow { public Step $next; function run($x) { return $this->next->send($x); } }';
+        self::assertCount(1, $this->findings([$plain, $step], 1));
+
+        self::assertSame([], $this->findings([
+            '<?php class Workflow {
+                public Step $next { get { authorize(); return new Step; } }
+                function run($x) { return $this->next->send($x); }
+            }',
+            $step,
+        ], 1));
+    }
+
     public function testTraitsInheritanceAndLocalAliasesCannotHideTheChain(): void
     {
         $findings = $this->findings([

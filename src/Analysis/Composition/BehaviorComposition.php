@@ -14,7 +14,10 @@ use Cosmira\Soda\Analysis\TraitAdaptations;
  * @phpstan-import-type Condition from MethodBehaviorFacts
  *
  * @phpstan-type TraitGroup array{traits: list<string>, adaptations: list<Adaptation>}
- * @phpstan-type Method array{name: string, origin: string, abstract: bool, visibility: string, scope: ?string, file?: string, conditions?: list<Condition>, ...}
+ * @phpstan-type Method array{
+ *   name: string, origin: string, abstract: bool, visibility: string, scope: ?string,
+ *   line?: int, file?: string, target?: ?string, conditions?: list<Condition>, ...
+ * }
  * @phpstan-type Methods array<string, Method>
  * @phpstan-type Sources array<string, Methods>
  * @phpstan-type Surface array{

@@ -8,6 +8,14 @@
 
 A forwarding method adds a name to the call path without adding an operation: it neither decides, transforms, nor produces anything. Chains of such methods hide where the real work happens and force readers to hop through several files to understand one call. The rule reports each chain of transparent forwarding methods longer than the limit — and always reports forwarding cycles — and advises removing forwarding steps; moving a call into another method does not simplify the operation.
 
+Each cycle is reported once. If both `run()` and `resume()` lead into
+`first() → second() → first()`, the diagnostic counts the two methods in
+the loop and points to one of them.
+
+Reading a property with hooks can run application code before the call.
+Soda stops tracing at that read because the getter may perform work
+such as checking permissions or constructing the receiver.
+
 ## Examples
 
 ```php

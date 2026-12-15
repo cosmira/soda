@@ -11,7 +11,13 @@ use Cosmira\Soda\Reporting\Rule;
 use Cosmira\Soda\Reporting\Violation;
 
 /**
- * Limits consecutive transparent calls, rather than the size of each individual method.
+ * Limits consecutive calls forwarding unchanged arguments.
+ *
+ * @phpstan-import-type BehaviorTypes from BehaviorComposition
+ * @phpstan-import-type Declaration from BehaviorComposition
+ * @phpstan-import-type Method from BehaviorComposition
+ *
+ * @phpstan-type Edges array<string, array{target: ?string, line: int, file: string, class: string, method: string}>
  */
 #[Rule(
     label: 'Delegation depth:',
@@ -40,24 +46,25 @@ final class MaxDelegationDepth extends Check
         $methods = $this->methods($types);
         $reportedCycles = [];
         foreach ($methods as $start => $method) {
+            if (array_key_exists($start, $reportedCycles)) {
+                continue;
+            }
+
             [$path, $cursor] = $this->path($start, $methods);
-            $cycle = isset($path[$cursor]);
+            $cycle = array_key_exists($cursor, $path);
+            if ($cycle && $cursor !== $start) {
+                continue;
+            }
+
             if (! $cycle && count($path) <= $this->limit) {
                 continue;
             }
 
-            $names = array_keys($path);
             if ($cycle) {
-                $signature = $names;
-                sort($signature);
-                $key = implode('|', $signature);
-                if (isset($reportedCycles[$key])) {
-                    continue;
-                }
-
-                $reportedCycles[$key] = true;
+                $reportedCycles += $path;
             }
 
+            $names = array_keys($path);
             yield new Violation(
                 rule: $this->id(), file: $method['file'],
                 value: count($path), threshold: $cycle ? 0 : $this->limit, method: $method['method'], class: $method['class'], line: $method['line'],
@@ -68,6 +75,10 @@ final class MaxDelegationDepth extends Check
 
     /**
      * Build one outgoing forwarding edge per composed method, retaining source locations.
+     *
+     * @param BehaviorTypes $types
+     *
+     * @return Edges
      */
     private function methods(array $types): array
     {
@@ -79,7 +90,7 @@ final class MaxDelegationDepth extends Check
 
             foreach ($type['methods'] as $name => $method) {
                 $methods[$class.'::'.$name] = [
-                    'target' => $this->target($method, $class, $types),
+                    'target' => $this->target($method, $class, $type, $types),
                     'line'   => $method['line'], 'file' => $method['file'],
                     'class'  => $type['name'], 'method' => $name,
                 ];
@@ -91,13 +102,17 @@ final class MaxDelegationDepth extends Check
 
     /**
      * Follow the transparent prefix until a real operation, unknown target or repeated method.
+     *
+     * @param Edges $methods
+     *
+     * @return array{array<string, true>, string}
      */
     private function path(string $start, array $methods): array
     {
         $path = [];
         $cursor = $start;
         $method = $methods[$cursor] ?? [];
-        while (($method['target'] ?? null) !== null && ! isset($path[$cursor])) {
+        while (($method['target'] ?? null) !== null && ! array_key_exists($cursor, $path)) {
             $path[$cursor] = true;
             $cursor = $method['target'];
             $method = $methods[$cursor] ?? [];
@@ -108,16 +123,21 @@ final class MaxDelegationDepth extends Check
 
     /**
      * Resolve virtual receivers in the host class and private accesses in their lexical scope.
+     *
+     * @param Method        $method
+     * @param Declaration   $host
+     * @param BehaviorTypes $types
      */
-    private function target(array $method, string $class, array $types): ?string
+    private function target(array $method, string $class, array $host, array $types): ?string
     {
-        if ($method['target'] === null) {
+        $forward = $method['target'] ?? null;
+        if ($forward === null) {
             return null;
         }
 
-        [$receiver, $name] = explode('::', $method['target'], 2);
+        [$receiver, $name] = explode('::', $forward, 2);
         $scope = $method['scope'] ?? $class;
-        $lexical = $types[$scope] ?? $types[$class];
+        $lexical = $types[$scope] ?? $host;
         if ($receiver === '@self') {
             $methods = $lexical['methods'];
             $target = $methods[$name] ?? [];
@@ -134,7 +154,7 @@ final class MaxDelegationDepth extends Check
 
         if (is_string($receiver) && str_starts_with($receiver, '@property:')) {
             $property = substr($receiver, strlen('@property:'));
-            $receiver = $this->propertyReceiver($property, $scope, $lexical, $types[$class]);
+            $receiver = $this->propertyReceiver($property, $scope, $lexical, $host);
         }
 
         return $receiver === null ? null : strtolower($receiver).'::'.$name;
@@ -142,6 +162,9 @@ final class MaxDelegationDepth extends Check
 
     /**
      * Resolve a dependency field against its lexical private slot or effective public receiver.
+     *
+     * @param Declaration $lexical
+     * @param Declaration $host
      */
     private function propertyReceiver(string $property, string $scope, array $lexical, array $host): ?string
     {
@@ -149,6 +172,11 @@ final class MaxDelegationDepth extends Check
         $origins = $lexical['propertyOrigins'];
         $isPrivate = ($properties[$property] ?? null) === 'private' && ($origins[$property] ?? null) === $scope;
         $owner = $isPrivate ? $lexical : $host;
+        $blocked = $owner['blockedReads'] ?? [];
+        if ($blocked[$property] ?? false) {
+            return null;
+        }
+
         $types = $owner['propertyTypes'];
         $origins = $owner['propertyOrigins'];
         $receiver = $types[$property] ?? null;
