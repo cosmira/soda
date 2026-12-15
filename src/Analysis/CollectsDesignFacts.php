@@ -201,4 +201,14 @@ trait CollectsDesignFacts
 
         return $metrics;
     }
+
+    /**
+     * Null requests every analysis; an explicit list selects both visitors and derived facts.
+     *
+     * @param list<string>|null $required
+     */
+    private static function isRequired(?array $required, string ...$analyses): bool
+    {
+        return $required === null || array_intersect($required, $analyses) !== [];
+    }
 }

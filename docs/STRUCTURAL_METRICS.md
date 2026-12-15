@@ -201,6 +201,11 @@ Limits the total number of classes and traits declared across the analyzed proje
 
 ## Method-level structure
 
+Rules that flag global function calls respect unconditional functions declared in the same namespace and file.
+For example, in `namespace App; function sleep() {}`, `sleep()` calls the local function, while `\sleep(1)` calls PHP's built-in function.
+Explicit function imports retain their targets. A conditional declaration or a declaration in another file
+cannot guarantee that a local function is available when a call runs.
+
 ### no_else_branches
 
 Reports redundant alternatives after a proven unconditional exit. Read [examples, options, and analysis boundaries](rules/no_else_branches.md).

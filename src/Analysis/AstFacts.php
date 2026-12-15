@@ -172,12 +172,4 @@ final class AstFacts
 
         return $methods;
     }
-
-    /**
-     * Null requests every analysis; otherwise construct only the requested visitors.
-     */
-    private static function isRequired(?array $required, string ...$analyses): bool
-    {
-        return $required === null || array_intersect($required, $analyses) !== [];
-    }
 }
