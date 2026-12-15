@@ -9,6 +9,17 @@ use PHPUnit\Framework\TestCase;
 
 final class QualityJsonReportFormatterTest extends TestCase
 {
+    public function testFilteredCollectionsStillSerializeAsAnOrderedList(): void
+    {
+        $first = new Violation('custom', 'First.php', 2, 1);
+        $second = new Violation('custom', 'Second.php', 3, 1);
+        $result = new QualityResult(collect([7 => $first, 12 => $second]));
+        $data = (new QualityJsonReportFormatter(new RuleMetadata([])))->format($result);
+
+        self::assertTrue(array_is_list($data['violations']));
+        self::assertSame(['First.php', 'Second.php'], array_column($data['violations'], 'file'));
+    }
+
     public function testFormatsQualityReportSchemaVersionAndGateResult(): void
     {
         $data = (new QualityJsonReportFormatter(new RuleMetadata(RuleCatalog::definitions())))->format(new QualityResult([]));

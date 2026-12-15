@@ -9,6 +9,19 @@ use PHPUnit\Framework\TestCase;
 
 final class QualityJunitReportFormatterTest extends TestCase
 {
+    public function testXmlPreservesAttributeWhitespaceAndReplacesForbiddenCharacters(): void
+    {
+        $violation = new Violation('custom', "src/A\tB.php", 2, 1, method: "job\x1B", message: "first\r\nsecond\0");
+        $xml = (new QualityJunitReportFormatter(new RuleMetadata([])))->format(new QualityResult([$violation]));
+        $document = new \DOMDocument;
+        self::assertTrue($document->loadXML($xml));
+        $case = $document->getElementsByTagName('testcase')->item(0);
+        $failure = $document->getElementsByTagName('failure')->item(0);
+        self::assertSame("src/A\tB.php", $case->getAttribute('file'));
+        self::assertSame("first\r\nsecond\u{FFFD}", $failure->getAttribute('message'));
+        self::assertSame("job\u{FFFD}", $failure->textContent);
+    }
+
     public function testFormatsPassingRunAsEmptyJunitSuite(): void
     {
         $xml = (new QualityJunitReportFormatter(new RuleMetadata(RuleCatalog::definitions())))->format(new QualityResult([]));

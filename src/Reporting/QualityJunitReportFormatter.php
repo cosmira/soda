@@ -48,11 +48,11 @@ final readonly class QualityJunitReportFormatter
             "<testcase name=\"%s\" file=\"%s\"%s>\n"
             ."<failure type=\"%s\" message=\"%s\">%s</failure>\n"
             ."</testcase>\n",
-            $this->escape($this->testName($violation)),
-            $this->escape($violation->file),
+            $this->escapeAttribute($this->testName($violation)),
+            $this->escapeAttribute($violation->file),
             $violation->line !== null ? ' line="'.$violation->line.'"' : '',
-            $this->escape($violation->rule),
-            $this->escape($this->finding($violation)),
+            $this->escapeAttribute($violation->rule),
+            $this->escapeAttribute($this->finding($violation)),
             $this->escape($this->details($violation)),
         );
     }
@@ -95,10 +95,18 @@ final readonly class QualityJunitReportFormatter
     }
 
     /**
+     * XML parsers normalize literal whitespace in attributes to spaces.
+     */
+    private function escapeAttribute(string $text): string
+    {
+        return strtr($this->escape($text), ["\r" => '&#13;', "\n" => '&#10;', "\t" => '&#9;']);
+    }
+
+    /**
      * Escape text for embedding into JUnit XML attributes and text nodes.
      */
     private function escape(string $text): string
     {
-        return htmlspecialchars($text, ENT_QUOTES | ENT_SUBSTITUTE | ENT_XML1, 'UTF-8');
+        return htmlspecialchars($text, ENT_QUOTES | ENT_SUBSTITUTE | ENT_DISALLOWED | ENT_XML1, 'UTF-8');
     }
 }

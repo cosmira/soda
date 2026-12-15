@@ -33,7 +33,7 @@ final readonly class QualityTeamCityReportFormatter
         $lines = ["##teamcity[testSuiteStarted name='".self::SUITE_NAME."']"];
 
         foreach ($result->violations as $violation) {
-            $lines = [...$lines, ...$this->violationMessages($violation)];
+            array_push($lines, ...$this->violationMessages($violation));
         }
 
         $lines[] = "##teamcity[testSuiteFinished name='".self::SUITE_NAME."']";

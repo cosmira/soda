@@ -93,9 +93,7 @@ final class RuleCatalogTest extends TestCase
             $this->assertSame($row['label'], $fromFacade->label($id), $id);
             $this->assertSame($row['advice'], $fromFacade->advice($id), $id);
 
-            if (isset($row['comparison'])) {
-                $this->assertSame($row['comparison'], $fromFacade->comparison($id), $id);
-            }
+            $this->assertSame($row['comparison'] ?? RuleMetadata::COMPARISON_MAX, $fromFacade->comparison($id), $id);
         }
     }
 

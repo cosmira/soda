@@ -31,6 +31,8 @@ final readonly class Violation
 
     /**
      * Preserve the public JSON representation of a violation.
+     *
+     * @return array{rule: string, file: string, method: ?string, class: ?string, line: ?int, value: int, threshold: int, message: ?string}
      */
     public function toArray(): array
     {

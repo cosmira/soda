@@ -15,7 +15,7 @@ final readonly class RuleMetadata
     public const SEVERITY_ERROR = 'error';
 
     /**
-     * Severity label for findings reported without failing the run.
+     * Warning is a display level. Every violation still fails the quality gate.
      */
     public const SEVERITY_WARNING = 'warning';
 
@@ -34,7 +34,7 @@ final readonly class RuleMetadata
      *
      * @param array $rules Presentation metadata indexed by stable rule identifier.
      *
-     * @psalm-param array<string, array{severity: 'error'|'warning', label: string, advice: non-empty-string, comparison?: 'min'|'max'}> $rules
+     * @psalm-param array<string, array{severity: 'error'|'warning', label: string, advice: non-empty-string, comparison?: 'min'|'max'|null, ...}> $rules
      */
     public function __construct(
         /**

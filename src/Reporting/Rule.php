@@ -12,6 +12,10 @@ final readonly class Rule
 {
     /**
      * The displayed default is a diagnostic threshold, not a constructor argument list.
+     *
+     * @param non-empty-string  $advice
+     * @param 'error'|'warning' $severity
+     * @param 'min'|'max'|null  $comparison
      */
     public function __construct(
         /**

@@ -25,17 +25,18 @@ final readonly class QualityJsonReportFormatter
      */
     public function format(QualityResult $result): array
     {
-        $metadata = $this->ruleMetadata;
+        $violations = [];
+        foreach ($result->violations as $violation) {
+            $violations[] = [
+                ...$violation->toArray(),
+                'recommendation' => $this->ruleMetadata->advice($violation->rule),
+            ];
+        }
 
         return [
             'schema_version' => 4,
             'passed'         => $result->isPassing(),
-            'violations'     => $result->violations->map(static function (Violation $violation) use ($metadata): array {
-                return [
-                    ...$violation->toArray(),
-                    'recommendation' => $metadata->advice($violation->rule),
-                ];
-            })->all(),
+            'violations'     => $violations,
         ];
     }
 }

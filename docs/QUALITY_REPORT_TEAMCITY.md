@@ -56,5 +56,6 @@ both channels render identically:
 </testsuite>
 ```
 
-The exit status and the service messages stay unchanged; the file report is an
-additional channel, not a replacement.
+JUnit preserves tabs and line breaks in XML attributes. Characters forbidden
+by XML 1.0 appear as the Unicode replacement character (U+FFFD). A failed
+report write makes the command exit with status 1.

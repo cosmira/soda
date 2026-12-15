@@ -83,11 +83,14 @@ final readonly class ReportFormatter
      */
     private function writeViolationsGrouped(OutputStyle $output, Collection $violations, string $projectRoot): void
     {
-        /** @var Collection<string, Collection<int, Violation>> $byFile */
-        $byFile = $violations->groupBy(static fn (Violation $v) => $v->file)->sortKeys();
+        $byFile = [];
+        foreach ($violations as $violation) {
+            $byFile[$violation->file][] = $violation;
+        }
 
-        foreach ($byFile as $file => $list) {
-            $rel = $this->shortenPath($file, $projectRoot);
+        ksort($byFile);
+        foreach ($byFile as $list) {
+            $rel = $this->shortenPath($list[0]->file, $projectRoot);
             $output->writeln('<fg=cyan;options=bold>'.OutputFormatter::escape($rel).self::TAG_CLOSE);
 
             foreach ($list as $v) {
@@ -104,10 +107,9 @@ final readonly class ReportFormatter
     private function formatThresholdDetail(Violation $v): string
     {
         $label = OutputFormatter::escape($this->ruleMetadata->label($v->rule));
-        $lim = ['value' => $v->value, 'threshold' => $v->threshold];
-        $valueStr = OutputFormatter::escape($this->formatLimitValue($v->rule, $lim['value'], $lim['threshold']));
+        $comparison = $this->ruleMetadata->comparison($v->rule);
 
-        return sprintf('<fg=default>%s</> %s', $label, $valueStr);
+        return sprintf('<fg=default>%s</> %d (%s %d)', $label, $v->value, OutputFormatter::escape($comparison), $v->threshold);
     }
 
     /**
@@ -122,9 +124,8 @@ final readonly class ReportFormatter
 
         if ($hasRoot && $isInsideRoot) {
             $cut = substr($path, strlen($root) + 1);
-            $hasExtension = $cut !== '' && $cut !== false;
 
-            return $hasExtension ? $cut : basename($path);
+            return $cut === '' ? basename($path) : $cut;
         }
 
         return $path;
@@ -156,15 +157,5 @@ final readonly class ReportFormatter
         if ($advice !== null) {
             $output->writeln('    <fg=gray>↳ '.OutputFormatter::escape($advice).self::TAG_CLOSE);
         }
-    }
-
-    /**
-     * Render a numeric limit without unnecessary fractional digits.
-     */
-    private function formatLimitValue(string $rule, int $value, int $threshold): string
-    {
-        $cmp = $this->ruleMetadata->comparison($rule);
-
-        return sprintf('%d (%s %d)', $value, $cmp, $threshold);
     }
 }

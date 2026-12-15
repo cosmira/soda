@@ -17,6 +17,13 @@ use Symfony\Component\Console\Output\OutputInterface;
 
 final class ReportFormatterTest extends TestCase
 {
+    public function testNumericFileNamesSurviveGrouping(): void
+    {
+        $text = $this->formatViolation(new Violation('custom', '123', 2, 1, message: 'Unexpected value.'));
+        self::assertStringContainsString("\n123\n", $text);
+        self::assertStringContainsString('Unexpected value.', $text);
+    }
+
     public function testFormatsPassingReportWithoutViolationGroups(): void
     {
         $text = $this->formatViolations([]);
