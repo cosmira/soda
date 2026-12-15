@@ -114,15 +114,16 @@ final class RuleCatalog
             return $selected;
         }
 
+        $config = Soda::configure();
         foreach (self::definitions() as $entry) {
             if ($entry['section'] !== $section) {
                 continue;
             }
 
-            $selected[] = new $entry['class'];
+            $config->rule($entry['class']);
         }
 
-        return $selected;
+        return $config->checks();
     }
 
     /**

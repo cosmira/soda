@@ -8,6 +8,8 @@ return \Cosmira\Soda\Config\Soda::configure()
     ->with([new \Cosmira\Soda\Rules\Complexity\MaxCyclomaticComplexity(10)]);
 ```
 
+Use `rule(MyCheck::class)` when the class can be instantiated without arguments. For required constructor arguments, pass an instance to `with()` as shown above.
+
 Every rule extends `Cosmira\Soda\Contracts\Check`. Implement `id()` and the stages
 you need: `checkFile(FileFacts)` or `checkProject(ProjectFacts)`. Both stages
 otherwise return an empty iterable. `requiredAnalyses(): array` returns `[]` by

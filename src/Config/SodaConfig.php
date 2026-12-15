@@ -5,7 +5,9 @@ declare(strict_types=1);
 namespace Cosmira\Soda\Config;
 
 use Cosmira\Soda\Contracts\Check;
+use Cosmira\Soda\Support\ConfigException;
 use Cosmira\Soda\Support\FnmatchPathExclusion;
+use ReflectionClass;
 
 /**
  * Configuration container for `soda.php`.
@@ -53,6 +55,7 @@ final class SodaConfig
      *
      * @param class-string<Check> $ruleClass
      *
+     * @throws ConfigException           when the rule cannot be constructed without arguments
      * @throws \InvalidArgumentException when the class does not exist or does not implement {@see Check}
      */
     public function rule(string $ruleClass): self
@@ -72,7 +75,14 @@ final class SodaConfig
             );
         }
 
-        $this->checkers[] = new $ruleClass;
+        $rule = new ReflectionClass($ruleClass);
+        throw_if(
+            ! $rule->isInstantiable() || ($rule->getConstructor()?->getNumberOfRequiredParameters() ?? 0) > 0,
+            ConfigException::class,
+            $ruleClass.' cannot be constructed without arguments. Pass a configured instance to with().'
+        );
+
+        $this->checkers[] = $rule->newInstance();
 
         return $this;
     }

@@ -7,6 +7,9 @@ namespace Cosmira\Soda;
 use Cosmira\Soda\Config\ConfigLoader;
 use Cosmira\Soda\Config\RuleCatalog;
 use Cosmira\Soda\Config\Soda;
+use Cosmira\Soda\Contracts\Check;
+use Cosmira\Soda\Rules\Naming\ClassNameLength;
+use Cosmira\Soda\Rules\Structure\MaxArguments;
 use Cosmira\Soda\Rules\Structure\MaxFileLoc;
 use Cosmira\Soda\Rules\Structure\MaxMethodLength;
 use Cosmira\Soda\Support\ConfigException;
@@ -16,6 +19,23 @@ use PHPUnit\Framework\TestCase;
 
 final class SodaConfigTest extends TestCase
 {
+    #[TestWith([MaxArguments::class])]
+    #[TestWith([Check::class])]
+    public function testRuleRejectsClassesThatCannotBeConstructedDirectly(string $class): void
+    {
+        $this->expectException(ConfigException::class);
+        $this->expectExceptionMessage($class.' cannot be constructed without arguments. Pass a configured instance to with().');
+
+        Soda::configure()->rule($class);
+    }
+
+    public function testRuleAcceptsOptionalConstructorArguments(): void
+    {
+        $checks = Soda::configure()->rule(ClassNameLength::class)->checks();
+
+        self::assertEquals([new ClassNameLength], $checks);
+    }
+
     public function testWithAcceptsRuleInstances(): void
     {
         $soda = Soda::configure()
