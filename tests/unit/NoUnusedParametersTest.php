@@ -62,6 +62,30 @@ final class NoUnusedParametersTest extends TestCase
         self::assertSame('Other', $findings[0]->class);
     }
 
+    public function testListenerRegistrationUsesOnlyTheFirstInferredEventType(): void
+    {
+        $findings = $this->findings('<?php
+            use Illuminate\Support\Facades\Event;
+            Event::listen(fn (Received|Sent $event) => flush());
+            Event::listen(function (?Received $event) { flush(); });
+            Event::listen(fn (Received|string $event, $extra = null) => flush());
+            Event::listen(Received::class, fn (Received|Sent $explicit) => flush());
+            Event::listen(fn (int|string $scalar) => flush());
+            Event::listen(fn (Received ...$events) => flush());
+            Event::listen(fn (Received&Tracked $intersection) => flush());
+            Event::listen(fn ((Received&Tracked)|Sent $onlySent) => flush());
+            Event::listen(fn ($untyped) => flush());
+        ');
+
+        self::assertCount(6, $findings);
+        self::assertStringContainsString('$extra', $findings[0]->message);
+        self::assertStringContainsString('$explicit', $findings[1]->message);
+        self::assertStringContainsString('$scalar', $findings[2]->message);
+        self::assertStringContainsString('$events', $findings[3]->message);
+        self::assertStringContainsString('$intersection', $findings[4]->message);
+        self::assertStringContainsString('$untyped', $findings[5]->message);
+    }
+
     public function testListenerTypeAndRequiredOverridePreserveOnlyTheirSlots(): void
     {
         $findings = $this->findings('<?php

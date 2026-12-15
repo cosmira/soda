@@ -180,7 +180,24 @@ final readonly class ParameterInputFacts
         return $call?->getType() === 'Expr_StaticCall' && count($call->args) === 1
             && ! $call->class instanceof Expr && $call->class->toLowerString() === 'illuminate\\support\\facades\\event'
             && ! $call->name instanceof Expr && $call->name->toLowerString() === 'listen'
-            && (array_values($callable->getParams())[0]->type ?? null)?->getType() === 'Name_FullyQualified';
+            && self::hasEventType($callable);
+    }
+
+    /**
+     * Laravel skips variadics and intersection members when inferring event names.
+     */
+    private static function hasEventType(Node\FunctionLike $listener): bool
+    {
+        $first = array_values($listener->getParams())[0] ?? null;
+        if ($first?->variadic !== false || ! $first->type instanceof Node) {
+            return false;
+        }
+
+        return (new NodeFinder)->findFirst($first->type, static function (Node $type): bool {
+            $parent = $type->getAttribute(self::PARENT);
+
+            return $type->getType() === 'Name_FullyQualified' && $parent instanceof Node && $parent->getType() !== 'IntersectionType';
+        }) instanceof Node;
     }
 
     /**
