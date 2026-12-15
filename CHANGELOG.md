@@ -2,8 +2,18 @@
 
 ## Unreleased
 
-- Make [no_reflection](docs/rules/no_reflection.md) opt-in.
+## 3.0.0 - 2026-12-16
 
+- Add four standard checks for [unused imports](docs/rules/no_unused_imports.md),
+  [loops that cannot repeat](docs/rules/no_non_iterating_loops.md),
+  [redundant nullsafe access](docs/rules/no_redundant_nullsafe.md) and
+  [forwarding callbacks](docs/rules/prefer_first_class_callable.md).
+- Make reflection, three multiline PHPDoc checks and enum suggestions opt-in.
+  Class and method names now have a minimum length of two characters.
+- Add an optional check for [deprecated class constants](docs/rules/no_deprecated_class_constants.md).
+- Protect source files and loaded configuration from report overwrites.
+- Resolve nullable receivers and avoid selecting duplicate declarations by file order.
+- See the [upgrade guide](docs/MIGRATION.md#upgrade-from-23-to-30) for configuration examples.
 - Check named argument compatibility with the optional
   [no_renamed_parameters](docs/rules/no_renamed_parameters.md) rule.
 - The built-in checks now use the same parameter names as `Check`.

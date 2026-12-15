@@ -1,17 +1,25 @@
 # Migrating to the simplified rule runtime
 
+## Upgrade from 2.3 to 3.0
+
+Update the Composer constraint to `cosmira/soda:^3.0`. PHP 8.2 remains supported.
+
+If you call a built-in check with named arguments, replace `checkFile(facts: $file)` with `checkFile(file: $file)` and `checkProject(facts: $project)` with `checkProject(project: $project)`. Positional calls and calls through `Runner` need no changes.
+
 ## Standard rules after 2.3
 
-Projects using `RuleCatalog::standard()` or a fresh `soda init` now choose four conventions explicitly. Existing configurations that list these checks keep their settings. To restore the previous selection, add these instances to the standard list.
+Projects using `RuleCatalog::standard()` or a fresh `soda init` now choose five conventions explicitly. Existing configurations that list these checks keep their settings. To keep these five checks, add these instances to the standard list.
 
 ```php
 use Cosmira\Soda\Config\RuleCatalog;
+use Cosmira\Soda\Rules\Architecture\NoReflection;
 use Cosmira\Soda\Rules\Documentation;
 use Cosmira\Soda\Rules\Structure;
 
 $visibilities = ['public', 'protected', 'private'];
 $checks = [
     ...RuleCatalog::standard(),
+    new NoReflection(),
     new Documentation\MultilineMethodPhpDoc($visibilities),
     new Documentation\MultilinePropertyPhpDoc($visibilities),
     new Documentation\MultilineConstantPhpDoc($visibilities),

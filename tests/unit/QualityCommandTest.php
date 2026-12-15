@@ -315,7 +315,7 @@ final class QualityCommandTest extends TestCase
             if ($kind === 'hardlink') {
                 self::assertTrue(link($source, $alias));
             } elseif ($kind === 'symlink') {
-                self::assertTrue(symlink($source, $alias));
+                self::assertTrue(symlink(realpath($source), $alias));
             }
 
             $container = new Application();

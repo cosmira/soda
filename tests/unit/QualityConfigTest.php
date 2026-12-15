@@ -77,7 +77,7 @@ final class QualityConfigTest extends TestCase
         mkdir($dir.'/src', 0700, true);
         file_put_contents($dir.'/soda.php', $this->minimalSodaConfig());
         $path = $dir.'/src/soda.php';
-        symlink($dir.'/missing.php', $path);
+        self::assertTrue(symlink($dir.DIRECTORY_SEPARATOR.'missing.php', $path));
 
         try {
             $this->expectException(ConfigException::class);

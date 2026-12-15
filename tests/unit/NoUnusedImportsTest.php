@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Cosmira\Soda\Tests;
 
+use Cosmira\Soda\Analysis\Runner;
 use Cosmira\Soda\Config\RuleCatalog;
 use Cosmira\Soda\Rules\Usage\NoUnusedImports;
 use PHPUnit\Framework\Attributes\TestWith;
@@ -14,12 +15,16 @@ final class NoUnusedImportsTest extends TestCase
     public function testFailedPhpDocScanCannotRecommendDeletingAnImport(): void
     {
         $source = '<?php use App\Role; /** @param Role $role */ function show($role) {}';
+        $runner = new Runner;
+        $path = tempnam(sys_get_temp_dir(), 'soda-imports-');
+        file_put_contents($path, $source);
         $previous = ini_set('pcre.backtrack_limit', '0');
 
         try {
-            $issues = FiveRuleFixture::findings(new NoUnusedImports, $source);
+            $issues = $runner->check([$path], [new NoUnusedImports])->violations->all();
         } finally {
             ini_set('pcre.backtrack_limit', $previous);
+            unlink($path);
         }
 
         self::assertSame(['parse_error'], array_column($issues, 'rule'));

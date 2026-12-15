@@ -180,7 +180,7 @@ final class QualityCommand extends Command
             $target = stat($report);
             throw_if($target === false, ConfigException::class, 'Cannot inspect report: '.$report);
 
-            if ($target['nlink'] <= 1) {
+            if ($target['nlink'] <= 1 && ! is_link($report)) {
                 continue;
             }
 

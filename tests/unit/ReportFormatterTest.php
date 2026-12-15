@@ -20,7 +20,7 @@ final class ReportFormatterTest extends TestCase
     public function testNumericFileNamesSurviveGrouping(): void
     {
         $text = $this->formatViolation(new Violation('custom', '123', 2, 1, message: 'Unexpected value.'));
-        self::assertStringContainsString("\n123\n", $text);
+        self::assertStringContainsString(PHP_EOL.'123'.PHP_EOL, $text);
         self::assertStringContainsString('Unexpected value.', $text);
     }
 

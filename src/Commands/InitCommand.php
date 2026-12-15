@@ -50,7 +50,10 @@ final class InitCommand extends Command
     {
         $cwd = getcwd();
         $path = $cwd === false ? throw new ConfigException('Cannot determine current directory') : $cwd.'/soda.php';
-        throw_if(is_link($path), ConfigException::class, 'soda.php already exists');
+        $entries = scandir($cwd);
+        throw_if($entries === false, ConfigException::class, 'Cannot list '.$cwd);
+
+        throw_if(in_array('soda.php', $entries, true), ConfigException::class, 'soda.php already exists');
         $content = SodaInitFileEmitter::emit();
 
         try {

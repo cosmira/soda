@@ -61,7 +61,7 @@ final class ConfigLoader
         $current = $directory;
         for ($depth = 0; $depth < self::MAX_DEPTH; $depth++) {
             $path = $current.'/soda.php';
-            if ((file_exists($path) || is_link($path)) && $this->isExactFilename($current)) {
+            if ($this->isExactFilename($current)) {
                 return $path;
             }
 
