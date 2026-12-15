@@ -66,7 +66,7 @@ final readonly class RedundantNamingAnalyzer
      *     methods: list<array{name: string, methodName: string, class: string|null, firstParamType: string|null, returnType: string|null, line: int, isPublic: bool}>
      * } $data
      *
-     * @return list<array{type: 'class'|'method', current: string, suggested: string, reason: string, similarity: float, line: int, className?: string}>
+     * @return list<array{type: 'class'|'method', current: string, suggested: string, reason: string, similarity: float, line: int, className: string}>
      */
     public function analyze(array $data): array
     {
@@ -81,13 +81,13 @@ final readonly class RedundantNamingAnalyzer
         }
 
         foreach ($data['methods'] as $methodData) {
-            if (! $methodData['isPublic']) {
+            if (! $methodData['isPublic'] || $methodData['class'] === null) {
                 continue;
             }
 
-            $v = $methodChecker->check($methodData);
-            if ($v !== null) {
-                $violations[] = $v;
+            $finding = $methodChecker->check($methodData);
+            if ($finding !== null) {
+                $violations[] = $finding;
             }
         }
 
@@ -100,7 +100,7 @@ final readonly class RedundantNamingAnalyzer
      * @param array{class: string, line: int} $classData
      * @param list<string>                    $existingTypes
      *
-     * @return array{type: 'class', current: string, suggested: string, reason: string, similarity: float, line: int}|null
+     * @return array{type: 'class', className: string, current: string, suggested: string, reason: string, similarity: float, line: int}|null
      */
     private function checkClass(array $classData, array $existingTypes): ?array
     {
@@ -131,6 +131,7 @@ final readonly class RedundantNamingAnalyzer
 
         return $ok ? [
             'type'       => 'class',
+            'className'  => $classData['class'],
             'current'    => $shortName,
             'suggested'  => $suggested,
             'reason'     => sprintf('"%s" redundant before "%s"', $middle, $lastWord),

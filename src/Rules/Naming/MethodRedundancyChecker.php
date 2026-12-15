@@ -4,8 +4,6 @@ declare(strict_types=1);
 
 namespace Cosmira\Soda\Rules\Naming;
 
-use function collect;
-
 use Illuminate\Support\Str;
 
 use function similar_text;
@@ -14,6 +12,15 @@ use function similar_text;
  * Проверка избыточности в именах методов (add/has/getAll и т.п.).
  *
  * @internal
+ *
+ * @phpstan-type Method array{
+ *     methodName: string, class: string, line: int, firstParamType: ?string, returnType: ?string,
+ *     hasOverrideAttribute?: bool, hasNativeNameContract?: bool, hasUnresolvedNameContract?: bool,
+ *     occupiedMethods?: list<string>, ...
+ * }
+ * @phpstan-type Suggestion array{
+ *     type: 'method', current: string, suggested: string, reason: string, similarity: float, line: int, className: string
+ * }
  */
 final readonly class MethodRedundancyChecker
 {
@@ -51,17 +58,18 @@ final readonly class MethodRedundancyChecker
     /**
      * Find method-name words that repeat the parameter, return type, or class context.
      *
-     * @return array{type: 'method', current: string, suggested: string, reason: string, similarity: float, line: int, className?: string}|null
+     * @param Method $methodData
+     *
+     * @return Suggestion|null
      */
     public function check(array $methodData): ?array
     {
-        $isOverride = ($methodData['hasOverrideAttribute'] ?? false) === true || ($methodData['hasNativeNameContract'] ?? false) === true || ($methodData['hasUnresolvedNameContract'] ?? false) === true;
+        $isOverride = ($methodData['hasOverrideAttribute'] ?? false) || ($methodData['hasNativeNameContract'] ?? false) || ($methodData['hasUnresolvedNameContract'] ?? false);
         if ($isOverride) {
             return null;
         }
 
-        $paramShortName = $this->normalizeType($methodData['firstParamType'] ?? null);
-        $returnShortName = $this->normalizeType($methodData['returnType'] ?? null);
+        $paramShortName = $this->parameterType($methodData['firstParamType']);
         $words = $this->splitCamelCase($methodData['methodName']);
         $isInterfaceType = $paramShortName !== null && str_ends_with($paramShortName, 'Interface');
 
@@ -69,13 +77,16 @@ final readonly class MethodRedundancyChecker
             ? null
             : ($this->checkAddLike($words, $paramShortName, $methodData)
                 ?? $this->checkFromClassContext($words, $methodData)
-                ?? $this->checkGetAllLike($words, $returnShortName, $methodData));
+                ?? $this->checkGetAllLike($words, $methodData));
 
         return $finding !== null && ! $this->hasOccupiedDestination($finding, $methodData) ? $finding : null;
     }
 
     /**
      * A shorter name cannot identify a different method already present on the same public surface.
+     *
+     * @param Suggestion $finding
+     * @param Method     $methodData
      */
     private function hasOccupiedDestination(array $finding, array $methodData): bool
     {
@@ -120,12 +131,7 @@ final readonly class MethodRedundancyChecker
     private function entityFromClass(string $classShort): ?string
     {
         $words = $this->splitCamelCase($classShort);
-        $suffix = collect(array_filter(
-            self::CLASS_ENTITY_SUFFIXES,
-            static fn (string $s) => str_ends_with($classShort, $s),
-        ))->first();
-
-        if ($suffix === null) {
+        if (! in_array(end($words), self::CLASS_ENTITY_SUFFIXES, true)) {
             return null;
         }
 
@@ -151,10 +157,9 @@ final readonly class MethodRedundancyChecker
     /**
      * Check whether an identifier repeats context already supplied by its declaring class.
      */
-    private function doesRepeatClassContext(string $firstWord, ?string $entity, string $nameAfterPrefix): bool
+    private function doesRepeatClassContext(string $firstWord, string $entity, string $nameAfterPrefix): bool
     {
         return $firstWord !== ''
-            && $entity !== null
             && strlen($entity) >= $this->minWordLength
             && $nameAfterPrefix !== ''
             && $this->similarity($nameAfterPrefix, $entity) >= $this->similarityThreshold;
@@ -174,19 +179,6 @@ final readonly class MethodRedundancyChecker
     private const CLASS_CONTEXT_FILLERS = ['Item', 'Items', 'Entity', 'Entities', 'Model', 'Models'];
 
     /**
-     * Measure overlap between a collection method name and its return type.
-     */
-    private function getAllSimilarity(string $nameAfterPrefix, ?string $returnShortName): ?float
-    {
-        $isShortSuffix = $nameAfterPrefix === '' || strlen($nameAfterPrefix) < $this->minWordLength;
-        if ($isShortSuffix) {
-            return null;
-        }
-
-        return in_array($returnShortName, ['array', 'iterable'], true) ? 100.0 : null;
-    }
-
-    /**
      * Determine whether add like applies to the supplied input.
      */
     private function isAddLike(string $word): bool
@@ -195,7 +187,9 @@ final readonly class MethodRedundancyChecker
     }
 
     /**
-     * Determine whether get all like applies to the supplied input.
+     * Require a complete collection marker rather than a substring of a longer word.
+     *
+     * @param list<string> $words
      */
     private function isGetAllLike(array $words): bool
     {
@@ -207,27 +201,19 @@ final readonly class MethodRedundancyChecker
     }
 
     /**
-     * Determine whether generic return applies to the supplied input.
+     * Only a single domain type can supply the role, regardless of union member order.
      */
-    private function isGenericReturn(?string $type): bool
+    private function parameterType(?string $type): ?string
     {
-        return in_array($type, [null, '', 'array'], true);
-    }
-
-    /**
-     * Return an unqualified type name, or null when no type was supplied.
-     */
-    private function normalizeType(?string $type): ?string
-    {
-        $hasType = $type !== null && $type !== '';
-        $pos = $hasType ? strrpos($type, '\\') : false;
-        $hasNoType = $type === null || $type === '';
-
-        if ($hasNoType) {
+        if ($type === null || $type === '') {
             return null;
         }
 
-        return $pos !== false ? substr($type, $pos + 1) : $type;
+        $members = array_diff(explode('|', $type), [
+            'string', 'int', 'float', 'bool', 'false', 'true', 'null', 'array', 'iterable', 'object', 'mixed', 'callable',
+        ]);
+
+        return count($members) === 1 ? $this->shortClassName(reset($members)) : null;
     }
 
     /**
@@ -244,10 +230,13 @@ final readonly class MethodRedundancyChecker
      * Suggest removing entity words already conveyed by an add-style method parameter.
      *
      * @param list<string> $words
+     * @param Method       $methodData
+     *
+     * @return Suggestion|null
      */
     private function checkAddLike(array $words, ?string $paramShortName, array $methodData): ?array
     {
-        $firstWord = collect($words)->first() ?? '';
+        $firstWord = $words[0] ?? '';
         $finalSimilarity = $this->addLikeSimilarity($words, $paramShortName);
         $cannotCompare = ! $this->isAddLike($firstWord) || $paramShortName === null || $finalSimilarity === null;
 
@@ -268,15 +257,18 @@ final readonly class MethodRedundancyChecker
      * Suggest removing entity words already conveyed by the owning class.
      *
      * @param list<string> $words
+     * @param Method       $methodData
+     *
+     * @return Suggestion|null
      */
     private function checkFromClassContext(array $words, array $methodData): ?array
     {
-        $firstWord = collect($words)->first() ?? '';
-        $className = $methodData['class'] ?? null;
+        $firstWord = $words[0] ?? '';
+        $className = $methodData['class'];
         $nameAfterPrefix = implode('', array_slice($words, 1));
-        $entity = $className !== null ? $this->entityFromClass($this->shortClassName($className)) : null;
+        $entity = $this->entityFromClass($this->shortClassName($className));
 
-        return $this->doesRepeatClassContext($firstWord, $entity, $nameAfterPrefix)
+        return $entity !== null && $this->doesRepeatClassContext($firstWord, $entity, $nameAfterPrefix)
             ? [
                 'type'       => self::FINDING_TYPE_METHOD,
                 'current'    => $methodData['methodName'].'()',
@@ -293,31 +285,29 @@ final readonly class MethodRedundancyChecker
      * Suggest removing collection entity words already conveyed by the return type.
      *
      * @param list<string> $words
+     * @param Method       $methodData
+     *
+     * @return Suggestion|null
      */
-    private function checkGetAllLike(array $words, ?string $returnShortName, array $methodData): ?array
+    private function checkGetAllLike(array $words, array $methodData): ?array
     {
         $methodName = $methodData['methodName'];
-        $firstWord = collect($words)->first() ?? '';
+        $firstWord = $words[0] ?? '';
         $nameAfterPrefix = implode('', array_slice($words, 1));
-        $similarity = $this->getAllSimilarity($nameAfterPrefix, $returnShortName);
-        $cannotCheckCollection = ! $this->isGetAllLike($words) || $similarity === null;
-
-        if ($cannotCheckCollection) {
+        $returnShortName = $methodData['returnType'];
+        if (! in_array($returnShortName, ['array', 'iterable'], true) || ! $this->isGetAllLike($words) || strlen($nameAfterPrefix) < $this->minWordLength) {
             return null;
         }
 
         $hasAll = in_array('All', $words, true) || in_array(self::COLLECTION_MARKER, $words, true);
         $suggested = $hasAll ? self::COLLECTION_MARKER : $firstWord;
-        $hasReturnType = ! $this->isGenericReturn($returnShortName);
 
         return [
             'type'       => self::FINDING_TYPE_METHOD,
             'current'    => $methodName.'(): '.$returnShortName,
             'suggested'  => $suggested.'(): '.$returnShortName,
-            'reason'     => $hasReturnType
-                ? '"'.$returnShortName.'" already conveyed by return type'
-                : 'Entity name redundant in getter',
-            'similarity' => $similarity,
+            'reason'     => 'The return type already identifies a collection',
+            'similarity' => 100.0,
             'line'       => $methodData['line'],
             'className'  => $methodData['class'],
         ];

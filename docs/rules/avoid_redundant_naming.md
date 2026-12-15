@@ -17,6 +17,10 @@ declaration does not establish that a public method name is free to change. A
 suggested name must not collide with another owned method, a concrete visible
 inherited method, or an existing type in the same namespace.
 
+Soda skips competing suggestions. When `addPost(Post $post)` and `addUser(User $user)`
+belong to one class, both need distinct names. Two classes in the same namespace
+also cannot both become `PostCollection`, even when declared in different files.
+
 If a trait supplies `clear()`, renaming `PostCollection::clearPost()` to `clear()`
 would replace the imported implementation. Soda checks nested trait imports
 and visible methods imported by a parent. Private methods imported only by
@@ -28,6 +32,10 @@ inside a longer suffix does not make its other words redundant. A prefix such as
 `addReturnType(Type $type)` keeps `Return`: the type does not supply that role.
 Likewise, a `Route` input does not make `Middleware` redundant in
 `attachMiddlewareToRoute`.
+
+A union with one domain type, such as `PaymentMethod|string`, supplies the same
+context in either order. With `Post|User`, the parameter alone cannot establish
+which role the name describes.
 
 Collection shortcuts require a complete `All` or `List` word and a native array
 or iterable return type. An unspecified return type does not prove a collection,

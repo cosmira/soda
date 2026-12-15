@@ -33,11 +33,15 @@ final class BooleanMethodPrefix extends Check
 
     /**
      * Method names and Class::method references never flagged.
+     *
+     * @var list<string>
      */
     private readonly array $ignore;
 
     /**
      * Allowed predicate prefixes, merged over the built-in vocabulary.
+     *
+     * @var list<string>
      */
     private readonly array $prefix;
 
@@ -51,8 +55,8 @@ final class BooleanMethodPrefix extends Check
         array $ignore = [],
         array $prefix = [],
     ) {
-        $this->ignore = array_merge(self::DEFAULT_IGNORE, $ignore);
-        $this->prefix = array_merge(self::DEFAULT_PREFIX, $prefix);
+        $this->ignore = array_merge(self::DEFAULT_IGNORE, array_values($ignore));
+        $this->prefix = array_merge(self::DEFAULT_PREFIX, array_values($prefix));
     }
 
     /**
@@ -84,8 +88,8 @@ final class BooleanMethodPrefix extends Check
         foreach ($project->files as $file => $metrics) {
             foreach ($inspector->violations($metrics) as $index => $method) {
                 yield new Violation(
-                    rule: $this->id(), file: $file, value: $index + 1, threshold: 0, method: $method['name'] ?? null, class: $method['class'] ?? null, line: $method['line'] ?? null,
-                    message: sprintf('Boolean-returning method %s() should start with %s', $method['methodName'] ?? 'method', implode('/', $this->prefix)),
+                    rule: $this->id(), file: $file, value: $index + 1, threshold: 0, method: $method['name'], class: $method['class'], line: $method['line'],
+                    message: sprintf('Boolean-returning method %s() should start with %s', $method['methodName'], implode('/', $this->prefix)),
                 );
             }
         }

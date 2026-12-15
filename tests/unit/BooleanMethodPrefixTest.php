@@ -4,13 +4,40 @@ declare(strict_types=1);
 
 namespace Cosmira\Soda;
 
+use Cosmira\Soda\Analysis\Runner;
 use Cosmira\Soda\Reporting\QualityResult;
 use Cosmira\Soda\Rules\Naming\BooleanMethodPrefix;
 use Cosmira\Soda\Tests\CheckFixture;
+use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
 
 final class BooleanMethodPrefixTest extends TestCase
 {
+    #[TestWith(['interface Ready { function ACTIVE(): bool; }', 'implements Ready', []])]
+    #[TestWith(['interface Ready { function active(): bool; }', 'implements READY', []])]
+    #[TestWith(['class Base { protected function ACTIVE(): bool { return true; } }', 'extends Base', []])]
+    #[TestWith(['class Base { private function active(): bool { return true; } }', 'extends Base', ['App\Child::active']])]
+    #[TestWith(['interface Ready { function active(): bool; } interface Status extends READY {}', 'implements Status', []])]
+    public function testOnlyVisibleInheritedNamesConstrainTheChild(string $base, string $relation, array $expected): void
+    {
+        $parent = tempnam(sys_get_temp_dir(), 'soda-parent');
+        $child = tempnam(sys_get_temp_dir(), 'soda-child');
+
+        try {
+            file_put_contents($parent, '<?php namespace App; '.$base);
+            file_put_contents($child, '<?php namespace App; class Child '.$relation.' { public function active(): bool { return true; } }');
+            foreach ([[$parent, $child], [$child, $parent]] as $files) {
+                $result = (new Runner)->check($files, [new BooleanMethodPrefix]);
+                self::assertNotContains('parse_error', array_column($result->violations->all(), 'rule'));
+                $violations = $result->violations->filter(static fn ($row) => $row->file === $child);
+                self::assertSame($expected, array_column($violations->all(), 'method'));
+            }
+        } finally {
+            unlink($parent);
+            unlink($child);
+        }
+    }
+
     public function testReportsBooleanMethodWithoutExpectedPrefix(): void
     {
         $result = $this->evaluate(

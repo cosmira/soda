@@ -77,6 +77,16 @@ final class AvoidRedundantNamingTest extends TestCase
 
     public static function namingBoundaries(): iterable
     {
+        yield 'two class names compete across files' => ['class PostModelCollection {}', 'class PostItemCollection {}', 0];
+        yield 'class destinations are local to the namespace' => ['', 'class PostItemCollection {} namespace Other; class PostModelCollection {}', 2];
+        yield 'two operations cannot both become add' => ['', 'class Feed { function addPost(Post $post) {} function addUser(User $user) {} }', 0];
+        yield 'different prefixes compete for all' => ['', 'class Feed { function getAllPosts(): array { return []; } function listAllUsers(): array { return []; } function hasPost(Post $post) {} }', 1, ['hasPost']];
+        yield 'different owners can each have add' => ['', 'class Feed { function addPost(Post $post) {} } class Team { function addUser(User $user) {} }', 2, ['addPost', 'addUser']];
+        yield 'nullable interface keeps its role' => ['', 'class Feed { function addLogger(?LoggerInterface $logger) {} }', 0];
+        yield 'scalar before object keeps the same shortcut' => ['', 'class Feed { function addPaymentMethod(string|PaymentMethod $payment) {} }', 1, ['addPaymentMethod']];
+        yield 'competing object types need the role' => ['', 'class Feed { function addPost(User|Post $entry) {} }', 0];
+        yield 'reversing object alternatives keeps the role' => ['', 'class Feed { function addPost(Post|User $entry) {} }', 0];
+        yield 'a function has no method context' => ['', 'function addPost(Post $post) {}', 0];
         yield 'implemented interface fixes the name' => ['interface Required { public function clearPost(); }', 'class PostCollection implements Required { public function clearPost() {} }', 0];
         yield 'source parent fixes override name' => ['class Base { public function clearPost() {} }', 'class PostCollection extends Base { public function clearPost() {} }', 0];
         yield 'abstract trait requirement fixes implementing name' => ['trait Required { abstract public function clearPost(); }', 'class PostCollection { use Required; public function clearPost() {} }', 0];

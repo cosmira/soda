@@ -10,6 +10,10 @@ A method returning `bool` answers a yes/no question, so its name should read as 
 
 The rule inspects methods whose declared return type is `bool` or includes `bool`, such as `bool|null`. It reports those without an allowed prefix. Methods inherited from a parent class or interface, and methods marked `#[\Override]`, are exempt because their names are fixed by an external contract. Common operation verbs such as `create`, `update`, `delete`, and `check` are also ignored because they may return a success flag.
 
+PHP matches inherited type and method names without regard to case. A parent’s
+private method belongs only to that parent, so its name does not exempt a method
+in the child.
+
 ## Examples
 
 ```php

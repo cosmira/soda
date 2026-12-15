@@ -60,7 +60,9 @@ final class AvoidRedundantNaming extends Check
     {
         $naming = $file->metrics['naming'] ?? [];
         if (! array_key_exists('types', $naming)) {
-            yield from $this->violations($file->path, $naming);
+            foreach ($this->violations($file->path, $naming) as $violation) {
+                yield $violation;
+            }
         }
     }
 
@@ -92,12 +94,31 @@ final class AvoidRedundantNaming extends Check
             ];
         }
 
+        yield from $this->uniqueSuggestions($project, $contexts);
+    }
+
+    /**
+     * PHP cannot install two methods on one owner or two types in one namespace under the same name.
+     *
+     * @param array<string, Context> $contexts
+     *
+     * @return iterable<Violation>
+     */
+    private function uniqueSuggestions(ProjectFacts $project, array $contexts): iterable
+    {
+        $suggestions = [];
         foreach ($project->files as $file => $metrics) {
             $naming = $metrics['naming'] ?? [];
-            if (array_key_exists('types', $naming)) {
-                yield from $this->violations($file, $this->namingContext($naming, $contexts));
+            if (! array_key_exists('types', $naming)) {
+                continue;
+            }
+
+            foreach ($this->violations($file, $this->namingContext($naming, $contexts)) as $key => $violation) {
+                $suggestions[$key] = array_key_exists($key, $suggestions) ? null : $violation;
             }
         }
+
+        yield from array_values(array_filter($suggestions));
     }
 
     /**
@@ -105,7 +126,7 @@ final class AvoidRedundantNaming extends Check
      *
      * @param NamingFacts|array{} $naming
      *
-     * @return iterable<Violation>
+     * @return iterable<string, Violation>
      */
     private function violations(string $file, array $naming): iterable
     {
@@ -116,7 +137,20 @@ final class AvoidRedundantNaming extends Check
         $threshold = $this->normalisedSimilarityThreshold($this->threshold);
         $analyzer = new RedundantNamingAnalyzer($threshold);
         foreach ($analyzer->analyze($naming) as $finding) {
-            yield $this->toViolation($file, $finding, (int) $threshold);
+            $owner = $finding['className'];
+            $isMethod = $finding['type'] === 'method';
+            $similarity = (int) round($finding['similarity']);
+            [$current] = explode('(', $finding['current'], 2);
+            [$suggested] = explode('(', $finding['suggested'], 2);
+            $destination = $isMethod
+                ? $owner.'::'.$suggested
+                : substr($owner, 0, -strlen($current)).$suggested;
+
+            yield strtolower($destination) => new Violation(
+                rule: $this->id(), file: $file, value: $similarity, threshold: (int) $threshold,
+                method: $isMethod ? $current : null, class: $isMethod ? $owner : $current, line: $finding['line'],
+                message: sprintf('Redundant naming: %s → %s (%d%%)', $current, $suggested, $similarity),
+            );
         }
     }
 
@@ -265,28 +299,5 @@ final class AvoidRedundantNaming extends Check
         $isPercentage = $threshold >= 1 && $threshold <= 100;
 
         return $isPercentage ? (float) $threshold : 80.0;
-    }
-
-    /**
-     * Convert a redundant-name suggestion into a diagnostic with its original location.
-     *
-     * @param array{type: string, current: string, suggested: string, reason: string, similarity: float, line: int, className?: string} $finding
-     */
-    private function toViolation(string $file, array $finding, int $threshold): Violation
-    {
-        $similarity = (int) round($finding['similarity']);
-        $isMethod = $finding['type'] === 'method' && isset($finding['className']);
-        $class = $finding['type'] === 'class' ? $finding['current'] : null;
-        if ($isMethod) {
-            $class = $finding['className'];
-        }
-
-        [$current] = explode('(', $finding['current'], 2);
-        [$suggested] = explode('(', $finding['suggested'], 2);
-
-        return new Violation(
-            rule: $this->id(), file: $file, value: $similarity, threshold: $threshold, method: $isMethod ? $current : null, class: $class, line: $finding['line'],
-            message: sprintf('Redundant naming: %s → %s (%d%%)', $current, $suggested, $similarity),
-        );
     }
 }

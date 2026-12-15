@@ -4,8 +4,6 @@ declare(strict_types=1);
 
 namespace Cosmira\Soda\Analysis\Naming;
 
-use function collect;
-
 use Cosmira\Soda\Analysis\FileFacts;
 
 use function implode;
@@ -80,7 +78,7 @@ final class NamingMethodFacts
     /**
      * Recognize the Override attribute marking an inherited method contract.
      *
-     * @param list<AttributeGroup> $attributeGroups
+     * @param array<array-key, AttributeGroup> $attributeGroups
      */
     private static function hasOverrideAttribute(array $attributeGroups): bool
     {
@@ -99,12 +97,12 @@ final class NamingMethodFacts
     /**
      * Extract the first parameter type for redundant-name comparisons.
      *
-     * @param list<Node\Param> $params
+     * @param array<array-key, Node\Param> $params
      */
     private static function firstParamType(array $params): ?string
     {
-        $first = collect($params)->first();
-        $lacksType = $first === null || $first->type === null;
+        $first = reset($params);
+        $lacksType = $first === false || $first->type === null;
 
         if ($lacksType) {
             return null;
