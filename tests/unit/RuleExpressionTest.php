@@ -60,7 +60,7 @@ final class RuleExpressionTest extends TestCase
     {
         foreach (['', 'project where loc > 1', 'method where unknown > 1', 'file where args > 2',
             'method where args > "2"', 'file where path > "src"', 'method where loc matches "*"',
-            'class where depends_on == "Foo"', 'method where args > 1 trailing',
+            'class where depends_on == "Foo"', 'class where depends_on matches 1', 'method where args > 1 trailing',
             'method where args > 1 §', 'method where args >', 'method where (args > 1',
             'method where args > 1); system("id")', 'file where path == "\\q"',
             'method where args > 1 andrew', 'method where args > 1 or',
@@ -69,6 +69,41 @@ final class RuleExpressionTest extends TestCase
         ] as $source) {
             yield [$source];
         }
+    }
+
+    public function testGlobRejectsNullBytesAtCompilation(): void
+    {
+        $this->expectException(ConfigException::class);
+        $this->expectExceptionMessage('line 1, byte column 12');
+        new RuleExpression('file where path matches "src\u0000*"');
+    }
+
+    public function testGlobRespectsTheNativeByteLimitAfterDecoding(): void
+    {
+        $prefix = str_repeat('a', PHP_MAXPATHLEN - 2);
+        $valid = new RuleExpression('file where path matches "'.$prefix.'\u002a"');
+        self::assertTrue($valid->isMatch(['path' => $prefix.'b']));
+
+        $this->expectException(ConfigException::class);
+        new RuleExpression('file where not path matches "'.$prefix.'ab"');
+    }
+
+    public function testLongCandidateCannotInvertAFailedGlob(): void
+    {
+        $rule = new RuleExpression('class where not depends_on matches "*"');
+        $this->expectException(\LogicException::class);
+        $rule->isMatch(['depends_on' => [str_repeat('X', PHP_MAXPATHLEN)]]);
+    }
+
+    #[TestWith(['file where loc == 0', ['loc' => null]])]
+    #[TestWith(['file where loc > 0', ['loc' => '1']])]
+    #[TestWith(['class where depends_on matches "*"', ['depends_on' => 'Foo']])]
+    #[TestWith(['class where name matches "*"', ['name' => ['Foo']]])]
+    #[TestWith(['class where depends_on matches "*"', ['depends_on' => [null]]])]
+    public function testMalformedFactsCannotProduceAMatch(string $expression, array $row): void
+    {
+        $this->expectException(\LogicException::class);
+        (new RuleExpression($expression))->isMatch($row);
     }
 
     public function testSemanticErrorContainsLocation(): void

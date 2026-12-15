@@ -4,12 +4,15 @@ declare(strict_types=1);
 
 namespace Cosmira\Soda\Support;
 
+/**
+ * @phpstan-type Fact array{type: 'number'|'string'|'dependencies', unit: string, description: string, source: string, analysis: ?string}
+ */
 final class FactCatalog
 {
     /**
      * Describe every supported expression field from the same schema used by the compiler.
      *
-     * @return array<string, array<string, array{type: string, unit: string, description: string, source: string, analysis: ?string}>>
+     * @return array<string, array<string, Fact>>
      */
     public static function all(): array
     {

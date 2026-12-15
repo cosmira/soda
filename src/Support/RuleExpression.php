@@ -5,13 +5,20 @@ declare(strict_types=1);
 namespace Cosmira\Soda\Support;
 
 use Closure;
+use LogicException;
 use Phplrt\Contracts\Parser\ParserInterface;
 use Phplrt\Lexer\Token\Token;
 use Phplrt\Parser\Exception\ParserRuntimeException;
 use Phplrt\Source\StringSource;
 use stdClass;
 
-/** Compiles a validated expression once, without evaluating user-supplied PHP. */
+/**
+ * Compiles a validated expression once, without evaluating user-supplied PHP.
+ *
+ * @phpstan-type Comparison stdClass&object{field: string, operator: '=='|'!='|'>'|'>='|'<'|'<='|'matches', value: string|float, offset: int}
+ * @phpstan-type Group stdClass&object{operator: 'and'|'or'|'not', children: non-empty-list<stdClass>}
+ * @phpstan-type Predicate Closure(array<array-key, mixed>): bool
+ */
 final class RuleExpression
 {
     /**
@@ -20,9 +27,13 @@ final class RuleExpression
     private static ?ParserInterface $parser = null;
 
     /**
-     * Defines glob matching operator used by this policy.
+     * The field type determines which comparisons can be compiled.
      */
-    private const MATCHES_OPERATOR = 'matches';
+    private const OPERATORS = [
+        'number'       => ['==', '!=', '>', '>=', '<', '<='],
+        'string'       => ['==', '!=', 'matches'],
+        'dependencies' => ['matches'],
+    ];
 
     /**
      * Selects the file, class or method rows evaluated by this predicate.
@@ -32,21 +43,23 @@ final class RuleExpression
     /**
      * Validated comparison predicate compiled from the configured rule expression.
      *
-     * @var Closure(array): bool
+     * @var Predicate
      */
     private readonly Closure $predicate;
 
     /**
-     * Fact field names referenced while compiling the rule expression.
+     * Collectors in first-use order, including both sides of short-circuit conditions.
      *
-     * @var list<string>
+     * @var array<string, true>
      */
-    private array $fields = [];
+    private array $analyses = [];
 
     /**
      * Validate the configured expression once and compile it into a reusable predicate.
      *
      * @param string $source Configured expression evaluated against collected metric rows.
+     *
+     * @throws ConfigException
      */
     public function __construct(private readonly string $source)
     {
@@ -55,6 +68,7 @@ final class RuleExpression
         self::$parser ??= require __DIR__.'/../../resources/rules.php';
 
         try {
+            /** @var stdClass&object{scope: string, expression: stdClass} $rule */
             $rule = self::$parser->parse(new StringSource($source));
         } catch (ParserRuntimeException $error) {
             if ($error->token instanceof Token) {
@@ -72,6 +86,8 @@ final class RuleExpression
 
     /**
      * Evaluate the compiled predicate against one complete row of rule facts.
+     *
+     * @param array<string, mixed> $row
      */
     public function isMatch(array $row): bool
     {
@@ -85,81 +101,127 @@ final class RuleExpression
      */
     public function requiredAnalyses(): array
     {
-        $definitions = FactCatalog::all()[$this->scope];
-        $analyses = [];
-        foreach ($this->fields as $field) {
-            $definition = $definitions[$field];
-            $analyses[] = $definition['analysis'];
-        }
-
-        return array_values(array_unique(array_filter($analyses, static fn (?string $analysis): bool => $analysis !== null)));
+        return array_keys($this->analyses);
     }
 
     /**
-     * Validate an operand pair once and compile its comparison or dependency glob.
+     * Resolve each referenced field once and retain its collector for selective analysis.
+     *
+     *
+     * @throws ConfigException
+     *
+     * @return 'number'|'string'|'dependencies'
+     */
+    private function fieldType(string $field, int $offset): string
+    {
+        $scope = FactCatalog::all()[$this->scope];
+        $definition = $scope[$field] ?? throw $this->error(
+            sprintf("Unknown %s field '%s'.", $this->scope, $field), $offset,
+        );
+        $analysis = $definition['analysis'];
+        if ($analysis !== null) {
+            $this->analyses[$analysis] = true;
+        }
+
+        return $definition['type'];
+    }
+
+    /**
+     * Validate the field and operands before any rows are visited.
+     *
+     * @param Comparison $node
+     *
+     * @throws ConfigException
+     *
+     * @return Predicate
      */
     private function comparison(stdClass $node): Closure
     {
         $field = $node->field;
+        $type = $this->fieldType($field, $node->offset);
         $operator = $node->operator;
         $value = $node->value;
-        $type = $this->fieldType($node);
-        $numeric = $type === 'number';
-        $operators = match ($type) {
-            'number'       => ['==', '!=', '>', '>=', '<', '<='],
-            'string'       => ['==', '!=', self::MATCHES_OPERATOR],
-            'dependencies' => [self::MATCHES_OPERATOR],
-        };
-        $inArray = in_array($operator, $operators, true);
-        if (! $inArray) {
+        if (! in_array($operator, self::OPERATORS[$type], true)) {
             throw $this->error(sprintf("Operator '%s' is not supported for '%s'.", $operator, $field), $node->offset);
         }
 
+        if ($operator === 'matches') {
+            return $this->glob($field, $value, $type, $node->offset);
+        }
+
+        $numeric = $type === 'number';
         $valid = $numeric ? is_float($value) && is_finite($value) : is_string($value);
         if (! $valid) {
             throw $this->error(sprintf("Field '%s' requires a %s.", $field, $numeric ? 'finite number' : 'string'), $node->offset);
         }
 
-        $this->fields[] = $field;
+        return $this->scalarComparison($field, $operator, $value);
+    }
 
-        return static function (array $row) use ($field, $operator, $value, $numeric): bool {
-            throw_unless(array_key_exists($field, $row), \LogicException::class, sprintf("Missing rule fact '%s'.", $field));
-
-            $actual = $numeric ? (float) $row[$field] : $row[$field];
-            if ($operator === self::MATCHES_OPERATOR) {
-                foreach ((array) $actual as $candidate) {
-                    if (fnmatch($value, $candidate, FNM_NOESCAPE)) {
-                        return true;
-                    }
-                }
-
-                return false;
-            }
+    /**
+     * Numeric operands share a scale. Text comparisons preserve leading zeroes.
+     *
+     * @param '=='|'!='|'>'|'>='|'<'|'<=' $operator
+     *
+     * @return Predicate
+     */
+    private function scalarComparison(string $field, string $operator, float|string $value): Closure
+    {
+        return static function (array $row) use ($field, $operator, $value): bool {
+            $actual = $row[$field] ?? throw new LogicException(sprintf("Missing rule fact '%s'.", $field));
+            $measured = match (true) {
+                is_float($value) && (is_float($actual) || is_int($actual)) => (float) $actual,
+                is_string($value) && is_string($actual)                    => $actual,
+                default                                                    => throw new LogicException(sprintf("Invalid rule fact '%s'.", $field)),
+            };
 
             return match ($operator) {
-                '==' => $actual === $value,
-                '!=' => $actual !== $value,
-                '>'  => $actual > $value,
-                '>=' => $actual >= $value,
-                '<'  => $actual < $value,
-                '<=' => $actual <= $value,
+                '==' => $measured === $value,
+                '!=' => $measured !== $value,
+                '>'  => $measured > $value,
+                '>=' => $measured >= $value,
+                '<'  => $measured < $value,
+                '<=' => $measured <= $value,
             };
         };
     }
 
     /**
-     * Validate a field against the selected scope and return its accepted value category.
+     * fnmatch warns and returns false for oversized inputs, silently inverting negated rules.
+     *
+     *
+     * @throws ConfigException
+     *
+     * @return Predicate
      */
-    private function fieldType(stdClass $node): string
+    private function glob(string $field, string|float $pattern, string $type, int $offset): Closure
     {
-        $field = $node->field;
-        $scope = FactCatalog::all()[$this->scope];
-        $definition = $scope[$field] ?? null;
-        if ($definition !== null) {
-            return $definition['type'];
+        if (! is_string($pattern)) {
+            throw $this->error(sprintf("Field '%s' requires a string.", $field), $offset);
         }
 
-        throw $this->error(sprintf("Unknown %s field '%s'.", $this->scope, $field), $node->offset);
+        if (str_contains($pattern, "\0") || strlen($pattern) >= PHP_MAXPATHLEN) {
+            throw $this->error(sprintf("Glob for '%s' must contain no null bytes and be shorter than %d bytes.", $field, PHP_MAXPATHLEN), $offset);
+        }
+
+        return static function (array $row) use ($field, $pattern, $type): bool {
+            $actual = $row[$field] ?? throw new LogicException(sprintf("Missing rule fact '%s'.", $field));
+            if (($type === 'dependencies') !== is_array($actual)) {
+                throw new LogicException(sprintf("Invalid rule fact '%s'.", $field));
+            }
+
+            foreach (is_array($actual) ? $actual : [$actual] as $candidate) {
+                if (! is_string($candidate) || str_contains($candidate, "\0") || strlen($candidate) >= PHP_MAXPATHLEN) {
+                    throw new LogicException(sprintf("Invalid glob candidate for '%s'.", $field));
+                }
+
+                if (fnmatch($pattern, $candidate, FNM_NOESCAPE)) {
+                    return true;
+                }
+            }
+
+            return false;
+        };
     }
 
     /**
@@ -177,21 +239,28 @@ final class RuleExpression
 
     /**
      * Compile grammar-validated expression nodes into reusable predicates.
+     *
+     *
+     * @throws ConfigException
+     *
+     * @return Predicate
      */
     private function compile(stdClass $node): Closure
     {
         if (isset($node->field)) {
+            /** @var Comparison $node */
             return $this->comparison($node);
         }
 
-        $children = array_map($this->compile(...), $node->children);
-        [$operand] = $children;
-
+        /** @var Group $node */
         if ($node->operator === 'not') {
+            $operand = $this->compile($node->children[0]);
+
             return static fn (array $row): bool => ! $operand($row);
         }
 
         // AND stops at the first false child; OR stops at the first true child.
+        $children = array_map($this->compile(...), $node->children);
         $expected = $node->operator === 'and';
 
         return static function (array $row) use ($children, $expected): bool {

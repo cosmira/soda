@@ -55,6 +55,11 @@ Numbers support `==`, `!=`, `<`, `<=`, `>` and `>=`; strings support equality an
 `matches`; `depends_on matches` tests static type names against a glob. Combine
 conditions using the existing `and`, `or`, `not` and parentheses syntax.
 
+Soda checks glob patterns when compiling the rule. The decoded pattern and
+each candidate must contain no null bytes and use fewer than `PHP_MAXPATHLEN` bytes.
+This limit depends on the platform. A malformed fact raises a logic error
+when evaluated, so negating a condition cannot turn an invalid glob into a match.
+
 Discover fields, units, semantics and their calculation sources with:
 
 ```bash
