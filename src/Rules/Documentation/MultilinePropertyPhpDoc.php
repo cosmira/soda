@@ -80,8 +80,8 @@ final class MultilinePropertyPhpDoc extends Check
 
             yield new Violation(
                 rule: $this->id(), file: $file->path, value: 0, threshold: 1,
-                class: $class->name?->toString() ?? 'anonymous@'.$class->getLine(),
-                line: $parameter->getLine(),
+                class: $class->name?->toString() ?? 'anonymous@'.$class->getStartLine(),
+                line: $parameter->getStartLine(),
                 message: sprintf('%s property::%s must have a multiline PHPDoc comment with a description before any tags', ucfirst($visibility), $name),
             );
         }
@@ -182,8 +182,8 @@ final class MultilinePropertyPhpDoc extends Check
                 file: $file->path,
                 value: 0,
                 threshold: 1,
-                class: $class->name?->toString() ?? 'anonymous@'.$class->getLine(),
-                line: $member->getLine(),
+                class: $class->name?->toString() ?? 'anonymous@'.$class->getStartLine(),
+                line: $member->getStartLine(),
                 message: sprintf('%s property::%s must have a multiline PHPDoc comment with a description before any tags', ucfirst($visibility), $name),
             );
         }

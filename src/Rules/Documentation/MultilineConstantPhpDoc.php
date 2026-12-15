@@ -69,8 +69,8 @@ final class MultilineConstantPhpDoc extends Check
                 file: $file->path,
                 value: 0,
                 threshold: 1,
-                class: $class->name?->toString() ?? 'anonymous@'.$class->getLine(),
-                line: $member->getLine(),
+                class: $class->name?->toString() ?? 'anonymous@'.$class->getStartLine(),
+                line: $member->getStartLine(),
                 message: sprintf('%s constant::%s must have a multiline PHPDoc comment with a description before any tags', ucfirst($visibility), $name),
             );
         }

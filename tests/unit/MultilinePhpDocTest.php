@@ -18,6 +18,21 @@ use PHPUnit\Framework\TestCase;
 
 final class MultilinePhpDocTest extends TestCase
 {
+    #[TestWith([MultilineConstantPhpDoc::class, 'public const MODE = 1;'])]
+    #[TestWith([MultilinePropertyPhpDoc::class, 'public int $limit;'])]
+    #[TestWith([MultilineMethodPhpDoc::class, 'public function render() {}'])]
+    public function testAnonymousOwnerAndMemberHaveDistinctLines(string $rule, string $member): void
+    {
+        $file = $this->writeFixture("<?php\nnew class {\n    $member\n};");
+
+        try {
+            $hits = (new Runner)->check([$file], [new $rule])->violations;
+            self::assertSame(['anonymous@2' => 3], $hits->pluck('line', 'class')->all());
+        } finally {
+            unlink($file);
+        }
+    }
+
     #[TestWith([MultilineMethodPhpDoc::class])]
     #[TestWith([NoVacuousDocblocks::class])]
     public function testInvalidUtf8IsReportedAsAParseError(string $rule): void

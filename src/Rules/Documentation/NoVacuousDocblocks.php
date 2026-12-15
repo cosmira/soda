@@ -100,7 +100,7 @@ final class NoVacuousDocblocks extends Check
      */
     private function classViolations(FileFacts $file, ClassLike $class): iterable
     {
-        $owner = $class->name?->toString() ?? 'anonymous@'.$class->getLine();
+        $owner = $class->name?->toString() ?? 'anonymous@'.$class->getStartLine();
 
         foreach ($class->getProperties() as $property) {
             yield from $this->propertyViolations($file, $owner, $property);
@@ -186,7 +186,7 @@ final class NoVacuousDocblocks extends Check
 
         yield new Violation(
             rule: $this->id(), file: $file->path, value: 1, threshold: 0,
-            class: $owner, line: $node->getLine(),
+            class: $owner, line: $node->getStartLine(),
             message: sprintf('PHPDoc on %s adds nothing beyond the name; describe the purpose or delete the comment.', $label),
         );
     }

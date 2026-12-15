@@ -55,7 +55,7 @@ final class VariableNameLength extends Check
             }
 
             $seen[$key] = true;
-            yield from $this->violationsForName($file->path, $node->name, $node->getLine());
+            yield from $this->violationsForName($file->path, $node->name, $node->getStartLine());
         }
     }
 
