@@ -8,12 +8,17 @@
 
 A broad catch that neither returns a value, throws, nor terminates the process silently continues as if nothing failed. Callers cannot distinguish success from a swallowed failure, and invariant violations turn into corrupted downstream state. The rule reports catch blocks for `Throwable` or `Exception` (specific exception types are allowed) whose body has no explicit outcome, and advises returning an explicit fallback value, propagating, or translating the failure instead of silently continuing.
 
+Soda resolves imports and compares fully qualified class names case-insensitively. A local `Domain\Exception` is specific. A union containing an alias of the global `Exception` still catches every exception.
+
 Native `exit` and `die` are explicit process boundaries and are accepted. Creating
 a closure that might exit later does not terminate the catch. Unreachable
 statements after an unconditional outcome do not replace that outcome. A nested
 `try` with no `finally` also qualifies when its normal path and every catch
-return a value, throw, or terminate the process. Nested blocks containing jumps
-are still checked conservatively because a jump can bypass the apparent outcome.
+return a value, throw, or terminate the process. A jump that leaves the handler can bypass a later fallback.
+Soda counts loops and switches inside the handler when checking numbered jumps.
+For example, `break 2` leaves a single local loop and skips the fallback, but
+exiting a switch inside that loop still reaches the fallback after the loop.
+Soda treats `goto` conservatively.
 
 A sole static call can also supply an outcome when the selected source declares
 one exact public static method whose body cannot return normally. A native `never`

@@ -19,6 +19,8 @@ use PhpParser\NodeFinder;
  * budget as the enclosing statement. Object field contracts and implicit promotion
  * describe the storage an allocation can establish; this Concern has no persistent state.
  *
+ * @phpstan-type CatchCall array{types: list<string>, line: int, identity: ?string, class: string, method: string, arity: int}
+ *
  * @internal
  */
 trait RepresentationCallSyntax
@@ -136,6 +138,10 @@ trait RepresentationCallSyntax
 
     /**
      * Sole actual static calls can be linked after every source declaration has been collected.
+     *
+     * @param Node[] $nodes
+     *
+     * @return array<int, CatchCall>
      */
     private static function catchCalls(array $nodes): array
     {
@@ -152,6 +158,8 @@ trait RepresentationCallSyntax
 
     /**
      * Relative dispatch and argument unpacking do not identify one exact executed declaration.
+     *
+     * @return CatchCall|null
      */
     private static function catchCall(Stmt\Catch_ $catch): ?array
     {
@@ -173,7 +181,7 @@ trait RepresentationCallSyntax
             return null;
         }
 
-        return ['types' => array_map(static fn (Name $type): string => $type->getLast(), $catch->types),
+        return ['types' => array_map(static fn (Name $type): string => $type->toLowerString(), $catch->types),
             'line'      => $catch->getStartLine(), 'identity' => CallableIdentity::enclosingMethod($catch),
             'class'     => $class, 'method' => $call->name->toLowerString(), 'arity' => count($call->args)];
     }

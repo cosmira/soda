@@ -56,6 +56,10 @@ final class NoCatchAllExceptionsTest extends TestCase
         yield 'finally can override nested outcomes' => ['try { return recover($error); } catch (RuntimeException $nested) { return []; } finally { return; }', 1];
         yield 'closure outcomes do not terminate a nested try' => ['try { $fallback = fn () => null; } catch (RuntimeException $nested) { return []; }', 1];
         yield 'closure jumps do not escape a nested try' => ['try { $callback = function () { foreach ([1] as $item) { break; } }; return recover($error); } catch (RuntimeException $nested) { return []; }', 0];
+        yield 'two local levels' => ['foreach ([1] as $entry) { switch ($entry) { case 1: break 2; } } return false;', 0];
+        yield 'explicit single level' => ['foreach ([1] as $entry) { continue 1; } return false;', 0];
+        yield 'local loop ends before fallback' => ['foreach ([1] as $entry) { break; } return false;', 0];
+        yield 'unreachable jump after fallback' => ['return false; goto done; done: report();', 0];
         yield 'empty catch' => ['', 1];
         yield 'logging then continuing' => ['report($error);', 1];
         yield 'void guard before fallback' => ['if (recoverable($error)) { return; } return null;', 1];
@@ -86,6 +90,10 @@ final class NoCatchAllExceptionsTest extends TestCase
 
     public static function nestedJumps(): \Iterator
     {
+        yield 'direct break' => ['break; return recover();'];
+        yield 'conditional continue' => ['if (retry()) { continue; } return false;'];
+        yield 'direct goto' => ['goto done; return false;'];
+        yield 'jump beyond local loop' => ['foreach ([1] as $entry) { break 2; } return false;'];
         yield 'break before unreachable return' => ['try { break; return recover(); } catch (RuntimeException $nested) { return []; }'];
         yield 'continue before unreachable return' => ['try { continue; return recover(); } catch (RuntimeException $nested) { return []; }'];
         yield 'conditional break before return' => ['try { if (stop()) { break; } return recover(); } catch (RuntimeException $nested) { return []; }'];
@@ -257,6 +265,14 @@ final class NoCatchAllExceptionsTest extends TestCase
     {
         $try = 'try { $result = work(); } catch (\\Throwable $error) { $result = fallback($error); }';
 
+        yield 'local exception' => ['function target(){try{work();}catch(Exception $e){report($e);}}', 0];
+        yield 'imported specific exception' => ['use Domain\Exception; function target(){try{work();}catch(Exception $e){report($e);}}', 0];
+        yield 'mixed case global exception' => ['function target(){try{work();}catch(\eXcEpTiOn $e){report($e);}}', 1];
+        yield 'imported broad union' => ['use Exception as Failure; function target(){try{work();}catch(Failure|\Error $e){report($e);}}', 1];
+        yield 'deferred local exception' => ['function target(){try{work();}catch(Exception $e){Log::report($e);}}', 0];
+        yield 'deferred namespaced throwable' => ['function target(){try{work();}catch(\Domain\Throwable $e){Log::report($e);}}', 0];
+        yield 'deferred mixed case global throwable' => ['function target(){try{work();}catch(\THROWABLE $e){Log::report($e);}}', 1];
+        yield 'deferred imported broad union' => ['use Exception as Failure; function target(){try{work();}catch(Failure|\Error $e){Log::report($e);}}', 1];
         yield 'selector retry: direct function retry' => ['function target($selectors){foreach((array)$selectors as$selector){try{return probe($selector);}catch(\\Exception $error){}}throw$error;}', 0];
         yield 'selector retry: direct method retry' => ['class Target{function run($selectors){foreach((array)$selectors as$selector){try{return probe($selector);}catch(\\Exception $error){}}throw$error;}}', 0];
         yield 'selector retry: closure scope remains unsupported' => ['function outer($selectors){return function()use($selectors){foreach((array)$selectors as$selector){try{return probe($selector);}catch(\\Exception $error){}}throw$error;};}', 1];

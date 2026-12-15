@@ -15,7 +15,14 @@ use PhpParser\Node;
  * @phpstan-import-type BehaviorTypes from \Cosmira\Soda\Analysis\Composition\BehaviorComposition
  * @phpstan-import-type ParameterTypes from InheritedParameterContracts
  * @phpstan-import-type ParameterInput from ParameterInputFacts
+ * @phpstan-import-type CatchCall from \Cosmira\Soda\Analysis\Representation\RepresentationCallSyntax
  *
+ * @phpstan-type TerminalType array{declared: bool, standalone: bool}
+ * @phpstan-type TerminalCallable array{class: ?string, terminal: bool, static: bool, visibility: string, required: int, maximum: int}
+ * @phpstan-type TerminalOutcomes array{
+ *     types: array<string, TerminalType>, callables: array<string, TerminalCallable>,
+ *     catches: array<int, CatchCall>, returnedCatches: array<int, true>
+ * }
  * @phpstan-type ClassFacts array{
  *   method_groups?: int, cohesion_methods?: int, cohesion_unknown?: int, tcc_pairs?: int, tcc_possible_pairs?: int,
  *   kind: 'class'|'trait', line: int, loc: int, methods: int, properties: int,
@@ -71,8 +78,8 @@ use PhpParser\Node;
  *   forwardingArrows?: Forwarders,
  *   typeDependencies?: array<string, list<string>>,
  *   staticAccessors?: list<array{class: string|null, method: string, line: int}>,
- *   representationFlow?: array{types: array<string, array>, callables: array<string, array>, truncated: list<array>, catchCalls?: array<int,array>, returnedCatches?: array<int,true>},
- *   terminalOutcomes?: array{types: array<string,array>, callables: array<string,array>, catches: array<int,array>, returnedCatches?: array<int,true>},
+ *   representationFlow?: array{types: array<string, array>, callables: array<string, array>, truncated: list<array>, catchCalls?: array<int,CatchCall>, returnedCatches?: array<int,true>},
+ *   terminalOutcomes?: TerminalOutcomes,
  *   registeredMiddleware?: array<string, true>,
  *   parameterInputs?: list<ParameterInput>, parameterContracts?: ParameterTypes,
  *   modeSelections?: list<array>, modeDeclarations?: array<string, array>,

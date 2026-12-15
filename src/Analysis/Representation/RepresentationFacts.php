@@ -13,6 +13,8 @@ use PhpParser\NodeFinder;
 
 /**
  * Bounded scalar syntax facts for representation flow; no AST survives collection.
+ *
+ * @phpstan-import-type CatchCall from RepresentationCallSyntax
  */
 final class RepresentationFacts
 {
@@ -54,7 +56,7 @@ final class RepresentationFacts
      *
      * @param list<Node> $nodes
      *
-     * @return array{types: array<string, array>, callables: array<string, array>, truncated: list<array>, catchCalls: array<int,array>, returnedCatches: array<int,true>}
+     * @return array{types: array<string, array>, callables: array<string, array>, truncated: list<array>, catchCalls: array<int,CatchCall>, returnedCatches: array<int,true>}
      */
     public static function collect(array $nodes): array
     {

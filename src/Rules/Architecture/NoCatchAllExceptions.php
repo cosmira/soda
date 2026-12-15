@@ -13,13 +13,26 @@ use Cosmira\Soda\Reporting\Rule;
 use Cosmira\Soda\Reporting\Violation;
 use PhpParser\Node;
 use PhpParser\Node\Stmt;
+use PhpParser\NodeFinder;
 
+/**
+ * @phpstan-import-type CatchCall from \Cosmira\Soda\Analysis\Representation\RepresentationCallSyntax
+ * @phpstan-import-type TerminalType from FileFacts
+ * @phpstan-import-type TerminalCallable from FileFacts
+ *
+ * @phpstan-type Declarations array{types: array<string, TerminalType>, callables: array<string, TerminalCallable|null>}
+ */
 #[Rule(
     label: 'Catch-all exceptions:',
     advice: 'Return an explicit fallback value, propagate or translate the failure; avoid silently continuing after a broad catch.',
 )]
 final class NoCatchAllExceptions extends Check
 {
+    /**
+     * Only the two global types cover entire exception families.
+     */
+    private const BROAD_TYPES = ['throwable', 'exception'];
+
     /**
      * Preserve declared cleanup contracts that deliberately retain an earlier failure.
      *
@@ -36,20 +49,20 @@ final class NoCatchAllExceptions extends Check
     public function checkFile(FileFacts $file): iterable
     {
         $contracts = array_fill_keys(array_map(strtolower(...), $this->contracts), true);
-        $nodes = $this->catches($file->nodes);
+        $nodes = (new NodeFinder)->findInstanceOf($file->nodes, Stmt\Catch_::class);
         $outcomes = $file->metrics['terminalOutcomes'] ?? [];
         $deferred = $outcomes['catches'] ?? [];
         $returned = $outcomes['returnedCatches'] ?? [];
 
         foreach ($nodes as $node) {
-            $hasReturnedFallback = isset($returned[$node->getStartFilePos()]) && ! $this->hasEnclosingFinally($node);
-            if (! $this->isCatchAll($node) || $this->hasExplicitOutcome($node->stmts) || $hasReturnedFallback || isset($deferred[$node->getStartFilePos()])) {
+            $hasReturnedFallback = array_key_exists($node->getStartFilePos(), $returned) && ! $this->hasEnclosingFinally($node);
+            if (! $this->isCatchAll($node) || $this->hasExplicitOutcome($node->stmts) || $hasReturnedFallback || array_key_exists($node->getStartFilePos(), $deferred)) {
                 continue;
             }
 
             $identity = CallableIdentity::enclosingMethod($node);
             $key = $identity !== null ? strtolower($identity) : null;
-            if ($key !== null && isset($contracts[$key])) {
+            if ($key !== null && array_key_exists($key, $contracts)) {
                 continue;
             }
 
@@ -82,12 +95,15 @@ final class NoCatchAllExceptions extends Check
         $declarations = $this->projectDeclarations($project);
         $contracts = array_fill_keys(array_map(strtolower(...), $this->contracts), true);
         foreach ($project->files as $file => $facts) {
-            yield from $this->deferredCatches($file, $facts['terminalOutcomes'] ?? [], $declarations, $contracts);
+            $outcomes = $facts['terminalOutcomes'] ?? [];
+            yield from $this->deferredCatches($file, $outcomes['catches'] ?? [], $declarations, $contracts);
         }
     }
 
     /**
      * Duplicate source identities cannot establish a terminal target.
+     *
+     * @return Declarations
      */
     private function projectDeclarations(ProjectFacts $project): array
     {
@@ -96,11 +112,11 @@ final class NoCatchAllExceptions extends Check
         foreach ($project->files as $facts) {
             $outcomes = $facts['terminalOutcomes'] ?? [];
             foreach ($outcomes['types'] ?? [] as $name => $type) {
-                $types[$name] = isset($types[$name]) ? ['declared' => false, 'standalone' => false] : $type;
+                $types[$name] = array_key_exists($name, $types) ? ['declared' => false, 'standalone' => false] : $type;
             }
 
             foreach ($outcomes['callables'] ?? [] as $name => $callable) {
-                $callables[$name] = isset($callables[$name]) ? ['terminal' => false] : $callable;
+                $callables[$name] = array_key_exists($name, $callables) ? null : $callable;
             }
         }
 
@@ -109,13 +125,19 @@ final class NoCatchAllExceptions extends Check
 
     /**
      * Deferred catches retain their source order and the same exact contract exclusions.
+     *
+     * @param array<int, CatchCall> $catches
+     * @param Declarations          $declarations
+     * @param array<string, true>   $contracts
+     *
+     * @return iterable<Violation>
      */
-    private function deferredCatches(string $file, array $outcomes, array $declarations, array $contracts): iterable
+    private function deferredCatches(string $file, array $catches, array $declarations, array $contracts): iterable
     {
         ['types' => $types, 'callables' => $callables] = $declarations;
-        foreach ($outcomes['catches'] ?? [] as $catch) {
+        foreach ($catches as $catch) {
             $identity = strtolower($catch['identity'] ?? '');
-            if (array_intersect($catch['types'], ['Throwable', 'Exception']) === [] || isset($contracts[$identity]) || $this->hasTerminalTarget($catch, $types, $callables)) {
+            if (array_intersect($catch['types'], self::BROAD_TYPES) === [] || array_key_exists($identity, $contracts) || $this->hasTerminalTarget($catch, $types, $callables)) {
                 continue;
             }
 
@@ -125,40 +147,25 @@ final class NoCatchAllExceptions extends Check
 
     /**
      * Only an own public static body can discharge an explicitly named source call.
+     *
+     * @param CatchCall                            $catch
+     * @param array<string, TerminalType>          $types
+     * @param array<string, TerminalCallable|null> $callables
      */
     private function hasTerminalTarget(array $catch, array $types, array $callables): bool
     {
-        $type = $types[$catch['class']] ?? [];
-        $callable = $callables[$catch['class'].'::'.$catch['method']] ?? [];
-        if (! ($type['declared'] ?? false) || ! ($type['standalone'] ?? false) || ! ($callable['terminal'] ?? false)) {
+        $type = $types[$catch['class']] ?? null;
+        if ($type === null || ! $type['declared'] || ! $type['standalone']) {
+            return false;
+        }
+
+        $callable = $callables[$catch['class'].'::'.$catch['method']] ?? null;
+        if ($callable === null || ! $callable['terminal']) {
             return false;
         }
 
         return $callable['static'] && $callable['visibility'] === 'public'
             && $catch['arity'] >= $callable['required'] && $catch['arity'] <= $callable['maximum'];
-    }
-
-    /**
-     * Nested callable catches retain their own original syntax locations.
-     *
-     * @return list<Stmt\Catch_>
-     */
-    private function catches(array $nodes): array
-    {
-        $catches = [];
-        foreach ($nodes as $node) {
-            if (is_array($node)) {
-                array_push($catches, ...$this->catches($node));
-            } elseif ($node instanceof Node) {
-                if ($node instanceof Stmt\Catch_) {
-                    $catches[] = $node;
-                }
-
-                array_push($catches, ...$this->catches(get_object_vars($node)));
-            }
-        }
-
-        return $catches;
     }
 
     /**
@@ -171,18 +178,12 @@ final class NoCatchAllExceptions extends Check
     }
 
     /**
-     * Determine whether catch all applies to the supplied input.
+     * Compare resolved names so a local Exception cannot shadow the global type.
      */
-    private function isCatchAll(Node $catch): bool
+    private function isCatchAll(Stmt\Catch_ $catch): bool
     {
-        $isApplicable = $catch instanceof Stmt\Catch_;
-        if (! $isApplicable) {
-            return false;
-        }
-
         foreach ($catch->types as $type) {
-            $isBroadCatch = in_array($type->getLast(), ['Throwable', 'Exception'], true);
-            if ($isBroadCatch) {
+            if (in_array($type->toLowerString(), self::BROAD_TYPES, true)) {
                 return true;
             }
         }
@@ -193,17 +194,16 @@ final class NoCatchAllExceptions extends Check
     /**
      * Recognize catch bodies that explicitly return, throw, or otherwise handle failure.
      *
-     * @param list<Stmt> $statements Statements in the current catch scope.
+     * @param Stmt[] $statements Statements in the current catch scope.
      */
     private function hasExplicitOutcome(array $statements): bool
     {
         foreach ($statements as $statement) {
-            if ($this->hasBareReturn($statement)) {
+            if ($this->hasUnresolvedExit($statement)) {
                 return false;
             }
 
-            $isTermination = $statement instanceof Stmt\Expression && StatementLists::isExit($statement);
-            if ($statement instanceof Stmt\Return_ || $isTermination) {
+            if (StatementLists::isExit($statement)) {
                 return true;
             }
 
@@ -220,28 +220,35 @@ final class NoCatchAllExceptions extends Check
     }
 
     /**
-     * Ignore nested function scopes when checking void outcomes.
+     * A bare return or escaping jump can bypass the fallback. Nested functions own their exits.
      */
-    private function hasBareReturn(Node $node): bool
+    private function hasUnresolvedExit(Node $node, int $depth = 0): bool
     {
         if ($node instanceof Node\FunctionLike) {
             return false;
         }
 
-        if ($node instanceof Stmt\Return_ && ! $node->expr instanceof Node) {
-            return true;
+        $kind = $node->getType();
+        if ($node instanceof Stmt\Return_) {
+            return ! $node->expr instanceof Node;
         }
 
+        if (in_array($kind, ['Stmt_Break', 'Stmt_Continue'], true)) {
+            $jump = get_object_vars($node);
+
+            return ($jump['num']->value ?? 1) > $depth;
+        }
+
+        $local = in_array($kind, ['Stmt_For', 'Stmt_Foreach', 'Stmt_While', 'Stmt_Do', 'Stmt_Switch'], true);
         foreach (get_object_vars($node) as $value) {
-            $children = is_array($value) ? $value : [$value];
-            foreach ($children as $child) {
-                if ($child instanceof Node && $this->hasBareReturn($child)) {
+            foreach (is_array($value) ? $value : [$value] as $child) {
+                if ($child instanceof Node && $this->hasUnresolvedExit($child, $depth + (int) $local)) {
                     return true;
                 }
             }
         }
 
-        return false;
+        return $kind === 'Stmt_Goto';
     }
 
     /**
@@ -267,7 +274,7 @@ final class NoCatchAllExceptions extends Check
      */
     private function hasOutcomeInEveryCatch(Stmt\TryCatch $statement): bool
     {
-        if ($statement->finally instanceof Node || $this->hasJump($statement) || ! $this->hasExplicitOutcome($statement->stmts)) {
+        if ($statement->finally instanceof Node || ! $this->hasExplicitOutcome($statement->stmts)) {
             return false;
         }
 
@@ -278,30 +285,6 @@ final class NoCatchAllExceptions extends Check
         }
 
         return true;
-    }
-
-    /**
-     * A jump can bypass a later return or leave the nested recovery block.
-     */
-    private function hasJump(Node $node): bool
-    {
-        if ($node instanceof Node\FunctionLike) {
-            return false;
-        }
-
-        if (in_array($node->getType(), ['Stmt_Break', 'Stmt_Continue', 'Stmt_Goto'], true)) {
-            return true;
-        }
-
-        foreach (get_object_vars($node) as $value) {
-            foreach (is_array($value) ? $value : [$value] as $child) {
-                if ($child instanceof Node && $this->hasJump($child)) {
-                    return true;
-                }
-            }
-        }
-
-        return false;
     }
 
     /**
