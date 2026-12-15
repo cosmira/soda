@@ -10,6 +10,11 @@ An unused input is dead weight left by a changed implementation, or an undocumen
 
 Laravel infers the event from the first class type in `Event::listen(fn (Received $event) => flush())`. Soda preserves that parameter when the facade receives a single closure. It also preserves positions required by a local override and empty overridable instance hooks on abstract classes. For hooks used only by external subclasses of a concrete class, list the method in `contracts`.
 
+A variadic parameter covers all positional arguments from its declaration onward.
+In `run($first, ...$rest)`, `func_get_arg(2)` reads an argument from `$rest`.
+Replacing the local array does not change the original arguments returned by `func_get_args()`.
+An override that reads a later position also uses the corresponding variadic input on its parent.
+
 Positions required by an implemented interface or parent method are preserved. Callback positions before the last used slot, promoted constructor properties, and explicitly configured external contracts are also preserved. This includes stream and array-callback signatures. A parameter overwritten before its first read counts as unused because the incoming value never reaches a read.
 
 If Soda locates a dependency source through Composer but cannot read or parse it,

@@ -51,7 +51,7 @@ final readonly class ParameterRead
     }
 
     /**
-     * A literal argument index reads only that parameter; a computed index may select any input.
+     * A variadic parameter collects every positional argument from its declaration onward.
      */
     private static function doesReadArgument(Expr\FuncCall $call, Node\Param $parameter): bool
     {
@@ -61,7 +61,10 @@ final readonly class ParameterRead
             return true;
         }
 
-        return (array_values($scope->getParams())[$position->value] ?? null) === $parameter;
+        $parameters = array_values($scope->getParams());
+        $selected = $parameters[$position->value] ?? null;
+
+        return $selected === $parameter || ($parameter->variadic && $position->value >= count($parameters));
     }
 
     /**

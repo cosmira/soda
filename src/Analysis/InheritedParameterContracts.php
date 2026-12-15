@@ -19,7 +19,7 @@ use PhpParser\NodeFinder;
  * @phpstan-import-type BehaviorTypes from BehaviorComposition
  *
  * @phpstan-type Signature array{arity: int, private: bool, constructorContract: bool, abstract?: bool, origin?: string, ...}
- * @phpstan-type MethodSignature Signature&array{name: string, parameters: array<int, array{name: string, line: int}>, required: int, forwardsParent: bool, positional: bool, reads: list<int>, ...}
+ * @phpstan-type MethodSignature Signature&array{name: string, parameters: array<int, array{name: string, line: int}>, required: int, variadicPosition: ?int, forwardsParent: bool, positional: bool, reads: list<int>, ...}
  * @phpstan-type TraitImport array{method: string, traits: array<int, string>, modifier?: ?int, renamed?: bool, excluded?: array<string, true>}
  * @phpstan-type TaskLoop array{names: list<string>, property: ?string, arity: int}
  * @phpstan-type TaskCall array{names: list<string>, property: ?string, arity: int, caller: string}
@@ -169,18 +169,24 @@ final readonly class InheritedParameterContracts
     private static function methodSignature(Stmt\ClassLike $class, Stmt\ClassMethod $method): array
     {
         $parameters = [];
+        $variadicPosition = null;
         foreach (array_values($method->params) as $position => $parameter) {
-            if ($parameter->variadic || ! is_string($parameter->var->name ?? null)) {
+            if ($parameter->variadic) {
+                $variadicPosition = $position;
+
                 continue;
             }
 
-            $parameters[$position] = ['name' => $parameter->var->name, 'line' => $parameter->var->getStartLine()];
+            if (is_string($parameter->var->name ?? null)) {
+                $parameters[$position] = ['name' => $parameter->var->name, 'line' => $parameter->var->getStartLine()];
+            }
         }
 
         return [
             'name'                => $method->name->toString(),
             'parameters'          => $parameters,
             'arity'               => count($method->params),
+            'variadicPosition'    => $variadicPosition,
             'required'            => count(array_filter($method->params, static fn (Node\Param $input): bool => ! $input->default instanceof Node && ! $input->variadic)),
             'private'             => $method->isPrivate(),
             'abstract'            => $method->isAbstract(),
@@ -339,16 +345,31 @@ final readonly class InheritedParameterContracts
             return false;
         }
 
+        $variadicPosition = $ownSignature['variadicPosition'] ?? null;
         foreach ($this->types as $typeName => $type) {
             $signature = ($type['methods'] ?? [])[$name] ?? [];
             $required = $position < ($signature['required'] ?? 0);
-            $used = in_array($position, $signature['reads'] ?? [], true);
+            $used = $this->isPositionRead($position, $variadicPosition, $signature['reads'] ?? []);
             if (! ($signature['private'] ?? true) && ($required || $used) && $this->hasAncestor($typeName, $owner)) {
                 return true;
             }
         }
 
         return false;
+    }
+
+    /**
+     * A child may bind later arguments from the parent's variadic parameter separately.
+     *
+     * @param list<int> $reads
+     */
+    private function isPositionRead(int $position, ?int $variadicPosition, array $reads): bool
+    {
+        if ($position === $variadicPosition) {
+            return $reads !== [] && max($reads) >= $position;
+        }
+
+        return in_array($position, $reads, true);
     }
 
     /**

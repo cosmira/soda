@@ -17,6 +17,7 @@ use PhpParser\NodeVisitor\NameResolver;
 use PhpParser\NodeVisitor\ParentConnectingVisitor;
 use PhpParser\ParserFactory;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
 
 final class NoUnusedParametersTest extends TestCase
@@ -32,6 +33,33 @@ final class NoUnusedParametersTest extends TestCase
         $inputs = ParameterInputFacts::collect((new NodeTraverser(new NameResolver))->traverse([$function]));
 
         self::assertSame(['extra' => 1], array_column($inputs, 'position', 'name'));
+    }
+
+    #[TestWith(['return func_get_arg(2);', ['first']])]
+    #[TestWith(['return func_get_arg(0);', ['rest']])]
+    #[TestWith(['$rest = []; return func_get_arg(2);', ['first']])]
+    #[TestWith(['$rest = []; return func_get_args();', []])]
+    #[TestWith(['$rest = []; return get_defined_vars();', ['rest']])]
+    #[TestWith(['return function () { return func_get_arg(2); };', ['first', 'rest']])]
+    public function testVariadicArgumentReads(string $body, array $expected): void
+    {
+        $findings = $this->findings('<?php function run($first, ...$rest) { '.$body.' }');
+        self::assertCount(count($expected), $findings);
+        foreach ($expected as $index => $name) {
+            self::assertStringContainsString('Parameter $'.$name.' ', $findings[$index]->message);
+        }
+    }
+
+    public function testOverrideReadingLaterPositionUsesVariadicInput(): void
+    {
+        $findings = $this->findings('<?php
+            class Base { public function run(...$args) { return null; } }
+            class Child extends Base { public function run($first = null, ...$rest) { return $rest; } }
+            class Other { public function run($unused = null) { return null; } }
+            class Derived extends Other { public function run($first = null, ...$rest) { return $rest; } }
+        ');
+        self::assertCount(1, $findings);
+        self::assertSame('Other', $findings[0]->class);
     }
 
     public function testListenerTypeAndRequiredOverridePreserveOnlyTheirSlots(): void

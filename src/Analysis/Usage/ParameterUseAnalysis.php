@@ -49,10 +49,6 @@ final readonly class ParameterUseAnalysis
             return $this->iteration($node, $state);
         }
 
-        if (in_array($node->getType(), ['Stmt_Unset', 'Stmt_Global'], true)) {
-            return $this->unbind(ParameterWriteTargets::from($node), $state);
-        }
-
         if ($node instanceof Stmt\If_) {
             return $this->branches($node, $state);
         }
@@ -215,9 +211,20 @@ final readonly class ParameterUseAnalysis
             $node instanceof Expr\Match_                                                                                                     => $this->matchPaths($node, $state),
             $node instanceof Expr\BinaryOp                                                                                                   => $this->binary($node, $state),
             in_array($node->getType(), ['Expr_Assign', 'Expr_AssignRef'], true)                                                              => $this->assignment($node, $state),
-            ParameterRead::isScopeSnapshot($node, $this->parameter), ParameterRead::isVariable($node, $this->parameter)                      => array_replace($state, ['used' => $state['alive']]),
+            ParameterRead::isScopeSnapshot($node, $this->parameter)                                                                          => array_replace($state, ['used' => $state['alive'] || $this->isVariadicArgumentRead($node)]),
+            ParameterRead::isVariable($node, $this->parameter)                                                                               => array_replace($state, ['used' => $state['alive']]),
             default                                                                                                                          => $this->children($node, $state),
         };
+    }
+
+    /**
+     * ParameterRead already matched a named scope snapshot.
+     * Replacing the local variadic array does not replace PHP's original argument slots.
+     */
+    private function isVariadicArgumentRead(Expr $node): bool
+    {
+        return $this->parameter->variadic && $node instanceof Expr\FuncCall && ! $node->name instanceof Expr
+            && in_array($node->name->toLowerString(), ['func_get_arg', 'func_get_args'], true);
     }
 
     /**
@@ -438,12 +445,11 @@ final readonly class ParameterUseAnalysis
                 continue;
             }
 
-            $children = is_array($child) ? $child : [];
-            if ($child instanceof Node) {
-                $children = [$child];
-            }
+            $children = is_array($child) ? $child : [$child];
 
-            $result = $this->scan($children, $result);
+            $result = in_array($node->getType(), ['Stmt_Unset', 'Stmt_Global'], true)
+                ? $this->unbind($children, $result)
+                : $this->scan($children, $result);
         }
 
         $isExit = in_array($node->getType(), ['Stmt_Return', 'Expr_Throw', 'Expr_Exit'], true);
