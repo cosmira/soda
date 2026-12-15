@@ -123,7 +123,10 @@ final class InitCommandTest extends TestCase
         $dir = sys_get_temp_dir().'/soda-init-fail-'.uniqid();
         mkdir($dir, 0700, true);
         if ($brokenLink) {
-            self::assertTrue(symlink($dir.DIRECTORY_SEPARATOR.'target.php', $dir.DIRECTORY_SEPARATOR.'soda.php'));
+            $target = $dir.'/target.php';
+            self::assertTrue(touch($target));
+            self::assertTrue(symlink(realpath($target), $dir.'/soda.php'));
+            self::assertTrue(unlink($target));
         } else {
             file_put_contents($dir.'/soda.php', "<?php\nreturn static function (): void {};\n");
         }
