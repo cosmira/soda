@@ -12,6 +12,7 @@ use Cosmira\Soda\Config\SodaInitFileEmitter;
 use Illuminate\Console\Application as ConsoleApplication;
 use Illuminate\Console\OutputStyle;
 use Illuminate\Events\Dispatcher;
+use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\Console\Input\ArrayInput;
 use Symfony\Component\Console\Output\BufferedOutput;
@@ -115,11 +116,17 @@ final class InitCommandTest extends TestCase
         }
     }
 
-    public function testInitFailsWhenSodaPhpAlreadyExists(): void
+    #[TestWith([false])]
+    #[TestWith([true])]
+    public function testInitFailsWhenSodaPhpAlreadyExists(bool $brokenLink): void
     {
         $dir = sys_get_temp_dir().'/soda-init-fail-'.uniqid();
         mkdir($dir, 0700, true);
-        file_put_contents($dir.'/soda.php', "<?php\nreturn static function (): void {};\n");
+        if ($brokenLink) {
+            symlink($dir.'/target.php', $dir.'/soda.php');
+        } else {
+            file_put_contents($dir.'/soda.php', "<?php\nreturn static function (): void {};\n");
+        }
 
         $cwd = getcwd();
         chdir($dir);
@@ -136,10 +143,19 @@ final class InitCommandTest extends TestCase
             $exitCode = $artisan->run($input, new OutputStyle($input, $output));
 
             $this->assertSame(1, $exitCode);
-            $this->assertSame("<?php\nreturn static function (): void {};\n", file_get_contents($dir.'/soda.php'));
+            self::assertStringContainsString('already exists', $output->fetch());
+            if ($brokenLink) {
+                self::assertTrue(is_link($dir.'/soda.php'));
+                self::assertFileDoesNotExist($dir.'/target.php');
+            } else {
+                $this->assertSame("<?php\nreturn static function (): void {};\n", file_get_contents($dir.'/soda.php'));
+            }
         } finally {
             chdir($cwd);
             unlink($dir.'/soda.php');
+            if (is_file($dir.'/target.php')) {
+                unlink($dir.'/target.php');
+            }
             rmdir($dir);
         }
     }

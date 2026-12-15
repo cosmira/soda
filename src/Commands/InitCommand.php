@@ -5,8 +5,8 @@ declare(strict_types=1);
 namespace Cosmira\Soda\Commands;
 
 use Cosmira\Soda\Config\SodaInitFileEmitter;
+use Cosmira\Soda\Support\ConfigException;
 
-use function file_put_contents;
 use function getcwd;
 
 use Illuminate\Console\Command;
@@ -28,17 +28,10 @@ final class InitCommand extends Command
      */
     public function handle(): int
     {
-        $failure = $this->validateOrFail();
-        if ($failure !== null) {
-            return $failure;
-        }
-
-        $path = getcwd().'/soda.php';
-        $content = SodaInitFileEmitter::emit();
-        $writeFailed = file_put_contents($path, $content) !== strlen($content);
-
-        if ($writeFailed) {
-            $this->error('Failed to write soda.php');
+        try {
+            $this->createConfiguration();
+        } catch (ConfigException $configException) {
+            $this->error($configException->getMessage());
 
             return self::FAILURE;
         }
@@ -49,27 +42,25 @@ final class InitCommand extends Command
     }
 
     /**
-     * Validate the supplied configuration and throw when its contract is violated.
+     * PHP can resolve dangling links before applying exclusive creation.
+     *
+     * @throws ConfigException
      */
-    private function validateOrFail(): ?int
+    private function createConfiguration(): void
     {
         $cwd = getcwd();
-        $hasNoDirectory = $cwd === false || $cwd === '';
-        /** @psalm-suppress TypeDoesNotContainType - getcwd() can return '' on edge cases */
-        if ($hasNoDirectory) {
-            $this->error('Cannot determine current directory');
+        $path = $cwd === false ? throw new ConfigException('Cannot determine current directory') : $cwd.'/soda.php';
+        throw_if(is_link($path), ConfigException::class, 'soda.php already exists');
+        $content = SodaInitFileEmitter::emit();
 
-            return self::FAILURE;
+        try {
+            $file = new \SplFileObject($path, 'xb');
+        } catch (\RuntimeException $runtimeException) {
+            $message = file_exists($path) ? 'soda.php already exists' : 'Failed to create '.$path;
+
+            throw new ConfigException($message, 0, $runtimeException);
         }
 
-        $isConfigReadable = is_readable($cwd.'/soda.php');
-
-        if ($isConfigReadable) {
-            $this->error('soda.php already exists');
-
-            return self::FAILURE;
-        }
-
-        return null;
+        throw_if($file->fwrite($content) !== strlen($content), ConfigException::class, 'Failed to write soda.php');
     }
 }

@@ -97,7 +97,7 @@ vendor/bin/soda init
 
 The generated file starts with `src/` as its source path. Set its
 `withPaths([...])` entries to your source directories. `init` refuses to replace
-an existing `soda.php`; use it instead of creating the short file first.
+an existing `soda.php`, including a symbolic link with a missing target.
 
 With either configuration, run:
 
