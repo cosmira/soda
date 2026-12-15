@@ -190,7 +190,7 @@ trait RepresentationExpressions
         }
 
         $point = $this->point($frame, $node, 'extract '.$type['name'].'::$'.$node['name']);
-        $fields = array_map(fn (array $field): string => $this->descriptor($field), $receiver['fields']);
+        $fields = array_map($this->descriptor(...), $receiver['fields']);
         $trace = ['origin' => $receiver['origin'], 'representation' => $receiver['class'], 'field' => $node['name'],
             'fields'       => $fields, 'extraction' => $point, 'path' => [...$receiver['history'], $point],
             'processed'    => false, 'concept' => self::TYPE_UNKNOWN, 'epoch' => $this->epoch];

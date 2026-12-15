@@ -514,6 +514,10 @@ Reports explicit integer keys that repeat implicit list positions. See [examples
 
 Optional limit on chained array access. See [examples](rules/no_nested_array_access.md).
 
+### prefer_first_class_callable
+
+Forwarding arrows used as callbacks. See [examples and limits](rules/prefer_first_class_callable.md).
+
 ### no_nullable_collections
 
 Reports nullable collection return types only when the closed callable body proves

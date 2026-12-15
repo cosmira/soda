@@ -69,19 +69,23 @@ final class PrivateStateFacts
     {
         $declarations = [];
         foreach ($type->getProperties() as $property) {
-            if ($property->isPrivate()) {
-                foreach ($property->props as $item) {
-                    $declarations['property:'.$item->name->toString()] = $item->getStartLine();
-                }
+            if (! $property->isPrivate()) {
+                continue;
+            }
+
+            foreach ($property->props as $item) {
+                $declarations['property:'.$item->name->toString()] = $item->getStartLine();
             }
         }
 
         $declarations += self::promotedFields($type);
         foreach ($type->getConstants() as $constant) {
-            if ($constant->isPrivate()) {
-                foreach ($constant->consts as $item) {
-                    $declarations['constant:'.$item->name->toString()] = $item->getStartLine();
-                }
+            if (! $constant->isPrivate()) {
+                continue;
+            }
+
+            foreach ($constant->consts as $item) {
+                $declarations['constant:'.$item->name->toString()] = $item->getStartLine();
             }
         }
 
@@ -94,7 +98,7 @@ final class PrivateStateFacts
     private static function promotedFields(Stmt\ClassLike $type): array
     {
         $declarations = [];
-        foreach ($type->getMethod('__construct')?->params ?? [] as $parameter) {
+        foreach ($type->getMethod('__construct')->params ?? [] as $parameter) {
             if ($parameter->isPrivate() && $parameter->var instanceof Expr\Variable && is_string($parameter->var->name)) {
                 $declarations['property:'.$parameter->var->name] = $parameter->getStartLine();
             }

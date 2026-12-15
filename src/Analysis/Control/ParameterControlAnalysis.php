@@ -42,12 +42,14 @@ final class ParameterControlAnalysis
         $this->parameterizedTest = $this->isParameterizedTest($callable);
         $origins = [];
         foreach ($callable->getParams() as $parameter) {
-            if ($parameter->var instanceof Expr\Variable && is_string($parameter->var->name)) {
-                $name = $parameter->var->name;
-                $origins[$name] = [$name];
-                if ($this->isBooleanInput($callable, $parameter)) {
-                    $this->booleanInputs[] = $name;
-                }
+            if (! $parameter->var instanceof Expr\Variable || ! is_string($parameter->var->name)) {
+                continue;
+            }
+
+            $name = $parameter->var->name;
+            $origins[$name] = [$name];
+            if ($this->isBooleanInput($callable, $parameter)) {
+                $this->booleanInputs[] = $name;
             }
         }
 
@@ -246,7 +248,7 @@ final class ParameterControlAnalysis
             $bodies[] = $elseif->stmts;
         }
 
-        $bodies[] = $conditional->else?->stmts ?? [];
+        $bodies[] = $conditional->else->stmts ?? [];
         $values = [];
         foreach ($paths as $index => $path) {
             if ($path === null) {

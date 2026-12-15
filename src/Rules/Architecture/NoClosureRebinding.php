@@ -28,7 +28,7 @@ final class NoClosureRebinding extends Check
     #[\Override]
     public function checkFile(FileFacts $file): iterable
     {
-        $nodes = (new NodeFinder)->find($file->nodes, fn (Node $node): bool => $this->isClosureRebinding($node));
+        $nodes = (new NodeFinder)->find($file->nodes, $this->isClosureRebinding(...));
 
         foreach ($nodes as $node) {
             yield new Violation(

@@ -21,8 +21,10 @@ use Cosmira\Soda\Rules\Complexity\NoElseBranches;
 use Cosmira\Soda\Rules\Complexity\NoEmptyFinallyBlocks;
 use Cosmira\Soda\Rules\Complexity\NoIdenticalBranches;
 use Cosmira\Soda\Rules\Complexity\NoNestedTernary;
+use Cosmira\Soda\Rules\Complexity\NoNonIteratingLoops;
 use Cosmira\Soda\Rules\Complexity\NoRedundantBooleanComparisons;
 use Cosmira\Soda\Rules\Complexity\NoRedundantBooleanReturns;
+use Cosmira\Soda\Rules\Complexity\NoRedundantNullsafe;
 use Cosmira\Soda\Rules\Complexity\NoRepeatedCompoundConditions;
 use Cosmira\Soda\Rules\Complexity\NoRepeatedStringLiterals;
 use Cosmira\Soda\Rules\Complexity\NoReturnInFinally;
@@ -30,6 +32,7 @@ use Cosmira\Soda\Rules\Complexity\NoUnneededTernary;
 use Cosmira\Soda\Rules\Complexity\NoUselessConcat;
 use Cosmira\Soda\Rules\Complexity\NoUselessReturn;
 use Cosmira\Soda\Rules\Complexity\PreferCombinedConditions;
+use Cosmira\Soda\Rules\Complexity\PreferContinue;
 use Cosmira\Soda\Rules\Design\DuplicateMethods;
 use Cosmira\Soda\Rules\Design\FragmentedOwnerBehavior;
 use Cosmira\Soda\Rules\Design\RepeatedConfigurationSequence;
@@ -80,6 +83,7 @@ use Cosmira\Soda\Rules\Usage\NoReassignedParameters;
 use Cosmira\Soda\Rules\Usage\NoRedundantArrayKeys;
 use Cosmira\Soda\Rules\Usage\NoUnusedMethods;
 use Cosmira\Soda\Rules\Usage\OnlyListArraysAllowed;
+use Cosmira\Soda\Rules\Usage\PreferFirstClassCallable;
 use Cosmira\Soda\Rules\Usage\UselessVariableRule;
 
 $properties = new MaxPropertiesPerClass(10);
@@ -110,6 +114,7 @@ return Soda::configure()
         new NoNumericArrayIndex(),
         new NoRedundantArrayKeys(),
         new NoNullableCollections(),
+        new PreferFirstClassCallable(),
         new NoAssignmentInCondition(),
         new NoComplexControlConditions(),
         new NoElseBranches(),
@@ -144,7 +149,7 @@ return Soda::configure()
         new MaxLayerDominancePercentage(50, 4),
         new MaxNamespaceDepth(5),
         new MaxClassesPerNamespace(40),
-        new MaxClassesPerProject(297),
+        new MaxClassesPerProject(300),
 
         // Design
         new DuplicateMethods(),
@@ -168,6 +173,9 @@ return Soda::configure()
         new NoRedundantBooleanReturns(),
         new NoRedundantBooleanComparisons(),
         new PreferCombinedConditions(),
+        new NoNonIteratingLoops(),
+        new NoRedundantNullsafe(),
+        new PreferContinue(),
         new NoUselessConcat(),
         new NoUselessReturn(),
         new MaxCyclomaticComplexity(10),

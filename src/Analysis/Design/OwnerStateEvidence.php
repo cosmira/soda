@@ -40,7 +40,7 @@ trait OwnerStateEvidence
         }
 
         $constructor = $class->getMethod(self::CONSTRUCTOR);
-        $empty = ($constructor?->stmts ?? []) === [] && ($constructor?->params ?? []) === [];
+        $empty = ($constructor->stmts ?? []) === [] && ($constructor->params ?? []) === [];
 
         return [
             'name'             => $name, 'line' => $class->getStartLine(), 'eligible' => $eligible && $state['eligible'], 'final' => $class->isFinal(),
@@ -110,7 +110,7 @@ trait OwnerStateEvidence
             }
         }
 
-        foreach ($class->getMethod(self::CONSTRUCTOR)?->params ?? [] as $parameter) {
+        foreach ($class->getMethod(self::CONSTRUCTOR)->params ?? [] as $parameter) {
             if ($parameter->flags === 0 || ! $parameter->var instanceof Expr\Variable || ! is_string($parameter->var->name)) {
                 continue;
             }
@@ -133,7 +133,7 @@ trait OwnerStateEvidence
             return [];
         }
 
-        $fields = $this->promotedNumericFields($class->getMethod(self::CONSTRUCTOR)?->params ?? []);
+        $fields = $this->promotedNumericFields($class->getMethod(self::CONSTRUCTOR)->params ?? []);
         foreach ($class->getProperties() as $property) {
             $numeric = $this->numericType($property->type);
             if ($property->isReadonly() || $numeric === null) {
