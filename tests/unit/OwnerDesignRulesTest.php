@@ -122,6 +122,23 @@ PHP]));
         $this->assertStringContainsString('App\\third', (string) $findings[0]->message);
     }
 
+    #[TestWith(['$alias = $post; return $post->isPublished() && !$alias->deleted;', 1])]
+    #[TestWith(['$alias = $other; return $post->isPublished() && !$alias->deleted;', 0])]
+    #[TestWith(['$alias = $post; $copy = $alias; return $copy->isPublished() && !$alias->deleted;', 1])]
+    #[TestWith(['for (; $post->isPublished() && !$post->deleted; ) { break; }', 1])]
+    #[TestWith(['for (; $post->isPublished() && !$post->deleted, false; ) { break; }', 0])]
+    #[TestWith(['if ($post->isPublished() and !$post->deleted) {}', 1])]
+    #[TestWith(['if ($post->published or $post->deleted) {}', 1])]
+    public function testForeignDecisionPositionsAndReceiverIdentity(string $body, int $expected): void
+    {
+        $sources = [$this->owner()];
+        foreach (['first', 'second', 'third'] as $name) {
+            $sources[] = '<?php function '.$name.'(\\Domain\\Post $post, \\Domain\\Post $other) { '.$body.' }';
+        }
+
+        $this->assertCount($expected, $this->findings(new RepeatedForeignStateDecision, $sources));
+    }
+
     #[DataProvider('foreignBoundaries')]
     public function testForeignQuestionBoundaries(string $expression, int $expected): void
     {

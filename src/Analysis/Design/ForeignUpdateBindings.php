@@ -12,8 +12,9 @@ use PhpParser\Node\Stmt;
 /**
  * Tracks assignments and escapes that can change the identity of local receivers.
  *
+ * @phpstan-type Bindings array<string, array{type: string, identity: string}>
  * @phpstan-type Context array{
- *     bindings: array<string, array{type: string, identity: string}>, numeric: array<string, string>,
+ *     bindings: Bindings, numeric: array<string, string>,
  *     assignments: array<string, int>, name: string, receiver?: string
  * }
  *
@@ -29,12 +30,25 @@ trait ForeignUpdateBindings
     private function updateBindings(Stmt\ClassMethod|Stmt\Function_ $callable, string $identity): array
     {
         $assignments = $this->updateAssignments($callable->stmts ?? []);
+
+        return ['name' => $identity, 'bindings' => $this->receiverBindings($callable, $assignments), 'numeric' => $this->numericUpdateInputs($callable->params, $assignments), 'assignments' => $assignments];
+    }
+
+    /**
+     * Distinct parameters can refer to different instances of the same type.
+     *
+     * @param array<string, int> $assignments
+     *
+     * @return Bindings
+     */
+    private function receiverBindings(Stmt\ClassMethod|Stmt\Function_ $callable, array $assignments): array
+    {
         $bindings = [];
         foreach (array_diff_key($this->parameterTypes($callable), $assignments) as $name => $type) {
             $bindings[$name] = ['type' => $type, 'identity' => $name];
         }
 
-        return ['name' => $identity, 'bindings' => $bindings, 'numeric' => $this->numericUpdateInputs($callable->params, $assignments), 'assignments' => $assignments];
+        return $bindings;
     }
 
     /**
@@ -65,30 +79,28 @@ trait ForeignUpdateBindings
     }
 
     /**
-     * Establish an alias only when its sole assignment precedes the update.
+     * Establish an alias only when its sole assignment precedes the read.
      *
-     * @param Context $context
+     * @param Bindings           $bindings
+     * @param array<string, int> $assignments
      *
-     * @return Context
+     * @return Bindings
      */
-    private function updateAlias(Stmt $statement, array $context): array
+    private function withReceiverAlias(Stmt $statement, array $bindings, array $assignments): array
     {
         $alias = $this->localAssignment($statement);
         $value = $alias['value'] ?? null;
         if (! $value instanceof Expr\Variable || ! is_string($value->name)) {
-            return $context;
+            return $bindings;
         }
 
-        $bindings = $context['bindings'];
-        $assignments = $context['assignments'];
         $source = $bindings[$value->name] ?? null;
         $target = $alias['receiver'];
         if ($source !== null && ($assignments[$target] ?? 0) === 1) {
             $bindings[$target] = $source;
-            $context['bindings'] = $bindings;
         }
 
-        return $context;
+        return $bindings;
     }
 
     /**

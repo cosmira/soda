@@ -36,7 +36,7 @@ trait ForeignUpdateEvidence
         $context = $this->updateBindings($callable, $identity);
         $rows = [];
         foreach ($callable->stmts ?? [] as $statement) {
-            $context = $this->updateAlias($statement, $context);
+            $context['bindings'] = $this->withReceiverAlias($statement, $context['bindings'], $context['assignments']);
             array_push($rows, ...$this->statementUpdates($statement, $context));
         }
 

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Cosmira\Soda\Rules\Design;
 
 use Cosmira\Soda\Analysis\Design\DesignEvidence;
+use Cosmira\Soda\Analysis\Design\OwnerStateEvidence;
 use Cosmira\Soda\Analysis\ProjectFacts;
 use Cosmira\Soda\Contracts\Check;
 use Cosmira\Soda\Reporting\Rule;
@@ -13,6 +14,9 @@ use InvalidArgumentException;
 
 /**
  * Finds copied questions about a local owner's state in distinct consumers.
+ *
+ * @phpstan-import-type OwnerType from OwnerStateEvidence
+ * @phpstan-import-type Accesses from OwnerStateEvidence
  */
 #[Rule(
     label: 'Repeated foreign state decisions:',
@@ -66,8 +70,7 @@ final class RepeatedForeignStateDecision extends Check
                 $key = $decision['type'].':'.$decision['key'];
                 $consumers = $groups[$key] ?? [];
                 $identity = $file.':'.$decision['name'];
-                $consumer = $consumers[$identity] ?? [...$decision, 'file' => $file, 'owner' => $owner['name']];
-                $consumers[$identity] = $consumer;
+                $consumers[$identity] ??= [...$decision, 'file' => $file, 'owner' => $owner['name']];
                 $groups[$key] = $consumers;
             }
         }
@@ -90,6 +93,9 @@ final class RepeatedForeignStateDecision extends Check
 
     /**
      * Accept public fields and proven direct getters only on an uncomposed local owner.
+     *
+     * @param OwnerType $owner
+     * @param Accesses  $accesses
      */
     private function hasKnownReads(array $owner, array $accesses): bool
     {

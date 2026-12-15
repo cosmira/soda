@@ -12,13 +12,14 @@ use PhpParser\NodeFinder;
  * Collects bounded design evidence while the shared resolved AST is available.
  * Project checks retain only scalar rows, never source trees or parser instances.
  *
+ * @phpstan-import-type Decision from ForeignDecisionEvidence
  * @phpstan-import-type Update from ForeignUpdateEvidence
  * @phpstan-import-type Sequence from ConfigurationEvidence
  * @phpstan-import-type Invocation from ConfigurationEvidence
  * @phpstan-import-type OwnerType from OwnerStateEvidence
  *
  * @phpstan-type OwnerFacts array{
- *     types: array<string, OwnerType>, decisions: list<array>, updates: list<Update>,
+ *     types: array<string, OwnerType>, decisions: list<Decision>, updates: list<Update>,
  *     sequences: list<Sequence>, invocations: list<Invocation>
  * }
  *
