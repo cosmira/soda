@@ -34,6 +34,30 @@ final class StandardRuleBoundariesTest extends TestCase
         yield ['no_closure_rebinding', '$callback->bindTo', '$owner'];
     }
 
+    public function testClosureRebindingRequiresAnInvocationAndAKnownCallReceiver(): void
+    {
+        $code = <<<'CODE'
+            <?php
+            namespace Demo;
+            use Closure as Callback;
+            $callback?->bindTo($owner);
+            $callback->{'BINDTO'}($owner);
+            Callback::{'bind'}($callback, $owner);
+            (function () { return $this->id; })->call($owner);
+            (fn () => $this->id)?->call($owner);
+            Callback::fromCallable($factory)->call($owner);
+            ($worker->run(...))->call($owner);
+            $service->call($owner);
+            $service?->call($owner);
+            Vendor\Closure::fromCallable($factory)->call($owner);
+            (fn () => $this->id)->call(...);
+            Callback::bind(...);
+            $callback->{$method}($owner);
+            CODE;
+
+        self::assertSame([4, 5, 6, 7, 8, 9, 10], $this->lines($code, 'no_closure_rebinding'));
+    }
+
     public function testImportedAndQualifiedCallsReportOnlyTheNativeFunction(): void
     {
         $code = <<<'CODE'

@@ -8,6 +8,8 @@
 
 Rebinding a closure changes which object and class scope its `$this` refers to after the closure was written. That bypasses the visible scope and ownership model: code that never mentions a class can reach into its private state. The rule reports `Closure::bind(...)` static calls and `$closure->bindTo(...)` method calls, and advises passing an explicit collaborator contract instead.
 
+Soda also reports `->call($owner)` on a closure literal, an arrow function, a first-class callable or the result of `Closure::fromCallable()`. A method named `call` on an unknown service is left alone. Nullsafe calls and literal method names such as `$callback->{"bindTo"}($owner)` follow the same rules. Taking a reference such as `Closure::bind(...)` does not invoke it.
+
 ## Examples
 
 ```php
