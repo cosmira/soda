@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Cosmira\Soda\Rules\Naming;
 
+use Cosmira\Soda\Analysis\FileFacts;
 use Illuminate\Support\Str;
 
 /**
@@ -13,6 +14,8 @@ use Illuminate\Support\Str;
  * - Разбивка camelCase через Str::ucsplit (Laravel)
  * - Порог схожести: similar_text ≥ 80%
  * - Минимальная длина слова: 4 (игнор коротких: add, get, has)
+ *
+ * @phpstan-import-type NamingFacts from FileFacts
  */
 final readonly class RedundantNamingAnalyzer
 {
@@ -57,7 +60,7 @@ final readonly class RedundantNamingAnalyzer
     /**
      * Collect redundant naming suggestions across class and method facts.
      *
-     * @param array{
+     * @param NamingFacts|array{
      *     existingTypes?: list<string>,
      *     classes: list<array{class: string, line: int}>,
      *     methods: list<array{name: string, methodName: string, class: string|null, firstParamType: string|null, returnType: string|null, line: int, isPublic: bool}>
@@ -94,6 +97,9 @@ final readonly class RedundantNamingAnalyzer
     /**
      * Find namespace or type context repeated in a class name.
      *
+     * @param array{class: string, line: int} $classData
+     * @param list<string>                    $existingTypes
+     *
      * @return array{type: 'class', current: string, suggested: string, reason: string, similarity: float, line: int}|null
      */
     private function checkClass(array $classData, array $existingTypes): ?array
@@ -104,14 +110,13 @@ final readonly class RedundantNamingAnalyzer
         }
 
         $words = $this->splitCamelCase($shortName);
-        $wordCount = count($words);
-        if ($wordCount < 3) {
+        if (count($words) < 3) {
             return null;
         }
 
-        $lastWord = $words[array_key_last($words)] ?? '';
-        $middle = $words[$wordCount - 2];
-        $prefix = implode('', array_slice($words, 0, -2));
+        $lastWord = array_pop($words);
+        $middle = array_pop($words);
+        $prefix = implode('', $words);
         $suggested = $prefix.$lastWord;
 
         $position = strrpos($classData['class'], '\\');

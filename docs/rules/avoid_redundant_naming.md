@@ -17,6 +17,11 @@ declaration does not establish that a public method name is free to change. A
 suggested name must not collide with another owned method, a concrete visible
 inherited method, or an existing type in the same namespace.
 
+If a trait supplies `clear()`, renaming `PostCollection::clearPost()` to `clear()`
+would replace the imported implementation. Soda checks nested trait imports
+and visible methods imported by a parent. Private methods imported only by
+the parent stay in its scope.
+
 Parameter-type shortcuts compare the complete method suffix. A matching word
 inside a longer suffix does not make its other words redundant. A prefix such as
 `addMethod(MethodResult $method)` may repeat the input type, while

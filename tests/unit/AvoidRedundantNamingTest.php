@@ -80,6 +80,12 @@ final class AvoidRedundantNamingTest extends TestCase
         yield 'implemented interface fixes the name' => ['interface Required { public function clearPost(); }', 'class PostCollection implements Required { public function clearPost() {} }', 0];
         yield 'source parent fixes override name' => ['class Base { public function clearPost() {} }', 'class PostCollection extends Base { public function clearPost() {} }', 0];
         yield 'abstract trait requirement fixes implementing name' => ['trait Required { abstract public function clearPost(); }', 'class PostCollection { use Required; public function clearPost() {} }', 0];
+        yield 'trait destination is occupied' => ['trait Clears { public function clear() {} }', 'class PostCollection { use Clears; public function clearPost() {} }', 0];
+        yield 'nested trait private method belongs to consumer' => ['trait Clears { private function CLEAR() {} } trait Actions { use Clears; }', 'class PostCollection { use Actions; public function clearPost() {} }', 0];
+        yield 'parent imports destination' => ['trait Clears { protected function clear() {} } class Base { use Clears; }', 'class PostCollection extends Base { public function clearPost() {} }', 0];
+        yield 'parent imports original name' => ['trait Clears { public function clearPost() {} } class Base { use Clears; }', 'class PostCollection extends Base { public function clearPost() {} }', 0];
+        yield 'private trait import stays in parent' => ['trait Clears { private function clear() {} } class Base { use Clears; }', 'class PostCollection extends Base { public function clearPost() {} }', 1];
+        yield 'unrelated trait does not block rename' => ['trait Saves { public function save() {} }', 'class PostCollection { use Saves; public function clearPost() {} }', 1];
         yield 'existing public destination cannot be redeclared' => ['', 'class PostCollection { public function clear() {} public function clearPost() {} }', 0];
         yield 'destination names are case insensitive' => ['', 'class PostCollection { public function CLEAR() {} public function clearPost() {} }', 0];
         yield 'private destination still occupies its method name' => ['', 'class PostCollection { private function clear() {} public function clearPost() {} }', 0];

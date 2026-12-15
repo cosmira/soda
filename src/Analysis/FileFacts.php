@@ -37,17 +37,19 @@ use PhpParser\Node;
  * @phpstan-type NamingMethod array{
  *   name: string, methodName: string, class: string|null,
  *   firstParamType: string|null, returnType: string|null, line: int,
- *   isPublic: bool, hasOverrideAttribute: bool, declarationStart?: int
+ *   isPublic: bool, hasOverrideAttribute: bool, declarationStart?: int,
+ *   hasUnresolvedNameContract?: bool, hasNativeNameContract?: bool, occupiedMethods?: list<string>
  * }
+ * @phpstan-type NamingDeclaration array{name: string, start: int, private: bool, abstract: bool}
  * @phpstan-type NamingType array{
  *   name: string, kind: 'class'|'trait'|'interface', line: int,
  *   inherits: list<string>, methods: list<string>,
- *   methodDeclarations?: array<string,array{name:string,start:int,private:bool,abstract:bool}>,
+ *   methodDeclarations?: array<string, NamingDeclaration>,
  *   unconditional?: bool, ambiguous?: bool, traits?: list<string>, traitsResolved?: bool
  * }
  * @phpstan-type NamingFacts array{
  *   classes: list<array{class: string, line: int}>,
- *   methods: list<NamingMethod>, types: list<NamingType>
+ *   methods: list<NamingMethod>, types: list<NamingType>, existingTypes?: list<string>
  * }
  * @phpstan-type LocatedCallable array{line: int, method: string|null, class: string|null}
  * @phpstan-type AskThenTell array{

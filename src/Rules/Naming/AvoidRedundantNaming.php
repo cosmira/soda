@@ -10,6 +10,15 @@ use Cosmira\Soda\Contracts\Check;
 use Cosmira\Soda\Reporting\Rule;
 use Cosmira\Soda\Reporting\Violation;
 
+/**
+ * @phpstan-import-type NamingType from FileFacts
+ * @phpstan-import-type NamingDeclaration from FileFacts
+ * @phpstan-import-type NamingFacts from FileFacts
+ *
+ * @phpstan-type Methods array<string, NamingDeclaration>
+ * @phpstan-type Types array<string, NamingType>
+ * @phpstan-type Context array{declarations: Methods, contracts: Methods, occupied: list<string>, resolved: bool}
+ */
 #[Rule(
     label: 'Redundant naming:',
     advice: 'Remove words already supplied by the class or namespace; let the local context carry that meaning.',
@@ -68,30 +77,39 @@ final class AvoidRedundantNaming extends Check
         $contexts = [];
         foreach ($types as $name => $type) {
             $inherited = [];
-            foreach ($type['inherits'] ?? [] as $parent) {
+            foreach ($type['inherits'] as $parent) {
                 $inherited += $this->inheritedMethods(strtolower($parent), $types);
             }
 
+            $imports = $this->traitMethods($type, $types);
+            $required = array_filter($imports, static fn (array $method): bool => $method['abstract']);
             $concrete = array_filter($inherited, static fn (array $method): bool => ! $method['abstract']);
-            $contexts[$name] = ['contracts' => $inherited + $this->traitRequirements($name, $types),
-                'occupied'                  => array_keys(($type['methodDeclarations'] ?? []) + $concrete),
-                'resolved'                  => $this->hasCompleteAncestry($name, $types)];
+            $contexts[$name] = [
+                'declarations' => $type['methodDeclarations'] ?? [],
+                'contracts'    => $inherited + $required,
+                'occupied'     => array_keys(($type['methodDeclarations'] ?? []) + $imports + $concrete),
+                'resolved'     => $this->hasCompleteAncestry($name, $types),
+            ];
         }
 
         foreach ($project->files as $file => $metrics) {
             $naming = $metrics['naming'] ?? [];
             if (array_key_exists('types', $naming)) {
-                yield from $this->violations($file, $this->namingContext($naming, $types, $contexts));
+                yield from $this->violations($file, $this->namingContext($naming, $contexts));
             }
         }
     }
 
     /**
      * Legacy direct facts retain their local behavior without pretending that project contracts exist.
+     *
+     * @param NamingFacts|array{} $naming
+     *
+     * @return iterable<Violation>
      */
     private function violations(string $file, array $naming): iterable
     {
-        if ($this->threshold <= 0 || ! isset($naming['classes'], $naming['methods'])) {
+        if ($this->threshold <= 0 || $naming === []) {
             return;
         }
 
@@ -104,34 +122,43 @@ final class AvoidRedundantNaming extends Check
 
     /**
      * Conditional or duplicated declarations cannot donate native naming contracts to another type.
+     *
+     * @return Types
      */
     private function typeIndex(ProjectFacts $project): array
     {
         $index = [];
+        $excluded = [];
         foreach ($project->files as $metrics) {
             $naming = $metrics['naming'] ?? [];
             foreach ($naming['types'] ?? [] as $type) {
                 $name = strtolower($type['name']);
-                $type['eligible'] = ($type['unconditional'] ?? false) && ! ($type['ambiguous'] ?? false) && ! isset($index[$name]);
+                if (! ($type['unconditional'] ?? false) || ($type['ambiguous'] ?? false) || isset($index[$name])) {
+                    $excluded[$name] = true;
+                }
+
                 $index[$name] = $type;
             }
         }
 
-        return $index;
+        return array_diff_key($index, $excluded);
     }
 
     /**
      * A missing or ambiguous ancestor can still require the current public method name.
+     *
+     * @param Types               $types
+     * @param array<string, true> $seen
      */
     private function hasCompleteAncestry(string $name, array $types, array $seen = []): bool
     {
-        $type = $types[$name] ?? [];
-        if (isset($seen[$name]) || ! ($type['eligible'] ?? false) || ! ($type['traitsResolved'] ?? false)) {
+        $type = $types[$name] ?? null;
+        if (isset($seen[$name]) || $type === null || ! ($type['traitsResolved'] ?? false)) {
             return false;
         }
 
         $seen[$name] = true;
-        foreach ([...$type['inherits'], ...$type['traits']] as $ancestor) {
+        foreach ([...$type['inherits'], ...($type['traits'] ?? [])] as $ancestor) {
             if (! $this->hasCompleteAncestry(strtolower($ancestor), $types, $seen)) {
                 return false;
             }
@@ -142,21 +169,27 @@ final class AvoidRedundantNaming extends Check
 
     /**
      * Visible source ancestor declarations constrain names; private parent methods remain separate bindings.
+     *
+     * @param Types               $types
+     * @param array<string, true> $seen
+     *
+     * @return Methods
      */
     private function inheritedMethods(string $name, array $types, array $seen = []): array
     {
-        $type = $types[$name] ?? [];
-        if (isset($seen[$name]) || ! ($type['eligible'] ?? false)) {
+        $type = $types[$name] ?? null;
+        if (isset($seen[$name]) || $type === null) {
             return [];
         }
 
         $seen[$name] = true;
         $methods = [];
-        foreach ($type['inherits'] ?? [] as $parent) {
+        foreach ($type['inherits'] as $parent) {
             $methods += $this->inheritedMethods(strtolower($parent), $types, $seen);
         }
 
-        foreach ($type['methodDeclarations'] ?? [] as $method => $declaration) {
+        $owned = ($type['methodDeclarations'] ?? []) + $this->traitMethods($type, $types);
+        foreach ($owned as $method => $declaration) {
             if (! $declaration['private']) {
                 $methods[$method] = $declaration;
             }
@@ -166,54 +199,51 @@ final class AvoidRedundantNaming extends Check
     }
 
     /**
-     * A concrete intermediate trait discharges its exported abstract name requirement.
+     * A trait's own declarations take precedence over methods from nested imports.
+     *
+     * @param NamingType          $type
+     * @param Types               $types
+     * @param array<string, true> $seen
+     *
+     * @return Methods
      */
-    private function traitRequirements(string $name, array $types, array $seen = []): array
+    private function traitMethods(array $type, array $types, array $seen = []): array
     {
-        $type = $types[$name] ?? [];
-        if (isset($seen[$name]) || ! ($type['eligible'] ?? false)) {
-            return [];
-        }
-
-        $seen[$name] = true;
-        $required = [];
+        $seen[strtolower($type['name'])] = true;
+        $imports = [];
         foreach ($type['traits'] ?? [] as $trait) {
             $trait = strtolower($trait);
-            $source = $types[$trait] ?? [];
-            if (($source['kind'] ?? null) === 'trait') {
-                $required += $this->traitRequirements($trait, $types, $seen);
+            $source = $types[$trait] ?? null;
+            if (isset($seen[$trait]) || $source === null || $source['kind'] !== 'trait') {
+                continue;
             }
+
+            $imports += ($source['methodDeclarations'] ?? []) + $this->traitMethods($source, $types, $seen);
         }
 
-        if ($type['kind'] === 'trait') {
-            foreach ($type['methodDeclarations'] ?? [] as $method => $declaration) {
-                if ($declaration['abstract']) {
-                    $required[$method] = $declaration;
-                } else {
-                    unset($required[$method]);
-                }
-            }
-        }
-
-        return $required;
+        return $imports;
     }
 
     /**
      * New project proofs apply only to the exact direct declaration at the method's source byte position.
+     *
+     * @param NamingFacts            $naming
+     * @param array<string, Context> $contexts
+     *
+     * @return NamingFacts
      */
-    private function namingContext(array $naming, array $types, array $contexts): array
+    private function namingContext(array $naming, array $contexts): array
     {
-        $naming['existingTypes'] = array_keys(array_filter($types, static fn (array $type): bool => $type['eligible']));
+        $naming['existingTypes'] = array_keys($contexts);
         $methods = [];
         foreach ($naming['methods'] as $method) {
             $name = strtolower($method['class'] ?? '');
-            $owner = $types[$name] ?? [];
-            $declarations = $owner['methodDeclarations'] ?? [];
+            $context = $contexts[$name] ?? null;
+            $declarations = $context['declarations'] ?? [];
             $key = strtolower($method['methodName']);
             $declaration = $declarations[$key] ?? [];
             $start = $method['declarationStart'] ?? -1;
-            if (($owner['eligible'] ?? false) && $start >= 0 && ($declaration['start'] ?? null) === $start) {
-                $context = $contexts[$name];
+            if ($context !== null && $start >= 0 && ($declaration['start'] ?? null) === $start) {
                 $method['hasUnresolvedNameContract'] = ! $context['resolved'];
                 $method['hasNativeNameContract'] = array_key_exists($key, $context['contracts']);
                 $method['occupiedMethods'] = $context['occupied'];
@@ -251,22 +281,12 @@ final class AvoidRedundantNaming extends Check
             $class = $finding['className'];
         }
 
-        $method = $isMethod ? strstr($finding['current'].'(', '(', true) : null;
+        [$current] = explode('(', $finding['current'], 2);
+        [$suggested] = explode('(', $finding['suggested'], 2);
 
         return new Violation(
-            rule: $this->id(), file: $file, value: $similarity, threshold: $threshold, method: $method, class: $class, line: $finding['line'],
-            message: sprintf('Redundant naming: %s (%d%%)', $this->compactMessage($finding['current'], $finding['suggested']), $similarity),
+            rule: $this->id(), file: $file, value: $similarity, threshold: $threshold, method: $isMethod ? $current : null, class: $class, line: $finding['line'],
+            message: sprintf('Redundant naming: %s → %s (%d%%)', $current, $suggested, $similarity),
         );
-    }
-
-    /**
-     * Remove repeated rule text from a diagnostic displayed beside its heading.
-     */
-    private function compactMessage(string $current, string $suggested): string
-    {
-        $cur = str_contains($current, '(') ? substr($current, 0, (int) strpos($current, '(')) : $current;
-        $sug = str_contains($suggested, '(') ? substr($suggested, 0, (int) strpos($suggested, '(')) : $suggested;
-
-        return $cur.' → '.$sug;
     }
 }
