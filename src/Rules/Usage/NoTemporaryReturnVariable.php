@@ -13,7 +13,6 @@ use PhpParser\Node\Expr\Assign;
 use PhpParser\Node\Expr\Variable;
 use PhpParser\Node\FunctionLike;
 use PhpParser\Node\Stmt\Expression;
-use PhpParser\Node\Stmt\Finally_;
 use PhpParser\Node\Stmt\Return_;
 use PhpParser\Node\Stmt\TryCatch;
 use PhpParser\NodeFinder;
@@ -26,6 +25,8 @@ use PhpToken;
 )]
 final class NoTemporaryReturnVariable extends Check
 {
+    use LocalVariableScope;
+
     /**
      * Return the stable rule identifier.
      */
@@ -49,7 +50,7 @@ final class NoTemporaryReturnVariable extends Check
                 continue;
             }
 
-            yield from $this->checkScope($scope, $file, $finder);
+            yield from $this->checkScope($scope, $file);
         }
     }
 
@@ -58,8 +59,9 @@ final class NoTemporaryReturnVariable extends Check
      *
      * @return iterable<Violation>
      */
-    private function checkScope(FunctionLike $scope, FileFacts $facts, NodeFinder $finder): iterable
+    private function checkScope(FunctionLike $scope, FileFacts $facts): iterable
     {
+        $locals = null;
         foreach ($this->statementLists($scope) as $statements) {
             foreach ($statements as $index => $statement) {
                 $variable = $this->returnedVariable($statement, $statements[$index + 1] ?? null);
@@ -67,8 +69,12 @@ final class NoTemporaryReturnVariable extends Check
                     continue;
                 }
 
-                $uses = $finder->find([$scope], static fn (Node $node): bool => $node instanceof Variable
-                    && (! is_string($node->name) || $node->name === $variable));
+                $locals ??= self::localNodes(get_object_vars($scope));
+                $uses = array_filter($locals, static function (Node $node) use ($variable): bool {
+                    $value = self::capturedVariable($node) ?? $node;
+
+                    return $value instanceof Variable && (! is_string($value->name) || $value->name === $variable);
+                });
                 if (count($uses) === 2) {
                     yield new Violation(rule: $this->id(), file: $facts->path, value: 1, threshold: 0, line: $statement->getStartLine(), message: 'Return the expression directly instead of assigning a temporary variable.');
                 }
@@ -143,7 +149,7 @@ final class NoTemporaryReturnVariable extends Check
      */
     private function statementLists(Node $node): iterable
     {
-        if ($node instanceof TryCatch && $node->finally instanceof Finally_) {
+        if ($node instanceof TryCatch && isset($node->finally)) {
             return;
         }
 

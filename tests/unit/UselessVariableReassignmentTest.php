@@ -8,11 +8,23 @@ use Cosmira\Soda\Analysis\FileFacts;
 use Cosmira\Soda\Rules\Usage\UselessVariableAnalyzer;
 use Cosmira\Soda\Rules\Usage\UselessVariableRule;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
 
 final class UselessVariableReassignmentTest extends TestCase
 {
     use ParsesPhpSnippets;
+
+    #[TestWith(['fn ($servers) => $servers'])]
+    #[TestWith(['fn ($selected) => $selected'])]
+    #[TestWith(['function ($servers) { return $servers; }'])]
+    #[TestWith(['fn () => fn ($servers) => $servers'])]
+    public function testIndependentCallbackLocalsDoNotRetainTheOriginal(string $callback): void
+    {
+        $body = '$selected = $servers; if ($condition) { $selected = $servers->filter(); }';
+        self::assertCount(1, $this->findings('function run($servers, $condition) { register('.$callback.'); '.$body.' return $selected; }'));
+        self::assertCount(1, $this->findings('function run($servers, $condition) { '.$body.' register('.$callback.'); return $selected; }'));
+    }
 
     public function testPassingCompactAsACallbackDoesNotReadLocalVariables(): void
     {

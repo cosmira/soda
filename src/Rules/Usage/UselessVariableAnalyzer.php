@@ -9,9 +9,7 @@ use Cosmira\Soda\Analysis\Usage\VariableMutation;
 use PhpParser\Node;
 use PhpParser\Node\Arg;
 use PhpParser\Node\Expr;
-use PhpParser\Node\Expr\ArrowFunction;
 use PhpParser\Node\Expr\Assign;
-use PhpParser\Node\Expr\Closure as ExprClosure;
 use PhpParser\Node\Expr\PropertyFetch;
 use PhpParser\Node\Expr\Variable;
 use PhpParser\Node\FunctionLike;
@@ -26,6 +24,8 @@ use PhpParser\NodeFinder;
  */
 final readonly class UselessVariableAnalyzer
 {
+    use LocalVariableScope;
+
     /**
      * Locates assignments and their usages across the syntax tree.
      */
@@ -60,6 +60,8 @@ final readonly class UselessVariableAnalyzer
     /**
      * Select functions and methods with bodies for independent alias analysis.
      *
+     * @param Node[] $nodes
+     *
      * @return list<FunctionLike>
      */
     private function collectScopes(array $nodes): array
@@ -77,7 +79,7 @@ final readonly class UselessVariableAnalyzer
      */
     private function analyseScope(FunctionLike $scope): array
     {
-        $stmts = $scope->getStmts() ?? [];
+        $stmts = array_values($scope->getStmts() ?? []);
         $violations = [];
 
         foreach ($stmts as $i => $stmt) {
@@ -86,11 +88,9 @@ final readonly class UselessVariableAnalyzer
                 continue;
             }
 
-            $after = array_slice($stmts, $i + 1);
-            $isUnusedAlias = $this->isUseless($assignment->variable, $assignment->source, $after)
-                || $this->isRedundantReassignment($scope, $assignment, array_slice($stmts, 0, $i), $after);
-
-            if ($isUnusedAlias) {
+            $after = self::localNodes(array_slice($stmts, $i + 1));
+            $before = self::localNodes(array_slice($stmts, 0, $i));
+            if ($this->isRemovable($scope, $assignment, $before, $after)) {
                 $violations[] = $assignment->toViolationRow();
             }
         }
@@ -99,27 +99,23 @@ final readonly class UselessVariableAnalyzer
     }
 
     /**
-     * A single transformation may reuse the source name if no original value is retained.
-     */
-    private function isRedundantReassignment(FunctionLike $scope, UselessVariableAliasAssignment $alias, array $before, array $after): bool
-    {
-        return ! $this->isMutated($alias->source, $after)
-            && ! $this->isEscaped($alias->variable, $after)
-            && ! $this->isEscaped($alias->source, $after)
-            && UselessVariableReassignment::canInline($scope, $alias, $before, $after);
-    }
-
-    /**
-     * Recognize a used alias whose value and source stay unchanged and do not escape.
+     * A reference can change the source after the copy or expose the assignment itself.
      *
-     * @param Node[] $after Statements that follow the assignment.
+     * @param list<Node> $before
+     * @param list<Node> $after
      */
-    private function isUseless(string $var, string $source, array $after): bool
+    private function isRemovable(FunctionLike $scope, UselessVariableAliasAssignment $alias, array $before, array $after): bool
     {
-        return $this->isUsed($var, $after)
-            && ! $this->isMutated($var, $after)
-            && ! $this->isMutated($source, $after)
-            && ! $this->isEscaped($var, $after);
+        if ($scope->returnsByRef() || $this->isMutated($alias->source, $after) || $this->isEscaped($alias->variable, $after)) {
+            return false;
+        }
+
+        if (self::hasReference([...$scope->getParams(), ...$before, ...$after], [$alias->variable, $alias->source])) {
+            return false;
+        }
+
+        return ($this->isUsed($alias->variable, $after) && ! $this->isMutated($alias->variable, $after))
+            || (! $this->isEscaped($alias->source, $after) && $this->canInline($alias, $before, $after));
     }
 
     /**
@@ -129,7 +125,7 @@ final readonly class UselessVariableAnalyzer
      */
     private function isUsed(string $var, array $nodes): bool
     {
-        return $this->walkScope(
+        return array_filter(
             $nodes,
             static fn (Node $n): bool => $n instanceof Variable && $n->name === $var,
         ) !== [];
@@ -142,7 +138,7 @@ final readonly class UselessVariableAnalyzer
      */
     private function isMutated(string $var, array $nodes): bool
     {
-        return $this->walkScope($nodes, static fn (Node $n): bool => VariableMutation::isMutationOf($n, $var)) !== [];
+        return array_filter($nodes, static fn (Node $n): bool => VariableMutation::isMutationOf($n, $var)) !== [];
     }
 
     /**
@@ -160,10 +156,12 @@ final readonly class UselessVariableAnalyzer
 
     /**
      * Included code and symbol-table operations can consume locals without variable nodes.
+     *
+     * @param list<Node> $nodes
      */
     private function isScopeObserved(array $nodes): bool
     {
-        return $this->walkScope($nodes, static fn (Node $node): bool => in_array($node->getType(), ['Expr_Include', 'Expr_Eval'], true)
+        return array_filter($nodes, static fn (Node $node): bool => in_array($node->getType(), ['Expr_Include', 'Expr_Eval'], true)
             || ($node instanceof Variable && ! is_string($node->name))
             || ($node instanceof Expr\FuncCall && CallableIdentity::isInvocation($node) && $node->name instanceof Node\Name
                 && in_array($node->name->toLowerString(), ['compact', 'get_defined_vars', 'extract'], true))) !== [];
@@ -176,7 +174,7 @@ final readonly class UselessVariableAnalyzer
      */
     private function isPassedByRef(string $var, array $nodes): bool
     {
-        return $this->walkScope($nodes, static fn (Node $node): bool => $node instanceof Arg
+        return array_filter($nodes, static fn (Node $node): bool => $node instanceof Arg
             && $node->byRef
             && $node->value instanceof Variable
             && $node->value->name === $var) !== [];
@@ -189,11 +187,7 @@ final readonly class UselessVariableAnalyzer
      */
     private function isInClosure(string $var, array $nodes): bool
     {
-        $arrowFns = $this->walkScope($nodes, static fn (Node $n): bool => $n instanceof ArrowFunction);
-
-        return array_filter($arrowFns, fn (ArrowFunction $fn): bool => $this->finder->find([$fn->expr],
-            static fn (Node $node): bool => $node instanceof Variable && $node->name === $var) !== []) !== []
-            || $this->isVarCapturedInClosure($var, $nodes);
+        return array_filter($nodes, static fn (Node $node): bool => self::capturedVariable($node)?->name === $var) !== [];
     }
 
     /**
@@ -203,85 +197,100 @@ final readonly class UselessVariableAnalyzer
      */
     private function isObjectMutated(string $var, array $nodes): bool
     {
-        return $this->walkScope($nodes, static fn (Node $node): bool => $node instanceof Assign
+        return array_filter($nodes, static fn (Node $node): bool => $node instanceof Assign
             && $node->var instanceof PropertyFetch
             && $node->var->var instanceof Variable
             && $node->var->var->name === $var) !== [];
     }
 
     /**
-     * Find nodes matching $predicate without crossing scope boundaries
-     * (closures, arrow functions, nested functions / methods).
+     * Removing the copy must not discard a separately observed original value.
      *
-     * @param Node[] $nodes
-     *
-     * @return Node[]
+     * @param list<Node> $before
+     * @param list<Node> $after
      */
-    private function walkScope(array $nodes, callable $predicate): array
+    private function canInline(UselessVariableAliasAssignment $alias, array $before, array $after): bool
     {
-        $found = [];
-
-        foreach ($nodes as $node) {
-            $isNode = $node instanceof Node;
-            if (! $isNode) {
-                continue;
-            }
-
-            if ($predicate($node)) {
-                $found[] = $node;
-            }
-
-            if (! $node instanceof FunctionLike) {
-                array_push($found, ...$this->walkSubNodes($node, $predicate));
-            }
+        $priorUses = array_filter($before, static fn (Node $node): bool => $node instanceof Variable && $node->name === $alias->variable);
+        if ($priorUses !== [] || $this->hasObservableBindings($alias, [...$before, ...$after])) {
+            return false;
         }
 
-        return $found;
-    }
-
-    /**
-     * Determine whether var captured in closure applies to the supplied input.
-     */
-    private function isVarCapturedInClosure(string $var, array $nodes): bool
-    {
-        return array_filter(
-            $this->walkScope($nodes, static fn (Node $n): bool => $n instanceof ExprClosure),
-            fn (Node $closure): bool => $this->hasCapturedVar($closure, $var),
-        ) !== [];
-    }
-
-    /**
-     * Check the supplied input for captured var.
-     */
-    private function hasCapturedVar(ExprClosure $closure, string $var): bool
-    {
-        return array_filter($closure->uses, static fn ($use): bool => $use->var->name === $var) !== [];
-    }
-
-    /**
-     * Collect matching child nodes while respecting callable scope boundaries.
-     *
-     * @return Node[]
-     */
-    private function walkSubNodes(Node $node, callable $predicate): array
-    {
-        $found = [];
-
-        foreach ($node->getSubNodeNames() as $subName) {
-            /** @phpstan-ignore property.dynamicName */
-            $sub = $node->$subName;
-
-            if (is_array($sub)) {
-                array_push($found, ...$this->walkScope($sub, $predicate));
-
-                continue;
-            }
-
-            if ($sub instanceof Node) {
-                array_push($found, ...$this->walkScope([$sub], $predicate));
-            }
+        $mutations = array_filter($after, static fn (Node $node): bool => VariableMutation::isMutationOf($node, $alias->variable));
+        if (count($mutations) !== 1) {
+            return false;
         }
 
-        return $found;
+        $assignment = reset($mutations);
+        if (! $assignment instanceof Assign || ! $assignment->var instanceof Variable) {
+            return false;
+        }
+
+        $sourceReads = array_filter(self::localNodes([$assignment->expr]), static fn (Node $node): bool => $node instanceof Variable && $node->name === $alias->source);
+        $allSourceReads = array_filter($after, static fn (Node $node): bool => $node instanceof Variable && $node->name === $alias->source);
+
+        return $sourceReads !== [] && array_values($sourceReads) === array_values($allSourceReads) && ! $this->hasRepeatedExecution($after);
+    }
+
+    /**
+     * Reject loops because each iteration must keep reading the original source.
+     *
+     * @param list<Node> $nodes
+     */
+    private function hasRepeatedExecution(array $nodes): bool
+    {
+        return array_filter($nodes, static fn (Node $node): bool => in_array($node->getType(), [
+            'Stmt_For', 'Stmt_Foreach', 'Stmt_While', 'Stmt_Do', 'Stmt_Goto', 'Stmt_Label',
+        ], true)) !== [];
+    }
+
+    /**
+     * References, shared state and lexical snapshots can expose the original value.
+     *
+     * @param list<Node> $nodes
+     */
+    private function hasObservableBindings(UselessVariableAliasAssignment $alias, array $nodes): bool
+    {
+        $names = [$alias->variable, $alias->source];
+        $isRuntimeVariable = in_array($alias->source, ['this', 'GLOBALS', '_SERVER', '_GET', '_POST', '_FILES', '_COOKIE', '_SESSION', '_REQUEST', '_ENV'], true);
+        if ($isRuntimeVariable) {
+            return true;
+        }
+
+        return array_filter($nodes, static fn (Node $node): bool => self::isObservableBinding($node, $names)) !== [];
+    }
+
+    /**
+     * Keep the check conservative where local variable identity is observable.
+     *
+     * @param list<string> $names
+     */
+    private static function isObservableBinding(Node $node, array $names): bool
+    {
+        $type = $node->getType();
+        if (in_array($type, ['Expr_AssignRef', 'Stmt_Global', 'Stmt_Static', 'Expr_Eval'], true)) {
+            return true;
+        }
+
+        if ($node instanceof Variable && ! is_string($node->name)) {
+            return true;
+        }
+
+        $capture = self::capturedVariable($node);
+        if ($capture instanceof Variable) {
+            return in_array($capture->name, $names, true);
+        }
+
+        return self::isSymbolTableCall($node) || ($node instanceof Arg && $node->byRef)
+            || ($node instanceof Node\Stmt\Foreach_ && $node->byRef);
+    }
+
+    /**
+     * Calls that access locals by name prevent safe replacement of the source variable.
+     */
+    private static function isSymbolTableCall(Node $node): bool
+    {
+        return $node instanceof Expr\FuncCall && CallableIdentity::isInvocation($node) && (! $node->name instanceof Node\Name
+            || in_array(strtolower($node->name->toString()), ['compact', 'get_defined_vars', 'extract'], true));
     }
 }

@@ -25,6 +25,14 @@ final class UselessVariableEscapeTest extends TestCase
     {
         return [
             'arrow captures alias'                 => ['$fn = fn () => $alias;', 0],
+            'arrow argument shadows alias'         => ['$fn = fn ($alias) => $alias;', 1],
+            'nested arrow argument shadows alias'  => ['$fn = fn () => fn ($alias) => $alias;', 1],
+            'nested arrow captures alias'          => ['$fn = fn () => fn () => $alias;', 0],
+            'nested closure is independent'        => ['$fn = fn () => function ($alias) { return $alias; };', 1],
+            'nested explicit capture'              => ['$fn = fn () => function () use ($alias) { return $alias; };', 0],
+            'outer arrow shadows nested capture'   => ['$fn = fn ($alias) => function () use ($alias) { return $alias; };', 1],
+            'anonymous method owns local'          => ['$fn = fn () => new class { function read($alias) { return $alias; } };', 1],
+            'constructor argument is captured'     => ['$fn = fn () => new class($alias) {};', 0],
             'arrow captures other variable'        => ['$fn = fn () => $other;', 1],
             'arrow returns literal'                => ['$fn = fn () => 1;', 1],
             'alias property assigned'              => ['$alias->name = $name;', 0],
@@ -47,6 +55,8 @@ final class UselessVariableEscapeTest extends TestCase
             'alias used only as an index'          => ['unset($other[$alias]);', 1],
             'alias used as written index'          => ['$other[$alias] = 1;', 1],
             'alias element read'                   => ['consume($alias[$key]);', 1],
+            'source captured by reference'         => ['$edit = function () use (&$source) { $source = 2; }; $edit();', 0],
+            'source captured by value'             => ['$read = function () use ($source) { return $source; };', 1],
             'source reassigned'                    => ['$source = 1;', 0],
             'source element unset'                 => ['unset($source[$key]);', 0],
             'source element assigned'              => ['$source[$key] = 1;', 0],

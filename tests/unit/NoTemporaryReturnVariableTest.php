@@ -18,6 +18,9 @@ final class NoTemporaryReturnVariableTest extends TestCase
         foreach ([
             'function run() { /** @phpstan-var int $other */ $result = load(); return $result; }',
             'function run() { /** See @var int $result */ $result = load(); return $result; }',
+            'function run() { register(fn ($result) => $result); $result = load(); return $result; }',
+            'function run() { register(function () { $result = load(); logValue($result); }); $result = load(); return $result; }',
+            'function run() { register(fn () => fn ($result) => $result); $result = load(); return $result; }',
             'function run() { $result = 42; return $result; }',
             'function run($ready) { if ($ready) { $result = load(); return $result; } return null; }',
             '$fn = function () { $result = load(); return $result; };',
@@ -35,6 +38,9 @@ final class NoTemporaryReturnVariableTest extends TestCase
         foreach ([
             'function run() { /** @phpstan-var positive-int $result */ $result = load(); return $result; }',
             'function run() { /** @psalm-var list<string> */ $result = load(); return $result; }',
+            'function run() { register(fn () => $result); $result = load(); return $result; }',
+            'function run() { register(function () use (&$result) {}); $result = load(); return $result; }',
+            'function run() { register(fn () => function () use ($result) {}); $result = load(); return $result; }',
             'function run() { return load(); }',
             'class Api { function version(): int { /** @var int $result */ $result = $this->invoke("GetVersion"); return $result; } }',
             'function run() { $result = load(); logValue($result); return $result; }',
