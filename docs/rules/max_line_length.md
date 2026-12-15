@@ -2,11 +2,11 @@
 
 📝 Limits the length of physical source lines.
 
-This rule is **opt-in**.
+💼 This rule is enabled in the ✅ `standard` config.
 
 ## Why
 
-Lines that run far past the editor width are hard to scan and diff, and they usually hide nested expressions or long argument lists. The rule counts the bytes of each physical line (trailing carriage returns are ignored) and reports every line longer than the limit at its line number. Format long lines using the project style — consistent indentation, logical breakpoints, and one argument or array item per line in multiline lists. Do not insert arbitrary line breaks just to satisfy the limit.
+Lines that run far past the editor width are hard to scan and diff, and they usually hide nested expressions or long argument lists. The rule counts Unicode code points in each UTF-8 source line (trailing carriage returns are ignored) and reports every line longer than the limit at its line number. Format long lines using the project style — consistent indentation, logical breakpoints, and one argument or array item per line in multiline lists. Do not insert arbitrary line breaks just to satisfy the limit.
 
 ## Examples
 
@@ -27,7 +27,7 @@ $result = $this->repository->findMatchingSubscribers(
 
 ## Options
 
-- `limit` (default `100`): maximum accepted number of bytes per physical source line. A non-positive limit disables the check.
+- `limit` (default `100`): maximum accepted number of Unicode code points per physical source line. A non-positive limit disables the check.
 
 ## Configuration
 

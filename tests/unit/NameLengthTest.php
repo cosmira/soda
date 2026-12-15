@@ -29,7 +29,7 @@ final class NameLengthTest extends TestCase
         $file = $this->writeFixture('<?php class User { public function me() {} public function id() {} public function to() {} public function x() {} }');
 
         try {
-            $entry = CheckFixture::definitions()['method_name_length'];
+            $entry = CheckFixture::standardDefinitions()['method_name_length'];
             foreach ([new MethodNameLength, new MethodNameLength(...$entry['arguments'])] as $rule) {
                 self::assertCount(0, CheckFixture::forRule($rule, $this->context($file)));
             }

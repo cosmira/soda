@@ -9,6 +9,22 @@ use PHPUnit\Framework\TestCase;
 
 final class MaxLineLengthTest extends TestCase
 {
+    public function testRussianTextCountsCharactersAcrossTheStandardLimit(): void
+    {
+        $line = str_repeat('Привет мир', 10);
+        $file = $this->writeFixture($line."\r\n".$line.'!');
+
+        try {
+            $violations = CheckFixture::forRule(new MaxLineLength(100), $this->context($file));
+
+            self::assertCount(1, $violations);
+            self::assertSame(2, $violations->first()->line);
+            self::assertSame(101, $violations->first()->value);
+        } finally {
+            unlink($file);
+        }
+    }
+
     public function testLineAtLimitPasses(): void
     {
         $file = $this->writeFixture(str_repeat('a', 100));

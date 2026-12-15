@@ -2,7 +2,7 @@
 
 📝 Keeps declared class, interface, trait, and enum names within inclusive length bounds.
 
-This rule is **opt-in**.
+💼 This rule is enabled in the ✅ `standard` config.
 
 ## Why
 

@@ -147,8 +147,8 @@ for `RuleCatalog::checks()`. Its sections are `structural`, `complexity`, and
 | --- | --- | --- | --- |
 | [avoid_redundant_naming](avoid_redundant_naming.md) | Redundant naming | yes | yes |
 | [boolean_methods_without_prefix](boolean_methods_without_prefix.md) | Boolean method prefixes | no | yes |
-| [class_name_length](class_name_length.md) | Class name length | no | yes |
-| [method_name_length](method_name_length.md) | Method name length | no | yes |
+| [class_name_length](class_name_length.md) | Class name length | yes | yes |
+| [method_name_length](method_name_length.md) | Method name length | yes | yes |
 | [namespace_name_length](namespace_name_length.md) | Namespace name length | yes | yes |
 | [no_dumpster_suffixes](no_dumpster_suffixes.md) | Generic type suffixes | no | yes |
 | [variable_name_length](variable_name_length.md) | Variable name length | yes | yes |
@@ -162,7 +162,7 @@ for `RuleCatalog::checks()`. Its sections are `structural`, `complexity`, and
 | [max_ask_then_tell_patterns](max_ask_then_tell_patterns.md) | Ask-then-tell patterns | yes | yes |
 | [max_class_length](max_class_length.md) | Class length | yes | yes |
 | [max_classes_per_file](max_classes_per_file.md) | Classes per file | yes | yes |
-| [max_classes_per_namespace](max_classes_per_namespace.md) | Classes per namespace | no | yes |
+| [max_classes_per_namespace](max_classes_per_namespace.md) | Classes per namespace | yes | yes |
 | [max_classes_per_project](max_classes_per_project.md) | Classes per project | yes | yes |
 | [max_commented_out_code_lines](max_commented_out_code_lines.md) | Commented-out code lines | yes | yes |
 | [max_delegation_depth](max_delegation_depth.md) | Delegation depth | yes | yes |
@@ -174,7 +174,7 @@ for `RuleCatalog::checks()`. Its sections are `structural`, `complexity`, and
 | [max_file_loc](max_file_loc.md) | File LOC | yes | yes |
 | [max_interfaces_per_class](max_interfaces_per_class.md) | Interfaces per class | yes | yes |
 | [max_layer_dominance_percentage](max_layer_dominance_percentage.md) | Layer mixing | yes | yes |
-| [max_line_length](max_line_length.md) | Line length | no | yes |
+| [max_line_length](max_line_length.md) | Line length | yes | yes |
 | [max_method_length](max_method_length.md) | Method length | yes | yes |
 | [max_methods_per_class](max_methods_per_class.md) | Methods per class | yes | yes |
 | [max_namespace_depth](max_namespace_depth.md) | Namespace depth | yes | yes |

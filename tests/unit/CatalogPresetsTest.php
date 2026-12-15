@@ -39,7 +39,7 @@ final class CatalogPresetsTest extends TestCase
         $this->assertContains(MethodRules::class, $classNames);
         $this->assertContains(RedundantNamingChecker::class, $classNames);
         $this->assertNotContains(BooleanMethodPrefixChecker::class, $classNames);
-        $this->assertNotContains(NameLengthChecker::class, $classNames);
+        $this->assertContains(NameLengthChecker::class, $classNames);
         $this->assertContains(OnlyListArraysAllowed::class, $classNames);
         $this->assertContains(NoNumericArrayIndex::class, $classNames);
         $this->assertContains(NoAssignmentInCondition::class, $classNames);
@@ -104,7 +104,7 @@ PHP);
     {
         $classNames = array_map(fn (RuleChecker $c) => $c::class, RuleCatalog::checks('structural'));
         $this->assertContains(ClassRules::class, $classNames);
-        $this->assertNotContains(LineLengthChecker::class, $classNames);
+        $this->assertContains(LineLengthChecker::class, $classNames);
         $this->assertContains(NoTrivialDelegatingClasses::class, $classNames);
     }
 
@@ -126,7 +126,7 @@ PHP);
         $classNames = array_map(fn (RuleChecker $c) => $c::class, RuleCatalog::checks('naming'));
         $this->assertContains(RedundantNamingChecker::class, $classNames);
         $this->assertNotContains(BooleanMethodPrefixChecker::class, $classNames);
-        $this->assertNotContains(NameLengthChecker::class, $classNames);
+        $this->assertContains(NameLengthChecker::class, $classNames);
     }
 
     // --- section selection via with() ---

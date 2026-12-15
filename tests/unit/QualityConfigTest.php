@@ -31,7 +31,7 @@ final class QualityConfigTest extends TestCase
         $this->assertSame(40, CheckFixture::thresholds()['max_methods_per_class']);
         $this->assertSame(700, CheckFixture::thresholds()['max_file_loc']);
         $this->assertSame(8, CheckFixture::thresholds()['max_cyclomatic_complexity']);
-        $this->assertArrayNotHasKey('max_classes_per_namespace', $config);
+        $this->assertSame(15, $config['max_classes_per_namespace']);
         $this->assertSame(50, CheckFixture::thresholds()['max_layer_dominance_percentage']);
         $this->assertSame(0, CheckFixture::thresholds()['max_todo_fixme_comments']);
         $this->assertArrayNotHasKey('boolean_methods_without_prefix', $config);

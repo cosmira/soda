@@ -12,7 +12,6 @@ use Cosmira\Soda\Reporting\RuleMetadata;
 use Cosmira\Soda\Rules\Documentation\MultilineConstantPhpDoc;
 use Cosmira\Soda\Rules\Documentation\MultilineMethodPhpDoc;
 use Cosmira\Soda\Rules\Documentation\MultilinePropertyPhpDoc;
-use Cosmira\Soda\Rules\Structure\MaxLineLength;
 use PHPUnit\Framework\TestCase;
 use SebastianBergmann\FileIterator\Facade;
 
@@ -33,7 +32,6 @@ final class NamedRulesCompatibilityTest extends TestCase
         $visibilities = ['public', 'protected', 'private'];
         $checks = [
             ...RuleCatalog::standard(),
-            new MaxLineLength(100),
             new MultilineMethodPhpDoc($visibilities),
             new MultilinePropertyPhpDoc($visibilities),
             new MultilineConstantPhpDoc($visibilities),

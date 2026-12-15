@@ -34,7 +34,7 @@ final class MaxLineLength extends Check
     }
 
     /**
-     * Count bytes on physical source lines without reading the file again.
+     * Count Unicode code points on physical source lines without reading the file again.
      *
      * @return iterable<Violation>
      */
@@ -47,7 +47,7 @@ final class MaxLineLength extends Check
         }
 
         foreach ($lines as $number => $line) {
-            $length = strlen(rtrim($line, "\r"));
+            $length = mb_strlen(rtrim($line, "\r"), 'UTF-8');
             if ($length > $this->limit) {
                 yield new Violation($this->id(), $file->path, $length, $this->limit, line: $number + 1);
             }

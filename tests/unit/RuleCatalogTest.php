@@ -53,11 +53,7 @@ final class RuleCatalogTest extends TestCase
             'multiline_method_phpdoc',
             'multiline_property_phpdoc',
             'multiline_constant_phpdoc',
-            'max_line_length',
-            'max_classes_per_namespace',
             'prefer_enum_for_public_constants',
-            'method_name_length',
-            'class_name_length',
             'max_properties_per_class',
             'max_arguments',
             'no_boolean_parameters',
@@ -189,7 +185,7 @@ final class RuleCatalogTest extends TestCase
         $expected = array_column(CheckFixture::standardDefinitions(), 'class');
         $actual = array_map(fn ($check) => $check::class, RuleCatalog::standard());
         $this->assertSame($expected, $actual);
-        $this->assertCount(105, $actual);
+        $this->assertCount(109, $actual);
         $ids = array_map(fn ($check) => $check->id(), RuleCatalog::standard());
         $this->assertContains('max_cognitive_complexity', $ids);
         $this->assertNotContains('no_redundant_rethrow', $ids);
