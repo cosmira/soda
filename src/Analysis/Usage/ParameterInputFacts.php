@@ -175,12 +175,84 @@ final readonly class ParameterInputFacts
     private static function isTypedListener(Node\FunctionLike $callable): bool
     {
         $argument = $callable->getAttribute(self::PARENT);
-        $call = $argument instanceof Node\Arg ? $argument->getAttribute(self::PARENT) : null;
+        $call = $argument instanceof Node ? $argument->getAttribute(self::PARENT) : null;
 
-        return $call?->getType() === 'Expr_StaticCall' && count($call->args) === 1
-            && ! $call->class instanceof Expr && $call->class->toLowerString() === 'illuminate\\support\\facades\\event'
-            && ! $call->name instanceof Expr && $call->name->toLowerString() === 'listen'
-            && self::hasEventType($callable);
+        if (! in_array($call?->getType(), ['Expr_StaticCall', 'Expr_MethodCall'], true)) {
+            return false;
+        }
+
+        if (array_values($call->args) !== [$argument]) {
+            return false;
+        }
+
+        if ($call->name instanceof Expr || $call->name->toLowerString() !== 'listen') {
+            return false;
+        }
+
+        $dispatcher = $call instanceof Expr\MethodCall
+            ? self::isDispatcher($call)
+            : ! $call->class instanceof Expr && $call->class->toLowerString() === 'illuminate\\support\\facades\\event';
+
+        return $dispatcher && self::hasEventType($callable);
+    }
+
+    /**
+     * The events binding belongs to the application, not to arbitrary arrays.
+     */
+    private static function isDispatcher(Expr\MethodCall $call): bool
+    {
+        $receiver = $call->var;
+        $types = ['illuminate\\events\\dispatcher', 'illuminate\\contracts\\events\\dispatcher'];
+        if ($receiver instanceof Expr\ArrayDimFetch) {
+            if (! $receiver->dim instanceof Node\Scalar\String_ || $receiver->dim->value !== 'events') {
+                return false;
+            }
+
+            $receiver = $receiver->var;
+            $types = ['illuminate\\foundation\\application', 'illuminate\\contracts\\foundation\\application'];
+        }
+
+        if (! $receiver instanceof Expr\Variable) {
+            return false;
+        }
+
+        $scope = $call->getAttribute(self::PARENT);
+        while ($scope instanceof Node && ! $scope instanceof Node\FunctionLike) {
+            $scope = $scope->getAttribute(self::PARENT);
+        }
+
+        return $scope instanceof Node\FunctionLike && self::isOriginalReceiver($scope, $receiver, $types);
+    }
+
+    /**
+     * A local reassignment invalidates the parameter type for later registrations.
+     *
+     * @param list<string> $types
+     */
+    private static function isOriginalReceiver(Node\FunctionLike $scope, Expr\Variable $receiver, array $types): bool
+    {
+        $name = $receiver->name;
+        if (! is_string($name)) {
+            return false;
+        }
+
+        foreach ($scope->getParams() as $parameter) {
+            if (! $parameter->var instanceof Expr\Variable || $parameter->var->name !== $name) {
+                continue;
+            }
+
+            if (! $parameter->type instanceof Node\Name || ! in_array($parameter->type->toLowerString(), $types, true)) {
+                return false;
+            }
+
+            $write = (new NodeFinder)->findFirst($scope->getStmts() ?? [], static function (Node $node) use ($receiver, $name): bool {
+                return $node->getStartFilePos() < $receiver->getStartFilePos() && VariableMutation::isMutationOf($node, $name);
+            });
+
+            return ! $write instanceof Node;
+        }
+
+        return false;
     }
 
     /**
@@ -206,7 +278,7 @@ final readonly class ParameterInputFacts
     private static function isEventListener(Node\FunctionLike $callable): bool
     {
         $argument = $callable->getAttribute(self::PARENT);
-        if (! $argument instanceof Node\Arg) {
+        if (! $argument instanceof Node) {
             return false;
         }
 
@@ -216,12 +288,13 @@ final readonly class ParameterInputFacts
             return false;
         }
 
-        $args = array_values($call->args);
-        if (count($args) !== 2 || $args[1] !== $argument) {
+        if (count($call->args) !== 2 || ! CallableIdentity::isInvocation($call)) {
             return false;
         }
 
-        return self::isPromptKeyEvent($call, $args[0]);
+        $args = array_values($call->getArgs());
+
+        return $args[1]->value === $callable && self::isPromptKeyEvent($call, $args[0]->value);
     }
 
     /**
@@ -230,7 +303,7 @@ final readonly class ParameterInputFacts
     private static function isPromptKeyEvent(Expr\MethodCall $call, Node $event): bool
     {
         return $call->var instanceof Expr\Variable && $call->var->name === 'this'
-            && $event instanceof Node\Arg && $event->value instanceof Node\Scalar\String_ && $event->value->value === 'key'
+            && $event instanceof Node\Scalar\String_ && $event->value === 'key'
             && str_starts_with(CallableIdentity::enclosingMethod($call) ?? '', 'Laravel\\Prompts\\');
     }
 
@@ -241,14 +314,22 @@ final readonly class ParameterInputFacts
      */
     private static function identity(Node\FunctionLike $callable): array
     {
-        $owner = $callable->getAttribute(self::PARENT);
-        $class = $owner instanceof Stmt\ClassLike ? ($owner->namespacedName ?? $owner->name)?->toString() : null;
-        $method = $callable instanceof Stmt\ClassMethod ? $callable->name->toString() : null;
-        $function = $callable instanceof Stmt\Function_ ? ($callable->namespacedName ?? $callable->name)->toString() : '';
+        if (! $callable instanceof Stmt\ClassMethod) {
+            return [null, null, $callable->getType() === 'Stmt_Function' ? CallableIdentity::name($callable) : '', null];
+        }
 
-        $contractClass = $owner instanceof Stmt\ClassLike ? CallableIdentity::type($owner) : null;
+        $method = $callable->name->toString();
+        if (! $callable->getAttribute(self::PARENT) instanceof Node) {
+            return [null, $method, '::'.$method, null];
+        }
 
-        return [$class, $method, $method === null ? $function : $class.'::'.$method, $contractClass];
+        $identity = CallableIdentity::name($callable);
+        $contract = explode('::', $identity, 2)[0];
+        if (str_starts_with($contract, '{anonymous}')) {
+            return [null, $method, '::'.$method, $contract];
+        }
+
+        return [$contract, $method, $identity, $contract];
     }
 
     /**

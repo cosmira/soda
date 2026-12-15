@@ -24,6 +24,15 @@ final class NoUnusedParametersTest extends TestCase
 {
     use ParsesPhpSnippets;
 
+    public function testMethodWithoutParentLinksRetainsItsLocalName(): void
+    {
+        $nodes = $this->parseSnippet('class Job { public function run($unused) {} }');
+        $inputs = ParameterInputFacts::collect((new NodeTraverser(new NameResolver))->traverse($nodes));
+
+        self::assertSame(['::run'], array_column($inputs, 'identity'));
+        self::assertNull($inputs[0]['contractClass']);
+    }
+
     public function testPositionsFollowDeclarationOrderAfterRemovingAParameter(): void
     {
         [$function] = $this->parseSnippet('function render($removed, $title, $extra) { return $title; }');
@@ -84,6 +93,29 @@ final class NoUnusedParametersTest extends TestCase
         self::assertStringContainsString('$events', $findings[3]->message);
         self::assertStringContainsString('$intersection', $findings[4]->message);
         self::assertStringContainsString('$untyped', $findings[5]->message);
+    }
+
+    public function testOnlyLaravelDispatchersInferEventsFromTheirListeners(): void
+    {
+        $findings = $this->findings('<?php
+            use Illuminate\Foundation\Application;
+            use Illuminate\Contracts\Events\Dispatcher;
+            function boot(Application $app, Dispatcher $bus, array $other) {
+                $app["events"]->listen(fn (Received $request) => flush());
+                $bus->listen(fn (Received|Sent $event) => flush());
+                $other["events"]->listen(fn (Received $foreign) => flush());
+                $app["logs"]->listen(fn (Received $log) => flush());
+                $bus->listen(Received::class, fn (Received $explicit) => flush());
+                $bus = otherBus();
+                $bus->listen(fn (Received $rebound) => flush());
+            }
+        ');
+
+        self::assertCount(4, $findings);
+        self::assertStringContainsString('$foreign', $findings[0]->message);
+        self::assertStringContainsString('$log', $findings[1]->message);
+        self::assertStringContainsString('$explicit', $findings[2]->message);
+        self::assertStringContainsString('$rebound', $findings[3]->message);
     }
 
     public function testListenerTypeAndRequiredOverridePreserveOnlyTheirSlots(): void
