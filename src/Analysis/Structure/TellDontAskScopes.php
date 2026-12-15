@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace Cosmira\Soda\Analysis\Structure;
 
 use function array_key_last;
-use function array_pop;
 
 use Cosmira\Soda\Analysis\CallableScopes;
 use Cosmira\Soda\Analysis\Usage\ParameterWriteTargets;
@@ -26,60 +25,6 @@ trait TellDontAskScopes
      * @psalm-var list<array<string, list<array{receiver: string, receiverKey: string, method: string}>>>
      */
     private array $scopes = [];
-
-    /**
-     * Reset using the current analysis state.
-     */
-    private function reset(): void
-    {
-        $this->scopes = [[]];
-    }
-
-    /**
-     * Clear using the current analysis state.
-     */
-    private function clear(): void
-    {
-        $this->scopes = [];
-    }
-
-    /**
-     * Check the supplied input for scopes.
-     */
-    private function hasScopes(): bool
-    {
-        return $this->scopes !== [];
-    }
-
-    /**
-     * Push scope using the current analysis state.
-     */
-    private function pushScope(): void
-    {
-        if ($this->scopes !== []) {
-            $this->scopes[] = [];
-        }
-    }
-
-    /**
-     * Pop scope using the current analysis state.
-     */
-    private function popScope(): void
-    {
-        if ($this->scopes !== []) {
-            array_pop($this->scopes);
-        }
-    }
-
-    /**
-     * Return the active query-alias scopes from outermost to innermost.
-     *
-     * @return list<array<string, list<array{receiver: string, receiverKey: string, method: string}>>>
-     */
-    private function all(): array
-    {
-        return $this->scopes;
-    }
 
     /**
      * Associate a variable with query results in the active alias scope.
@@ -109,8 +54,10 @@ trait TellDontAskScopes
 
     /**
      * Receiver keys retain lexical binding versions without keeping AST nodes in collected facts.
+     *
+     * @param array<string,int> $parameters
      */
-    private function bindReceiverKeys(Node $owner): void
+    private function bindReceiverKeys(Node $owner, array $parameters = []): void
     {
         if (! $owner instanceof Node\FunctionLike) {
             return;
@@ -129,6 +76,10 @@ trait TellDontAskScopes
         }
 
         $this->markInternalReceivers($owner, $nodes, $writes);
+        foreach ($parameters as $name => $position) {
+            $writes[$name][] = $position;
+        }
+
         $events = ['writes' => $writes, 'escapes' => $escapes, 'opaque' => $opaque];
         foreach ($nodes as $node) {
             $name = $this->receiverSlot($node);

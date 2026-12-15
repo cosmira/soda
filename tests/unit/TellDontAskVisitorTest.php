@@ -10,6 +10,7 @@ use Cosmira\Soda\Config\RuleCatalog;
 use Cosmira\Soda\Rules\Structure\NoAskThenTellPatterns;
 use Cosmira\Soda\Tests\ParsesPhpSnippets;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
 
 final class TellDontAskVisitorTest extends TestCase
@@ -24,10 +25,49 @@ final class TellDontAskVisitorTest extends TestCase
         return $visitor->violations();
     }
 
+    public function testNestedFunctionRestoresTheMethodAndItsAliases(): void
+    {
+        $hits = $this->parseAndCollect('<?php
+            class Owner {
+                public function run($service) {
+                    $ready = $service->isReady();
+                    function nested($service, $ready) {
+                        if ($ready) { $service->notify(); }
+                        if ($service->isPending()) { $service->reset(); }
+                    }
+                    if ($ready) { $service->notify(); }
+                    if ($service->isActive()) { $service->start(); }
+                }
+            }');
+        self::assertSame(['isPending', 'isReady', 'isActive'], array_column($hits, 'question'));
+        self::assertSame(['nested', 'Owner::run', 'Owner::run'], array_column($hits, 'method'));
+        self::assertSame([null, 'Owner', 'Owner'], array_column($hits, 'class'));
+    }
+
+    #[TestWith(['function ($service, $ready)', '', 0])]
+    #[TestWith(['function ($service) use ($ready)', '', 0])]
+    #[TestWith(['function ($ready) use ($service)', '', 0])]
+    #[TestWith(['function () use (&$ready, $service)', '', 0])]
+    #[TestWith(['function () use ($ready, &$service)', '', 0])]
+    #[TestWith(['function () use ($ready, $service)', '$ready = false;', 0])]
+    #[TestWith(['function () use ($ready, $service)', '', 1])]
+    #[TestWith(['function ($service) use ($ready)', '', 0, '$service = null;'])]
+    public function testOnlyCapturedQuestionsAndReceiversCrossClosures(string $closure, string $before, int $count, string $after = ''): void
+    {
+        $hits = $this->parseAndCollect('<?php function run($service) {
+            $ready = $service->isReady();
+            $callback = '.$closure.' { '.$before.' if ($ready) { $service->notify(); } '.$after.' };
+        }');
+        self::assertCount($count, $hits);
+    }
+
     public function testInternalReceiversDoNotOwnApplicationPolicy(): void
     {
         $hits = $this->parseAndCollect('<?php
             function run(\ReflectionProperty $native, Field $field) {
+                $callback = function (\ReflectionProperty $native) {
+                    if ($native->getAttributes()) { $native->setValue(null, 1); }
+                };
                 $properties = (new \ReflectionClass($field))->getProperties();
                 foreach ($properties as $property) {
                     if ($property->getAttributes()) { $property->setValue(null, 1); }

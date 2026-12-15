@@ -17,6 +17,8 @@ the match. For example, after a check on `$services[$key]`, assigning to
 `$services["backup"]` may change the selected service because the key is
 unknown. Two distinct literal keys remain independent.
 
+Nested functions have independent local variables. A closure can reuse a query when it captures both the result and the receiver by value. A parameter with the same name introduces a new binding.
+
 ## Examples
 
 ```php

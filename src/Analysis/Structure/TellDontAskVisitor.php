@@ -39,11 +39,6 @@ final class TellDontAskVisitor extends FactVisitor
     private array $result = [];
 
     /**
-     * Method whose body is currently being scanned for ask-then-tell pairs.
-     */
-    private ?string $currentMethod = null;
-
-    /**
      * Resolves variables read in conditions back to the queries that filled them.
      */
     private readonly TellDontAskQuestionProbe $questionProbe;
@@ -77,9 +72,9 @@ final class TellDontAskVisitor extends FactVisitor
             'Expr_Closure',
             'Expr_ArrowFunction'       => $this->pushAliasScope($node),
             'Stmt_ClassMethod',
-            'Stmt_Function'            => $this->enterMethodScope($node),
-            'Expr_Assign'              => $this->recordAliasNode($node),
-            'Stmt_If'                  => $this->collectFromIfNode($node),
+            'Stmt_Function'            => $this->startMethod($node),
+            'Expr_Assign'              => $this->recordAlias($node),
+            'Stmt_If'                  => $this->collectFromIf($node),
             'Expr_Ternary'             => $this->collectFromTernaryNode($node),
             'Expr_BinaryOp_BooleanAnd',
             'Expr_BinaryOp_LogicalAnd' => $this->collectFromShortCircuitAnd($node),
@@ -97,19 +92,13 @@ final class TellDontAskVisitor extends FactVisitor
             return;
         }
 
-        $isClosure = $node->getType() === 'Expr_Closure' || $node->getType() === 'Expr_ArrowFunction';
-
-        if ($isClosure) {
-            $this->popAliasScope();
-
-            return;
+        $named = in_array($node->getType(), ['Stmt_ClassMethod', 'Stmt_Function'], true);
+        if ($named) {
+            $this->leaveMethodScope();
         }
 
-        $isNamedCallable = $node->getType() === 'Stmt_ClassMethod' || $node->getType() === 'Stmt_Function';
-
-        if ($isNamedCallable) {
-            $this->currentMethod = null;
-            $this->clear();
+        if ($named || in_array($node->getType(), ['Expr_Closure', 'Expr_ArrowFunction'], true)) {
+            array_pop($this->scopes);
         }
     }
 
@@ -129,35 +118,44 @@ final class TellDontAskVisitor extends FactVisitor
     private function startMethod(Node $node): void
     {
         /** @var ClassMethod|Function_ $node */
-        $name = $this->resolveMethodName($node);
-        if ($name === null) {
-            return;
-        }
-
-        $this->currentMethod = $name;
-        $this->reset();
+        $this->enterMethodScope($node);
+        $this->scopes[] = [];
         $this->bindReceiverKeys($node);
     }
 
     /**
-     * Push alias scope using the current analysis state.
+     * Only variables captured by value can preserve an outer query.
      */
     private function pushAliasScope(Node $node): void
     {
-        if ($this->currentMethod === null) {
-            return;
+        /** @var Expr\Closure|Expr\ArrowFunction $node */
+        $index = array_key_last($this->scopes);
+        $aliases = $index === null ? [] : $this->scopes[$index];
+        if ($node instanceof Expr\Closure) {
+            $captures = [];
+            foreach ($node->uses as $use) {
+                if ($use->byRef || ! is_string($use->var->name)) {
+                    continue;
+                }
+
+                $captures['$'.$use->var->name] = true;
+            }
+
+            $aliases = array_intersect_key($aliases, $captures);
         }
 
-        $this->pushScope();
-        $this->bindReceiverKeys($node);
-    }
+        $parameters = [];
+        foreach ($node->getParams() as $parameter) {
+            if (! $parameter->var instanceof Expr\Variable || ! is_string($parameter->var->name)) {
+                continue;
+            }
 
-    /**
-     * Pop alias scope using the current analysis state.
-     */
-    private function popAliasScope(): void
-    {
-        $this->popScope();
+            unset($aliases['$'.$parameter->var->name]);
+            $parameters[$parameter->var->name] = $parameter->getEndFilePos();
+        }
+
+        $this->scopes[] = $aliases;
+        $this->bindReceiverKeys($node, $parameters);
     }
 
     /**
@@ -170,13 +168,13 @@ final class TellDontAskVisitor extends FactVisitor
             return;
         }
 
-        $cannotRecordAlias = ! $node->var instanceof Expr\Variable || ! is_string($node->var->name) || ! $this->hasScopes();
+        $cannotRecordAlias = ! $node->var instanceof Expr\Variable || ! is_string($node->var->name) || $this->scopes === [];
         if ($cannotRecordAlias) {
             return;
         }
 
         $key = '$'.$node->var->name;
-        $questions = $this->questionProbe->questions($node->expr, $this->all());
+        $questions = $this->questionProbe->questions($node->expr, array_slice($this->scopes, -1));
         $this->record($key, $questions);
     }
 
@@ -211,7 +209,7 @@ final class TellDontAskVisitor extends FactVisitor
      */
     private function collectFromConditional(Expr $condition, int $line, array ...$commandGroups): void
     {
-        $questions = $this->questionProbe->questions($condition, $this->all());
+        $questions = $this->questionProbe->questions($condition, array_slice($this->scopes, -1));
 
         if ($questions === []) {
             return;
@@ -226,40 +224,13 @@ final class TellDontAskVisitor extends FactVisitor
 
             $this->result[] = [
                 'line'     => $line,
-                'method'   => $this->currentMethod,
-                'class'    => TellDontAskBranchMatcher::currentClassName($this->currentMethod),
+                'method'   => $this->currentMethod(),
+                'class'    => TellDontAskBranchMatcher::currentClassName($this->currentMethod()),
                 'receiver' => $command['receiver'],
                 'question' => $question['method'],
                 'command'  => $command['method'],
             ];
         }
-    }
-
-    /**
-     * Save the current callable owner and enter the next named or suppressed scope.
-     */
-    private function enterMethodScope(Node $node): void
-    {
-        /** @var ClassMethod|Function_ $node */
-        $this->startMethod($node);
-    }
-
-    /**
-     * Record alias node in the current analysis scope.
-     */
-    private function recordAliasNode(Node $node): void
-    {
-        /** @var Assign $node */
-        $this->recordAlias($node);
-    }
-
-    /**
-     * Collect from if node from the current syntax context.
-     */
-    private function collectFromIfNode(Node $node): void
-    {
-        /** @var If_ $node */
-        $this->collectFromIf($node);
     }
 
     /**
@@ -313,7 +284,7 @@ final class TellDontAskVisitor extends FactVisitor
             }
         }
 
-        $this->capturedReferenceBindings($owner, -1, $escapes);
+        $this->capturedReferenceBindings($owner, $owner->getStartFilePos(), $escapes);
 
         return $escapes;
     }
