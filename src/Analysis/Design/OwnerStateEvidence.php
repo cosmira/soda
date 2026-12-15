@@ -14,10 +14,14 @@ use PhpParser\Node\Stmt;
  * Captures declared state and rejects unresolved composition.
  *
  * @phpstan-type ConstructorInput array{target: string, parameter: string, line: int}
+ * @phpstan-type OwnerMethod array{
+ *     name: string, line: int, public: bool, static: bool, parameterCount: int,
+ *     configuration: bool, getter: ?string, unknown: bool, ...
+ * }
  * @phpstan-type OwnerType array{
  *     name: string, line: int, eligible: bool, final: bool, numericFields: array<string, true>,
  *     construction: list<ConstructorInput>|null, constructorEmpty: bool, properties: array<string, bool>,
- *     propertyContracts: array, methods: array<string, array>, ...
+ *     propertyContracts: array, methods: array<string, OwnerMethod>, ...
  * }
  *
  * @internal
@@ -190,6 +194,8 @@ trait OwnerStateEvidence
 
     /**
      * Keep declaration contracts and proved syntax relationships in one scalar method row.
+     *
+     * @return OwnerMethod
      */
     private function method(Stmt\ClassMethod $method, int $order, array $properties): array
     {

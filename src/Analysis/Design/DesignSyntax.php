@@ -91,6 +91,8 @@ trait DesignSyntax
 
     /**
      * Resolve only exact named parameter types; unions and dynamic types stay unknown.
+     *
+     * @return array<string, string>
      */
     private function parameterTypes(Node\FunctionLike $callable): array
     {

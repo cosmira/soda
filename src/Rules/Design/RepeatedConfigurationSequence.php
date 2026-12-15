@@ -4,7 +4,9 @@ declare(strict_types=1);
 
 namespace Cosmira\Soda\Rules\Design;
 
+use Cosmira\Soda\Analysis\Design\ConfigurationEvidence;
 use Cosmira\Soda\Analysis\Design\DesignEvidence;
+use Cosmira\Soda\Analysis\Design\OwnerStateEvidence;
 use Cosmira\Soda\Analysis\ProjectFacts;
 use Cosmira\Soda\Contracts\Check;
 use Cosmira\Soda\Reporting\Rule;
@@ -13,6 +15,10 @@ use InvalidArgumentException;
 
 /**
  * Finds repeated fresh-object setup and suggests a scenario-oriented fluent API.
+ *
+ * @phpstan-import-type SetupCall from ConfigurationEvidence
+ * @phpstan-import-type OwnerMethod from OwnerStateEvidence
+ * @phpstan-import-type OwnerType from OwnerStateEvidence
  */
 #[Rule(
     label: 'Repeated object configuration:',
@@ -95,6 +101,11 @@ final class RepeatedConfigurationSequence extends Check
 
     /**
      * Require state-only setup ending in a known operation or the configured object itself.
+     *
+     * @param OwnerType       $type
+     * @param list<SetupCall> $calls
+     *
+     * @return list<string>|null
      */
     private function steps(array $type, array $calls, bool $returnsObject): ?array
     {
@@ -121,6 +132,9 @@ final class RepeatedConfigurationSequence extends Check
 
     /**
      * Distinguish proved state-only setup from the final public execution operation.
+     *
+     * @param OwnerMethod|null $method
+     * @param SetupCall        $call
      */
     private function isScenarioStep(?array $method, array $call, bool $last): bool
     {

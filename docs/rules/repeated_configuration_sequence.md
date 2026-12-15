@@ -10,6 +10,8 @@ Mechanical setter chains such as construct, `setPeriod()`, `setFormat()`, `downl
 
 A sequence only qualifies when the same ordered method sequence appears in `minOccurrences` distinct consumers, with at least `minConfigurationCalls` configuration steps followed by one public non-configuration, non-getter operation **or a direct return of the configured object**. Configuration methods must write only their own inputs or simple literals to declared owner fields, arguments must be simple values with exact declared counts, and construction plus calls must occur in one contiguous statement list. Aliases, escaping receivers, computed or unpacked arguments, unknown calls, and branch boundaries all exclude the sequence — and an already fluent chain is accepted as compliant.
 
+Each consumer counts once per distinct sequence. Two different call orders on the same line are evaluated independently.
+
 Returning the configured object covers setup duplicated among factory classes. The diagnostic names every participating callable and source location. Move the repeated construction language onto the owner when those classes exist only to assemble it; do not create another builder or an interface per factory just to satisfy this finding. A factory with lifecycle management, collaborators, validation or other independent work may deserve to remain. This is a review signal about repeated setup, not proof that every containing class can be deleted.
 
 ## Examples

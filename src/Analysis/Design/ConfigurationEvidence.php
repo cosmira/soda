@@ -12,22 +12,26 @@ use PhpParser\Node\Stmt;
 /**
  * Tracks local receiver types for direct calls and contiguous configuration sequences.
  *
+ * @phpstan-type SetupCall array{method: string, line: int, arguments: int}
+ * @phpstan-type Sequence array{name: string, line: int, type: string, calls: list<SetupCall>, returnsObject: bool}
+ * @phpstan-type Invocation array{type: string, owner: string, method: string, line: int}
+ *
  * @internal
  */
 trait ConfigurationEvidence
 {
-    /**
-     * Parser kind shared by sequence termination and supported direct calls.
-     */
-    private const RETURN_STATEMENT = 'Stmt_Return';
+    use DesignSyntax;
 
     /**
      * Inspect statement lists independently without stitching branches together.
+     *
+     * @return list<Sequence>
      */
-    private function sequences(Stmt\ClassMethod|Stmt\Function_ $callable, string $identity): array
+    private function sequences(Node\FunctionLike $callable, string $identity): array
     {
-        $lists = [$callable->stmts ?? []];
-        foreach ($this->bodyNodes($callable->stmts ?? []) as $node) {
+        $body = array_values($callable->getStmts() ?? []);
+        $lists = [$body];
+        foreach ($this->bodyNodes($body) as $node) {
             $parts = get_object_vars($node);
             $statements = $parts['stmts'] ?? null;
             $nested = $node instanceof Node\FunctionLike || $node instanceof Stmt\ClassLike;
@@ -38,38 +42,44 @@ trait ConfigurationEvidence
 
         $rows = [];
         foreach ($lists as $statements) {
-            foreach (array_keys($statements) as $index) {
-                $row = $this->configurationSequence($statements, $index, $identity);
-                if ($row !== null) {
-                    $rows[$row['line']] = $row;
-                }
-            }
+            array_push($rows, ...$this->configurationSequences($statements, $identity));
         }
 
-        return array_values($rows);
+        return $rows;
     }
 
     /**
-     * Require local construction and stop at aliases, intervening statements, or escaped receivers.
+     * Only fresh constructions can start a setup sequence in this block.
+     *
+     * @param list<Stmt> $statements
+     *
+     * @return list<Sequence>
      */
-    private function configurationSequence(array $statements, int $index, string $identity): ?array
+    private function configurationSequences(array $statements, string $identity): array
     {
-        $instance = $this->freshObject($this->localAssignment($statements[$index]));
-        if ($instance === null) {
-            return null;
+        $rows = [];
+        foreach ($statements as $index => $statement) {
+            $instance = $this->freshObject($this->localAssignment($statement));
+            if ($instance === null) {
+                continue;
+            }
+
+            $sequence = $this->configurationCalls(array_slice($statements, $index + 1), $instance['receiver']);
+            $minimum = $sequence['returnsObject'] ? 2 : 3;
+            if (count($sequence['calls']) >= $minimum) {
+                $rows[] = ['name' => $identity, 'line' => $statement->getStartLine(), 'type' => $instance['type'], ...$sequence];
+            }
         }
 
-        $sequence = $this->configurationCalls(array_slice($statements, $index + 1), $instance['receiver']);
-        $minimum = $sequence['returnsObject'] ? 2 : 3;
-        if (count($sequence['calls']) < $minimum) {
-            return null;
-        }
-
-        return ['name' => $identity, 'line' => $statements[$index]->getStartLine(), 'type' => $instance['type'], ...$sequence];
+        return $rows;
     }
 
     /**
      * Bound receiver calls by the first escape, intervening statement or return.
+     *
+     * @param list<Stmt> $statements
+     *
+     * @return array{calls: list<SetupCall>, returnsObject: bool}
      */
     private function configurationCalls(array $statements, string $receiver): array
     {
@@ -89,7 +99,7 @@ trait ConfigurationEvidence
 
             $syntax = $call['call'];
             $calls[] = ['method' => $call['name'], 'line' => $syntax->getStartLine(), 'arguments' => count($syntax->args)];
-            if ($next->getType() === self::RETURN_STATEMENT) {
+            if ($next instanceof Stmt\Return_) {
                 break;
             }
         }
@@ -102,10 +112,7 @@ trait ConfigurationEvidence
      */
     private function isReturnedReceiver(Stmt $statement, string $receiver): bool
     {
-        $parts = get_object_vars($statement);
-        $value = $parts['expr'] ?? null;
-
-        return $statement->getType() === self::RETURN_STATEMENT && $value instanceof Expr\Variable && $value->name === $receiver;
+        return $statement instanceof Stmt\Return_ && $statement->expr instanceof Expr\Variable && $statement->expr->name === $receiver;
     }
 
     /**
@@ -117,7 +124,11 @@ trait ConfigurationEvidence
      */
     private function freshObject(?array $assignment): ?array
     {
-        $value = $assignment['value'] ?? null;
+        if ($assignment === null) {
+            return null;
+        }
+
+        $value = $assignment['value'];
         if (! $value instanceof Expr\New_ || ! $value->class instanceof Node\Name) {
             return null;
         }
@@ -149,10 +160,8 @@ trait ConfigurationEvidence
      */
     private function directCall(Stmt $statement): ?array
     {
-        $parts = get_object_vars($statement);
-        $call = $parts['expr'] ?? null;
-        $supported = in_array($statement->getType(), ['Stmt_Expression', self::RETURN_STATEMENT], true);
-        if (! $supported || ! $call instanceof Expr\MethodCall) {
+        $call = $statement instanceof Stmt\Expression || $statement instanceof Stmt\Return_ ? $statement->expr : null;
+        if (! $call instanceof Expr\MethodCall) {
             return null;
         }
 
@@ -201,13 +210,13 @@ trait ConfigurationEvidence
     /**
      * Require a known receiver and an exactly typed first argument at a local call site.
      *
-     * @return list<array{type: string, owner: string, method: string, line: int}>
+     * @return list<Invocation>
      */
-    private function invocations(Stmt\ClassMethod|Stmt\Function_ $callable): array
+    private function invocations(Node\FunctionLike $callable): array
     {
         $types = $this->parameterTypes($callable);
         $calls = [];
-        foreach ($callable->stmts ?? [] as $statement) {
+        foreach ($callable->getStmts() ?? [] as $statement) {
             $types = $this->assignedTypes($statement, $types);
             $call = $this->directCall($statement);
             if ($call === null) {

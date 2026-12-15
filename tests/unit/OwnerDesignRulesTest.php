@@ -167,6 +167,21 @@ PHP]));
         $this->assertSame([], $this->findings(new RepeatedConfigurationSequence(minOccurrences: 4), $sources));
     }
 
+    public function testSameLineScenariosStayDistinctAndCountEachConsumerOnce(): void
+    {
+        $sources = [$this->report()];
+        $first = '$r = new \\Domain\\Report; $r->setPeriod($period); $r->setFormat("csv"); $r->download();';
+        $second = '$r = new \\Domain\\Report; $r->setFormat("csv"); $r->setPeriod($period); $r->download();';
+        foreach (['first', 'second', 'third'] as $name) {
+            $sources[] = '<?php function '.$name.'(string $period): void { '.$first.$first.$second.' }';
+        }
+
+        $findings = $this->findings(new RepeatedConfigurationSequence, $sources);
+        self::assertSame([3, 3], array_column($findings, 'value'));
+        self::assertStringContainsString('setPeriod() -> setFormat() -> download()', $findings[0]->message);
+        self::assertStringContainsString('setFormat() -> setPeriod() -> download()', $findings[1]->message);
+    }
+
     #[DataProvider('configurationBoundaries')]
     public function testConfigurationCounterexamples(string $sequence): void
     {
