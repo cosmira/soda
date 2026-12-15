@@ -144,7 +144,8 @@ final class StandardRuleBoundariesTest extends TestCase
             new \ReflectionMethod($type, $name);
             CODE;
 
-        self::assertSame([7, 8], $this->lines($code, 'no_reflection'));
+        self::assertSame([], $this->lines($code, 'no_reflection'));
+        self::assertSame([7, 8], array_column(FiveRuleFixture::findings(new NoReflection, $code), 'line'));
     }
 
     public function testConstructionAndMetadataDiscoveryHaveDifferentConsequences(): void

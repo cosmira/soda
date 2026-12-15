@@ -53,7 +53,7 @@ final class NamedRulesCompatibilityTest extends TestCase
 
             return $rows;
         };
-        self::assertCount(391, $expected);
+        self::assertCount(390, $expected);
         self::assertSame($sort($expected), $sort($actual));
     }
 }

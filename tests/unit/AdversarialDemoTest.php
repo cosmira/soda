@@ -201,13 +201,14 @@ final class AdversarialDemoTest extends TestCase
         foreach ($iterationFiles as $iterationFile) {
             $phpDocCounts[$iterationFile] = count(CheckFixture::collect($iterationFile, $phpDocRules)['violations']);
         }
-        $this->assertStringContainsString((count($iterationFiles) - 10 + array_sum($phpDocCounts)).' issues', $report);
+        $clean = ['07-boolean-parameter.php', '09-static-state.php', '12-nullable-boolean.php', '15-static-local-cache.php', '16-singleton-access.php', '17-reflection-hydrator.php', '44-dynamic-construction.php', '45-prototype-copy.php', '48-method-contract-probe.php', '49-property-contract-probe.php', '50-callable-contract-probe.php'];
+        $this->assertStringContainsString((count($iterationFiles) - count($clean) + array_sum($phpDocCounts)).' issues', $report);
         $this->assertStringContainsString('$service', $report);
         $this->assertStringContainsString('Private property ledger is never read', $report);
         $this->assertStringNotContainsString('Research (nongating):', $report);
 
         foreach ($iterationFiles as $iterationFile) {
-            $expectedMentions = in_array(basename($iterationFile), ['07-boolean-parameter.php', '09-static-state.php', '12-nullable-boolean.php', '15-static-local-cache.php', '16-singleton-access.php', '44-dynamic-construction.php', '45-prototype-copy.php', '48-method-contract-probe.php', '49-property-contract-probe.php', '50-callable-contract-probe.php'], true) ? 0 : 1;
+            $expectedMentions = in_array(basename($iterationFile), $clean, true) ? 0 : 1;
             if ($phpDocCounts[$iterationFile] > 0) {
                 $expectedMentions = 1;
             }

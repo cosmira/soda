@@ -46,16 +46,6 @@ $checks['no_runtime_includes']->exclude([
     __DIR__.'/src/Support/RuleExpression.php',
 ]);
 
-// Rule metadata and contracts supplied by PHP or already loaded classes.
-$checks['no_reflection']->exclude([
-    __DIR__.'/src/Analysis/InheritedParameterContracts.php',
-    __DIR__.'/src/Analysis/Structure/TellDontAskScopes.php',
-    __DIR__.'/src/Config/RuleCatalog.php',
-    __DIR__.'/src/Rules/Architecture/NoEmptyLocalInterfaces.php',
-    __DIR__.'/src/Rules/Usage/NoRenamedParameters.php',
-    __DIR__.'/src/Rules/Usage/NoUnusedParameters.php',
-]);
-
 $properties = new MaxPropertiesPerClass(10);
 foreach ([
     new MaxLineLength(240),

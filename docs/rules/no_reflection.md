@@ -2,7 +2,7 @@
 
 📝 Keep reflection close to the code that needs runtime information.
 
-💼 This rule is enabled in the ✅ `standard` config.
+💼🚫 This rule is not enabled by default. Add it to your `soda.php` config to enable it.
 
 ## Why
 

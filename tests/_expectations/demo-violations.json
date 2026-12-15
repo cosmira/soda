@@ -2442,17 +2442,6 @@
         "recommendation": "Inject time and retry coordination rather than blocking inside application behavior."
     },
     {
-        "rule": "no_reflection",
-        "file": "demo-app/iterations/17-reflection-hydrator.php",
-        "method": null,
-        "class": null,
-        "line": 12,
-        "value": 1,
-        "threshold": 0,
-        "message": "Check which class can reach this lookup. A subclass may override a method or inherit different metadata than the caller expects.",
-        "recommendation": "Keep reflection close to the code that needs runtime information."
-    },
-    {
         "rule": "multiline_property_phpdoc",
         "file": "demo-app/iterations/18-shutdown-flush.php",
         "method": null,

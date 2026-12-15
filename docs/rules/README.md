@@ -67,7 +67,7 @@ for `RuleCatalog::checks()`. Its sections are `structural`, `complexity`, and
 | [no_object_cloning](no_object_cloning.md) | Object cloning | no | yes |
 | [no_process_configuration_mutation](no_process_configuration_mutation.md) | Process configuration mutation | yes | yes |
 | [no_redundant_local_interfaces](no_redundant_local_interfaces.md) | Unconsumed local interfaces | yes | yes |
-| [no_reflection](no_reflection.md) | Reflection usage | yes | yes |
+| [no_reflection](no_reflection.md) | Reflection usage | no | yes |
 | [no_repeated_type_dispatch](no_repeated_type_dispatch.md) | Repeated type dispatch | yes | yes |
 | [no_runtime_code_evaluation](no_runtime_code_evaluation.md) | Runtime code evaluation | yes | yes |
 | [no_runtime_contract_probes](no_runtime_contract_probes.md) | Runtime contract probes | no | yes |

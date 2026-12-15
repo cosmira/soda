@@ -22,7 +22,6 @@ use Cosmira\Soda\Rules\Architecture\NoModeParameters;
 use Cosmira\Soda\Rules\Architecture\NoNativeDeserialization;
 use Cosmira\Soda\Rules\Architecture\NoProcessConfigurationMutation;
 use Cosmira\Soda\Rules\Architecture\NoRedundantLocalInterfaces;
-use Cosmira\Soda\Rules\Architecture\NoReflection;
 use Cosmira\Soda\Rules\Architecture\NoRepeatedTypeDispatch;
 use Cosmira\Soda\Rules\Architecture\NoRuntimeCodeEvaluation;
 use Cosmira\Soda\Rules\Architecture\NoRuntimeHooks;
@@ -155,7 +154,6 @@ return Soda::configure()
         new NoElseBranches(),
         new NoComplexControlConditions(),
         new NoSingletonAccess(),
-        new NoReflection(),
         new NoRuntimeHooks(),
         new NoRuntimeCodeEvaluation(),
         new NoProcessConfigurationMutation(),

@@ -23,6 +23,7 @@ final class RuleCatalogTest extends TestCase
         $config = require __DIR__.'/../../soda.php';
         $ids = array_map(static fn (Check $check): string => $check->id(), $config->checks());
         self::assertSame($ids, array_unique($ids));
+        self::assertNotContains('no_reflection', $ids);
         $missing = array_diff(array_keys(RuleCatalog::standardDefinitions()), $ids);
         self::assertSame([
             'max_effective_methods_per_class', 'max_effective_class_length',
@@ -209,7 +210,7 @@ final class RuleCatalogTest extends TestCase
         $expected = array_column(CheckFixture::standardDefinitions(), 'class');
         $actual = array_map(fn ($check) => $check::class, RuleCatalog::standard());
         $this->assertSame($expected, $actual);
-        $this->assertCount(110, $actual);
+        $this->assertCount(109, $actual);
         $ids = array_map(fn ($check) => $check->id(), RuleCatalog::standard());
         $this->assertContains('max_cognitive_complexity', $ids);
         $this->assertNotContains('no_redundant_rethrow', $ids);

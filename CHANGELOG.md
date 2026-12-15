@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Make [no_reflection](docs/rules/no_reflection.md) opt-in.
+
 - Check named argument compatibility with the optional
   [no_renamed_parameters](docs/rules/no_renamed_parameters.md) rule.
 - The built-in checks now use the same parameter names as `Check`.
