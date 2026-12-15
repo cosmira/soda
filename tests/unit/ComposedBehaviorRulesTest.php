@@ -14,6 +14,19 @@ use PHPUnit\Framework\TestCase;
 
 final class ComposedBehaviorRulesTest extends TestCase
 {
+    public function testConditionalTraitsCannotProveTransparentDelegation(): void
+    {
+        $policy = 'trait Policy { function run($item) { authorize($item); return $this->next->save($item); } }';
+        $forward = 'trait POLICY { function run($item) { return $this->next->save($item); } }';
+        $wrapper = '<?php class Wrapper { use Policy; function __construct(private Service $next) {} }';
+        $first = '<?php if ($secure) { '.$policy.' }';
+        $second = '<?php if (!$secure) { '.$forward.' }';
+
+        foreach ([[$first, $second], [$second, $first], [$first.' else { '.$forward.' }']] as $files) {
+            self::assertSame([], $this->findings(new NoTrivialDelegatingClasses, [...$files, $wrapper]));
+        }
+    }
+
     public function testForwardingTraitCannotHideAWrapper(): void
     {
         $findings = $this->findings(new NoTrivialDelegatingClasses, [

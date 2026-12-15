@@ -8,6 +8,8 @@
 
 A class that forwards unchanged arguments to one collaborator adds a name to the call path without adding a concept. Every operation must be mirrored, hiding where the work happens. The rule reports concrete composed classes that extend a parent or use traits. Every operation must delegate to one property, and the constructor must only wire that dependency. Call the collaborator directly when the wrapper adds no concept. Preserve genuine adapters and boundaries; adding an interface alone does not simplify the call path.
 
+When several declarations share a parent or trait name, Soda cannot prove which implementation the wrapper uses. It skips that composition.
+
 A method that stores a parameter or a result in `$_SESSION` has an observable side effect. Only local copies with a known source qualify as simple forwarding.
 
 ## Examples

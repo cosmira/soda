@@ -24,7 +24,7 @@ final class NoSingletonAccess extends Check
     #[\Override]
     public function checkProject(ProjectFacts $project): iterable
     {
-        $types = $this->types($project);
+        $types = (new BehaviorComposition)->project($project);
         foreach ($project->files as $path => $facts) {
             foreach ($facts['staticAccessors'] ?? [] as $call) {
                 $type = $types[$call['class'] ?? ''] ?? [];
@@ -40,26 +40,6 @@ final class NoSingletonAccess extends Check
                 );
             }
         }
-    }
-
-    /**
-     * Duplicate declarations cannot donate an arbitrary implementation based on file order.
-     */
-    private function types(ProjectFacts $project): array
-    {
-        $types = [];
-        $duplicates = [];
-        foreach ($project->files as $facts) {
-            foreach ($facts['classBehavior'] ?? [] as $name => $type) {
-                if (isset($types[$name])) {
-                    $duplicates[$name] = true;
-                }
-
-                $types[$name] = $type;
-            }
-        }
-
-        return (new BehaviorComposition)->resolve(array_diff_key($types, $duplicates));
     }
 
     /**

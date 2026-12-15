@@ -41,7 +41,14 @@ final class ClassBehaviorFacts
             }
 
             $name = ($class->namespacedName ?? $class->name)->toString();
-            $types[strtolower($name)] = self::declaration($class, $skeletons[$name], $name);
+            $key = strtolower($name);
+            if (array_key_exists($key, $types)) {
+                $types[$key] = ['ambiguous' => true] + $types[$key];
+
+                continue;
+            }
+
+            $types[$key] = self::declaration($class, $skeletons[$name], $name);
         }
 
         return $types;

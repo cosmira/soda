@@ -37,25 +37,24 @@ final class NoUnusedPrivateState extends Check
      */
     public function checkProject(ProjectFacts $project): iterable
     {
-        $behavior = [];
+        $sources = $this->withTraits($project);
+        $resolved = (new BehaviorComposition)->project($sources);
         $types = [];
         $methodReads = [];
-        foreach ($this->files($project) as $file => $facts) {
-            $behavior += $facts['classBehavior'] ?? [];
-            foreach ($facts['privateState'] ?? [] as $key => $type) {
+        foreach ($sources->files as $file => $facts) {
+            foreach (array_intersect_key($facts['privateState'] ?? [], $resolved) as $key => $type) {
                 $types[$key] = $type + ['file' => $file];
                 $methodReads += $type['methodReads'];
             }
         }
 
-        $resolved = (new BehaviorComposition)->resolve($behavior);
-        foreach ($types as $key => $type) {
+        foreach (array_intersect_key($resolved, $types) as $key => $class) {
+            $type = $types[$key];
             if ($type['trait']) {
                 continue;
             }
 
             $surface = $this->surface($key, $types);
-            $class = $resolved[$key] ?? ['methods' => []];
             $reads = $surface['reads'] + $this->selectedReads($class['methods'], $key, $methodReads);
             foreach ($surface['declarations'] as $member => $declaration) {
                 [$kind, $name] = explode(':', $member, 2);
@@ -78,14 +77,11 @@ final class NoUnusedPrivateState extends Check
      * Imported bodies can read local fields, but only scanned declarations are reportable.
      *
      * @throws ConfigException
-     *
-     * @return iterable<string, FileMetrics>
      */
-    private function files(ProjectFacts $project): iterable
+    private function withTraits(ProjectFacts $project): ProjectFacts
     {
-        yield from $project->files;
-        $states = array_column($project->files, 'privateState');
-        $types = array_merge(...$states);
+        $expanded = clone $project;
+        $types = array_merge(...array_column($project->files, 'privateState'));
         $pending = array_merge(...array_column($types, 'traits'));
         $seen = array_fill_keys(array_keys($types), true);
         $sources = null;
@@ -98,16 +94,25 @@ final class NoUnusedPrivateState extends Check
             }
 
             $seen[$key] = true;
-            $sources ??= ComposerTypeSources::discover(array_keys($project->files));
-            $match = $this->traitFacts($collector ??= new FactCollector, $sources->locate($name), $key);
+            $match = $this->traitFacts(
+                $collector ??= new FactCollector,
+                ($sources ??= ComposerTypeSources::discover(array_keys($project->files)))->locate($name),
+                $key,
+            );
             if ($match === null) {
                 continue;
             }
 
             [$path, $facts, $nested] = $match;
-            yield $path => $facts;
+            $existing = $expanded->files[$path] ?? [];
+            $expanded->files[$path] = [
+                'privateState'  => ($existing['privateState'] ?? []) + ($facts['privateState'] ?? []),
+                'classBehavior' => ($existing['classBehavior'] ?? []) + ($facts['classBehavior'] ?? []),
+            ];
             array_push($pending, ...$nested);
         }
+
+        return $expanded;
     }
 
     /**

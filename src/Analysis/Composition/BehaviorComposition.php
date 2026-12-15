@@ -26,14 +26,14 @@ use Cosmira\Soda\Analysis\TraitAdaptations;
  *   untypedProperties?: array<string, bool>, readonly?: bool, readonlyProperties?: array<string, bool>,
  *   blockedReads?: array<string, bool>, ambiguousProperties?: array<string, true>, ...
  * }
- * @phpstan-type Declaration Surface&array{name?: string, kind: 'class'|'trait', parent: ?string, uses: list<TraitGroup>, ...}
+ * @phpstan-type Declaration Surface&array{name?: string, ambiguous?: bool, kind: 'class'|'trait', parent: ?string, uses: list<TraitGroup>, ...}
  * @phpstan-type BehaviorTypes array<string, Declaration>
  * @phpstan-type ProjectMethod array{
  *   name: string, origin: string, abstract: bool, visibility: string, scope: ?string,
  *   file: string, line: int, target: ?string, conditions: list<Condition>, ...
  * }
  * @phpstan-type ProjectDeclaration array{
- *   name: string, file: string, line: int, kind: 'class'|'trait', parent: ?string, uses: list<TraitGroup>,
+ *   name: string, file: string, line: int, ambiguous?: false, kind: 'class'|'trait', parent: ?string, uses: list<TraitGroup>,
  *   methods: array<string, ProjectMethod>, properties: array<string, string>, unknown: list<string>,
  *   propertyOrigins: array<string, string>, blockedReads: array<string, bool>, propertyTypes: array<string, string>,
  *   contracts: list<string>, untypedProperties: array<string, bool>, readonly: bool,
@@ -60,6 +60,12 @@ final class BehaviorComposition
         $types = [];
         foreach ($project->files as $file => $facts) {
             foreach ($facts['classBehavior'] ?? [] as $name => $type) {
+                if (array_key_exists($name, $types)) {
+                    $types[$name] = ['ambiguous' => true] + $types[$name];
+
+                    continue;
+                }
+
                 $methods = $type['methods'];
                 foreach ($methods as &$method) {
                     $method['file'] = $file;
@@ -86,10 +92,11 @@ final class BehaviorComposition
      */
     public function resolve(array $types): array
     {
+        $unique = array_filter($types, static fn (array $type): bool => ! ($type['ambiguous'] ?? false));
         $this->surfaces = [];
         $result = [];
-        foreach ($types as $name => $type) {
-            $result[$name] = $this->surface($name, $types) + $type;
+        foreach ($unique as $name => $type) {
+            $result[$name] = $this->surface($name, $unique) + $type;
         }
 
         return $result;

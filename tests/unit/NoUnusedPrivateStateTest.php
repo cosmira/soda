@@ -141,6 +141,17 @@ final class NoUnusedPrivateStateTest extends TestCase
         self::assertSame([3], array_column($findings, 'line'));
     }
 
+    public function testConditionalDeclarationsDoNotProveUnusedFields(): void
+    {
+        $first = '<?php if ($flag) { class Record { private int $id; function id() { return $this->id; } } }';
+        $second = '<?php if (!$flag) { class Record { private int $other; function other() { return $this->other; } } }';
+        self::assertSame([], $this->findings([$first, $second]));
+        self::assertSame([], $this->findings([$second, $first]));
+        self::assertSame([], $this->findings([$first.' ?>'.$second]));
+        $hits = $this->findings([$first, $second, '<?php class Other { private int $unused; }']);
+        self::assertSame(['Other'], array_column($hits, 'class'));
+    }
+
     public function testTraitAndOwnerReadsResolveAcrossFiles(): void
     {
         self::assertSame([], $this->findings([
