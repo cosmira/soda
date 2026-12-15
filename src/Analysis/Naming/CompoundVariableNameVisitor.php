@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Cosmira\Soda\Analysis\Naming;
 
 use Cosmira\Soda\Analysis\FactVisitor;
+use Cosmira\Soda\Analysis\ParserException;
 use PhpParser\Node;
 use PhpParser\Node\Expr\ArrowFunction;
 use PhpParser\Node\Expr\Closure;
@@ -88,6 +89,8 @@ final class CompoundVariableNameVisitor extends FactVisitor
 
     /**
      * Collect facts before traversing the children of this syntax node.
+     *
+     * @throws ParserException
      */
     #[\Override]
     protected function doEnterNode(Node $node): void
@@ -206,6 +209,8 @@ final class CompoundVariableNameVisitor extends FactVisitor
 
     /**
      * Record variable in the current analysis scope.
+     *
+     * @throws ParserException
      */
     private function recordVariable(Variable $variable): void
     {
@@ -238,33 +243,34 @@ final class CompoundVariableNameVisitor extends FactVisitor
     /**
      * Split camelCase and snake_case while keeping consecutive capitals as one acronym.
      *
+     * @throws ParserException
+     *
      * @return list<non-empty-string>
      */
     private function words(string $name): array
     {
-        $segments = preg_split('/_+/', trim($name, '_'));
-        if ($segments === false) {
-            return [];
-        }
-
         $words = [];
-        foreach ($segments as $segment) {
+        foreach (explode('_', $name) as $segment) {
             if ($segment === '') {
                 continue;
             }
 
             $matches = [];
-            preg_match_all('/[A-Z]+(?=[A-Z][a-z]|$)\d*|[A-Z]?[a-z]+\d*/', $segment, $matches);
-            $segmentWords = array_shift($matches) ?? [];
+            if (preg_match_all('/[A-Z]+(?=[A-Z][a-z]|$)\d*|[A-Z]?[a-z]+\d*/', $segment, $matches) === false) {
+                throw new ParserException('Cannot split identifier: '.preg_last_error_msg());
+            }
+
+            $segmentWords = $matches[0];
             if ($segmentWords === []) {
                 $segmentWords = [$segment];
             }
 
             foreach ($segmentWords as $word) {
-                $isNonemptyWord = is_string($word) && $word !== '';
-                if ($isNonemptyWord) {
-                    $words[] = strtolower($word);
+                if ($word === '') {
+                    continue;
                 }
+
+                $words[] = strtolower($word);
             }
         }
 

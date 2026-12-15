@@ -8,7 +8,7 @@
 
 A parameter annotated as a closed scalar shape such as `array{string, int}` is a positional tuple: its fields have meaning that only the numeric index reveals. When a callable reads several of these fixed positions, `$row[0].$row[1]` reads as noise and every reader must consult the docblock to know what the data is. The rule reports such callables and advises named fields — a shape like `array{name: string, age: int}` or a value object — when that clarifies meaning. Ordinary list access (`$items[0]`) and arrays without a documented tuple shape are accepted.
 
-Soda accepts `@phpstan-` and `@psalm-` prefixes on tuple parameter and return tags. Multiple declarations for the same input or result leave the tuple ambiguous.
+Soda accepts `@phpstan-` and `@psalm-` prefixes on tuple parameter and return tags. Shapes can span multiple PHPDoc lines. Multiple declarations for the same input or result leave the tuple ambiguous. A union with another non-null type remains ambiguous even when the union starts on the next line.
 
 ## Examples
 

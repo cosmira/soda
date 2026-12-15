@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace Cosmira\Soda;
 
 use Cosmira\Soda\Analysis\Naming\CompoundVariableNameVisitor;
+use Cosmira\Soda\Rules\Naming\MaxVariableNameWords;
+use Cosmira\Soda\Tests\FiveRuleFixture;
 use Cosmira\Soda\Tests\ParsesPhpSnippets;
 use PhpParser\NodeTraverser;
 use PhpParser\NodeVisitor\ParentConnectingVisitor;
@@ -13,6 +15,23 @@ use PHPUnit\Framework\TestCase;
 final class CompoundVariableNameVisitorTest extends TestCase
 {
     use ParsesPhpSnippets;
+
+    public function testFailedWordScanCannotDiscardACompoundName(): void
+    {
+        $source = '<?php function run() { $file'.str_repeat('A', 2000).'1Name = 1; }';
+        $rule = new MaxVariableNameWords;
+        self::assertSame([$rule->id()], array_column(FiveRuleFixture::findings($rule, $source), 'rule'));
+        $previous = ini_set('pcre.backtrack_limit', '500');
+
+        try {
+            $issues = FiveRuleFixture::findings($rule, $source);
+        } finally {
+            ini_set('pcre.backtrack_limit', $previous);
+        }
+
+        self::assertSame(['parse_error'], array_column($issues, 'rule'));
+        self::assertStringContainsString('Cannot split identifier', $issues[0]->message);
+    }
 
     public function testCollectsEachCompoundLocalAndParameterOnce(): void
     {

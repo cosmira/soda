@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Cosmira\Soda\Rules\Usage;
 
 use Cosmira\Soda\Analysis\FileFacts;
+use Cosmira\Soda\Analysis\ParserException;
 use Cosmira\Soda\Contracts\Check;
 use Cosmira\Soda\Reporting\Rule;
 use Cosmira\Soda\Reporting\Violation;
@@ -37,13 +38,17 @@ final class NoUnusedImports extends Check
     #[\Override]
     public function checkFile(FileFacts $file): iterable
     {
-        $namespaces = array_filter($file->nodes, static fn (Node $node): bool => $node instanceof Stmt\Namespace_);
-        if ($namespaces === []) {
-            yield from $this->unused($file, $file->nodes);
-        }
+        try {
+            $namespaces = array_filter($file->nodes, static fn (Node $node): bool => $node instanceof Stmt\Namespace_);
+            if ($namespaces === []) {
+                yield from $this->unused($file, $file->nodes);
+            }
 
-        foreach ($namespaces as $namespace) {
-            yield from $this->unused($file, $namespace->stmts);
+            foreach ($namespaces as $namespace) {
+                yield from $this->unused($file, $namespace->stmts);
+            }
+        } catch (ParserException $parserException) {
+            yield new Violation(rule: 'parse_error', file: $file->path, value: 1, threshold: 0, message: $parserException->getMessage());
         }
     }
 
@@ -52,6 +57,8 @@ final class NoUnusedImports extends Check
      *
      * @param array<Node> $statements
      *
+     * @throws ParserException
+     *
      * @return iterable<Violation>
      */
     private function unused(FileFacts $file, array $statements): iterable
@@ -59,8 +66,8 @@ final class NoUnusedImports extends Check
         $pending = [];
         foreach ($statements as $statement) {
             if ($statement instanceof Use_ || $statement instanceof Stmt\GroupUse) {
-                foreach ($statement->uses as $item) {
-                    $pending[$this->importKey($statement->type, $item)] = $item;
+                foreach ($this->imports($statement) as $key => $item) {
+                    $pending[$key] = $item;
                 }
 
                 continue;
@@ -85,17 +92,22 @@ final class NoUnusedImports extends Check
     }
 
     /**
-     * Mixed groups declare the kind on each item, ordinary imports on the statement.
+     * Mixed groups give each alias its own import kind.
+     *
+     * @return iterable<string, Node\UseItem>
      */
-    private function importKey(int $kind, Node\UseItem $item): string
+    private function imports(Use_|Stmt\GroupUse $statement): iterable
     {
-        $type = $item->type === Use_::TYPE_UNKNOWN ? $kind : $item->type;
-
-        return $this->key($type, $item->getAlias()->toString());
+        foreach ($statement->uses as $item) {
+            $type = $item->type === Use_::TYPE_UNKNOWN ? $statement->type : $item->type;
+            yield $this->key($type, $item->getAlias()->toString()) => $item;
+        }
     }
 
     /**
      * PHPDoc can be the sole consumer of an imported type or annotation.
+     *
+     * @throws ParserException
      *
      * @return iterable<string>
      */
@@ -120,6 +132,8 @@ final class NoUnusedImports extends Check
     /**
      * Descriptive prose before the first tag cannot bind a type.
      *
+     * @throws ParserException
+     *
      * @return iterable<string>
      */
     private function documentedNames(Doc $comment): iterable
@@ -129,7 +143,10 @@ final class NoUnusedImports extends Check
             return;
         }
 
-        preg_match_all('/(?<![\\\\$\\w\\x80-\\xff])[a-zA-Z_\\x80-\\xff][\\w\\x80-\\xff]*/', $tags, $matches);
+        if (preg_match_all('/(?<![\\\\$\\w\\x80-\\xff])[a-zA-Z_\\x80-\\xff][\\w\\x80-\\xff]*/', $tags, $matches) === false) {
+            throw new ParserException('Cannot parse PHPDoc: '.preg_last_error_msg());
+        }
+
         foreach ($matches[0] as $alias) {
             yield $this->key(Use_::TYPE_NORMAL, $alias);
         }

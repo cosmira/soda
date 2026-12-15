@@ -6,6 +6,7 @@ namespace Cosmira\Soda\Rules\Usage;
 
 use Cosmira\Soda\Analysis\CallableIdentity;
 use Cosmira\Soda\Analysis\FileFacts;
+use Cosmira\Soda\Analysis\ParserException;
 use Cosmira\Soda\Contracts\Check;
 use Cosmira\Soda\Reporting\Rule;
 use Cosmira\Soda\Reporting\Violation;
@@ -14,7 +15,6 @@ use PhpParser\Node\Expr;
 use PhpParser\Node\FunctionLike;
 use PhpParser\Node\Scalar\Int_;
 use PhpParser\Node\Stmt\Class_;
-use PhpParser\NodeFinder;
 
 /** Review repeated positional fields only when an explicit tuple contract establishes them. */
 #[Rule(
@@ -46,8 +46,37 @@ final class NoNumericArrayIndex extends Check
      */
     public function checkFile(FileFacts $file): iterable
     {
-        $finder = new NodeFinder;
-        $callables = $finder->findInstanceOf($file->nodes, FunctionLike::class);
+        try {
+            yield from $this->checkTuples($file);
+        } catch (ParserException $parserException) {
+            yield new Violation(rule: 'parse_error', file: $file->path, value: 1, threshold: 0, message: $parserException->getMessage());
+        }
+    }
+
+    /**
+     * Inspect documented parameters and private producers in the same file.
+     *
+     * @throws ParserException
+     *
+     * @return iterable<Violation>
+     */
+    private function checkTuples(FileFacts $file): iterable
+    {
+        $callables = [];
+        $classes = [];
+        $stack = array_reverse($file->nodes);
+        while ($stack !== []) {
+            $node = array_pop($stack);
+            if ($node instanceof FunctionLike) {
+                $callables[] = $node;
+            }
+            if ($node instanceof Class_) {
+                $classes[] = $node;
+            }
+
+            array_push($stack, ...array_reverse($this->children($node)));
+        }
+
         foreach ($callables as $callable) {
             foreach ($this->tuples($callable) as $name => $positions) {
                 $reads = [];
@@ -60,7 +89,7 @@ final class NoNumericArrayIndex extends Check
             }
         }
 
-        foreach ($finder->findInstanceOf($file->nodes, Class_::class) as $class) {
+        foreach ($classes as $class) {
             foreach ($class->getMethods() as $method) {
                 yield from $this->checkLocalTuple($file->path, $class, $method);
             }
@@ -68,7 +97,31 @@ final class NoNumericArrayIndex extends Check
     }
 
     /**
+     * Strip continuation prefixes so a union on the next line remains part of its type.
+     *
+     * @throws ParserException
+     */
+    private function tupleDoc(FunctionLike $callable): string
+    {
+        $doc = $callable->getDocComment()?->getText() ?? '';
+
+        return preg_replace('~(*ANYCRLF)^\h*\*(?!/)~m', '', $doc) ?? $this->failDocblock();
+    }
+
+    /**
+     * Capture the failure before another pattern can overwrite it.
+     *
+     * @throws ParserException
+     */
+    private function failDocblock(): never
+    {
+        throw new ParserException('Cannot parse PHPDoc: '.preg_last_error_msg());
+    }
+
+    /**
      * Follow an initial local assignment into the immediately following calculation.
+     *
+     * @throws ParserException
      *
      * @return iterable<Violation>
      */
@@ -130,6 +183,8 @@ final class NoNumericArrayIndex extends Check
     /**
      * Require an explicit private, by-value array return with one tuple annotation.
      *
+     * @throws ParserException
+     *
      * @return list<int>
      */
     private function returnedPositions(Class_ $class, ?string $method): array
@@ -149,12 +204,33 @@ final class NoNumericArrayIndex extends Check
             return [];
         }
 
-        $doc = $producer->getDocComment()?->getText() ?? '';
-        if (preg_match_all('/@(?:phpstan-|psalm-)?return\s+/', $doc) !== 1) {
+        return $this->returnShape($this->tupleDoc($producer));
+    }
+
+    /**
+     * Conflicting return annotations cannot establish a single tuple.
+     *
+     * @throws ParserException
+     *
+     * @return list<int>
+     */
+    private function returnShape(string $doc): array
+    {
+        $count = preg_match_all('/@(?:phpstan-|psalm-)?return\s+/', $doc);
+        if ($count === false) {
+            $this->failDocblock();
+        }
+
+        if ($count !== 1) {
             return [];
         }
 
-        if (! preg_match('/@(?:phpstan-|psalm-)?return\s+array\{([^{}]+)\}(?:\s*\|\s*null)?(?=\s|\*\/|$)(?!\s*\|)/', $doc, $matches)) {
+        $found = preg_match('/@(?:phpstan-|psalm-)?return\s+array\{([^{}]+)\}(?:\s*\|\s*null)?(?=\s|\*\/|$)(?!\s*\|)/', $doc, $matches);
+        if ($found === false) {
+            $this->failDocblock();
+        }
+
+        if ($found === 0) {
             return [];
         }
 
@@ -285,12 +361,17 @@ final class NoNumericArrayIndex extends Check
     /**
      * Match native array parameters to a single supported tuple annotation.
      *
+     * @throws ParserException
+     *
      * @return array<string, list<int>>
      */
     private function tuples(FunctionLike $callable): array
     {
-        $doc = $callable->getDocComment()?->getText() ?? '';
-        preg_match_all('/@(?:phpstan-|psalm-)?param\s+([^@$]+?)\s+\$(\w+)(?=\s|\*\/|$)/', $doc, $matches, PREG_SET_ORDER);
+        $doc = $this->tupleDoc($callable);
+        if (preg_match_all('/@(?:phpstan-|psalm-)?param\s+([^@$]+?)\s+\$([a-zA-Z_\x80-\xff][\w\x80-\xff]*)(?=\s|\*\/|$)/', $doc, $matches, PREG_SET_ORDER) === false) {
+            $this->failDocblock();
+        }
+
         $types = [];
         foreach ($matches as [, $type, $name]) {
             $types[$name] = array_key_exists($name, $types) ? '' : $type;
@@ -298,7 +379,12 @@ final class NoNumericArrayIndex extends Check
 
         $result = [];
         foreach ($this->tupleParameters($callable) as $name) {
-            if (! preg_match('/^array\{([^{}]+)\}$/D', $types[$name] ?? '', $match)) {
+            $found = preg_match('/^array\{([^{}]+)\}$/D', $types[$name] ?? '', $match);
+            if ($found === false) {
+                $this->failDocblock();
+            }
+
+            if ($found === 0) {
                 continue;
             }
 
@@ -332,6 +418,8 @@ final class NoNumericArrayIndex extends Check
     /**
      * Recognize closed tuples with contiguous, required positions and supported field types.
      *
+     * @throws ParserException
+     *
      * @return list<int>
      */
     private function positions(string $shape, string $typePattern): array
@@ -343,7 +431,12 @@ final class NoNumericArrayIndex extends Check
 
         $positions = [];
         foreach ($fields as $index => $field) {
-            if (! preg_match('/^(?:(\d+)\s*:\s*)?'.$typePattern.'$/D', $field, $parts)) {
+            $found = preg_match('/^(?:(\d+)\s*:\s*)?'.$typePattern.'$/D', $field, $parts);
+            if ($found === false) {
+                $this->failDocblock();
+            }
+
+            if ($found === 0) {
                 return [];
             }
 
@@ -427,8 +520,9 @@ final class NoNumericArrayIndex extends Check
     private function children(Node $node): array
     {
         $children = [];
+        $properties = get_object_vars($node);
         foreach ($node->getSubNodeNames() as $key) {
-            $value = get_object_vars($node)[$key];
+            $value = $properties[$key];
             $values = is_array($value) ? $value : [$value];
             array_push($children, ...array_filter($values, static fn (mixed $child): bool => $child instanceof Node));
         }

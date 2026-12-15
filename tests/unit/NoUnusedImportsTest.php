@@ -11,6 +11,21 @@ use PHPUnit\Framework\TestCase;
 
 final class NoUnusedImportsTest extends TestCase
 {
+    public function testFailedPhpDocScanCannotRecommendDeletingAnImport(): void
+    {
+        $source = '<?php use App\Role; /** @param Role $role */ function show($role) {}';
+        $previous = ini_set('pcre.backtrack_limit', '0');
+
+        try {
+            $issues = FiveRuleFixture::findings(new NoUnusedImports, $source);
+        } finally {
+            ini_set('pcre.backtrack_limit', $previous);
+        }
+
+        self::assertSame(['parse_error'], array_column($issues, 'rule'));
+        self::assertStringContainsString('Cannot parse PHPDoc', $issues[0]->message);
+    }
+
     #[TestWith(['use Lib\Check; /** Check whether this limit applies. */ class Limit {}', 1])]
     #[TestWith(['use Lib\Check; /** @Check() */ class Limit {}', 0])]
     #[TestWith(['use Lib\Check; /** @return array{item: Check} */ function rows() {}', 0])]
@@ -42,6 +57,19 @@ final class NoUnusedImportsTest extends TestCase
     public function testReferences(string $body, int $count): void
     {
         self::assertCount($count, FiveRuleFixture::findings(new NoUnusedImports, '<?php namespace Demo; '.$body));
+    }
+
+    public function testIndependentImportKindsKeepSourceOrder(): void
+    {
+        $issues = FiveRuleFixture::findings(new NoUnusedImports, <<<'PHP'
+            <?php
+            use Lib\Item;
+            use function Lib\Item;
+            use const Lib\Item;
+            Item();
+            PHP);
+
+        self::assertSame([2, 4], array_column($issues, 'line'));
     }
 
     public function testGlobalImportsWithMultilineTypes(): void
