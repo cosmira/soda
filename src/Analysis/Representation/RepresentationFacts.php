@@ -123,12 +123,13 @@ final class RepresentationFacts
             $following = self::followingReturn($try, $nodes);
             foreach ($try->catches as $catch) {
                 $position = $catch->getStartFilePos();
-                $call = self::catchCall($catch);
+                $body = StatementLists::executable($catch->stmts);
+                $call = self::catchCall($catch, $body);
                 if ($call !== null) {
                     $calls[$position] = $call;
                 }
 
-                if ($following instanceof Node && self::doesReturnCatchValue($catch->stmts, $following)) {
+                if ($following instanceof Node && self::doesReturnCatchValue($body, $following)) {
                     $returned[$position] = true;
                 }
             }
@@ -305,15 +306,14 @@ final class RepresentationFacts
     /**
      * An empty handler can return its next expression; an assignment must preserve its binding.
      *
-     * @param Stmt[] $statements
+     * @param list<Stmt> $body
      */
-    private static function doesReturnCatchValue(array $statements, Return_ $following): bool
+    private static function doesReturnCatchValue(array $body, Return_ $following): bool
     {
         if (! $following->expr instanceof Node) {
             return false;
         }
 
-        $body = StatementLists::executable($statements);
         if ($body === []) {
             return true;
         }
@@ -337,7 +337,7 @@ final class RepresentationFacts
     }
 
     /**
-     * Index named class declarations and make duplicate type identities ambiguous.
+     * All named types share a PHP symbol table. Only classes supply storage and callable facts.
      *
      * @param array<string, Routine>     $callables
      * @param list<Truncation>           $truncated
@@ -348,7 +348,7 @@ final class RepresentationFacts
     private static function classes(array $nodes, array $unconditional, array &$types, array &$callables, array &$truncated): void
     {
         $duplicates = [];
-        foreach ((new NodeFinder)->findInstanceOf($nodes, Stmt\Class_::class) as $type) {
+        foreach ((new NodeFinder)->findInstanceOf($nodes, Stmt\ClassLike::class) as $type) {
             if ($type->name === null) {
                 continue;
             }
@@ -358,6 +358,10 @@ final class RepresentationFacts
             $reason = self::declarationReason($type, $unconditional, $types, $id, $duplicates);
             $row = self::type($type, $name, $reason);
             $types[$id] = $row;
+            if ($row['methods'] === []) {
+                continue;
+            }
+
             foreach ($type->getMethods() as $method) {
                 $callable = self::callable($method, $row['name'].'::'.$method->name->toString(), $id, $truncated);
                 self::store($callables, $callable, $reason);
@@ -374,7 +378,7 @@ final class RepresentationFacts
      * @param array<int, true>           $unconditional
      * @param array<string, true>        $duplicates
      */
-    private static function declarationReason(Stmt\Class_ $type, array $unconditional, array $types, string $id, array &$duplicates): ?string
+    private static function declarationReason(Stmt\ClassLike $type, array $unconditional, array $types, string $id, array &$duplicates): ?string
     {
         if (isset($types[$id])) {
             $duplicates[$id] = true;
@@ -439,7 +443,7 @@ final class RepresentationFacts
                 continue;
             }
 
-            if ($node instanceof Stmt\Class_ || $node instanceof Stmt\Function_) {
+            if ($node instanceof Stmt\ClassLike || $node instanceof Stmt\Function_) {
                 $declarations[spl_object_id($node)] = true;
             }
         }

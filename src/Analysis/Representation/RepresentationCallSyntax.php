@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace Cosmira\Soda\Analysis\Representation;
 
 use Cosmira\Soda\Analysis\CallableIdentity;
-use Cosmira\Soda\Analysis\Complexity\StatementLists;
 use PhpParser\Node;
 use PhpParser\Node\Expr;
 use PhpParser\Node\Name;
@@ -137,8 +136,13 @@ trait RepresentationCallSyntax
      *
      * @return Declaration
      */
-    private static function type(Stmt\Class_ $type, string $name, ?string $reason): array
+    private static function type(Stmt\ClassLike $type, string $name, ?string $reason): array
     {
+        if (! $type instanceof Stmt\Class_) {
+            return ['name' => $name, 'final' => false, 'readonly' => false, 'eligible' => false,
+                'declared' => false, 'standalone' => false, 'properties' => [], 'constructor' => null, 'methods' => []];
+        }
+
         $id = strtolower($name);
         $properties = [];
         $methods = [];
@@ -170,11 +174,12 @@ trait RepresentationCallSyntax
     /**
      * Relative dispatch and argument unpacking do not identify one exact executed declaration.
      *
+     * @param list<Stmt> $body
+     *
      * @return CatchCall|null
      */
-    private static function catchCall(Stmt\Catch_ $catch): ?array
+    private static function catchCall(Stmt\Catch_ $catch, array $body): ?array
     {
-        $body = StatementLists::executable($catch->stmts);
         if (count($body) !== 1 || ! $body[0] instanceof Stmt\Expression) {
             return null;
         }

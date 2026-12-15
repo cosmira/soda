@@ -159,7 +159,7 @@ final class NoCatchAllExceptionsTest extends TestCase
     }
 
     #[DataProvider('sourceTerminalCalls')]
-    public function testSourceTerminalCallsRequireAnExactNativeOutcome(string $declarations, string $call, int $expected, bool $classCaller = false): void
+    public function testSourceTerminalCallsRequireAnExactNativeOutcome(string $declarations, string $call, int $expected, bool $classCaller = false, string $other = ''): void
     {
         $root = sys_get_temp_dir().'/soda-terminal-catch-'.bin2hex(random_bytes(6));
         mkdir($root);
@@ -170,7 +170,7 @@ final class NoCatchAllExceptionsTest extends TestCase
         $target = $classCaller ? 'class Consumer { public '.$target.' }' : $target;
         file_put_contents($caller, '<?php namespace App; use App\\Terminator as Boundary;'."\n".$target.'
             function genuinelyContinues() { try { work(); } catch (\\Throwable $error) { report($error); } }
-            function throwsDirectly() { try { work(); } catch (\\Throwable $error) { throw $error; } }');
+            function throwsDirectly() { try { work(); } catch (\\Throwable $error) { throw $error; } }'.$other);
 
         try {
             foreach ([[new NoCatchAllExceptions], RuleCatalog::standard()] as $checks) {
@@ -206,6 +206,10 @@ final class NoCatchAllExceptionsTest extends TestCase
         $exit = 'class Terminator { public static function stop($error) { report($error); exit(1); } }';
 
         yield 'terminal at the fact limit with trailing comment' => ['class Terminator { public static function stop() { '.str_repeat('report();', 255).'exit; /* unreachable */ } }', 'Terminator::stop();', 0];
+        yield 'enum in another file can return' => [$exit, 'Terminator::stop($error);', 1, false, 'enum TERMINATOR { public static function stop($error) {} }'];
+        yield 'trait in another file shares the same name' => [$exit, 'Terminator::stop($error);', 1, false, 'trait Terminator {}'];
+        yield 'interface in another file shares the same name' => [$exit, 'Terminator::stop($error);', 1, false, 'interface Terminator {}'];
+        yield 'unrelated enum has a separate identity' => [$exit, 'Terminator::stop($error);', 0, false, 'enum Other {}'];
         yield 'explicit class native exit body' => [$exit, 'Terminator::stop($error);', 0];
         yield 'class caller observes exact static terminal' => [$exit, 'Terminator::stop($error);', 0, true];
         yield 'imported alias identifies native exit body' => [$exit, 'Boundary::stop($error);', 0];

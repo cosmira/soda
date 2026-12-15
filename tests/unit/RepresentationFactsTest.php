@@ -121,6 +121,18 @@ PHP);
         $this->assertSame('unknown', $statements[4]['value']['op']);
     }
 
+    public function testOnlyClassesCanSupplyStorageButAllNamedTypesReserveTheirNames(): void
+    {
+        $class = 'final class Record { public static function stop() { exit; } }';
+        foreach (['enum RECORD {}', 'interface Record {}', 'trait Record {}'] as $alternative) {
+            foreach ([$class.$alternative, $alternative.$class] as $source) {
+                $facts = $this->collect('<?php namespace App; '.$source);
+                self::assertFalse($facts['types']['app\\record']['eligible']);
+                self::assertFalse($facts['callables']['app\\record::stop']['terminal']);
+            }
+        }
+    }
+
     public function testNestedCatchCallsKeepSourceOrder(): void
     {
         $facts = $this->collect('<?php
