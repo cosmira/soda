@@ -10,7 +10,10 @@ A static singleton accessor hides construction and lifetime: callers cannot see 
 
 The current proof recognizes a static method returning `self::$slot ??= new ...`
 or `static::$slot ??= new ...`, with an initially null static property declared
-by that class or trait. Inherited and trait methods are resolved across analyzed files;
+by that class or trait. The method can also initialize the property and then
+return it on the next statement, as in `self::$current ??= new self; return self::$current;`.
+Both statements must use the same property and the same receiver because
+`static` can select a different property in a subclass. Inherited and trait methods are resolved across analyzed files;
 overrides replace the inherited body. Missing or ambiguous declarations and
 other method bodies remain unreported. Package code is never loaded to infer
 behavior. A first-class callable reference is not itself an accessor execution.

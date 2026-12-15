@@ -10,7 +10,7 @@ use PhpParser\Node\Identifier;
 use PhpParser\Node\Stmt;
 
 /**
- * Recognizes fresh-object construction followed by contiguous direct calls.
+ * Tracks local receiver types for direct calls and contiguous configuration sequences.
  *
  * @internal
  */
@@ -54,7 +54,7 @@ trait ConfigurationEvidence
      */
     private function configurationSequence(array $statements, int $index, string $identity): ?array
     {
-        $instance = $this->freshObject($statements[$index]);
+        $instance = $this->freshObject($this->localAssignment($statements[$index]));
         if ($instance === null) {
             return null;
         }
@@ -110,10 +110,13 @@ trait ConfigurationEvidence
 
     /**
      * Recognize a direct assignment of a newly constructed exact named type.
+     *
+     * @param array{receiver: string, value: Expr}|null $assignment
+     *
+     * @return array{receiver: string, type: string}|null
      */
-    private function freshObject(Stmt $statement): ?array
+    private function freshObject(?array $assignment): ?array
     {
-        $assignment = $this->localAssignment($statement);
         $value = $assignment['value'] ?? null;
         if (! $value instanceof Expr\New_ || ! $value->class instanceof Node\Name) {
             return null;
@@ -193,5 +196,79 @@ trait ConfigurationEvidence
         }
 
         return $value instanceof Expr\Variable && is_string($value->name) && ! in_array($value->name, [$receiver, 'this'], true);
+    }
+
+    /**
+     * Require a known receiver and an exactly typed first argument at a local call site.
+     *
+     * @return list<array{type: string, owner: string, method: string, line: int}>
+     */
+    private function invocations(Stmt\ClassMethod|Stmt\Function_ $callable): array
+    {
+        $types = $this->parameterTypes($callable);
+        $calls = [];
+        foreach ($callable->stmts ?? [] as $statement) {
+            $types = $this->assignedTypes($statement, $types);
+            $call = $this->directCall($statement);
+            if ($call === null) {
+                continue;
+            }
+
+            $owner = $this->invocationOwner($call['call'], $types);
+            $receiver = $types[$call['receiver']] ?? null;
+            if ($receiver !== null && $owner !== null) {
+                $syntax = $call['call'];
+                $calls[] = ['type' => $receiver, 'owner' => $owner, 'method' => $call['name'], 'line' => $syntax->getStartLine()];
+            }
+        }
+
+        return $calls;
+    }
+
+    /**
+     * Update exact local types only for direct construction or variable aliases.
+     *
+     * @param array<string, string> $types
+     *
+     * @return array<string, string>
+     */
+    private function assignedTypes(Stmt $statement, array $types): array
+    {
+        $assignment = $this->localAssignment($statement);
+        if ($assignment === null) {
+            return $types;
+        }
+
+        $instance = $this->freshObject($assignment);
+        $type = $instance['type'] ?? null;
+        $value = $assignment['value'];
+        if ($value instanceof Expr\Variable && is_string($value->name)) {
+            $type = $types[$value->name] ?? null;
+        }
+
+        $target = $assignment['receiver'];
+        unset($types[$target]);
+        if ($type !== null) {
+            $types[$target] = $type;
+        }
+
+        return $types;
+    }
+
+    /**
+     * Exclude named, unpacked, reference, and untyped owner arguments.
+     *
+     * @param array<string, string> $types
+     */
+    private function invocationOwner(Expr\MethodCall $call, array $types): ?string
+    {
+        $argument = $call->args[0] ?? null;
+        if (! $argument instanceof Node\Arg || $argument->byRef || $argument->unpack || $argument->name instanceof Identifier) {
+            return null;
+        }
+
+        $value = $argument->value;
+
+        return $value instanceof Expr\Variable && is_string($value->name) ? ($types[$value->name] ?? null) : null;
     }
 }

@@ -17,12 +17,16 @@ use PhpParser\NodeFinder;
 /**
  * Captures method behavior and lexical provenance before releasing the source AST.
  *
+ * @phpstan-import-type Method from BehaviorComposition
+ *
  * @phpstan-type Condition array{key: string, properties: list<string>, relativeConstants: list<string>, line: int}
  */
 final class MethodBehaviorFacts
 {
     /**
      * Retain evidence for composition without multiplying trait aliases into distinct decisions.
+     *
+     * @return Method
      */
     public static function collect(Stmt\ClassMethod $method, string $owner, ?string $scope): array
     {

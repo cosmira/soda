@@ -21,6 +21,11 @@ final class NoSingletonAccessTest extends TestCase
     public static function accessors(): iterable
     {
         yield 'cached object' => ['class Registry { private static $current; public static function instance() { return self::$current ??= new self; } }', 'Registry::instance();', 1];
+        yield 'initialize then return' => ['class Registry { private static $current; static function instance() { self::$current ??= new self; return self::$current; } }', 'Registry::instance();', 1];
+        yield 'late static storage' => ['class Registry { private static $current; static function instance() { static::$current ??= new static; return static::$current; } }', 'Registry::instance();', 1];
+        yield 'another slot' => ['class Registry { private static $current, $other; static function instance() { self::$current ??= new self; return self::$other; } }', 'Registry::instance();', 0];
+        yield 'another binding' => ['class Registry { protected static $current; static function instance() { self::$current ??= new self; return static::$current; } }', 'Registry::instance();', 0];
+        yield 'fresh after caching' => ['class Registry { private static $current; static function instance() { self::$current ??= new self; return new self; } }', 'Registry::instance();', 0];
         yield 'case insensitive getter' => ['class Registry { private static $current; public static function GETINSTANCE() { return static::$current ??= new static; } }', 'Registry::getInstance();', 1];
         yield 'factory makes a fresh object' => ['class Value { public static function instance($value) { return new self($value); } }', 'Value::instance(10);', 0];
         yield 'factory clones a value' => ['class Value { public static function instance($value) { return clone $value; } }', 'Value::instance(new stdClass);', 0];
