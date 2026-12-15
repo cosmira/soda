@@ -56,7 +56,7 @@ final class NoDeclarationsBeforeEarlyExit extends Check
                 continue;
             }
 
-            foreach ([$statements, ...$lists->within($scope)] as $list) {
+            foreach ([array_values($statements), ...$lists->within($scope)] as $list) {
                 yield from $this->declarationsBehindGuards($list, $file, $finder);
             }
         }
@@ -71,24 +71,27 @@ final class NoDeclarationsBeforeEarlyExit extends Check
      */
     private function declarationsBehindGuards(array $statements, FileFacts $facts, NodeFinder $finder): iterable
     {
-        $last = count($statements) - 1;
-        foreach ($this->declarations($statements) as $index => $variable) {
-            foreach ($this->guards($statements) as $guard => $branch) {
+        $guards = $this->guards($statements);
+        foreach ($statements as $index => $statement) {
+            $variable = $this->declaredVariable($statement);
+            if ($variable === null) {
+                continue;
+            }
+
+            foreach ($guards as $guard => $branch) {
                 if ($guard <= $index) {
                     continue;
                 }
 
-                $firstRead = $index + 1;
-                $usedBeforeGuard = $this->isUsed($statements, $firstRead, $guard, $variable, $finder);
-                $between = [...array_slice($statements, $firstRead, $guard - $firstRead), $branch->cond];
-                if ($usedBeforeGuard
-                    || $this->doesInputChange($statements[$index], $between, $finder)) {
-                    continue;
+                $between = array_slice($statements, $index + 1, $guard - $index - 1);
+                if ($this->isUsed([...$between, $branch], $variable, $finder)
+                    || $this->doesInputChange($statement, [...$between, $branch->cond], $finder)) {
+                    break;
                 }
 
-                $usedAfterGuard = $this->isUsed($statements, $guard + 1, $last, $variable, $finder);
+                $usedAfterGuard = $this->isUsed(array_slice($statements, $guard + 1), $variable, $finder);
                 if (! $usedAfterGuard) {
-                    continue;
+                    break;
                 }
 
                 yield new Violation(
@@ -96,11 +99,11 @@ final class NoDeclarationsBeforeEarlyExit extends Check
                     file: $facts->path,
                     value: 1,
                     threshold: 0,
-                    line: $statements[$index]->getStartLine(),
+                    line: $statement->getStartLine(),
                     message: sprintf(
                         'Move $%s below the guard at line %d. If only the return needs it, return the expression directly.',
                         $variable,
-                        $statements[$guard]->getStartLine(),
+                        $branch->getStartLine(),
                     ),
                 );
                 break;
@@ -121,26 +124,6 @@ final class NoDeclarationsBeforeEarlyExit extends Check
         }
 
         return false;
-    }
-
-    /**
-     * Map statement indexes to the plain variables they declare.
-     *
-     * @param list<Stmt> $statements
-     *
-     * @return array<int, string>
-     */
-    private function declarations(array $statements): array
-    {
-        $declared = [];
-        foreach ($statements as $index => $statement) {
-            $variable = $this->declaredVariable($statement);
-            if ($variable !== null) {
-                $declared[$index] = $variable;
-            }
-        }
-
-        return $declared;
     }
 
     /**
@@ -238,17 +221,9 @@ final class NoDeclarationsBeforeEarlyExit extends Check
      *
      * @param list<Stmt> $statements
      */
-    private function isUsed(array $statements, int $from, int $to, string $variable, NodeFinder $finder): bool
+    private function isUsed(array $statements, string $variable, NodeFinder $finder): bool
     {
-        for ($index = $from; $index <= $to; $index++) {
-            $uses = $finder->find([$statements[$index]], static fn (Node $node): bool => $node instanceof Variable
-                && is_string($node->name)
-                && $node->name === $variable);
-            if ($uses !== []) {
-                return true;
-            }
-        }
-
-        return false;
+        return $finder->findFirst($statements, static fn (Node $node): bool => $node instanceof Variable
+            && $node->name === $variable) instanceof Node;
     }
 }

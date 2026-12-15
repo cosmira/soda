@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Cosmira\Soda\Rules\Complexity;
 
+use Cosmira\Soda\Analysis\Complexity\StatementLists;
 use Cosmira\Soda\Analysis\FileFacts;
 use Cosmira\Soda\Contracts\Check;
 use Cosmira\Soda\Reporting\Rule;
@@ -33,12 +34,8 @@ final class NoUselessReturn extends Check
                 continue;
             }
 
-            $statements = $callable->getStmts();
-            if ($statements === null || $statements === []) {
-                continue;
-            }
-
-            $last = $statements[array_key_last($statements)];
+            $statements = StatementLists::executable($callable->getStmts() ?? []);
+            $last = array_pop($statements);
             if (! $last instanceof Return_ || $last->expr instanceof Expr) {
                 continue;
             }

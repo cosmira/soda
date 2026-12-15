@@ -9,6 +9,7 @@
 Reaching the closing brace already completes the callable, so a final bare
 `return;` adds no behavior. The rule checks only the final direct statement of
 each callable, including generators and nested callables independently.
+A trailing comment does not hide a bare return.
 
 Early guards and returns nested in branches, loops, try/catch or finally remain
 accepted. Removing a return from finally can replace a pending result or expose

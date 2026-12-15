@@ -16,7 +16,9 @@ use Cosmira\Soda\Analysis\PropertyMetrics;
 use Cosmira\Soda\Analysis\Representation\RepresentationFacts;
 use Cosmira\Soda\Analysis\StructureVisitor;
 use Cosmira\Soda\Rules\Complexity\MaxStatementsPerCallable;
+use Cosmira\Soda\Rules\Complexity\NoDeclarationsBeforeEarlyExit;
 use Cosmira\Soda\Rules\Complexity\NoRepeatedStringLiterals;
+use Cosmira\Soda\Rules\Complexity\PreferCombinedGuards;
 use PhpParser\Node;
 use PhpParser\NodeTraverser;
 use PhpParser\NodeVisitor\NameResolver;
@@ -56,6 +58,25 @@ final class AstTraversalTest extends TestCase
         self::assertSame('App\Box', CallableIdentity::type($class));
         self::assertSame(['App\Box::$id'], PropertyMetrics::keys($class));
         self::assertSame('App\size', CallableIdentity::name($function));
+    }
+
+    #[TestWith([PreferCombinedGuards::class, [4]])]
+    #[TestWith([NoDeclarationsBeforeEarlyExit::class, [2]])]
+    public function testGuardRulesUseStatementOrderWithSparseKeys(string $rule, array $lines): void
+    {
+        $source = '<?php function run($a, $b) {
+            $value = 42;
+            if ($a) { return; }
+            if ($b) { return; }
+            send($value);
+        }';
+        $nodes = $this->parsePhpFile($source);
+        $function = $nodes[0];
+        self::assertInstanceOf(Node\Stmt\Function_::class, $function);
+        $function->stmts = array_combine([8, 2, 15, 20], $function->stmts);
+        $file = new FileFacts('guards.php', $source, $nodes, []);
+
+        self::assertSame($lines, array_column(iterator_to_array((new $rule)->checkFile($file)), 'line'));
     }
 
     public function testVisitorsDoNotIndexUnresolvedNamesAsGlobalDeclarations(): void

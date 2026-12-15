@@ -21,6 +21,9 @@ final class NoUselessReturnTest extends TestCase
     {
         return [
             ['function run() { return; }', 1],
+            ['function run() { return; /* end */ }', 1],
+            ['function run() { return null; /* end */ }', 0],
+            ['function run() { /* empty */ }', 0],
             ['function run(): void { work(); return; }', 1],
             ['class Task { public function run() { return; } }', 1],
             ['$run = function () { return; };', 1],

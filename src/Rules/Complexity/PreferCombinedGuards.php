@@ -57,33 +57,35 @@ final class PreferCombinedGuards extends Check
     /**
      * Report each pair of adjacent guards with an identical single exit.
      *
-     * @param list<Stmt> $statements
+     * @param Stmt[] $statements
      *
      * @return iterable<Violation>
      */
     private function combinablePairs(array $statements, FileFacts $facts): iterable
     {
         $exitKey = new GuardExitKey(new Standard);
-        $last = count($statements) - 1;
-        for ($index = 0; $index < $last; $index++) {
-            $left = $exitKey->of($statements[$index]);
-            $right = $exitKey->of($statements[$index + 1]);
-            if ($left === null || $left !== $right) {
-                continue;
+        $previous = null;
+        $previousLine = null;
+        foreach ($statements as $statement) {
+            $current = $exitKey->of($statement);
+            $line = $statement->getStartLine();
+            if ($current !== null && $current === $previous) {
+                yield new Violation(
+                    rule: $this->id(),
+                    file: $facts->path,
+                    value: 1,
+                    threshold: 0,
+                    line: $line,
+                    message: sprintf(
+                        'Combine the consecutive guards at lines %d and %d with ||; condition evaluation order is preserved.',
+                        $previousLine,
+                        $line,
+                    ),
+                );
             }
 
-            yield new Violation(
-                rule: $this->id(),
-                file: $facts->path,
-                value: 1,
-                threshold: 0,
-                line: $statements[$index + 1]->getStartLine(),
-                message: sprintf(
-                    'Combine the consecutive guards at lines %d and %d with ||; condition evaluation order is preserved.',
-                    $statements[$index]->getStartLine(),
-                    $statements[$index + 1]->getStartLine(),
-                ),
-            );
+            $previous = $current;
+            $previousLine = $line;
         }
     }
 }
