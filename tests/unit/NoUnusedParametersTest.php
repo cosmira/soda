@@ -10,6 +10,7 @@ use Cosmira\Soda\Analysis\Usage\ParameterInputFacts;
 use Cosmira\Soda\Config\RuleCatalog;
 use Cosmira\Soda\Rules\Usage\NoUnusedParameters;
 use Cosmira\Soda\Tests\ParsesPhpSnippets;
+use PhpParser\Node\ArgPlaceholder;
 use PhpParser\Node\Stmt\Function_;
 use PhpParser\NodeTraverser;
 use PhpParser\NodeVisitor\NameResolver;
@@ -198,6 +199,12 @@ final class NoUnusedParametersTest extends TestCase
         yield 'forwarded argument list reads inputs' => ['return forward(func_get_args());', 0];
         yield 'forwarded argument after overwrite' => ['$input = 1; return func_get_args();', 1];
         yield 'argument list in nested closure' => ['return function () { return func_get_args(); };', 1];
+        if (class_exists(ArgPlaceholder::class)) {
+            yield 'partial argument lookup' => ['return func_get_arg(?);', 1];
+            yield 'partial compact' => ['return compact("input", ?);', 1];
+            yield 'partial argument expression still reads' => ['return compact($input, ?);', 0];
+        }
+
         yield 'selected incoming argument' => ['return func_get_arg(0);', 0];
         yield 'another argument position' => ['return func_get_arg(1);', 1];
         yield 'input used by exception recovery' => ['try { return attempt(); } catch (Exception $error) { return $input; }', 0];

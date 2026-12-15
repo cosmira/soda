@@ -149,9 +149,10 @@ final class ForwardedCall
             return null;
         }
 
+        $name = $call->name->toLowerString();
         $receiver = $this->receiver($call);
 
-        return $receiver === null ? null : $receiver.'::'.$call->name->toLowerString();
+        return $receiver === null ? null : $receiver.'::'.$name;
     }
 
     /**

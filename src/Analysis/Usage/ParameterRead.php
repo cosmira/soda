@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Cosmira\Soda\Analysis\Usage;
 
+use Cosmira\Soda\Analysis\CallableIdentity;
 use PhpParser\Node;
 use PhpParser\Node\Expr;
 
@@ -37,7 +38,7 @@ final readonly class ParameterRead
      */
     private static function isCallSnapshot(Expr $node, Node\Param $parameter): bool
     {
-        if (! $node instanceof Expr\FuncCall || ! $node->name instanceof Node\Name || $node->isFirstClassCallable()) {
+        if (! $node instanceof Expr\FuncCall || ! $node->name instanceof Node\Name || ! CallableIdentity::isInvocation($node)) {
             return false;
         }
 

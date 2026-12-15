@@ -60,7 +60,8 @@ final class MultilinePropertyPhpDoc extends Check
     private function promotedViolations(FileFacts $file, ClassLike $class, ClassMethod $constructor): iterable
     {
         foreach ($constructor->params as $parameter) {
-            if (! $parameter->isPromoted() || ! $parameter->var instanceof Variable) {
+            $name = $parameter->var instanceof Variable ? $parameter->var->name : null;
+            if (! $parameter->isPromoted() || ! is_string($name)) {
                 continue;
             }
 
@@ -75,7 +76,7 @@ final class MultilinePropertyPhpDoc extends Check
                 rule: $this->id(), file: $file->path, value: 0, threshold: 1,
                 class: $class->name?->toString() ?? 'anonymous@'.$class->getLine(),
                 line: $parameter->getLine(),
-                message: sprintf('%s property::%s must have a multiline PHPDoc comment with a description before any tags', ucfirst($visibility), $parameter->var->name),
+                message: sprintf('%s property::%s must have a multiline PHPDoc comment with a description before any tags', ucfirst($visibility), $name),
             );
         }
     }

@@ -145,24 +145,11 @@ final class NoVacuousDocblocks extends Check
         yield from $this->violations($file, $owner, $method, $name, $name.'()');
 
         foreach ($method->params as $parameter) {
-            if (! $parameter->isPromoted()) {
-                continue;
+            $property = $parameter->var instanceof Node\Expr\Variable ? $parameter->var->name : null;
+            if ($parameter->isPromoted() && is_string($property)) {
+                yield from $this->violations($file, $owner, $parameter, $property, '$'.$property);
             }
-
-            yield from $this->promotedParameterViolations($file, $owner, $parameter);
         }
-    }
-
-    /**
-     * Inspect one promoted parameter declared inside a constructor signature.
-     *
-     * @return iterable<Violation>
-     */
-    private function promotedParameterViolations(FileFacts $file, string $owner, Node\Param $parameter): iterable
-    {
-        $name = (string) $parameter->var->name;
-
-        yield from $this->violations($file, $owner, $parameter, $name, '$'.$name);
     }
 
     /**

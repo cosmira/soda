@@ -72,23 +72,6 @@ final class CognitiveComplexity
     }
 
     /**
-     * Discount coalescing and shorthand ternaries; switch/match count once, not per arm.
-     */
-    private function structuralIncrement(Node $node, int $depth): int
-    {
-        $isShortTernary = $node instanceof Expr\Ternary && ! $node->if instanceof Expr;
-        if ($isShortTernary) {
-            return 0;
-        }
-
-        return match ($node->getType()) {
-            'Stmt_For', 'Stmt_Foreach', 'Stmt_While', 'Stmt_Do', 'Stmt_Catch',
-            'Stmt_Switch', 'Expr_Match', 'Expr_Ternary' => 1 + $depth,
-            default                                     => 0,
-        };
-    }
-
-    /**
      * Explain the exact source of each point without retaining the syntax tree.
      */
     private function record(Node $node, int $increment, string $reason): void
@@ -152,9 +135,7 @@ final class CognitiveComplexity
      */
     private function recordRecursion(Node $node): void
     {
-        $isDirect = $this->isDirectCall($node);
-        $shouldSkip = $this->recursive || ! $isDirect;
-        if ($shouldSkip) {
+        if ($this->recursive || ! CallableIdentity::isInvocation($node) || ! $this->isDirectCall($node)) {
             return;
         }
 
@@ -189,11 +170,16 @@ final class CognitiveComplexity
      */
     private function localMethodName(Node $node): ?string
     {
-        $isMethod = $node instanceof Expr\MethodCall && $node->var instanceof Expr\Variable && $node->var->name === 'this';
-        $isStatic = $node instanceof Expr\StaticCall && $node->class instanceof Node\Name && strtolower($node->class->toString()) === 'self';
+        $name = match (true) {
+            $node instanceof Expr\MethodCall, $node instanceof Expr\NullsafeMethodCall                                        => $node->var instanceof Expr\Variable && $node->var->name === 'this' ? $node->name : null,
+            $node instanceof Expr\StaticCall && $node->class instanceof Node\Name && $node->class->toLowerString() === 'self' => $node->name,
+            default                                                                                                           => null,
+        };
 
-        $isKnown = ($isMethod || $isStatic) && $node->name instanceof Node\Identifier;
+        if ($name instanceof Node\Identifier) {
+            return $name->toLowerString();
+        }
 
-        return $isKnown ? $node->name->toLowerString() : null;
+        return $name instanceof Node\Scalar\String_ ? strtolower($name->value) : null;
     }
 }

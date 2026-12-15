@@ -14,6 +14,20 @@ final class UselessVariableReassignmentTest extends TestCase
 {
     use ParsesPhpSnippets;
 
+    public function testPassingCompactAsACallbackDoesNotReadLocalVariables(): void
+    {
+        self::assertCount(1, $this->findings(<<<'PHP'
+function run($servers, $condition) {
+    $selected = $servers;
+    if ($condition) {
+        $selected = $servers->filter();
+    }
+    register(compact(...));
+    return $selected;
+}
+PHP));
+    }
+
     public function testReportsTheConditionalCollectionCopyAtItsAssignment(): void
     {
         $nodes = $this->parseSnippet(<<<'PHP'

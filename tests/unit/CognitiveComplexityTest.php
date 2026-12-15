@@ -9,6 +9,7 @@ use Cosmira\Soda\Analysis\FactCollector;
 use Cosmira\Soda\Rules\Complexity\MaxCognitiveComplexity;
 use Cosmira\Soda\Support\RuleExpression;
 use InvalidArgumentException;
+use PhpParser\Node\ArgPlaceholder;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
@@ -60,6 +61,16 @@ final class CognitiveComplexityTest extends TestCase
         yield 'catches not try or finally' => ['function run($value) { try { work(); } catch (One|Two $error) { if ($value) recover(); } finally { cleanup(); } }', [3]];
         yield 'multilevel jump' => ['function run($value) { while ($value) { foreach ($value as $item) { continue 2; } } }', [4]];
         yield 'goto but not return' => ['function run($value) { goto end; end: return; }', [1]];
+        yield 'reference to current function' => ['function run() { return run(...); }', [0]];
+        yield 'reference to current method' => ['class Work { function run() { return $this->run(...); } }', [0]];
+        yield 'reference to static method' => ['class Work { static function run() { return self::run(...); } }', [0]];
+        yield 'nullsafe this recursion' => ['class Work { function run() { return $this?->run(); } }', [1]];
+        yield 'braced literal recursion' => ['class Work { function run() { return $this->{"RUN"}(); } }', [1]];
+        yield 'dynamic target' => ['class Work { function run($name) { return $this->$name(); } }', [0]];
+        if (class_exists(ArgPlaceholder::class)) {
+            yield 'partial recursion reference' => ['function run($value) { return run(?); }', [0]];
+        }
+
         yield 'direct recursion once' => ['function run($value) { if ($value) return run($value - 1); return run(0); }', [2]];
         yield 'namespaced function recursion' => ['namespace App; function run($value) { return run($value); }', [1]];
         yield 'literal this recursion' => ['class Work { function run($value) { return $this->run($value); } }', [1]];

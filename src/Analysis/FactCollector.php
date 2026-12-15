@@ -69,6 +69,30 @@ final readonly class FactCollector
     }
 
     /**
+     * Keep the original class spelling for case-sensitive PSR-4 paths.
+     *
+     * @param list<Node> $nodes
+     *
+     * @return list<array{class: string, name: string, line: int}>
+     */
+    private function constantReads(array $nodes): array
+    {
+        $reads = [];
+        foreach ((new NodeFinder)->findInstanceOf($nodes, Node\Expr\ClassConstFetch::class) as $fetch) {
+            if (! $fetch->class instanceof Node\Name || ! $fetch->name instanceof Node\Identifier || $fetch->name->toLowerString() === 'class') {
+                continue;
+            }
+
+            $class = $this->referencedClass($fetch->class);
+            if ($class !== null) {
+                $reads[] = ['class' => $class, 'name' => $fetch->name->toString(), 'line' => $fetch->getStartLine()];
+            }
+        }
+
+        return $reads;
+    }
+
+    /**
      * Keep empty owners too, so local declarations take priority over installed sources.
      *
      * @param list<Node> $nodes

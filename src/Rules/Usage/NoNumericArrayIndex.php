@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Cosmira\Soda\Rules\Usage;
 
+use Cosmira\Soda\Analysis\CallableIdentity;
 use Cosmira\Soda\Analysis\FileFacts;
 use Cosmira\Soda\Contracts\Check;
 use Cosmira\Soda\Reporting\Rule;
@@ -155,7 +156,7 @@ final class NoNumericArrayIndex extends Check
     private function calledMethodOnThis(Node $expression): ?string
     {
         if (! $expression instanceof Expr\MethodCall || ! $expression->name instanceof Node\Identifier
-            || $expression->isFirstClassCallable()) {
+            || ! CallableIdentity::isInvocation($expression)) {
             return null;
         }
 
@@ -293,8 +294,7 @@ final class NoNumericArrayIndex extends Check
         }
 
         $result = [];
-        foreach ($callable->getParams() as $param) {
-            $name = $this->parameterName($param);
+        foreach ($this->tupleParameters($callable) as $name) {
             $shape = $tuples[$name] ?? [];
             if (count($shape) >= 2) {
                 $result[$name] = $shape;
@@ -302,6 +302,24 @@ final class NoNumericArrayIndex extends Check
         }
 
         return $result;
+    }
+
+    /**
+     * Only named array inputs without reference or variadic binding can carry a tuple.
+     *
+     * @return iterable<string>
+     */
+    private function tupleParameters(FunctionLike $callable): iterable
+    {
+        foreach ($callable->getParams() as $param) {
+            if ($param->byRef || $param->variadic || ! $param->type instanceof Node\Identifier || $param->type->name !== 'array') {
+                continue;
+            }
+
+            if ($param->var instanceof Expr\Variable && is_string($param->var->name)) {
+                yield $param->var->name;
+            }
+        }
     }
 
     /**
@@ -326,22 +344,6 @@ final class NoNumericArrayIndex extends Check
         }
 
         return $positions;
-    }
-
-    /**
-     * Exclude reference, variadic and uncertain parameter contracts.
-     */
-    private function parameterName(Node\Param $param): string
-    {
-        if ($param->byRef || $param->variadic || ! $param->var instanceof Expr\Variable) {
-            return '';
-        }
-
-        if (! $param->type instanceof Node\Identifier || $param->type->name !== 'array') {
-            return '';
-        }
-
-        return is_string($param->var->name) ? $param->var->name : '';
     }
 
     /**

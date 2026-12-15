@@ -38,7 +38,7 @@ trait RepresentationCallSyntax
      */
     private static function methodCall(Expr\MethodCall $node, ?string $class, int &$remaining): array
     {
-        if (! $node->name instanceof Node\Identifier || self::hasPlaceholders($node->args)) {
+        if (! $node->name instanceof Node\Identifier || ! CallableIdentity::isInvocation($node)) {
             return self::unknown($node->getType(), $node->getStartLine());
         }
 
@@ -51,7 +51,7 @@ trait RepresentationCallSyntax
      */
     private static function staticCall(Expr\StaticCall $node, ?string $class, int &$remaining): array
     {
-        if (! $node->class instanceof Name || ! $node->name instanceof Node\Identifier || self::hasPlaceholders($node->args)) {
+        if (! $node->class instanceof Name || ! $node->name instanceof Node\Identifier || ! CallableIdentity::isInvocation($node)) {
             return self::unknown($node->getType(), $node->getStartLine());
         }
 
@@ -64,7 +64,7 @@ trait RepresentationCallSyntax
      */
     private static function functionCall(Expr\FuncCall $node, ?string $class, int &$remaining): array
     {
-        if (! $node->name instanceof Name || self::hasPlaceholders($node->args)) {
+        if (! $node->name instanceof Name || ! CallableIdentity::isInvocation($node)) {
             return self::unknown($node->getType(), $node->getStartLine());
         }
 
@@ -79,27 +79,11 @@ trait RepresentationCallSyntax
      */
     private static function allocation(Expr\New_ $node, ?string $class, int &$remaining): array
     {
-        if (! $node->class instanceof Name || self::hasPlaceholders($node->args)) {
+        if (! $node->class instanceof Name || ! CallableIdentity::isInvocation($node)) {
             return self::unknown($node->getType(), $node->getStartLine());
         }
 
         return ['op' => 'new', 'class' => self::nativeType($node->class, $class), 'args' => self::arguments($node->getArgs(), $class, $remaining), 'line' => $node->getStartLine()];
-    }
-
-    /**
-     * A partial application creates a callable without executing the target.
-     *
-     * @param array<int, Node> $arguments
-     */
-    private static function hasPlaceholders(array $arguments): bool
-    {
-        foreach ($arguments as $argument) {
-            if ($argument->getType() !== 'Arg') {
-                return true;
-            }
-        }
-
-        return false;
     }
 
     /**
@@ -194,18 +178,19 @@ trait RepresentationCallSyntax
             return null;
         }
 
+        $method = $call->name->toLowerString();
         $class = strtolower($call->class->toString());
         if (in_array($class, ['self', 'static', 'parent'], true)) {
             return null;
         }
 
-        if (self::hasPlaceholders($call->args) || ! self::hasPositionalArguments($call->getArgs())) {
+        if (! CallableIdentity::isInvocation($call) || ! self::hasPositionalArguments($call->getArgs())) {
             return null;
         }
 
         return ['types' => array_map(static fn (Name $type): string => $type->toLowerString(), $catch->types),
             'line'      => $catch->getStartLine(), 'identity' => CallableIdentity::enclosingMethod($catch),
-            'class'     => $class, 'method' => $call->name->toLowerString(), 'arity' => count($call->args)];
+            'class'     => $class, 'method' => $method, 'arity' => count($call->args)];
     }
 
     /**

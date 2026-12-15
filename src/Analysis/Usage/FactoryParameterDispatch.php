@@ -272,7 +272,7 @@ trait FactoryParameterDispatch
     {
         $isThis = ($call->var instanceof Expr\Variable && $call->var->name === self::THIS_VARIABLE) || self::ownProperty($call->var) !== null;
 
-        return $isThis && ! $method->isStatic() && ! $call->isFirstClassCallable() && self::isOwnedBy($call, $method) && self::hasPositionalArguments($call);
+        return $isThis && ! $method->isStatic() && self::isOwnedBy($call, $method) && self::hasPositionalArguments($call);
     }
 
     /**
@@ -361,7 +361,7 @@ trait FactoryParameterDispatch
     private static function localFactoryName(Expr\MethodCall $call): ?string
     {
         $isThis = $call->var instanceof Expr\Variable && $call->var->name === self::THIS_VARIABLE;
-        if (! $call->name instanceof Identifier || $call->isFirstClassCallable() || ! $isThis) {
+        if (! $call->name instanceof Identifier || ! self::hasPositionalArguments($call) || ! $isThis) {
             return null;
         }
 
@@ -675,20 +675,12 @@ trait FactoryParameterDispatch
      */
     private static function boundMethodName(Expr\MethodCall $call, Assign $assignment, ClassMethod $method): ?string
     {
-        if (! $call->name instanceof Identifier || $call->isFirstClassCallable() || $call->getStartFilePos() <= $assignment->getEndFilePos()) {
+        if (! $call->name instanceof Identifier || $call->getStartFilePos() <= $assignment->getEndFilePos()) {
             return null;
         }
 
         $same = $call->var instanceof Expr\Variable && $assignment->var instanceof Expr\Variable && $call->var->name === $assignment->var->name;
 
         return self::isOwnedBy($call, $method) && $same && self::hasPositionalArguments($call) ? $call->name->toLowerString() : null;
-    }
-
-    /**
-     * Named and unpacked arguments cannot establish a contiguous positional prefix.
-     */
-    private static function hasPositionalArguments(Expr\MethodCall $call): bool
-    {
-        return array_filter(array_column($call->getArgs(), 'name')) === [] && ! in_array(true, array_column($call->getArgs(), 'unpack'), true);
     }
 }

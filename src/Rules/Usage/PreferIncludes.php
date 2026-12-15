@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Cosmira\Soda\Rules\Usage;
 
+use Cosmira\Soda\Analysis\CallableIdentity;
 use Cosmira\Soda\Analysis\FileFacts;
 use Cosmira\Soda\Contracts\Check;
 use Cosmira\Soda\Reporting\Rule;
@@ -70,7 +71,7 @@ final class PreferIncludes extends Check
             default                            => null,
         };
 
-        if (! $call instanceof FuncCall || ! $call->name instanceof Name || $call->isFirstClassCallable()) {
+        if (! $call instanceof FuncCall || ! $call->name instanceof Name || ! CallableIdentity::isInvocation($call)) {
             return null;
         }
 

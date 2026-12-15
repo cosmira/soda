@@ -140,9 +140,10 @@ trait TellDontAskScopes
     {
         $internal = [];
         foreach ($owner->getParams() as $parameter) {
+            $name = $parameter->var instanceof Expr\Variable ? $parameter->var->name : null;
             $type = $parameter->type;
-            if ($type instanceof Node\Name && class_exists($type->toString(), false) && (new \ReflectionClass($type->toString()))->isInternal()) {
-                $internal[$parameter->var->name] = true;
+            if (is_string($name) && $type instanceof Node\Name && class_exists($type->toString(), false) && (new \ReflectionClass($type->toString()))->isInternal()) {
+                $internal[$name] = true;
             }
         }
 

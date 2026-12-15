@@ -6,6 +6,9 @@ namespace Cosmira\Soda\Analysis\Structure;
 
 use function array_key_exists;
 use function array_reverse;
+
+use Cosmira\Soda\Analysis\CallableIdentity;
+
 use function is_string;
 
 use PhpParser\Node\Expr;
@@ -77,7 +80,7 @@ final readonly class TellDontAskQuestionProbe
         $receiverKey = $this->fingerprint->forCall($expr);
         $receiver = $expr instanceof StaticCall ? $receiverKey : $this->fingerprint->fromExpr($expr->var);
         $method = $this->fingerprint->callName($expr);
-        $isIncompleteCall = $receiver === null || $receiverKey === null || $method === null || $expr->isFirstClassCallable();
+        $isIncompleteCall = $receiver === null || $receiverKey === null || $method === null || ! CallableIdentity::isInvocation($expr);
 
         if ($isIncompleteCall) {
             return [];

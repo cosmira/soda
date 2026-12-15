@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Cosmira\Soda\Analysis\Frameworks;
 
+use Cosmira\Soda\Analysis\CallableIdentity;
 use PhpParser\Node;
 use PhpParser\Node\Expr;
 use PhpParser\Node\Stmt;
@@ -25,7 +26,7 @@ final class LaravelMiddlewareContracts
     {
         $registered = [];
         foreach ((new NodeFinder)->findInstanceOf($nodes, Expr\MethodCall::class) as $call) {
-            if (! $call->name instanceof Node\Identifier || $call->name->toString() !== 'aliasMiddleware' || $call->isFirstClassCallable()) {
+            if (! $call->name instanceof Node\Identifier || $call->name->toString() !== 'aliasMiddleware' || ! CallableIdentity::isInvocation($call)) {
                 continue;
             }
 

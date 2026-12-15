@@ -208,11 +208,11 @@ trait FactoryReceiverBinding
         $body = $loop->stmts;
         $statement = count($body) === 1 ? reset($body) : null;
         $call = $statement instanceof Stmt\Expression ? $statement->expr : null;
-        if (! $call instanceof MethodCall || $call->isFirstClassCallable() || self::dispatchVariable($call, $method) !== $selector) {
+        if (! $call instanceof MethodCall || self::dispatchVariable($call, $method) !== $selector) {
             return null;
         }
 
-        $arguments = array_map(self::argument(...), $call->getArgs());
+        $arguments = array_map(self::argument(...), $call->args);
 
         return self::hasDistinctTaskArguments($arguments, $method) ? $call : null;
     }

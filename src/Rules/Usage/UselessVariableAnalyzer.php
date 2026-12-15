@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Cosmira\Soda\Rules\Usage;
 
+use Cosmira\Soda\Analysis\CallableIdentity;
 use Cosmira\Soda\Analysis\Usage\VariableMutation;
 use PhpParser\Node;
 use PhpParser\Node\Arg;
@@ -13,8 +14,7 @@ use PhpParser\Node\Expr\Assign;
 use PhpParser\Node\Expr\Closure as ExprClosure;
 use PhpParser\Node\Expr\PropertyFetch;
 use PhpParser\Node\Expr\Variable;
-use PhpParser\Node\Stmt\ClassMethod;
-use PhpParser\Node\Stmt\Function_;
+use PhpParser\Node\FunctionLike;
 use PhpParser\NodeFinder;
 
 /**
@@ -60,13 +60,13 @@ final readonly class UselessVariableAnalyzer
     /**
      * Select functions and methods with bodies for independent alias analysis.
      *
-     * @return list<Function_|ClassMethod>
+     * @return list<FunctionLike>
      */
     private function collectScopes(array $nodes): array
     {
         return array_values(array_filter(
-            $this->finder->find($nodes, static fn (Node $node): bool => $node instanceof Function_ || $node instanceof ClassMethod),
-            static fn (Node $node): bool => ($node instanceof Function_ || $node instanceof ClassMethod) && $node->stmts !== null,
+            $this->finder->findInstanceOf($nodes, FunctionLike::class),
+            static fn (FunctionLike $node): bool => in_array($node->getType(), ['Stmt_Function', 'Stmt_ClassMethod'], true) && $node->getStmts() !== null,
         ));
     }
 
@@ -75,9 +75,9 @@ final readonly class UselessVariableAnalyzer
      *
      * @return list<array{line: int, variable: string, source: string}>
      */
-    private function analyseScope(Function_|ClassMethod $scope): array
+    private function analyseScope(FunctionLike $scope): array
     {
-        $stmts = $scope->stmts ?? [];
+        $stmts = $scope->getStmts() ?? [];
         $violations = [];
 
         foreach ($stmts as $i => $stmt) {
@@ -101,7 +101,7 @@ final readonly class UselessVariableAnalyzer
     /**
      * A single transformation may reuse the source name if no original value is retained.
      */
-    private function isRedundantReassignment(Function_|ClassMethod $scope, UselessVariableAliasAssignment $alias, array $before, array $after): bool
+    private function isRedundantReassignment(FunctionLike $scope, UselessVariableAliasAssignment $alias, array $before, array $after): bool
     {
         return ! $this->isMutated($alias->source, $after)
             && ! $this->isEscaped($alias->variable, $after)
@@ -165,8 +165,8 @@ final readonly class UselessVariableAnalyzer
     {
         return $this->walkScope($nodes, static fn (Node $node): bool => in_array($node->getType(), ['Expr_Include', 'Expr_Eval'], true)
             || ($node instanceof Variable && ! is_string($node->name))
-            || ($node instanceof Expr\FuncCall && $node->name instanceof Node\Name && ! $node->isFirstClassCallable()
-                && in_array(strtolower($node->name->toString()), ['compact', 'get_defined_vars', 'extract'], true))) !== [];
+            || ($node instanceof Expr\FuncCall && CallableIdentity::isInvocation($node) && $node->name instanceof Node\Name
+                && in_array($node->name->toLowerString(), ['compact', 'get_defined_vars', 'extract'], true))) !== [];
     }
 
     /**
@@ -231,9 +231,7 @@ final readonly class UselessVariableAnalyzer
                 $found[] = $node;
             }
 
-            $isScopeBoundary = $this->isScopeBoundary($node);
-
-            if (! $isScopeBoundary) {
+            if (! $node instanceof FunctionLike) {
                 array_push($found, ...$this->walkSubNodes($node, $predicate));
             }
         }
@@ -258,17 +256,6 @@ final readonly class UselessVariableAnalyzer
     private function hasCapturedVar(ExprClosure $closure, string $var): bool
     {
         return array_filter($closure->uses, static fn ($use): bool => $use->var->name === $var) !== [];
-    }
-
-    /**
-     * Determine whether scope boundary applies to the supplied input.
-     */
-    private function isScopeBoundary(Node $node): bool
-    {
-        return $node instanceof Function_
-            || $node instanceof ClassMethod
-            || $node instanceof ExprClosure
-            || $node instanceof ArrowFunction;
     }
 
     /**

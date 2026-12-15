@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Cosmira\Soda\Rules\Architecture;
 
+use Cosmira\Soda\Analysis\CallableIdentity;
 use Cosmira\Soda\Analysis\FileFacts;
 use Cosmira\Soda\Contracts\Check;
 use Cosmira\Soda\Reporting\Rule;
@@ -47,7 +48,7 @@ final class NoEnvironmentReads extends Check
             return;
         }
 
-        $nodes = (new NodeFinder)->find($file->nodes, fn (Node $node): bool => ($node instanceof Expr\FuncCall && ! $node->isFirstClassCallable() && $node->name instanceof Name
+        $nodes = (new NodeFinder)->find($file->nodes, fn (Node $node): bool => ($node instanceof Expr\FuncCall && CallableIdentity::isInvocation($node) && $node->name instanceof Name
                 && in_array(strtolower($node->name->toString()), ['env', 'getenv', 'putenv'], true)) || ($node instanceof Expr\ArrayDimFetch && $node->var instanceof Expr\Variable && in_array($node->var->name, ['_ENV', '_SERVER'], true)));
 
         foreach ($nodes as $node) {

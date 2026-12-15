@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Cosmira\Soda\Analysis\Composition;
 
+use Cosmira\Soda\Analysis\CallableIdentity;
 use PhpParser\Node;
 use PhpParser\Node\Expr;
 use PhpParser\Node\Scalar\InterpolatedString;
@@ -95,7 +96,7 @@ trait FactoryDispatchPatterns
     private static function isOpenSelector(Expr $expression): bool
     {
         if ($expression instanceof Expr\CallLike) {
-            return ! $expression->isFirstClassCallable();
+            return CallableIdentity::isInvocation($expression);
         }
 
         return $expression instanceof Expr\Variable || $expression instanceof Expr\PropertyFetch || $expression instanceof Expr\ArrayDimFetch;

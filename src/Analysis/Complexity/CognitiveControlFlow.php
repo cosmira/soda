@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Cosmira\Soda\Analysis\Complexity;
 
 use PhpParser\Node;
+use PhpParser\Node\Expr;
 use PhpParser\Node\Stmt;
 
 /**
@@ -12,6 +13,23 @@ use PhpParser\Node\Stmt;
  */
 trait CognitiveControlFlow
 {
+    /**
+     * Discount coalescing and shorthand ternaries; switch/match count once, not per arm.
+     */
+    private function structuralIncrement(Node $node, int $depth): int
+    {
+        $isShortTernary = $node instanceof Expr\Ternary && ! $node->if instanceof Expr;
+        if ($isShortTernary) {
+            return 0;
+        }
+
+        return match ($node->getType()) {
+            'Stmt_For', 'Stmt_Foreach', 'Stmt_While', 'Stmt_Do', 'Stmt_Catch',
+            'Stmt_Switch', 'Expr_Match', 'Expr_Ternary' => 1 + $depth,
+            default                                     => 0,
+        };
+    }
+
     /**
      * Elseif and else add a flat point; their bodies share the original if's nesting.
      */
@@ -62,7 +80,7 @@ trait CognitiveControlFlow
      */
     private function booleanParts(Node $node): array
     {
-        $isBinary = $node instanceof Node\Expr\BinaryOp && $this->operator($node) !== null;
+        $isBinary = $node instanceof Expr\BinaryOp && $this->operator($node) !== null;
         if (! $isBinary) {
             return ['operators' => [], 'leaves' => [$node]];
         }

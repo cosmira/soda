@@ -90,7 +90,7 @@ final readonly class NativeStreamContract
     private static function isRegistration(Expr\FuncCall $call, Stmt\Class_ $owner): bool
     {
         $isRegistrationCall = $call->name instanceof Node\Name && strtolower($call->name->toString()) === 'stream_wrapper_register';
-        if (! $isRegistrationCall || $call->isFirstClassCallable()) {
+        if (! $isRegistrationCall || ! CallableIdentity::isInvocation($call)) {
             return false;
         }
 

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Cosmira\Soda\Rules\Architecture;
 
+use Cosmira\Soda\Analysis\CallableIdentity;
 use Cosmira\Soda\Analysis\FileFacts;
 use Cosmira\Soda\Contracts\Check;
 use Cosmira\Soda\Reporting\Rule;
@@ -38,7 +39,8 @@ final class NoReflection extends Check
     public function checkFile(FileFacts $file): iterable
     {
         foreach ((new NodeFinder)->findInstanceOf($file->nodes, Expr\New_::class) as $node) {
-            if (! $node->class instanceof Name || ! in_array($node->class->toLowerString(), self::REFLECTORS, true)) {
+            $type = $node->class instanceof Name ? $node->class->toLowerString() : null;
+            if (! in_array($type, self::REFLECTORS, true)) {
                 continue;
             }
 
@@ -48,7 +50,7 @@ final class NoReflection extends Check
                 value: 1,
                 threshold: 0,
                 line: $node->getStartLine(),
-                message: $this->message($node, $node->class->toLowerString()),
+                message: $this->message($node, $type),
             );
         }
     }
@@ -59,9 +61,9 @@ final class NoReflection extends Check
     private function message(Expr\New_ $node, string $type): string
     {
         $call = $node->getAttribute('parent');
-        $method = $call instanceof Expr\MethodCall && $call->var === $node
-            && $call->name instanceof Node\Identifier && ! $call->isFirstClassCallable()
-            ? $call->name->toLowerString() : null;
+        $name = $call instanceof Expr\MethodCall && $call->var === $node && CallableIdentity::isInvocation($call)
+            ? $call->name : null;
+        $method = $name instanceof Node\Identifier ? $name->toLowerString() : null;
 
         return match ($method) {
             'newinstancewithoutconstructor'                                           => 'This skips the constructor. Check which invariants the object needs before use. Prefer a factory when you own the type.',

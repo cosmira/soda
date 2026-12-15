@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Cosmira\Soda\Rules\Architecture;
 
+use Cosmira\Soda\Analysis\CallableIdentity;
 use Cosmira\Soda\Analysis\FileFacts;
 use Cosmira\Soda\Reporting\Violation;
 use PhpParser\Node\Expr\FuncCall;
@@ -25,7 +26,7 @@ trait ReportsFunctionCalls
     private function reportCalls(FileFacts $file, array $functions, string $message): iterable
     {
         foreach ((new NodeFinder)->findInstanceOf($file->nodes, FuncCall::class) as $call) {
-            if ($call->isFirstClassCallable() || ! $call->name instanceof Name) {
+            if (! CallableIdentity::isInvocation($call) || ! $call->name instanceof Name) {
                 continue;
             }
 

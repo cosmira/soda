@@ -14,6 +14,10 @@ Positions required by an implemented interface or parent method are preserved. C
 
 Loop bindings, caught exceptions and destructuring can overwrite a parameter before its first read. Writing through a reference counts as output. After unset or rebinding to another reference, writes no longer reach the caller.
 
+Creating a callable does not read the argument or variable table. For example,
+`compact("input", ?)` leaves the input unused, while `compact($input, ?)`
+reads the supplied argument immediately.
+
 PHP's fixed magic-method positions are also preserved; `__invoke` and ordinary
 constructors retain their own signatures. Reads through `func_get_args()`,
 `func_get_arg()`, `compact()` and included code count within their owning callable.

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Cosmira\Soda\Rules\Structure;
 
+use Cosmira\Soda\Analysis\CallableIdentity;
 use Cosmira\Soda\Analysis\FileFacts;
 use PhpParser\Node;
 use PhpParser\Node\Expr;
@@ -124,7 +125,7 @@ final readonly class MethodOrderNodeScanner
 
             $expression = $statement->expr;
             $direct = $expression instanceof Expr\MethodCall || $expression instanceof Expr\StaticCall;
-            if ($direct && ! $expression->isFirstClassCallable()) {
+            if ($direct && CallableIdentity::isInvocation($expression)) {
                 $calls[] = $expression;
             }
         }

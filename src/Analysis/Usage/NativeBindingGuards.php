@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Cosmira\Soda\Analysis\Usage;
 
+use Cosmira\Soda\Analysis\CallableIdentity;
 use Cosmira\Soda\Analysis\Composition\FactoryDispatchPatterns;
 use PhpParser\Node;
 use PhpParser\Node\Expr;
@@ -127,14 +128,14 @@ trait NativeBindingGuards
 
         $guard = $expression->left;
 
-        if (! $guard instanceof FuncCall || count($guard->args) !== 2) {
+        if (! $guard instanceof FuncCall || count($guard->args) !== 2 || ! CallableIdentity::isInvocation($guard)) {
             return null;
         }
 
         /** @var array{Node\Arg, Node\Arg} $arguments */
         $arguments = $guard->getArgs();
         [$object, $method] = $arguments;
-        if ($object->name instanceof Node || $object->unpack || $object->byRef) {
+        if (! self::isPositionalValue($object)) {
             return null;
         }
 
@@ -191,9 +192,8 @@ trait NativeBindingGuards
             return true;
         }
 
-        $unsafe = (new NodeFinder)->find($method->stmts ?? [], static fn (Node $node): bool => $node instanceof Expr\Include_
-            || $node instanceof Expr\Eval_ || ($node instanceof Expr\Variable && ! is_string($node->name))
-            || ($node instanceof FuncCall && ! $node->isFirstClassCallable() && $node->name instanceof Name && strtolower($node->name->getLast()) === 'extract'));
+        $unsafe = (new NodeFinder)->find($method->stmts ?? [], static fn (Node $node): bool => in_array($node->getType(), ['Expr_Include', 'Expr_Eval'], true) || ($node instanceof Expr\Variable && ! is_string($node->name))
+            || ($node instanceof FuncCall && CallableIdentity::isInvocation($node) && $node->name instanceof Name && strtolower($node->name->getLast()) === 'extract'));
         foreach ($unsafe as $node) {
             if (self::isOwnedBy($node, $method)) {
                 return true;
@@ -204,14 +204,43 @@ trait NativeBindingGuards
     }
 
     /**
+     * Named and unpacked arguments cannot establish a contiguous positional prefix.
+     */
+    private static function hasPositionalArguments(Expr\MethodCall $call): bool
+    {
+        if (! CallableIdentity::isInvocation($call)) {
+            return false;
+        }
+
+        foreach ($call->getArgs() as $argument) {
+            if ($argument->name instanceof Node || $argument->unpack) {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    /**
+     * A reference or spread changes how a positional value reaches the target.
+     */
+    private static function isPositionalValue(Node\Arg $argument): bool
+    {
+        return ! $argument->name instanceof Node && ! $argument->unpack && ! $argument->byRef;
+    }
+
+    /**
      * Do not guess named bindings, expressions, duplicate positions or reference effects.
      */
-    private static function argument(Node\Arg $argument): ?string
+    private static function argument(Node $argument): ?string
     {
-        $isVariable = $argument->value instanceof Expr\Variable && is_string($argument->value->name);
+        if (! $argument instanceof Node\Arg || ! self::isPositionalValue($argument)) {
+            return null;
+        }
 
-        return ! $argument->name instanceof Node && ! $argument->unpack && ! $argument->byRef && $isVariable
-            ? $argument->value->name : null;
+        $value = $argument->value;
+
+        return $value instanceof Expr\Variable && is_string($value->name) ? $value->name : null;
     }
 
     /**
@@ -281,7 +310,7 @@ trait NativeBindingGuards
     private static function hasTaskScopeSnapshot(Stmt\ClassMethod $method): bool
     {
         foreach ((new NodeFinder)->findInstanceOf($method->stmts ?? [], FuncCall::class) as $call) {
-            if (! $call->name instanceof Name || $call->isFirstClassCallable() || ! self::isSameClassScope($call, $method)) {
+            if (! $call->name instanceof Name || ! CallableIdentity::isInvocation($call) || ! self::isSameClassScope($call, $method)) {
                 continue;
             }
 

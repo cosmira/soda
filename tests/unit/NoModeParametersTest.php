@@ -10,6 +10,7 @@ use Cosmira\Soda\Analysis\Usage\ParameterInputFacts;
 use Cosmira\Soda\Config\RuleCatalog;
 use Cosmira\Soda\Rules\Architecture\NoModeParameters;
 use Cosmira\Soda\Tests\FiveRuleFixture;
+use PhpParser\Node\ArgPlaceholder;
 use PhpParser\Node\Stmt\Function_;
 use PhpParser\ParserFactory;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -91,6 +92,10 @@ final class NoModeParametersTest extends TestCase
         yield 'caught exception replaces flag' => ['try { work(); } catch (Throwable $queued) { return $queued ? send() : enqueue(); }', 0];
         yield 'destructured flag' => ['[$queued] = flags(); return $queued ? send() : enqueue();', 0];
         yield 'detached flag' => ['unset($queued); return $queued ? send() : enqueue();', 0];
+        if (class_exists(ArgPlaceholder::class)) {
+            yield 'partial applications choose callables' => ['return $queued ? enqueue(?) : send(?);', 0];
+        }
+
         yield 'two operations' => ['if ($queued) { enqueue(); } else { send(); }', 1];
         yield 'negated flag' => ['if (! $queued) { return send(); } else { return enqueue(); }', 1];
         yield 'return expression' => ['return $queued ? enqueue() : send();', 1];

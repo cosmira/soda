@@ -39,6 +39,7 @@ The following table specifies Soda's implementation and tested PHP decisions:
 | Boolean binary run | 1 for each change between AND, OR and XOR in source order. Word and symbolic forms are normalized after PHP parsing. Negated subexpressions start their own runs. |
 | `goto`, literal `break N` / `continue N`, N > 1 | 1, without a nesting increment |
 | Named direct recursion, `$this->sameMethod()`, `self::sameMethod()` | 1 per callable, irrespective of call-site count; syntactic receiver identity is not a proof of dispatch at runtime |
+| First-class callable references and partial applications | 0 for creating a callable. Fully bound nested calls still contribute. |
 | `return`, `throw`, plain break/continue, try/finally | No point by themselves |
 | `??`, nullsafe access, shorthand `?:` | No point by themselves; nested expressions can still contribute |
 | Nested functions, closures, arrows, anonymous methods, enum/trait methods | Separate callable with base 0; body excluded from the enclosing score |

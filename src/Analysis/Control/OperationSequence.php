@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Cosmira\Soda\Analysis\Control;
 
+use Cosmira\Soda\Analysis\CallableIdentity;
 use PhpParser\Node;
 use PhpParser\Node\Expr;
 use PhpParser\Node\Stmt;
@@ -27,7 +28,7 @@ final class OperationSequence
 
             // Arguments alone cannot identify a dynamic call's target.
             if ($node instanceof Expr\CallLike) {
-                $operation = $node->isFirstClassCallable() ? null : $this->calledOperation($node);
+                $operation = CallableIdentity::isInvocation($node) ? $this->calledOperation($node) : null;
                 if ($operation !== null) {
                     $operations[] = $operation;
                 }
@@ -51,9 +52,10 @@ final class OperationSequence
             return false;
         }
 
+        $name = $call->name;
         $constructor = $argument->getAttribute('parent');
 
-        return $call->name->isFullyQualified() && $call->name->toLowerString() === 'sprintf'
+        return $name->isFullyQualified() && $name->toLowerString() === 'sprintf'
             && $constructor instanceof Expr\New_ && $constructor->getAttribute('parent') instanceof Expr\Throw_;
     }
 

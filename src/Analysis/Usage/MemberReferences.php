@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Cosmira\Soda\Analysis\Usage;
 
+use Cosmira\Soda\Analysis\CallableIdentity;
 use PhpParser\Node;
 use PhpParser\Node\Expr;
 use PhpParser\Node\Stmt;
@@ -238,30 +239,6 @@ trait MemberReferences
     }
 
     /**
-     * Keep the original class spelling for case-sensitive PSR-4 paths.
-     *
-     * @param list<Node> $nodes
-     *
-     * @return list<array{class: string, name: string, line: int}>
-     */
-    private function constantReads(array $nodes): array
-    {
-        $reads = [];
-        foreach ((new NodeFinder)->findInstanceOf($nodes, Expr\ClassConstFetch::class) as $fetch) {
-            if (! $fetch->class instanceof Node\Name || ! $fetch->name instanceof Node\Identifier || $fetch->name->toLowerString() === 'class') {
-                continue;
-            }
-
-            $class = $this->referencedClass($fetch->class);
-            if ($class !== null) {
-                $reads[] = ['class' => $class, 'name' => $fetch->name->toString(), 'line' => $fetch->getStartLine()];
-            }
-        }
-
-        return $reads;
-    }
-
-    /**
      * Keep named accessor calls as scalars for resolution after all declarations are known.
      *
      * @param list<Node> $nodes
@@ -272,7 +249,7 @@ trait MemberReferences
     {
         $calls = [];
         foreach ((new NodeFinder)->findInstanceOf($nodes, Expr\StaticCall::class) as $call) {
-            if (! $call->class instanceof Node\Name || ! $call->name instanceof Node\Identifier || $call->isFirstClassCallable()) {
+            if (! $call->class instanceof Node\Name || ! $call->name instanceof Node\Identifier || ! CallableIdentity::isInvocation($call)) {
                 continue;
             }
 

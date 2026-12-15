@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Cosmira\Soda\Analysis;
 
 use PhpParser\Modifiers;
+use PhpParser\Node\Expr\Variable;
 use PhpParser\Node\Stmt\Class_;
 use PhpParser\Node\Stmt\ClassMethod;
 use PhpParser\Node\Stmt\Trait_;
@@ -51,21 +52,14 @@ final class PropertyMetrics
     private static function promotedKeys(Class_|Trait_ $node, string $declaringType): array
     {
         $keys = [];
-        foreach ($node->getMethods() as $method) {
-            $methodName = strtolower($method->name->toString());
-            if ($methodName !== '__construct') {
+        foreach ($node->getMethod('__construct')->params ?? [] as $parameter) {
+            $name = $parameter->var instanceof Variable ? $parameter->var->name : null;
+            if ($parameter->flags === 0 || ! is_string($name)) {
                 continue;
             }
 
-            foreach ($method->params as $parameter) {
-                $name = is_string($parameter->var->name) ? $parameter->var->name : null;
-                if ($parameter->flags === 0 || $name === null) {
-                    continue;
-                }
-
-                $isPrivate = ($parameter->flags & Modifiers::PRIVATE) !== 0;
-                $keys[] = $isPrivate ? $declaringType.'::$'.$name : '$'.$name;
-            }
+            $isPrivate = ($parameter->flags & Modifiers::PRIVATE) !== 0;
+            $keys[] = $isPrivate ? $declaringType.'::$'.$name : '$'.$name;
         }
 
         return $keys;

@@ -11,6 +11,14 @@ final class VariableMutationTest extends TestCase
 {
     use ParsesPhpSnippets;
 
+    public function testDeclarationReplacesTheLocalBinding(): void
+    {
+        foreach ($this->parseSnippet('global $alias; static $alias;') as $node) {
+            self::assertTrue(VariableMutation::isMutationOf($node, 'alias'));
+            self::assertFalse(VariableMutation::isMutationOf($node, 'other'));
+        }
+    }
+
     public function testMatchesDirectReassignment(): void
     {
         $this->assertTrue(VariableMutation::isMutationOf($this->firstExpression('$alias = 1;'), 'alias'));

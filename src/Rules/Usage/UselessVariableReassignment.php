@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Cosmira\Soda\Rules\Usage;
 
+use Cosmira\Soda\Analysis\CallableIdentity;
 use Cosmira\Soda\Analysis\Usage\VariableMutation;
 use PhpParser\Node;
 use PhpParser\Node\Expr;
@@ -104,7 +105,7 @@ final readonly class UselessVariableReassignment
      */
     private static function isSymbolTableCall(Node $node): bool
     {
-        return $node instanceof Expr\FuncCall && (! $node->name instanceof Node\Name
+        return $node instanceof Expr\FuncCall && CallableIdentity::isInvocation($node) && (! $node->name instanceof Node\Name
             || in_array(strtolower($node->name->toString()), ['compact', 'get_defined_vars', 'extract'], true));
     }
 }

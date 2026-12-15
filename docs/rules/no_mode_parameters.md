@@ -10,6 +10,9 @@ A caller reading `deliver($message, true)` has to open the method to learn what 
 
 Soda reports each parameter once and lists the lines where it selects distinct operations. It checks literal alternatives in `switch`, `match` and equality tests.
 
+Choosing between two callable references or partial applications selects data.
+For example, `$queued ? enqueue(?) : send(?)` creates a callable without invoking either operation.
+
 A foreach key or value, a caught exception and a destructured variable can replace a flag. An earlier copy can still select an operation. After a loop, Soda also considers the path where the iterable was empty.
 
 Check who makes the decision. A caller that knows whether to send or enqueue a message can use the matching method directly. A connection factory that reads a driver name from configuration should own that choice. Moving its dispatch to each caller would duplicate the decision. Soda sees different operations in both cases and leaves this distinction to the reviewer.

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Cosmira\Soda\Rules\Architecture;
 
+use Cosmira\Soda\Analysis\CallableIdentity;
 use Cosmira\Soda\Analysis\FileFacts;
 use Cosmira\Soda\Contracts\Check;
 use Cosmira\Soda\Reporting\Rule;
@@ -28,7 +29,7 @@ final class NoProcessConfigurationMutation extends Check
     public function checkFile(FileFacts $file): iterable
     {
         foreach ((new NodeFinder)->findInstanceOf($file->nodes, Expr\FuncCall::class) as $call) {
-            if ($call->isFirstClassCallable() || ! $call->name instanceof Name) {
+            if (! CallableIdentity::isInvocation($call) || ! $call->name instanceof Name) {
                 continue;
             }
 

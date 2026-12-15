@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Cosmira\Soda\Analysis\Structure;
 
+use Cosmira\Soda\Analysis\CallableIdentity;
+
 use function is_string;
 use function method_exists;
 
@@ -218,7 +220,7 @@ final class TellDontAskReceiverFingerprint
      */
     private function receiverArguments(MethodCall|NullsafeMethodCall|StaticCall $call): ?string
     {
-        if ($call->isFirstClassCallable()) {
+        if (! CallableIdentity::isInvocation($call)) {
             return null;
         }
 
@@ -284,6 +286,10 @@ final class TellDontAskReceiverFingerprint
      */
     private function callBindings(MethodCall|NullsafeMethodCall|StaticCall $expr, bool $indexed): ?array
     {
+        if (! CallableIdentity::isInvocation($expr)) {
+            return null;
+        }
+
         $bindings = [];
         foreach ($expr->getArgs() as $argument) {
             if ($argument->value instanceof Variable) {

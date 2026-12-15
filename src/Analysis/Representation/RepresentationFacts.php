@@ -186,7 +186,7 @@ final class RepresentationFacts
         }
 
         foreach ($scope->params as $parameter) {
-            if ($parameter->byRef && $parameter->var->name === $name) {
+            if ($parameter->byRef && self::parameterName($parameter) === $name) {
                 return null;
             }
         }

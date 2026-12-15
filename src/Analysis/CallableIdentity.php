@@ -18,6 +18,26 @@ final class CallableIdentity
     private const PARENT_ATTRIBUTE = 'parent';
 
     /**
+     * PHP-Parser 5.0 predates isPartialFunctionApplication(). A placeholder creates a callable.
+     *
+     * @internal
+     */
+    public static function isInvocation(Node $node): bool
+    {
+        if (! $node instanceof Node\Expr\CallLike) {
+            return false;
+        }
+
+        foreach ($node->getRawArgs() as $argument) {
+            if (! $argument instanceof Node\Arg) {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    /**
      * Use resolved names for declarations and source identities for anonymous scopes.
      */
     public static function name(Node $node): string

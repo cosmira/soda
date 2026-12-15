@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Cosmira\Soda\Analysis\State;
 
+use Cosmira\Soda\Analysis\CallableIdentity;
 use PhpParser\Node;
 use PhpParser\Node\Expr;
 use PhpParser\Node\Stmt;
@@ -36,7 +37,7 @@ final class StateReceivers
      */
     private static function isOwnerFactory(Expr\StaticCall $call, string $owner): bool
     {
-        if ($call->isFirstClassCallable() || ! $call->name instanceof Node\Identifier) {
+        if (! CallableIdentity::isInvocation($call) || ! $call->name instanceof Node\Identifier) {
             return false;
         }
 

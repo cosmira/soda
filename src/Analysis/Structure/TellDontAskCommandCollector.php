@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Cosmira\Soda\Analysis\Structure;
 
+use Cosmira\Soda\Analysis\CallableIdentity;
 use PhpParser\Node;
 use PhpParser\Node\Expr;
 use PhpParser\Node\Expr\BinaryOp;
@@ -38,7 +39,7 @@ final readonly class TellDontAskCommandCollector
         $receiverKey = $this->fingerprint->forCall($expr);
         $receiver = $expr instanceof StaticCall ? $receiverKey : $this->fingerprint->fromExpr($expr->var);
         $method = $this->fingerprint->callName($expr);
-        $isIncompleteCall = $receiver === null || $receiverKey === null || $method === null || $expr->isFirstClassCallable();
+        $isIncompleteCall = $receiver === null || $receiverKey === null || $method === null || ! CallableIdentity::isInvocation($expr);
 
         if ($isIncompleteCall) {
             return [];

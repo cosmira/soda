@@ -12,8 +12,18 @@ declare(strict_types=1);
 
 namespace Cosmira\Soda;
 
+use Cosmira\Soda\Analysis\Complexity\CompoundConditionScope;
+use Cosmira\Soda\Analysis\FileFacts;
+use Cosmira\Soda\Analysis\PropertyMetrics;
+use Cosmira\Soda\Analysis\Structure\TellDontAskVisitor;
 use Cosmira\Soda\Analysis\StructureVisitor;
+use Cosmira\Soda\Rules\Documentation\MultilinePropertyPhpDoc;
+use Cosmira\Soda\Rules\Documentation\NoVacuousDocblocks;
 use Cosmira\Soda\Tests\ParsesPhpSnippets;
+use PhpParser\ErrorHandler\Collecting;
+use PhpParser\NodeTraverser;
+use PhpParser\NodeVisitor\NameResolver;
+use PhpParser\ParserFactory;
 use PHPUnit\Framework\TestCase;
 
 final class StructureVisitorTest extends TestCase
@@ -33,6 +43,26 @@ final class StructureVisitorTest extends TestCase
         $result = $this->parseAndCollect('<?php namespace App; class Foo {}', 123);
 
         $this->assertSame(123, $result['file_loc']);
+    }
+
+    public function testRecoveredParameterDoesNotHideTheNextProperty(): void
+    {
+        $source = '<?php class Record { function __construct(/** Stores the value. */ public DateTime , public int $id) {} }';
+        $errors = new Collecting;
+        $nodes = (new ParserFactory)->createForNewestSupportedVersion()->parse($source, $errors);
+        self::assertTrue($errors->hasErrors());
+        $nodes = (new NodeTraverser(new NameResolver))->traverse($nodes);
+        $file = new FileFacts('record.php', $source, $nodes, []);
+
+        self::assertSame(['$id'], PropertyMetrics::keys($nodes[0]));
+        self::assertSame(['id' => true], (new CompoundConditionScope)->properties($nodes[0]));
+        self::assertSame([], iterator_to_array((new NoVacuousDocblocks)->checkFile($file)));
+        $findings = iterator_to_array((new MultilinePropertyPhpDoc)->checkFile($file));
+        self::assertCount(1, $findings);
+        self::assertStringContainsString('property::id', $findings[0]->message);
+        $visitor = new TellDontAskVisitor;
+        (new NodeTraverser($visitor))->traverse($nodes);
+        self::assertSame([], $visitor->violations());
     }
 
     public function testCollectsPropertiesPerClass(): void

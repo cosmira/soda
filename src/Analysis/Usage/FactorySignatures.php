@@ -103,7 +103,7 @@ trait FactorySignatures
                 && is_string($parameter->var->name) ? $parameter->var->name : null;
         }
 
-        $arguments = array_map(self::argument(...), $call->getArgs());
+        $arguments = array_map(self::argument(...), $call->args);
 
         return ! in_array(null, $parameters, true) && $parameters === $arguments;
     }
@@ -118,7 +118,7 @@ trait FactorySignatures
         $call = $statement instanceof Stmt\Expression ? $statement->expr : null;
         $isParent = $call instanceof Expr\StaticCall && $call->class instanceof Name
             && $call->class->toLowerString() === 'parent';
-        if (! $isParent || ! $call->name instanceof Node\Identifier || $call->name->toLowerString() !== '__construct' || $call->isFirstClassCallable()) {
+        if (! $isParent || ! $call->name instanceof Node\Identifier || $call->name->toLowerString() !== '__construct') {
             return null;
         }
 

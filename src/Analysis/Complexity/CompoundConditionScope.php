@@ -49,9 +49,9 @@ final class CompoundConditionScope
                 continue;
             }
 
-            $isNamed = $parameter->var instanceof Expr\Variable && is_string($parameter->var->name);
-            if ($parameter->isPromoted() && $isNamed) {
-                $properties[$parameter->var->name] = true;
+            $name = $parameter->var instanceof Expr\Variable ? $parameter->var->name : null;
+            if ($parameter->isPromoted() && is_string($name)) {
+                $properties[$name] = true;
             }
         }
 
@@ -100,9 +100,11 @@ final class CompoundConditionScope
      */
     private function controlConditions(Node $node): iterable
     {
-        $isBranch = $node instanceof Stmt\If_ || $node instanceof Stmt\ElseIf_ || $node instanceof Expr\Ternary;
-        $isLoop = $node instanceof Stmt\While_ || $node instanceof Stmt\Do_;
-        if ($isBranch || $isLoop) {
+        if ($node instanceof Stmt\If_ || $node instanceof Stmt\ElseIf_ || $node instanceof Expr\Ternary) {
+            yield $node->cond;
+        }
+
+        if ($node instanceof Stmt\While_ || $node instanceof Stmt\Do_) {
             yield $node->cond;
         }
 

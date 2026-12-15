@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Cosmira\Soda\Rules\Usage;
 
+use Cosmira\Soda\Analysis\CallableIdentity;
 use Cosmira\Soda\Analysis\FileFacts;
 use Cosmira\Soda\Contracts\Check;
 use Cosmira\Soda\Reporting\Rule;
@@ -58,7 +59,7 @@ final class PreferStringStartsEndsWith extends Check
                 continue;
             }
 
-            $negated = $comparison instanceof BinaryOp\NotIdentical || $comparison instanceof BinaryOp\NotEqual;
+            $negated = in_array($comparison->getOperatorSigil(), ['!==', '!='], true);
             yield new Violation(
                 rule: $this->id(),
                 file: $file->path,
@@ -79,7 +80,7 @@ final class PreferStringStartsEndsWith extends Check
     {
         foreach ([$comparison->left, $comparison->right] as $side) {
             $other = $comparison->left === $side ? $comparison->right : $comparison->left;
-            if (! $side instanceof FuncCall || ! $other instanceof String_ || $side->isFirstClassCallable()) {
+            if (! $side instanceof FuncCall || ! $other instanceof String_ || ! CallableIdentity::isInvocation($side)) {
                 continue;
             }
 

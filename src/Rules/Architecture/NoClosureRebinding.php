@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Cosmira\Soda\Rules\Architecture;
 
+use Cosmira\Soda\Analysis\CallableIdentity;
 use Cosmira\Soda\Analysis\FileFacts;
 use Cosmira\Soda\Contracts\Check;
 use Cosmira\Soda\Reporting\Rule;
@@ -47,7 +48,7 @@ final class NoClosureRebinding extends Check
      */
     private function isClosureRebinding(Node $node): bool
     {
-        if (! $node instanceof Expr\CallLike || $node->isFirstClassCallable()) {
+        if (! $node instanceof Expr\CallLike || ! CallableIdentity::isInvocation($node)) {
             return false;
         }
 
