@@ -60,6 +60,10 @@ final class CompoundConditionScope
 
     /**
      * Traverse the current method, excluding nested callable and class scopes.
+     *
+     * @param array<array-key, mixed> $nodes
+     *
+     * @return iterable<Expr>
      */
     public function conditions(array $nodes): iterable
     {
@@ -91,6 +95,8 @@ final class CompoundConditionScope
 
     /**
      * Select expressions controlling branches and loops, not loop preparation.
+     *
+     * @return iterable<Expr>
      */
     private function controlConditions(Node $node): iterable
     {
@@ -107,6 +113,8 @@ final class CompoundConditionScope
 
     /**
      * Descend into nested expressions after the immediate snapshot scope has ended.
+     *
+     * @return iterable<Expr>
      */
     private function nestedConditions(Node $node): iterable
     {

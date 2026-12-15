@@ -59,6 +59,30 @@ final class ComposedBehaviorRulesTest extends TestCase
         self::assertStringContainsString('third()', $findings[0]->message);
     }
 
+    public function testTraitAliasesPreserveAllConditionLinesUnderTheOriginalMethod(): void
+    {
+        $findings = $this->findings(new NoRepeatedCompoundConditions, [
+            <<<'PHP'
+            <?php
+            trait Reminder {
+                function first() {
+                    if ($this->active && !$this->paused) {}
+                    if ($this->active && !$this->paused) {}
+                }
+                function second() { if ($this->active && !$this->paused) {} }
+                function third() { if ($this->active && !$this->paused) {} }
+            }
+            PHP,
+            '<?php class Subscription { use Reminder { first as aliasName; } private bool $active; private bool $paused; }',
+        ]);
+
+        self::assertCount(1, $findings);
+        self::assertSame(3, $findings[0]->value);
+        self::assertSame(4, $findings[0]->line);
+        self::assertStringContainsString('first() at '.$findings[0]->file.':4, 5', $findings[0]->message);
+        self::assertStringNotContainsString('aliasName()', $findings[0]->message);
+    }
+
     public function testAliasesDoNotMultiplyTheSameConditionBody(): void
     {
         self::assertSame([], $this->findings(new NoRepeatedCompoundConditions, [

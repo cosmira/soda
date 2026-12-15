@@ -11,9 +11,10 @@ use Cosmira\Soda\Analysis\TraitAdaptations;
  * Resolves ordinary inheritance and trait selections from compact declaration facts.
  *
  * @phpstan-import-type Adaptation from TraitAdaptations
+ * @phpstan-import-type Condition from MethodBehaviorFacts
  *
  * @phpstan-type TraitGroup array{traits: list<string>, adaptations: list<Adaptation>}
- * @phpstan-type Method array{name: string, origin: string, abstract: bool, visibility: string, scope: ?string, file?: string, ...}
+ * @phpstan-type Method array{name: string, origin: string, abstract: bool, visibility: string, scope: ?string, file?: string, conditions?: list<Condition>, ...}
  * @phpstan-type Methods array<string, Method>
  * @phpstan-type Sources array<string, Methods>
  * @phpstan-type Surface array{
@@ -22,7 +23,7 @@ use Cosmira\Soda\Analysis\TraitAdaptations;
  *   untypedProperties?: array<string, bool>, readonlyProperties?: array<string, bool>,
  *   blockedReads?: array<string, bool>, ambiguousProperties?: array<string, true>, ...
  * }
- * @phpstan-type Declaration Surface&array{kind: 'class'|'trait', parent: ?string, uses: list<TraitGroup>, ...}
+ * @phpstan-type Declaration Surface&array{name?: string, kind: 'class'|'trait', parent: ?string, uses: list<TraitGroup>, ...}
  * @phpstan-type BehaviorTypes array<string, Declaration>
  */
 final class BehaviorComposition

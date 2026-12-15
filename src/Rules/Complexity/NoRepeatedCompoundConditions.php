@@ -18,6 +18,12 @@ use PhpParser\NodeFinder;
 
 /**
  * Reports structural repetition without claiming shared domain meaning.
+ *
+ * @phpstan-type Occurrence array{name: string, file: string, lines: non-empty-list<int>}
+ *
+ * @phpstan-import-type Declaration from BehaviorComposition
+ * @phpstan-import-type BehaviorTypes from BehaviorComposition
+ * @phpstan-import-type Method from BehaviorComposition
  */
 #[Rule(
     label: 'Methods repeating a compound condition:',
@@ -44,14 +50,14 @@ final class NoRepeatedCompoundConditions extends Check
     {
         $scope = new CompoundConditionScope;
         foreach ((new NodeFinder)->findInstanceOf($file->nodes, Stmt\Class_::class) as $class) {
-            $properties = $scope->properties($class);
-            if ($properties === null || $class->name === null || $class->extends !== null || $class->getTraitUses() !== []) {
+            if ($class->name === null || $class->extends !== null || $class->getTraitUses() !== []) {
                 continue;
             }
 
-            foreach ($this->groups($class, $properties, $scope) as $methods) {
+            $name = ($class->namespacedName ?? $class->name)->toString();
+            foreach ($this->groups($class, $scope->properties($class), $scope) as $methods) {
                 if (count($methods) >= $this->minMethods) {
-                    yield $this->violation($file->path, $class, $methods);
+                    yield $this->violation($file->path, $name, $methods);
                 }
             }
         }
@@ -76,10 +82,10 @@ final class NoRepeatedCompoundConditions extends Check
                 }
 
                 $first = reset($methods);
-                $locations = array_map(fn (array $method): string => $method['name'].'() at '.$method['file'].':'.$method['line'], $methods);
+                $locations = array_map(static fn (array $method): string => $method['name'].'() at '.$method['file'].':'.implode(', ', array_unique($method['lines'])), $methods);
                 yield new Violation(
                     rule: $this->id(), file: $first['file'], value: count($methods), threshold: $this->minMethods - 1,
-                    class: $type['name'], line: $first['line'],
+                    class: $type['name'], line: min($first['lines']),
                     message: 'The same compound condition appears in '.count($methods).' composed methods: '.implode('; ', $locations).'. Extract a predicate if these express one decision.',
                 );
             }
@@ -88,26 +94,34 @@ final class NoRepeatedCompoundConditions extends Check
 
     /**
      * Group composed method decisions by their expression and resolved lexical bindings.
+     *
+     * @param Declaration   $type
+     * @param BehaviorTypes $resolved
+     *
+     * @return array<string, non-empty-array<string, Occurrence>>
      */
     private function composedGroups(array $type, array $resolved): array
     {
         $groups = [];
         foreach ($type['methods'] as $method) {
+            $origin = $method['origin'];
             foreach ($method['conditions'] as $condition) {
                 $bindings = $this->propertyBindings($condition['properties'], $method, $type, $resolved);
                 if ($bindings === null) {
                     continue;
                 }
 
-                // An alias exposes one body twice; it is not a second independent decision.
                 foreach ($condition['relativeConstants'] ?? [] as $owner) {
                     $bindings['constant:'.$owner] = $owner === 'static' ? strtolower($type['name']) : $method['scope'];
                 }
 
                 $key = $condition['key'].serialize($bindings);
                 $occurrences = $groups[$key] ?? [];
-                $occurrences[$method['origin']] = [
-                    'name' => $method['name'], 'file' => $method['file'], 'line' => $condition['line'],
+                $previous = $occurrences[$origin] ?? null;
+                $lines = $previous['lines'] ?? [];
+                $lines[] = $condition['line'];
+                $occurrences[$origin] = [
+                    'name' => $previous['name'] ?? $method['name'], 'file' => $method['file'], 'lines' => $lines,
                 ];
                 $groups[$key] = $occurrences;
             }
@@ -118,6 +132,13 @@ final class NoRepeatedCompoundConditions extends Check
 
     /**
      * Bind private reads to their lexical owner and other reads to the effective receiver.
+     *
+     * @param list<string>  $properties
+     * @param Method        $method
+     * @param Declaration   $type
+     * @param BehaviorTypes $resolved
+     *
+     * @return array<string, string>|null
      */
     private function propertyBindings(array $properties, array $method, array $type, array $resolved): ?array
     {
@@ -147,6 +168,10 @@ final class NoRepeatedCompoundConditions extends Check
 
     /**
      * Group exact condition fingerprints by distinct owning method.
+     *
+     * @param array<string, true> $properties
+     *
+     * @return array<string, non-empty-array<string, non-empty-list<int>>>
      */
     private function groups(Stmt\Class_ $class, array $properties, CompoundConditionScope $scope): array
     {
@@ -173,8 +198,10 @@ final class NoRepeatedCompoundConditions extends Check
 
     /**
      * Preserve all locations and the maximum permitted method count in diagnostics.
+     *
+     * @param non-empty-array<string, non-empty-list<int>> $methods
      */
-    private function violation(string $file, Stmt\Class_ $class, array $methods): Violation
+    private function violation(string $file, string $class, array $methods): Violation
     {
         $locations = [];
         $lines = [];
@@ -185,7 +212,7 @@ final class NoRepeatedCompoundConditions extends Check
 
         return new Violation(
             rule: $this->id(), file: $file, value: count($methods), threshold: $this->minMethods - 1,
-            class: isset($class->namespacedName) ? $class->namespacedName->toString() : $class->name->toString(),
+            class: $class,
             line: min($lines),
             message: sprintf('The same compound condition appears in %d methods: %s. Extract a named predicate if these occurrences express the same decision.', count($methods), implode('; ', $locations)),
         );
@@ -200,7 +227,7 @@ final class NoRepeatedCompoundConditions extends Check
     }
 
     /**
-     * Reuse the parsed AST without collecting metrics.
+     * Resolve inherited and imported method bodies across files.
      *
      * @return list<string>
      */

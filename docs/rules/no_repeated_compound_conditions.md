@@ -6,7 +6,9 @@
 
 ## Why
 
-When three or more methods of a class test the same compound condition over its properties — for example `$this->active && ! $this->suspended` — the decision has no name, so every future change must find and update all copies. The rule fingerprints compound conditions (with boolean operators, reading class properties) inside plain classes and reports each group repeated in enough distinct methods, listing every location. Extract a named predicate when the repeated conditions express the same decision; reevaluate it at each use and do not cache mutable state.
+When three or more methods of a class test the same compound condition over its properties — for example `$this->active && ! $this->suspended` — the decision has no name, so every future change must find and update all copies. Soda compares expressions that combine property reads with boolean operators. It includes methods from known parents and traits when the reads resolve to the same properties. A trait method and its aliases count once. The report lists every matching line in each method.
+
+Extract a named predicate when the repeated conditions express the same decision; reevaluate it at each use and do not cache mutable state.
 
 ## Examples
 

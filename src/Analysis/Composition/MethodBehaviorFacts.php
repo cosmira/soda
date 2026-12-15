@@ -16,6 +16,8 @@ use PhpParser\NodeFinder;
 
 /**
  * Captures method behavior and lexical provenance before releasing the source AST.
+ *
+ * @phpstan-type Condition array{key: string, properties: list<string>, relativeConstants: list<string>, line: int}
  */
 final class MethodBehaviorFacts
 {
@@ -90,6 +92,8 @@ final class MethodBehaviorFacts
 
     /**
      * Record required field names separately so inherited declarations can validate the read.
+     *
+     * @return list<Condition>
      */
     private static function conditions(Stmt\ClassMethod $method): array
     {
@@ -114,6 +118,8 @@ final class MethodBehaviorFacts
 
     /**
      * Preserve relative constant owners for binding after trait and parent composition.
+     *
+     * @return list<string>
      */
     private static function relativeConstants(Expr $condition): array
     {
