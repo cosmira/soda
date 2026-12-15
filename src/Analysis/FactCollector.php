@@ -45,21 +45,21 @@ final readonly class FactCollector
         $lineMap = LogicalLineMap::fromSource($source);
 
         $metrics = AstFacts::collect($nodes, $lineMap, $required, $source);
-        if ($required === null || in_array('classBehavior', $required, true)) {
+        $needs = static fn (string $analysis): bool => $required === null || in_array($analysis, $required, true);
+        if ($needs('classBehavior')) {
             $metrics['staticAccessors'] = $this->staticAccessors($nodes);
         }
 
-        if ($required === null || in_array('forwardingArrows', $required, true)) {
+        if ($needs('forwardingArrows')) {
             $metrics['forwardingArrows'] = $this->forwardingArrows($nodes, $source);
         }
 
-        if ($required === null || in_array('classConstants', $required, true)) {
-            $metrics['constantOwners'] = $this->constantOwners($nodes);
+        if ($needs('classConstants')) {
+            $metrics['constantOwners'] = $this->constantOwners($nodes, $file);
             $metrics['constantReads'] = $this->constantReads($nodes);
         }
 
-        $needsComments = $required === null || in_array('comments', $required, true);
-        $commentIssues = $needsComments
+        $commentIssues = $needs('comments')
             ? SourceCommentIssueScanner::scan($source)
             : ['todoFixme' => [], 'commentedCode' => []];
         $metrics['todoFixme'] = $commentIssues['todoFixme'];
@@ -97,9 +97,11 @@ final readonly class FactCollector
      *
      * @param list<Node> $nodes
      *
+     * @throws ParserException
+     *
      * @return array<string, array<string, string>>
      */
-    private function constantOwners(array $nodes): array
+    private function constantOwners(array $nodes, string $file): array
     {
         $owners = [];
         foreach ((new NodeFinder)->findInstanceOf($nodes, Node\Stmt\ClassLike::class) as $type) {
@@ -110,13 +112,11 @@ final readonly class FactCollector
 
             $deprecated = [];
             foreach ($type->getConstants() as $declaration) {
-                $doc = (string) $declaration->getDocComment();
-                if (preg_match('~^\s*(?:/\*\*|\*)\h*@deprecated(?=\s|\*/)\h*([^\r\n]*?)(?:\*/|$)~m', $doc, $match) !== 1) {
+                $note = $this->deprecationNote((string) $declaration->getDocComment(), $file);
+                if ($note === null) {
                     continue;
                 }
 
-                /** @var array{0: string, 1: string} $match */
-                $note = trim($match[1]);
                 foreach ($declaration->consts as $constant) {
                     $deprecated[$constant->name->toString()] = $note;
                 }
@@ -127,6 +127,22 @@ final readonly class FactCollector
         }
 
         return $owners;
+    }
+
+    /**
+     * An empty note still marks the constant as deprecated.
+     *
+     * @throws ParserException
+     */
+    private function deprecationNote(string $doc, string $file): ?string
+    {
+        $found = preg_match('~(*ANYCRLF)^\h*(?:/\*\*|\*)\h*@deprecated(?=\s|\*/)\h*(.*?)(?:\*/|$)~m', $doc, $match);
+
+        if ($found === 1) {
+            return trim($match[1]);
+        }
+
+        return $found === false ? throw new ParserException('Cannot parse PHPDoc in '.$file.': '.preg_last_error_msg()) : null;
     }
 
     /**
@@ -144,6 +160,8 @@ final readonly class FactCollector
 
     /**
      * Parse PHP while preserving the source path and original parser error.
+     *
+     * @throws ParserException
      *
      * @return list<Node>
      */

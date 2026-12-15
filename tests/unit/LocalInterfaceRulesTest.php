@@ -113,6 +113,7 @@ final class LocalInterfaceRulesTest extends TestCase
         foreach ([
             '/** @var \\App\\Signer|null */ private $signer;',
             '/** @param \\App\\Signer $signer */ function useSigner($signer) {}',
+            "/**\r * @return \\App\\Signer\r */ function signer() {}",
             '/** @return \\App\\Signer */ function signer() {}',
         ] as $member) {
             self::assertSame([], $this->findings(new NoRedundantLocalInterfaces, [$declaration, '<?php class Consumer { '.$member.' }']));

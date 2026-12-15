@@ -118,7 +118,7 @@ trait FactorySignatures
             return null;
         }
 
-        $doc = preg_replace('~^\h*\*\h?~m', '', $comment) ?? self::failDocblock();
+        $doc = preg_replace('~^\h*\*\h?~m', '', str_replace(["\r\n", "\r"], "\n", $comment)) ?? self::failDocblock();
         $found = preg_match('~^\h*(?:/\*\*\h*)?@(?:phpstan-|psalm-)?return\s+\K\\\\?[a-z_\x80-\xff][\w\x80-\xff]*(?:\\\\[a-z_\x80-\xff][\w\x80-\xff]*)*(?=\s|\*/)(?!\s*[|&<\[])~mi', $doc, $match);
         if ($found === false) {
             self::failDocblock();

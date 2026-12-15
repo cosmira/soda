@@ -36,6 +36,7 @@ final class NoTemporaryReturnVariableTest extends TestCase
     public function testPreservesVariablesWithOtherUsesAndReferenceSemantics(): void
     {
         foreach ([
+            "function run() { /**\r * @var int \$result\r */ \$result = load(); return \$result; }",
             'function run() { /** @phpstan-var positive-int $result */ $result = load(); return $result; }',
             'function run() { /** @psalm-var list<string> */ $result = load(); return $result; }',
             'function run() { register(fn () => $result); $result = load(); return $result; }',

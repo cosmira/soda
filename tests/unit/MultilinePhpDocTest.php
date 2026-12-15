@@ -9,6 +9,8 @@ use Cosmira\Soda\Rules\Documentation\MultilineConstantPhpDoc;
 use Cosmira\Soda\Rules\Documentation\MultilineMethodPhpDoc;
 use Cosmira\Soda\Rules\Documentation\MultilinePropertyPhpDoc;
 use Cosmira\Soda\Rules\Documentation\NoVacuousDocblocks;
+use Cosmira\Soda\Rules\Usage\NoDeprecatedClassConstants;
+use Cosmira\Soda\Rules\Usage\NoTemporaryReturnVariable;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
@@ -29,6 +31,24 @@ final class MultilinePhpDocTest extends TestCase
         } finally {
             unlink($file);
         }
+    }
+
+    #[TestWith([NoDeprecatedClassConstants::class, 'class A { /** @deprecated %s */ const OLD = 1; } echo A::OLD;'])]
+    #[TestWith([NoTemporaryReturnVariable::class, 'function run() { /** @var %s $item */ $item = load(); return $item; }'])]
+    #[TestWith([MultilinePropertyPhpDoc::class, "class A { /**\n * Configuration.\n * @param %s \$item\n */ function __construct(public \$item) {} }"])]
+    public function testRegexExhaustionReportsAParseError(string $rule, string $body): void
+    {
+        $source = '<?php '.sprintf($body, str_repeat('x', 2000));
+        $previous = ini_set('pcre.backtrack_limit', '500');
+
+        try {
+            $issues = FiveRuleFixture::findings(new $rule, $source);
+        } finally {
+            ini_set('pcre.backtrack_limit', $previous);
+        }
+
+        self::assertSame(['parse_error'], array_column($issues, 'rule'));
+        self::assertStringContainsString('Cannot parse PHPDoc', $issues[0]->message);
     }
 
     public function testUnselectedMembersAreNotParsed(): void

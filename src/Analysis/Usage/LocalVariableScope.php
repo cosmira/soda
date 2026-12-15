@@ -115,17 +115,26 @@ trait LocalVariableScope
     {
         $returned = $expression;
         while ($returned instanceof Expr\Variable && $statements !== []) {
-            $last = end($statements);
-            $assignment = $last instanceof Stmt\Expression ? $last->expr : null;
-            if (! $assignment instanceof Expr\Assign || self::localName($assignment->var) !== $returned->name) {
+            $value = self::assignedValue(end($statements), $returned);
+            if (! $value instanceof Expr) {
                 break;
             }
 
             array_pop($statements);
-            $returned = $assignment->expr;
+            $returned = $value;
         }
 
         return $returned;
+    }
+
+    /**
+     * Match only a direct assignment to the same local variable.
+     */
+    private static function assignedValue(Node $statement, Expr\Variable $variable): ?Expr
+    {
+        $assignment = $statement instanceof Stmt\Expression ? $statement->expr : null;
+
+        return $assignment instanceof Expr\Assign && self::localName($assignment->var) === $variable->name ? $assignment->expr : null;
     }
 
     /**

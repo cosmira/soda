@@ -5,15 +5,14 @@ declare(strict_types=1);
 namespace Cosmira\Soda\Rules\Usage;
 
 use Cosmira\Soda\Analysis\FileFacts;
+use Cosmira\Soda\Analysis\ParserException;
 use Cosmira\Soda\Analysis\Usage\LocalVariableScope;
 use Cosmira\Soda\Contracts\Check;
 use Cosmira\Soda\Reporting\Rule;
 use Cosmira\Soda\Reporting\Violation;
 use PhpParser\Node;
-use PhpParser\Node\Expr\Assign;
 use PhpParser\Node\Expr\Variable;
 use PhpParser\Node\FunctionLike;
-use PhpParser\Node\Stmt\Expression;
 use PhpParser\Node\Stmt\Return_;
 use PhpParser\Node\Stmt\TryCatch;
 use PhpParser\NodeFinder;
@@ -45,18 +44,24 @@ final class NoTemporaryReturnVariable extends Check
     #[\Override]
     public function checkFile(FileFacts $file): iterable
     {
-        $finder = new NodeFinder;
-        foreach ($finder->findInstanceOf($file->nodes, FunctionLike::class) as $scope) {
-            if ($scope->returnsByRef()) {
-                continue;
-            }
+        try {
+            $finder = new NodeFinder;
+            foreach ($finder->findInstanceOf($file->nodes, FunctionLike::class) as $scope) {
+                if ($scope->returnsByRef()) {
+                    continue;
+                }
 
-            yield from $this->checkScope($scope, $file);
+                yield from $this->checkScope($scope, $file);
+            }
+        } catch (ParserException $parserException) {
+            yield new Violation(rule: 'parse_error', file: $file->path, value: 1, threshold: 0, message: $parserException->getMessage());
         }
     }
 
     /**
      * Check consecutive statements within one callable.
+     *
+     * @throws ParserException
      *
      * @return iterable<Violation>
      */
@@ -88,26 +93,35 @@ final class NoTemporaryReturnVariable extends Check
      */
     private function returnedVariable(Node $statement, ?Node $next): ?string
     {
-        if (! $statement instanceof Expression || ! $statement->expr instanceof Assign || ! $next instanceof Return_) {
+        if (! $next instanceof Return_ || ! $next->expr instanceof Variable) {
             return null;
         }
 
-        $name = self::localName($statement->expr->var);
+        $variable = $next->expr;
 
-        return $next->expr instanceof Variable && $next->expr->name === $name ? $name : null;
+        return self::assignedValue($statement, $variable) instanceof Node ? self::localName($variable) : null;
     }
 
     /**
      * A local type assertion may be necessary even when the value is returned once.
+     *
+     * @throws ParserException
      */
     private function hasTypeAnnotation(Node $statement, string $variable): bool
     {
         $comment = $statement->getDocComment()?->getText() ?? '';
-        $comment = preg_replace('/^\h*\*\h?/m', '', $comment) ?? $comment;
-        preg_match_all('~^\h*(?:/\*\*\h*)?@(?:phpstan-|psalm-)?var\s+(.+?)(?=\n[ \t]*@[a-zA-Z]|\*/|\z)~ms', $comment, $annotations);
+        $comment = preg_replace('/^\h*\*\h?/m', '', str_replace(["\r\n", "\r"], "\n", $comment)) ?? $this->failDocblock();
+        if (preg_match_all('~^\h*(?:/\*\*\h*)?@(?:phpstan-|psalm-)?var\s+(.+?)(?=\n[ \t]*@[a-zA-Z]|\*/|\z)~ms', $comment, $annotations) === false) {
+            $this->failDocblock();
+        }
+
         foreach ($annotations[1] as $annotation) {
-            $hasType = preg_match('/^(?:\??[a-zA-Z_\x80-\xff\\\\]|-?[0-9]|[\'"(]|\$this\b)/', $annotation) === 1;
-            if ($hasType && $this->doesAnnotationTarget($annotation, $variable)) {
+            $hasType = preg_match('/^(?:\??[a-zA-Z_\x80-\xff\\\\]|-?[0-9]|[\'"(]|\$this\b)/', $annotation);
+            if ($hasType === false) {
+                $this->failDocblock();
+            }
+
+            if ($hasType === 1 && $this->doesAnnotationTarget($annotation, $variable)) {
                 return true;
             }
         }
@@ -117,10 +131,12 @@ final class NoTemporaryReturnVariable extends Check
 
     /**
      * Ignore quoted keys and callable parameter names when finding the annotation target.
+     *
+     * @throws ParserException
      */
     private function doesAnnotationTarget(string $annotation, string $variable): bool
     {
-        $typeSource = preg_replace('/\'(?:[^\'\\\\]|\\\\.)*\'|"(?:[^"\\\\]|\\\\.)*"/s', "'literal'", $annotation) ?? $annotation;
+        $typeSource = preg_replace('/\'(?:[^\'\\\\]|\\\\.)*\'|"(?:[^"\\\\]|\\\\.)*"/s', "'literal'", $annotation) ?? $this->failDocblock();
         $depth = 0;
         foreach (PhpToken::tokenize('<?php '.$typeSource) as $token) {
             if ($token->id === T_VARIABLE && $depth === 0 && $token->text !== '$this') {
@@ -138,6 +154,16 @@ final class NoTemporaryReturnVariable extends Check
         }
 
         return $depth === 0;
+    }
+
+    /**
+     * Capture the error before another pattern can overwrite it.
+     *
+     * @throws ParserException
+     */
+    private function failDocblock(): never
+    {
+        throw new ParserException('Cannot parse PHPDoc: '.preg_last_error_msg());
     }
 
     /**

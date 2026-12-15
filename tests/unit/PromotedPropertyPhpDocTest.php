@@ -114,6 +114,7 @@ PHP);
         yield 'inherited not duplicated' => ['class Base { function __construct(public int $limit) {} } class Child extends Base {}', $all, ['limit']];
         yield 'readonly class' => ['readonly class Example { function __construct(public int $limit) {} }', $all, ['limit']];
         yield 'attributes on property' => ['class Example { function __construct(#[Example] public int $limit) {} }', $all, ['limit']];
+        yield 'CR constructor tag' => ["class Example { /**\r * Set limits.\r * @param int \$limit\r */ function __construct(public int \$limit) {} }", $all, []];
         yield 'constructor one line tag' => ['class Example { /** @param int $limit */ function __construct(public int $limit) {} }', $all, ['limit']];
     }
 }

@@ -306,7 +306,7 @@ final class InterfaceFacts
             '~^/\*\*|\*/$~',
             '/^[ \t]*\*[ \t]?/m',
             '/^[ \t]*@(?:phpstan|psalm)-(?=param|return|var|method|property|template|mixin)/m',
-        ], ['', '', '@'], trim($comment)) ?? self::failDocblock();
+        ], ['', '', '@'], trim(str_replace(["\r\n", "\r"], "\n", $comment))) ?? self::failDocblock();
     }
 
     /**

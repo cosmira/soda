@@ -104,11 +104,18 @@ final class MultilinePropertyPhpDoc extends Check
         }
 
         $comment = $constructor->getDocComment()?->getText() ?? '';
-        $comment = preg_replace('/^\h*\*\h?/m', '', $comment) ?? '';
-        preg_match_all('/^\h*@(?:phpstan-|psalm-)?param\h+(.+?)(?=^\h*@[a-zA-Z]|\z)/ms', $comment, $annotations);
+        $comment = preg_replace('/^\h*\*\h?/m', '', str_replace(["\r\n", "\r"], "\n", $comment)) ?? $this->failDocblock();
+        if (preg_match_all('/^\h*@(?:phpstan-|psalm-)?param\h+(.+?)(?=^\h*@[a-zA-Z]|\z)/ms', $comment, $annotations) === false) {
+            $this->failDocblock();
+        }
+
         foreach ($annotations[1] as $annotation) {
-            $hasType = preg_match('/^(?:\??[a-zA-Z_\x80-\xff\\\\]|-?[0-9]|[\'"(]|\$this\b)/', ltrim($annotation)) === 1;
-            if ($hasType && $this->doesAnnotationTarget($annotation, (string) $parameter->var->name)) {
+            $hasType = preg_match('/^(?:\??[a-zA-Z_\x80-\xff\\\\]|-?[0-9]|[\'"(]|\$this\b)/', ltrim($annotation));
+            if ($hasType === false) {
+                $this->failDocblock();
+            }
+
+            if ($hasType === 1 && $this->doesAnnotationTarget($annotation, (string) $parameter->var->name)) {
                 return true;
             }
         }
@@ -118,10 +125,12 @@ final class MultilinePropertyPhpDoc extends Check
 
     /**
      * Quoted keys and callable parameters cannot supply the promoted field's tag target.
+     *
+     * @throws ParserException
      */
     private function doesAnnotationTarget(string $annotation, string $variable): bool
     {
-        $typeSource = preg_replace('/\'(?:[^\'\\\\]|\\\\.)*\'|"(?:[^"\\\\]|\\\\.)*"/s', "'literal'", $annotation) ?? $annotation;
+        $typeSource = preg_replace('/\'(?:[^\'\\\\]|\\\\.)*\'|"(?:[^"\\\\]|\\\\.)*"/s', "'literal'", $annotation) ?? $this->failDocblock();
         $depth = 0;
         foreach (PhpToken::tokenize('<?php '.$typeSource) as $token) {
             if ($token->id === T_VARIABLE && $depth === 0 && $token->text !== '$this') {
@@ -139,6 +148,16 @@ final class MultilinePropertyPhpDoc extends Check
         }
 
         return false;
+    }
+
+    /**
+     * Capture the error before another pattern can overwrite it.
+     *
+     * @throws ParserException
+     */
+    private function failDocblock(): never
+    {
+        throw new ParserException('Cannot parse PHPDoc: '.preg_last_error_msg());
     }
 
     /**

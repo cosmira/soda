@@ -52,6 +52,17 @@ PHP;
         self::assertCount(0, $issues);
     }
 
+    #[TestWith(["\n"])]
+    #[TestWith(["\r\n"])]
+    #[TestWith(["\r"])]
+    public function testDeprecationNoteEndsAtTheFirstLine(string $newline): void
+    {
+        $doc = implode($newline, ['/**', ' * Old name.', ' * @deprecated Use LIVE.', ' * More details.', ' */']);
+        $issues = FiveRuleFixture::findings(new NoDeprecatedClassConstants, '<?php class A { '.$doc.' const OLD = 1; } echo A::OLD;');
+
+        self::assertSame(['A::OLD is deprecated. Use LIVE.'], array_column($issues, 'message'));
+    }
+
     public function testProjectResolutionDoesNotRequireAutoloading(): void
     {
         $path = tempnam(sys_get_temp_dir(), 'soda-decl');

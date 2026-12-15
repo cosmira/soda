@@ -761,6 +761,7 @@ PHP);
         yield 'unknown factory result' => [$binding, 'private function make($class) { return new $class; }', $call, 2];
         yield 'spaced union' => [$binding, '/** @phpstan-return Bound | Other */ private function make($class) { return new $class; }', $call, 2];
         yield 'spaced intersection' => [$binding, '/** @psalm-return Bound & Other */ private function make($class) { return new $class; }', $call, 2];
+        yield 'CR factory return' => [$binding, "/**\r * @return Bound\r */".' private function make($class) { return new $class; }', $call, 1];
         yield 'multiline union' => [$binding, "/**\n * @return Bound\n * | Other\n */".' private function make($class) { return new $class; }', $call, 2];
         yield 'namespace-relative factory bound' => [$binding, '/** @return namespace\\Bound */ private function make($class) { return new $class; }', $call, 1];
         yield 'namespace-relative name bypasses aliases' => [$binding, '/** @return namespace\\Основа */ private function make($class) { return new $class; }', $call, 2];
