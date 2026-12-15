@@ -13,6 +13,11 @@ use PHPUnit\Framework\TestCase;
 
 final class NoNonIteratingLoopsTest extends TestCase
 {
+    #[TestWith(['while (true) { try { return send(); } catch (Throwable $e) { if (retry()) { continue; } throw $e; } }', 0])]
+    #[TestWith(['while (true) { try { break; } catch (Throwable $e) { continue; } }', 0])]
+    #[TestWith(['while (ready()) { try { return send(); } catch (Throwable $e) { report($e); } }', 0])]
+    #[TestWith(['while (ready()) { try { return send(); } finally { continue; } }', 0])]
+    #[TestWith(['while (ready()) { try { return send(); } finally { cleanup(); } }', 1])]
     #[TestWith(['foreach ($items as $item) { return $item; }', 1])]
     #[TestWith(['while (ready()) { work(); break; }', 1])]
     #[TestWith(['for (;;) { if (ok()) { return; } else { throw new Exception; } }', 1])]
@@ -56,6 +61,18 @@ final class NoNonIteratingLoopsTest extends TestCase
         $file = new FileFacts('filtered.php', $source, $nodes, []);
 
         self::assertCount($count, iterator_to_array((new NoNonIteratingLoops)->checkFile($file)));
+    }
+
+    #[TestWith(['for ($i = 1; $i <= $attempts; ++$i) { try { return run(); } catch (Throwable $e) { throw $e; } }', 'update expression'])]
+    #[TestWith(['for (;;) { run(); break; }', 'first pass'])]
+    #[TestWith(['foreach ($items as $item) { return $item; }', 'lazy iterable'])]
+    #[TestWith(['foreach ($items as $item) { return $other; }', 'first pass'])]
+    #[TestWith(['foreach ($items as $item) { process($item); return $item; }', 'first pass'])]
+    public function testAdviceDistinguishesUnreachableUpdatesFromFirstItemReads(string $body, string $message): void
+    {
+        $findings = FiveRuleFixture::findings(new NoNonIteratingLoops, '<?php function runOnce() { '.$body.' }');
+        self::assertCount(1, $findings);
+        self::assertStringContainsString($message, $findings[0]->message);
     }
 
     public function testStandardRule(): void

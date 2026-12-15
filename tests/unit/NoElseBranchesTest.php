@@ -36,6 +36,26 @@ PHP);
         $this->assertStringContainsString('Avoid else', (string) $result['violations'][1]->message);
     }
 
+    public function testEveryCatchMustExitBeforeAnAlternativeCanMove(): void
+    {
+        $result = $this->analyze(<<<'PHP'
+            <?php
+            if ($redirect) {
+                try { return route(); }
+                catch (Exception $e) { throw $e; }
+                finally { restoreScheme(); }
+            } elseif ($retry) {
+                try { return route(); }
+                catch (RuntimeException $e) { throw $e; }
+                catch (Exception $e) { report($e); }
+            } else {
+                return fallback();
+            }
+            PHP);
+
+        self::assertSame([['line' => 6, 'kind' => 'elseif']], $result['metrics']['elseBranches']);
+    }
+
     public function testReportsEveryNestedElseFromAccessCheckExample(): void
     {
         $result = $this->analyze(<<<'PHP'

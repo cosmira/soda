@@ -97,21 +97,32 @@ final class StatementLists
         }
 
         if ($node instanceof Stmt\If_) {
-            if (! $node->else instanceof Stmt\Else_ || ! self::doesEndWithExit($node->else->stmts)) {
-                return false;
-            }
+            return $node->else instanceof Stmt\Else_
+                && self::doesEveryBranchExit([$node, ...$node->elseifs, $node->else]);
+        }
 
-            foreach ([$node, ...$node->elseifs] as $branch) {
-                if (! self::doesEndWithExit($branch->stmts)) {
-                    return false;
-                }
-            }
-
-            return true;
+        if ($node instanceof Stmt\TryCatch) {
+            return self::doesEveryBranchExit([$node, ...$node->catches]);
         }
 
         return $node instanceof Stmt\Return_
             || $node instanceof Stmt\Break_
             || $node instanceof Stmt\Continue_;
+    }
+
+    /**
+     * A single fallthrough path can reach the following statement.
+     *
+     * @param list<Stmt\If_|Stmt\ElseIf_|Stmt\Else_|Stmt\TryCatch|Stmt\Catch_> $branches
+     */
+    private static function doesEveryBranchExit(array $branches): bool
+    {
+        foreach ($branches as $branch) {
+            if (! self::doesEndWithExit($branch->stmts)) {
+                return false;
+            }
+        }
+
+        return true;
     }
 }

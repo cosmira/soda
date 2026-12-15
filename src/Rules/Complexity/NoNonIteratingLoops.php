@@ -16,7 +16,7 @@ use PhpParser\NodeFinder;
 
 #[Rule(
     label: 'Loops that cannot repeat:',
-    advice: 'Express a single pass directly, preserving the empty input case and side effects.',
+    advice: 'Check whether the loop should repeat. Preserve lazy iteration, the empty case and side effects.',
 )]
 final class NoNonIteratingLoops extends Check
 {
@@ -62,9 +62,21 @@ final class NoNonIteratingLoops extends Check
             yield new Violation(
                 rule: $this->id(), file: $file->path, value: 1, threshold: 0,
                 line: $loop->getStartLine(),
-                message: 'Every path exits on the first pass. Express the single operation directly and preserve the empty case.',
+                message: $this->advice($loop),
             );
         }
+    }
+
+    /**
+     * Only a counted loop can have an unreachable update expression.
+     */
+    private function advice(Node $loop): string
+    {
+        return match ($loop->getType()) {
+            'Stmt_For'     => 'Every path exits on the first pass. Any update expression is unreachable. Check whether the loop should retry.',
+            'Stmt_Foreach' => 'Every path exits on the first pass. Keep foreach if reading just one item from a lazy iterable is intentional.',
+            default        => 'Every path exits on the first pass. Express the single operation directly and preserve the empty case.',
+        };
     }
 
     /**
