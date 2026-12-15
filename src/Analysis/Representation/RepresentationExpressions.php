@@ -292,11 +292,11 @@ trait RepresentationExpressions
         $methods = $type['methods'] ?? [];
         $id = $methods[$node['name']] ?? null;
         $callable = $callables[$id ?? ''] ?? null;
-        $exact = $receiver['exact'] ?? false;
         if ($type === null || ! $type['eligible'] || $callable === null) {
             return $this->unknown('Method target or composed contract is unknown.', $this->point($frame, $node));
         }
 
+        $exact = $receiver['exact'] ?? false;
         $fixed = $type['final'] || $callable['final'] || $callable['visibility'] === 'private' || $exact;
         $invalidStatic = $node['kind'] === 'static' && ! $callable['static'];
         if (! $fixed || $invalidStatic) {

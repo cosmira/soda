@@ -68,11 +68,11 @@ final readonly class BooleanMethodPrefixInspector
         $naming = $metrics['naming'] ?? [];
         foreach ($naming['methods'] ?? [] as $method) {
             $owner = $method['class'];
-            $name = $method['methodName'];
             if ($owner === null || ! in_array('bool', explode('|', $method['returnType'] ?? ''), true)) {
                 continue;
             }
 
+            $name = $method['methodName'];
             if ($this->hasAllowedPrefix($name) || array_key_exists($name, $this->ignored) || array_key_exists($method['name'], $this->ignored)) {
                 continue;
             }

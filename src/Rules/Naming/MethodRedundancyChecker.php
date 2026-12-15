@@ -291,14 +291,14 @@ final readonly class MethodRedundancyChecker
      */
     private function checkGetAllLike(array $words, array $methodData): ?array
     {
-        $methodName = $methodData['methodName'];
-        $firstWord = $words[0] ?? '';
         $nameAfterPrefix = implode('', array_slice($words, 1));
         $returnShortName = $methodData['returnType'];
         if (! in_array($returnShortName, ['array', 'iterable'], true) || ! $this->isGetAllLike($words) || strlen($nameAfterPrefix) < $this->minWordLength) {
             return null;
         }
 
+        $firstWord = $words[0] ?? '';
+        $methodName = $methodData['methodName'];
         $hasAll = in_array('All', $words, true) || in_array(self::COLLECTION_MARKER, $words, true);
         $suggested = $hasAll ? self::COLLECTION_MARKER : $firstWord;
 

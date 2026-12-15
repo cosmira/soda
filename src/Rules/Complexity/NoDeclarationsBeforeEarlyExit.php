@@ -52,7 +52,7 @@ final class NoDeclarationsBeforeEarlyExit extends Check
                 continue;
             }
 
-            if ($finder->findFirst([$scope], static fn ($node): bool => $node->getType() === 'Stmt_Goto') instanceof Node) {
+            if ($finder->findFirst([$scope], static fn (Node $node): bool => $node->getType() === 'Stmt_Goto') instanceof Node) {
                 continue;
             }
 
@@ -79,7 +79,6 @@ final class NoDeclarationsBeforeEarlyExit extends Check
                 }
 
                 $firstRead = $index + 1;
-                $afterGuard = $guard + 1;
                 $usedBeforeGuard = $this->isUsed($statements, $firstRead, $guard, $variable, $finder);
                 $between = [...array_slice($statements, $firstRead, $guard - $firstRead), $branch->cond];
                 if ($usedBeforeGuard
@@ -87,7 +86,7 @@ final class NoDeclarationsBeforeEarlyExit extends Check
                     continue;
                 }
 
-                $usedAfterGuard = $this->isUsed($statements, $afterGuard, $last, $variable, $finder);
+                $usedAfterGuard = $this->isUsed($statements, $guard + 1, $last, $variable, $finder);
                 if (! $usedAfterGuard) {
                     continue;
                 }
@@ -242,7 +241,7 @@ final class NoDeclarationsBeforeEarlyExit extends Check
     private function isUsed(array $statements, int $from, int $to, string $variable, NodeFinder $finder): bool
     {
         for ($index = $from; $index <= $to; $index++) {
-            $uses = $finder->find([$statements[$index]], static fn ($node): bool => $node instanceof Variable
+            $uses = $finder->find([$statements[$index]], static fn (Node $node): bool => $node instanceof Variable
                 && is_string($node->name)
                 && $node->name === $variable);
             if ($uses !== []) {

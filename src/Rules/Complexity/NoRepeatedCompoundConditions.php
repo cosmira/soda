@@ -153,12 +153,12 @@ final class NoRepeatedCompoundConditions extends Check
             $owner = $private ? $lexical : $type;
             $origins = $owner['propertyOrigins'];
             $blocked = $owner['blockedReads'];
-            $visibility = $owner['properties'];
             $origin = $origins[$property] ?? null;
             if ($origin === null || isset($blocked[$property])) {
                 return null;
             }
 
+            $visibility = $owner['properties'];
             if (! $private && ($visibility[$property] ?? null) === 'private') {
                 return null;
             }

@@ -178,11 +178,11 @@ final class MaxDelegationDepth extends Check
         $isPrivate = ($properties[$property] ?? null) === self::PRIVATE_VISIBILITY && ($origins[$property] ?? null) === $scope;
         $owner = $isPrivate ? $lexical : $host;
         $visibility = $owner['properties'];
-        $blocked = $owner['blockedReads'];
         if (! $isPrivate && ($visibility[$property] ?? null) === self::PRIVATE_VISIBILITY) {
             return null;
         }
 
+        $blocked = $owner['blockedReads'];
         if ($blocked[$property] ?? false) {
             return null;
         }

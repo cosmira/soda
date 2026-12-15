@@ -113,13 +113,13 @@ final class RepeatedForeignStateUpdate extends Check
             return null;
         }
 
-        $field = $contract['field'];
         $argumentMatches = $update['argument'] === null || $update['argument'] === $contract['parameter'];
         $final = $owner['final'] || $setter['final'];
         if (! $argumentMatches || ! $final) {
             return null;
         }
 
+        $field = $contract['field'];
         foreach ($update['getters'] as $name) {
             if (! $this->isMatchingUpdateGetter($methods[$name] ?? null, $field, $owner['final'])) {
                 return null;

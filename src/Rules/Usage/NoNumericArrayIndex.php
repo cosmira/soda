@@ -430,7 +430,7 @@ final class NoNumericArrayIndex extends Check
         foreach ($node->getSubNodeNames() as $key) {
             $value = get_object_vars($node)[$key];
             $values = is_array($value) ? $value : [$value];
-            array_push($children, ...array_filter($values, static fn ($child): bool => $child instanceof Node));
+            array_push($children, ...array_filter($values, static fn (mixed $child): bool => $child instanceof Node));
         }
 
         return $children;

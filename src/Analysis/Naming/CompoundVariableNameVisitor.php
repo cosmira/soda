@@ -254,12 +254,12 @@ final class CompoundVariableNameVisitor extends FactVisitor
      */
     private function words(string $name): array
     {
-        $words = [];
         $segments = preg_split('/_+/', trim($name, '_'));
         if ($segments === false) {
             return [];
         }
 
+        $words = [];
         foreach ($segments as $segment) {
             if ($segment === '') {
                 continue;

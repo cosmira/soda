@@ -18,6 +18,20 @@ use PHPUnit\Framework\TestCase;
 
 final class RuleCatalogTest extends TestCase
 {
+    public function testSelfCheckIncludesNewStandardRulesExactlyOnce(): void
+    {
+        $config = require __DIR__.'/../../soda.php';
+        $ids = array_map(static fn (Check $check): string => $check->id(), $config->checks());
+        self::assertSame($ids, array_unique($ids));
+        $missing = array_diff(array_keys(RuleCatalog::standardDefinitions()), $ids);
+        self::assertSame([
+            'max_effective_methods_per_class', 'max_effective_class_length', 'no_repeated_type_dispatch',
+        ], array_values($missing));
+        foreach (['no_deprecated_class_constants', 'no_renamed_parameters', 'duplicate_methods'] as $extra) {
+            self::assertContains($extra, $ids);
+        }
+    }
+
     public function testDiscoveryIncludesPreviouslyUnregisteredChecksWithoutEnablingThem(): void
     {
         $definitions = RuleCatalog::definitions();
