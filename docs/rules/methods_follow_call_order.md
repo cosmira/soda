@@ -8,6 +8,8 @@
 
 When a method calls two private helpers in sequence, readers expect the declarations to appear in that same order, top-down. When a helper is declared after a later step, the reading flow jumps back and forth. The rule compares each consecutive pair of local calls with the declaration order of the called private methods and reports helpers used exclusively by one direct local sequence that appear out of order. Preserve public API grouping, shared helpers and extension points: public and protected methods are never reported, contradictory or cyclic orderings are ignored, and helpers used by several callers are left alone.
 
+A nullsafe call such as `$other?->prepare()` can share the helper `prepare()`. It does not determine the order of other helpers.
+
 ## Examples
 
 ```php

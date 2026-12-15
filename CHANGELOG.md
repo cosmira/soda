@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+## 3.0.4 - 2026-12-16
+
+- Account for nullsafe calls when checking whether a private method has a
+  single caller. Unrelated external method calls no longer hide ordering issues.
+
 ## 3.0.3 - 2026-12-16
 
 - Separate static and instance property reads in the unused private state check.

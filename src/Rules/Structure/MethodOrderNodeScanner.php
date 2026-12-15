@@ -33,23 +33,21 @@ final readonly class MethodOrderNodeScanner
      */
     private function analyseClass(Stmt\ClassLike $class): MethodOrderClassAnalysis
     {
-        $methods = $class->getMethods();
         $sequences = [];
         $private = [];
-        foreach ($methods as $method) {
-            $name = strtolower($method->name->toString());
+        foreach ($class->getMethods() as $method) {
+            $name = $method->name->toLowerString();
             if ($method->isPrivate() && ! $method->isAbstract()) {
                 $private[$name] = true;
             }
 
-            $sequences[$name] = $this->sequence($method);
+            $sequences[] = [$method, $name, $this->sequence($method)];
         }
 
-        $owners = $this->owners($methods, $sequences);
+        $owners = $this->owners($sequences);
         $analysis = [];
-        foreach ($methods as $method) {
-            $name = strtolower($method->name->toString());
-            $calls = $this->exclusiveCalls($sequences[$name], $owners, $private, $name);
+        foreach ($sequences as [$method, $name, $sequence]) {
+            $calls = $this->exclusiveCalls($sequence, $owners, $private, $name);
             $analysis[] = new MethodOrderMethod($method->name->toString(), $name, $method->getStartLine(), $calls);
         }
 
@@ -59,38 +57,22 @@ final readonly class MethodOrderNodeScanner
     /**
      * Count indirect uses too; unresolved calls cannot establish exclusive ownership.
      *
-     * @param list<Stmt\ClassMethod>                               $methods
-     * @param array<string, list<Expr\MethodCall|Expr\StaticCall>> $sequences
+     * @param list<array{Stmt\ClassMethod, string, list<Expr\MethodCall|Expr\StaticCall>}> $sequences
      *
-     * @return array<string, list<string>>
+     * @return array<string, string|false>
      */
-    private function owners(array $methods, array $sequences): array
+    private function owners(array $sequences): array
     {
         $owners = [];
-        foreach ($methods as $method) {
-            $name = strtolower($method->name->toString());
-            $callback = (new NodeFinder)->findFirst($method->stmts ?? [], static fn (Node $node): bool => $node instanceof Expr\Array_);
-            if ($callback instanceof Node) {
-                return [];
-            }
-
-            foreach ($this->allCalls($method) as $call) {
-                if (! $call->name instanceof Node\Identifier) {
+        foreach ($sequences as [$method, $name, $sequence]) {
+            foreach ($this->possibleCalls($method) as $call) {
+                if ($call instanceof Expr\Array_ || $call->name instanceof Expr) {
                     return [];
                 }
 
-                $target = $this->target($call);
-                if ($target === null) {
-                    return [];
-                }
-
-                $uses = $owners[$target] ?? [];
-                $uses[] = $name;
-                if (! in_array($call, $sequences[$name], true)) {
-                    $uses[] = '<indirect>';
-                }
-
-                $owners[$target] = array_values(array_unique($uses));
+                $target = $call->name->toLowerString();
+                $direct = in_array($call, $sequence, true);
+                $owners[$target] = $direct && ($owners[$target] ?? $name) === $name ? $name : false;
             }
         }
 
@@ -98,16 +80,20 @@ final readonly class MethodOrderNodeScanner
     }
 
     /**
-     * Collect possible calls conservatively, including deferred bodies.
+     * Include callback arrays and calls inside deferred bodies.
      *
-     * @return list<Expr\MethodCall|Expr\StaticCall>
+     * @return iterable<Expr\Array_|Expr\MethodCall|Expr\NullsafeMethodCall|Expr\StaticCall>
      */
-    private function allCalls(Stmt\ClassMethod $method): array
+    private function possibleCalls(Stmt\ClassMethod $method): iterable
     {
-        $finder = new NodeFinder;
+        foreach ((new NodeFinder)->findInstanceOf($method->stmts ?? [], Expr::class) as $call) {
+            if (! $call instanceof Expr\Array_ && ! $call instanceof Expr\MethodCall
+                && ! $call instanceof Expr\NullsafeMethodCall && ! $call instanceof Expr\StaticCall) {
+                continue;
+            }
 
-        return [...$finder->findInstanceOf($method->stmts ?? [], Expr\MethodCall::class),
-            ...$finder->findInstanceOf($method->stmts ?? [], Expr\StaticCall::class)];
+            yield $call;
+        }
     }
 
     /**
@@ -125,7 +111,7 @@ final readonly class MethodOrderNodeScanner
 
             $expression = $statement->expr;
             $direct = $expression instanceof Expr\MethodCall || $expression instanceof Expr\StaticCall;
-            if ($direct && CallableIdentity::isInvocation($expression)) {
+            if ($direct && CallableIdentity::isInvocation($expression) && $this->target($expression) !== null) {
                 $calls[] = $expression;
             }
         }
@@ -137,7 +123,7 @@ final readonly class MethodOrderNodeScanner
      * Preserve only helpers whose ownership is established by the complete class.
      *
      * @param list<Expr\MethodCall|Expr\StaticCall> $sequence
-     * @param array<string, list<string>>           $owners
+     * @param array<string, string|false>           $owners
      * @param array<string, true>                   $private
      *
      * @return list<string>
@@ -151,7 +137,7 @@ final readonly class MethodOrderNodeScanner
                 continue;
             }
 
-            if (isset($private[$target]) && count($owners[$target] ?? []) === 1) {
+            if (array_key_exists($target, $private) && ($owners[$target] ?? false) === $caller) {
                 $calls[] = $target;
             }
         }
@@ -164,7 +150,7 @@ final readonly class MethodOrderNodeScanner
      */
     private function target(Expr\MethodCall|Expr\StaticCall $call): ?string
     {
-        if (! $call->name instanceof Node\Identifier) {
+        if ($call->name instanceof Expr) {
             return null;
         }
 
