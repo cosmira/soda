@@ -22,6 +22,7 @@ use OwnerOpportunities\PublicationChecker;
 use OwnerOpportunities\Publisher;
 use OwnerOpportunities\Unpublisher;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
 
 final class OwnerDesignRulesTest extends TestCase
@@ -203,6 +204,36 @@ PHP]));
         yield 'wrong argument count' => ['$r = new \\Domain\\Report; $r->setPeriod(); $r->setFormat("csv"); $r->download();'];
         yield 'one configuration call' => ['$r = new \\Domain\\Report; $r->setPeriod($period); $r->download();'];
         yield 'unknown execution' => ['$r = new \\Domain\\Report; $r->setPeriod($period); $r->setFormat("csv"); $r->missing();'];
+    }
+
+    #[TestWith(['if (unknown()) { $checker = other(); }', 0])]
+    #[TestWith(['foreach (others() as $post) {}', 0])]
+    #[TestWith(['[$checker] = others();', 0])]
+    #[TestWith(['$checker =& $replacement;', 0])]
+    #[TestWith(['global $checker;', 0])]
+    #[TestWith(['[$post->published] = [true];', 1])]
+    #[TestWith(['if (unknown()) { $other = other(); }', 1])]
+    #[TestWith(['$callback = function () { $checker = other(); };', 1])]
+    #[TestWith(['$alias = $checker; $checker = $alias;', 1])]
+    public function testFragmentedInvocationRequiresStableReceiverAndOwner(string $before, int $count): void
+    {
+        $sources = $this->fragmented();
+        $sources[4] = str_replace('$checker->check', $before.' $checker->check', $sources[4]);
+
+        self::assertCount($count, $this->findings(new FragmentedOwnerBehavior, $sources));
+    }
+
+    #[TestWith(['foreach (others() as $post) {}'])]
+    #[TestWith(['[$post] = others();'])]
+    #[TestWith(['$callback = function () use (&$post) { $post = other(); };'])]
+    public function testForeignDecisionRejectsReboundOwner(string $before): void
+    {
+        $sources = [$this->owner()];
+        foreach (['first', 'second', 'third'] as $name) {
+            $sources[] = '<?php function '.$name.'(\\Domain\\Post $post): bool { '.$before.' return $post->isPublished() && ! $post->deleted; }';
+        }
+
+        self::assertSame([], $this->findings(new RepeatedForeignStateDecision, $sources));
     }
 
     public function testFragmentedOperationsRequireUsageAndExcludeContext(): void

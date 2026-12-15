@@ -42,29 +42,6 @@ trait ForeignDecisionEvidence
     }
 
     /**
-     * Detect local reassignment and mutation without attributing nested scope writes to the caller.
-     */
-    private function assignedVariables(array $statements): array
-    {
-        $assignments = [];
-        foreach ($this->bodyNodes($statements) as $node) {
-            $isAssignment = in_array($node->getType(), ['Expr_Assign', 'Expr_AssignRef', 'Expr_PreInc', 'Expr_PostInc', 'Expr_PreDec', 'Expr_PostDec'], true)
-                || $node instanceof Expr\AssignOp;
-            if (! $isAssignment) {
-                continue;
-            }
-
-            $parts = get_object_vars($node);
-            $target = $parts['var'];
-            if ($target instanceof Expr\Variable && is_string($target->name)) {
-                $assignments[$target->name] = ($assignments[$target->name] ?? 0) + 1;
-            }
-        }
-
-        return $assignments;
-    }
-
-    /**
      * Resolve a direct alias only when its sole assignment precedes the decision.
      */
     private function decisionAliases(Stmt $statement, array $types, array $assignments): array

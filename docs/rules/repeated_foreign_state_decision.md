@@ -10,6 +10,8 @@ When many consumers recompute `$post->isPublished() && ! $post->deleted`, the do
 
 The detector fingerprints the compound boolean expression exactly: only direct public field reads, proved public zero-argument getters (whose complete body returns one declared field), literals, comparisons, negation, and exact class constants are supported. It requires `minConsumers` distinct named methods or functions consuming the same local, uncomposed owner type. Receiver names are normalized but accessor identity and operand order stay significant; repeats within one consumer count once. External context, two different receivers, nullsafe or dynamic access, and unresolved getters are excluded.
 
+A loop binding, destructuring assignment or closure capture by reference can replace a typed parameter. Soda skips decisions that rely on that parameter keeping its original type.
+
 ## Examples
 
 ```php

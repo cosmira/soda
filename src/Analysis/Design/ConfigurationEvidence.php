@@ -243,9 +243,10 @@ trait ConfigurationEvidence
      */
     private function assignedTypes(Stmt $statement, array $types): array
     {
+        $remaining = array_diff_key($types, $this->assignedVariables([$statement]));
         $assignment = $this->localAssignment($statement);
         if ($assignment === null) {
-            return $types;
+            return $remaining;
         }
 
         $instance = $this->freshObject($assignment);
@@ -256,12 +257,11 @@ trait ConfigurationEvidence
         }
 
         $target = $assignment['receiver'];
-        unset($types[$target]);
         if ($type !== null) {
-            $types[$target] = $type;
+            $remaining[$target] = $type;
         }
 
-        return $types;
+        return $remaining;
     }
 
     /**

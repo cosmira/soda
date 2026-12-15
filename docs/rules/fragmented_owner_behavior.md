@@ -10,6 +10,8 @@ Several small classes that each take an owner object as their single parameter c
 
 The detector requires an eligible local owner and stateless operation classes with exactly one typed owner parameter. Their bodies must write to or decide over the owner's public members. At least `minClasses` distinct operation classes must be invoked with that owner at direct, fully typed call sites. Mere forwarding and any extra context are excluded.
 
+A call counts only while the operation and its argument have known types. A branch that replaces either variable can invalidate the call. A later direct construction or assignment from a known variable can establish its type again.
+
 ## Examples
 
 ```php

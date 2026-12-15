@@ -4,12 +4,13 @@ declare(strict_types=1);
 
 namespace Cosmira\Soda\Analysis\Design;
 
+use Cosmira\Soda\Analysis\Usage\ParameterWriteTargets;
 use PhpParser\Node;
 use PhpParser\Node\Expr;
 use PhpParser\Node\Stmt;
 
 /**
- * Tracks stable inputs and receiver aliases for external state arithmetic.
+ * Tracks assignments and escapes that can change the identity of local receivers.
  *
  * @internal
  */
@@ -75,15 +76,28 @@ trait ForeignUpdateBindings
     }
 
     /**
-     * Include implicit assignments and escapes that invalidate stable parameter identities.
+     * Detect local reassignment and mutation without attributing nested scope writes to the caller.
+     *
+     * @param Stmt[] $statements
+     *
+     * @return array<string, int>
      */
-    private function updateAssignments(array $statements): array
+    private function assignedVariables(array $statements): array
     {
-        $assignments = $this->assignedVariables($statements);
+        $assignments = [];
         foreach ($this->bodyNodes($statements) as $node) {
-            foreach ($this->updateBindingTargets($node) as $target) {
-                if ($target instanceof Node) {
-                    $assignments = $this->invalidateUpdateTarget($target, $assignments);
+            $targets = ParameterWriteTargets::from($node);
+            if ($node instanceof Expr\AssignRef) {
+                $targets[] = $node->expr;
+            }
+
+            if ($node instanceof Expr\Closure) {
+                array_push($targets, ...$this->updateReferenceCaptures($node));
+            }
+
+            foreach ($targets as $target) {
+                foreach (array_keys(ParameterWriteTargets::bindings($target)) as $name) {
+                    $assignments[$name] = ($assignments[$name] ?? 0) + 1;
                 }
             }
         }
@@ -92,13 +106,18 @@ trait ForeignUpdateBindings
     }
 
     /**
-     * Record every variable contained in a destructured or reference target.
+     * Arithmetic inputs passed to unknown functions may escape by reference.
+     *
+     * @param Stmt[] $statements
+     *
+     * @return array<string, int>
      */
-    private function invalidateUpdateTarget(Node $target, array $assignments): array
+    private function updateAssignments(array $statements): array
     {
-        foreach ($this->bodyNodes([$target]) as $part) {
-            if ($part instanceof Expr\Variable && is_string($part->name)) {
-                $assignments[$part->name] = 2;
+        $assignments = $this->assignedVariables($statements);
+        foreach ($this->bodyNodes($statements) as $node) {
+            if ($node instanceof Node\Arg && $node->value instanceof Expr\Variable && is_string($node->value->name)) {
+                $assignments[$node->value->name] = 2;
             }
         }
 
@@ -106,27 +125,9 @@ trait ForeignUpdateBindings
     }
 
     /**
-     * Exclude reference escapes and implicit loop/catch bindings from receiver evidence.
-     */
-    private function updateBindingTargets(Node $node): array
-    {
-        $directArgument = $node instanceof Node\Arg && $node->value instanceof Expr\Variable;
-        if ($directArgument) {
-            return [$node->value];
-        }
-
-        return match (true) {
-            $node instanceof Expr\AssignRef => [$node->var, $node->expr],
-            $node instanceof Stmt\Foreach_  => [$node->valueVar, $node->keyVar],
-            $node instanceof Stmt\Catch_    => [$node->var],
-            $node instanceof Stmt\Unset_    => $node->vars,
-            $node instanceof Expr\Closure   => $this->updateReferenceCaptures($node),
-            default                         => $this->updateDestructuring($node),
-        };
-    }
-
-    /**
      * A closure may rebind captured variables even though its body is a separate scope.
+     *
+     * @return list<Expr\Variable>
      */
     private function updateReferenceCaptures(Expr\Closure $closure): array
     {
@@ -138,19 +139,5 @@ trait ForeignUpdateBindings
         }
 
         return $targets;
-    }
-
-    /**
-     * Destructuring assigns local bindings without a direct variable assignment node.
-     */
-    private function updateDestructuring(Node $node): array
-    {
-        if (! $node instanceof Expr\Assign) {
-            return [];
-        }
-
-        $destructured = $node->var instanceof Expr\List_ || $node->var instanceof Expr\Array_;
-
-        return $destructured ? [$node->var] : [];
     }
 }

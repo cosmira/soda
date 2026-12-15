@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Cosmira\Soda\Rules\Design;
 
 use Cosmira\Soda\Analysis\Design\DesignEvidence;
+use Cosmira\Soda\Analysis\Design\OwnerStateEvidence;
 use Cosmira\Soda\Analysis\ProjectFacts;
 use Cosmira\Soda\Contracts\Check;
 use Cosmira\Soda\Reporting\Rule;
@@ -13,6 +14,13 @@ use InvalidArgumentException;
 
 /**
  * Finds used stateless operation classes interpreting or changing the same local owner.
+ *
+ * @phpstan-import-type OwnerType from OwnerStateEvidence
+ * @phpstan-import-type OwnerMethod from OwnerStateEvidence
+ * @phpstan-import-type Accesses from OwnerStateEvidence
+ *
+ * @phpstan-type LocatedOwner OwnerType&array{file: string, ...}
+ * @phpstan-type Operation array{name: string, file: string, line: int}
  */
 #[Rule(
     label: 'Fragmented owner behavior:',
@@ -91,6 +99,12 @@ final class FragmentedOwnerBehavior extends Check
 
     /**
      * Exclude classes with state, composition, additional context, or unknown member accesses.
+     *
+     * @param LocatedOwner                $type
+     * @param array<string, LocatedOwner> $types
+     * @param array<string, true>         $used
+     *
+     * @return array<string, non-empty-list<Operation>>
      */
     private function operations(array $type, array $types, array $used): array
     {
@@ -114,7 +128,7 @@ final class FragmentedOwnerBehavior extends Check
             }
 
             $callIdentity = strtolower($type['name']).':'.strtolower($method['name']).':'.$owner;
-            if (! isset($used[$callIdentity])) {
+            if (! array_key_exists($callIdentity, $used)) {
                 continue;
             }
 
@@ -128,6 +142,9 @@ final class FragmentedOwnerBehavior extends Check
 
     /**
      * Require all foreign accesses to target one known local owner.
+     *
+     * @param OwnerType|null          $model
+     * @param array<string, Accesses> $accesses
      */
     private function isKnownOwnerReceiver(?array $model, array $accesses, string $parameter): bool
     {
@@ -141,6 +158,8 @@ final class FragmentedOwnerBehavior extends Check
 
     /**
      * Require a substantive operation on one owner without additional context or local delegation.
+     *
+     * @param OwnerMethod $method
      */
     private function isOwnerOperation(array $method): bool
     {
@@ -154,6 +173,9 @@ final class FragmentedOwnerBehavior extends Check
 
     /**
      * Confirm the target members exist and are public on the known owner.
+     *
+     * @param OwnerType $model
+     * @param Accesses  $accesses
      */
     private function hasKnownAccesses(array $model, array $accesses): bool
     {
