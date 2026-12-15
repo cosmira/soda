@@ -233,6 +233,18 @@ PHP);
         }
     }
 
+    public function testArgumentPlaceholdersDoNotInvokeTheirTargets(): void
+    {
+        if (! class_exists(Node\ArgPlaceholder::class)) {
+            self::markTestSkipped('This PHP-Parser version predates partial application syntax.');
+        }
+
+        $facts = $this->collect('<?php function build($text) { trim(?); $text->wrap(?); Text::wrap(?); new Text(...); try {} catch (Exception) { Text::wrap(?); } }');
+        self::assertSame([], $facts['catchCalls']);
+        $body = array_slice($facts['callables']['build']['statements'], 0, 4);
+        self::assertSame(['unknown', 'unknown', 'unknown', 'unknown'], array_column(array_column($body, 'value'), 'op'));
+    }
+
     private function collect(string $source): array
     {
         $nodes = (new ParserFactory)->createForNewestSupportedVersion()->parse($source) ?? [];

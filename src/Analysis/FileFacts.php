@@ -15,6 +15,7 @@ use PhpParser\Node;
  * @phpstan-import-type BehaviorTypes from \Cosmira\Soda\Analysis\Composition\BehaviorComposition
  * @phpstan-import-type ParameterTypes from InheritedParameterContracts
  * @phpstan-import-type ParameterInput from ParameterInputFacts
+ * @phpstan-import-type Collected from \Cosmira\Soda\Analysis\Representation\RepresentationFacts
  * @phpstan-import-type CatchCall from \Cosmira\Soda\Analysis\Representation\RepresentationCallSyntax
  *
  * @phpstan-type TerminalType array{declared: bool, standalone: bool}
@@ -78,7 +79,7 @@ use PhpParser\Node;
  *   forwardingArrows?: Forwarders,
  *   typeDependencies?: array<string, list<string>>,
  *   staticAccessors?: list<array{class: string|null, method: string, line: int}>,
- *   representationFlow?: array{types: array<string, array>, callables: array<string, array>, truncated: list<array>, catchCalls?: array<int,CatchCall>, returnedCatches?: array<int,true>},
+ *   representationFlow?: Collected,
  *   terminalOutcomes?: TerminalOutcomes,
  *   registeredMiddleware?: array<string, true>,
  *   parameterInputs?: list<ParameterInput>, parameterContracts?: ParameterTypes,

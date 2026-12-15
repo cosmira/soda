@@ -19,6 +19,7 @@ use PhpParser\Node;
  * Collect optional design facts after names and ordinary structural metrics are resolved.
  *
  * @phpstan-import-type FileMetrics from FileFacts
+ * @phpstan-import-type Collected from RepresentationFacts
  * @phpstan-import-type TerminalOutcomes from FileFacts
  */
 trait CollectsDesignFacts
@@ -142,6 +143,8 @@ trait CollectsDesignFacts
 
     /**
      * Standard checks retain only declaration outcomes and call sites, not the research IR.
+     *
+     * @param Collected $facts
      *
      * @return TerminalOutcomes
      */

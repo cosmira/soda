@@ -19,6 +19,9 @@ use PhpParser\NodeFinder;
  * budget as the enclosing statement. Object field contracts and implicit promotion
  * describe the storage an allocation can establish; this Concern has no persistent state.
  *
+ * @phpstan-import-type Input from RepresentationFacts
+ * @phpstan-import-type Declaration from RepresentationFacts
+ *
  * @phpstan-type CatchCall array{types: list<string>, line: int, identity: ?string, class: string, method: string, arity: int}
  *
  * @internal
@@ -35,12 +38,12 @@ trait RepresentationCallSyntax
      */
     private static function methodCall(Expr\MethodCall $node, ?string $class, int &$remaining): array
     {
-        if (! $node->name instanceof Node\Identifier || $node->isFirstClassCallable()) {
+        if (! $node->name instanceof Node\Identifier || self::hasPlaceholders($node->args)) {
             return self::unknown($node->getType(), $node->getStartLine());
         }
 
         return ['op' => self::CALL, 'receiver' => self::expression($node->var, $class, $remaining), 'class' => null, 'name' => $node->name->toLowerString(),
-            'kind'   => 'method', 'args' => self::arguments($node->args, $class, $remaining), 'line' => $node->getStartLine()];
+            'kind'   => 'method', 'args' => self::arguments($node->getArgs(), $class, $remaining), 'line' => $node->getStartLine()];
     }
 
     /**
@@ -48,12 +51,12 @@ trait RepresentationCallSyntax
      */
     private static function staticCall(Expr\StaticCall $node, ?string $class, int &$remaining): array
     {
-        if (! $node->class instanceof Name || ! $node->name instanceof Node\Identifier || $node->isFirstClassCallable()) {
+        if (! $node->class instanceof Name || ! $node->name instanceof Node\Identifier || self::hasPlaceholders($node->args)) {
             return self::unknown($node->getType(), $node->getStartLine());
         }
 
         return ['op' => self::CALL, 'receiver' => null, 'class' => self::nativeType($node->class, $class), 'name' => $node->name->toLowerString(),
-            'kind'   => 'static', 'args' => self::arguments($node->args, $class, $remaining), 'line' => $node->getStartLine()];
+            'kind'   => 'static', 'args' => self::arguments($node->getArgs(), $class, $remaining), 'line' => $node->getStartLine()];
     }
 
     /**
@@ -61,14 +64,14 @@ trait RepresentationCallSyntax
      */
     private static function functionCall(Expr\FuncCall $node, ?string $class, int &$remaining): array
     {
-        if (! $node->name instanceof Name || $node->isFirstClassCallable()) {
+        if (! $node->name instanceof Name || self::hasPlaceholders($node->args)) {
             return self::unknown($node->getType(), $node->getStartLine());
         }
 
         $name = $node->name->getAttribute('namespacedName') ?? $node->name;
 
         return ['op' => self::CALL, 'receiver' => null, 'class' => null, 'name' => strtolower($name->toString()),
-            'kind'   => 'function', 'args' => self::arguments($node->args, $class, $remaining), 'line' => $node->getStartLine()];
+            'kind'   => 'function', 'args' => self::arguments($node->getArgs(), $class, $remaining), 'line' => $node->getStartLine()];
     }
 
     /**
@@ -76,17 +79,35 @@ trait RepresentationCallSyntax
      */
     private static function allocation(Expr\New_ $node, ?string $class, int &$remaining): array
     {
-        if (! $node->class instanceof Name) {
+        if (! $node->class instanceof Name || self::hasPlaceholders($node->args)) {
             return self::unknown($node->getType(), $node->getStartLine());
         }
 
-        return ['op' => 'new', 'class' => self::nativeType($node->class, $class), 'args' => self::arguments($node->args, $class, $remaining), 'line' => $node->getStartLine()];
+        return ['op' => 'new', 'class' => self::nativeType($node->class, $class), 'args' => self::arguments($node->getArgs(), $class, $remaining), 'line' => $node->getStartLine()];
+    }
+
+    /**
+     * A partial application creates a callable without executing the target.
+     *
+     * @param array<int, Node> $arguments
+     */
+    private static function hasPlaceholders(array $arguments): bool
+    {
+        foreach ($arguments as $argument) {
+            if ($argument->getType() !== 'Arg') {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     /**
      * Preserve named and unpacked arguments under the caller budget.
      *
      * @param list<Node\Arg> $arguments
+     *
+     * @return list<Input>
      */
     private static function arguments(array $arguments, ?string $class, int &$remaining): array
     {
@@ -104,15 +125,16 @@ trait RepresentationCallSyntax
 
     /**
      * Record declared fields and method identities without inferring storage semantics.
+     *
+     * @return Declaration
      */
-    private static function type(Stmt\Class_ $type): array
+    private static function type(Stmt\Class_ $type, string $name, ?string $reason): array
     {
-        $name = $type->namespacedName?->toString() ?? $type->name?->toString() ?? '';
         $id = strtolower($name);
         $properties = [];
         $methods = [];
         $standalone = ! $type->extends instanceof Name && $type->getTraitUses() === [];
-        $eligible = $standalone;
+        $eligible = $standalone && $reason === null;
         foreach ($type->getProperties() as $property) {
             $eligible = $eligible && self::hasSupportedStorage($property);
             foreach ($property->props as $item) {
@@ -132,7 +154,7 @@ trait RepresentationCallSyntax
         $properties += self::promotedProperties($constructor, $id, $eligible);
 
         return ['name'    => $name, 'final' => $type->isFinal(), 'readonly' => $type->isReadonly(),
-            'eligible'    => $eligible, 'standalone' => $standalone, 'properties' => $properties,
+            'eligible'    => $eligible, 'declared' => $reason === null, 'standalone' => $standalone, 'properties' => $properties,
             'constructor' => $methods['__construct'] ?? null, 'methods' => $methods];
     }
 
@@ -168,7 +190,7 @@ trait RepresentationCallSyntax
         }
 
         $call = $catch->stmts[0]->expr;
-        if (! $call instanceof Expr\StaticCall || ! $call->class instanceof Name || ! $call->name instanceof Node\Identifier || $call->isFirstClassCallable()) {
+        if (! $call instanceof Expr\StaticCall || ! $call->class instanceof Name || ! $call->name instanceof Node\Identifier) {
             return null;
         }
 
@@ -177,7 +199,7 @@ trait RepresentationCallSyntax
             return null;
         }
 
-        if (! self::hasPositionalArguments($call->args)) {
+        if (self::hasPlaceholders($call->args) || ! self::hasPositionalArguments($call->getArgs())) {
             return null;
         }
 
@@ -188,11 +210,13 @@ trait RepresentationCallSyntax
 
     /**
      * Named, unpacked and reference arguments require binding facts outside this exact-call proof.
+     *
+     * @param array<int, Node\Arg> $arguments
      */
     private static function hasPositionalArguments(array $arguments): bool
     {
         foreach ($arguments as $argument) {
-            if ($argument->name !== null || $argument->unpack || $argument->byRef) {
+            if ($argument->name instanceof Node\Identifier || $argument->unpack || $argument->byRef) {
                 return false;
             }
         }
@@ -220,6 +244,8 @@ trait RepresentationCallSyntax
 
     /**
      * Promotion contributes instance field contracts; hooks make storage unresolved.
+     *
+     * @return array<string, ?string>
      */
     private static function promotedProperties(?Stmt\ClassMethod $constructor, string $class, bool &$eligible): array
     {

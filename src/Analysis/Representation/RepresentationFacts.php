@@ -15,6 +15,37 @@ use PhpParser\NodeFinder;
  * Bounded scalar syntax facts for representation flow; no AST survives collection.
  *
  * @phpstan-import-type CatchCall from RepresentationCallSyntax
+ *
+ * @phpstan-type Operand array{op: string, line: int, name?: string, value?: mixed, ...}
+ * @phpstan-type Input array{name: ?string, value: Operand, unpack: bool, byRef: bool}
+ * @phpstan-type Item array{key: ?Operand, value: Operand}
+ * @phpstan-type CallSite array{op: 'call', line: int, name: string, receiver: ?Operand, class: ?string, kind: string, args: list<Input>}
+ * @phpstan-type Expression CallSite
+ *   |array{op: 'literal', line: int, type: string, value: scalar|null}
+ *   |array{op: 'variable', line: int, name: string}
+ *   |array{op: 'property', line: int, name: string, receiver: Operand}
+ *   |array{op: 'new', line: int, class: ?string, args: list<Input>}
+ *   |array{op: 'array', line: int, items: list<Item>}
+ *   |array{op: 'binary', line: int, operator: string, left: Operand, right: Operand}
+ *   |array{op: 'cast', line: int, type: string, value: Operand}
+ *   |array{op: 'unknown', line: int, reason: string}
+ * @phpstan-type Parameter array{name: string, type: ?string, byRef: bool, default: ?Expression}
+ * @phpstan-type Statement array{op: 'barrier', reason: string, line: int}
+ *   |array{op: 'return'|'expression', value: ?Expression, line: int}
+ *   |array{op: 'assign', target: Expression, value: Expression, line: int}
+ * @phpstan-type Routine array{
+ *   id: string, name: string, class: ?string, line: int, visibility: string, static: bool, final: bool,
+ *   parameters: list<Parameter>, returnType: ?string, byRef: bool, statements: list<Statement>, terminal: bool, ...
+ * }
+ * @phpstan-type Declaration array{
+ *   name: string, final: bool, readonly: bool, eligible: bool, standalone: bool, declared: bool,
+ *   properties: array<string, ?string>, constructor: ?string, methods: array<string, string>, ...
+ * }
+ * @phpstan-type Truncation array{callable: string, line: int, reason: string, limit: int}
+ * @phpstan-type Collected array{
+ *   types: array<string, Declaration>, callables: array<string, Routine>, truncated: list<Truncation>,
+ *   catchCalls: array<int, CatchCall>, returnedCatches: array<int, true>
+ * }
  */
 final class RepresentationFacts
 {
@@ -56,7 +87,7 @@ final class RepresentationFacts
      *
      * @param list<Node> $nodes
      *
-     * @return array{types: array<string, array>, callables: array<string, array>, truncated: list<array>, catchCalls: array<int,CatchCall>, returnedCatches: array<int,true>}
+     * @return Collected
      */
     public static function collect(array $nodes): array
     {
@@ -73,6 +104,8 @@ final class RepresentationFacts
 
     /**
      * Empty catches and catch-defined locals can continue into the next explicit return.
+     *
+     * @return array<int, true>
      */
     private static function returnedCatches(array $nodes): array
     {
@@ -296,8 +329,11 @@ final class RepresentationFacts
     /**
      * Index named class declarations and make duplicate type identities ambiguous.
      *
-     * @param list<Node>       $nodes
-     * @param array<int, true> $unconditional
+     * @param array<string, Routine>     $callables
+     * @param list<Truncation>           $truncated
+     * @param array<string, Declaration> $types
+     * @param list<Node>                 $nodes
+     * @param array<int, true>           $unconditional
      */
     private static function classes(array $nodes, array $unconditional, array &$types, array &$callables, array &$truncated): void
     {
@@ -307,14 +343,10 @@ final class RepresentationFacts
                 continue;
             }
 
-            $row = self::type($type);
-            $id = strtolower($row['name']);
+            $name = $type->namespacedName?->toString() ?? $type->name->toString();
+            $id = strtolower($name);
             $reason = self::declarationReason($type, $unconditional, $types, $id, $duplicates);
-            if ($reason !== null) {
-                $row['eligible'] = false;
-            }
-
-            $row['declared'] = $reason === null;
+            $row = self::type($type, $name, $reason);
             $types[$id] = $row;
             foreach ($type->getMethods() as $method) {
                 $callable = self::callable($method, $row['name'].'::'.$method->name->toString(), $id, $truncated);
@@ -328,8 +360,9 @@ final class RepresentationFacts
     /**
      * Keep duplicated and conditional declarations uncertain before indexing their members.
      *
-     * @param array<int, true>    $unconditional
-     * @param array<string, true> $duplicates
+     * @param array<string, Declaration> $types
+     * @param array<int, true>           $unconditional
+     * @param array<string, true>        $duplicates
      */
     private static function declarationReason(Stmt\Class_ $type, array $unconditional, array $types, string $id, array &$duplicates): ?string
     {
@@ -347,8 +380,10 @@ final class RepresentationFacts
     /**
      * Index named functions without promoting conditional or nested declarations to certainty.
      *
-     * @param list<Node>       $nodes
-     * @param array<int, true> $unconditional
+     * @param array<string, Routine> $callables
+     * @param list<Truncation>       $truncated
+     * @param list<Node>             $nodes
+     * @param array<int, true>       $unconditional
      */
     private static function functions(array $nodes, array $unconditional, array &$callables, array &$truncated): void
     {
@@ -362,6 +397,9 @@ final class RepresentationFacts
 
     /**
      * A duplicate class makes every member declaration ambiguous, including unique method names.
+     *
+     * @param array<string, Routine> $callables
+     * @param array<string, true>    $duplicates
      */
     private static function rejectDuplicateTypes(array &$callables, array $duplicates): void
     {
@@ -401,6 +439,9 @@ final class RepresentationFacts
 
     /**
      * Reject same-file ambiguity and preserve syntax gaps before interpreting bodies.
+     *
+     * @param array<string, Routine> $callables
+     * @param Routine                $callable
      */
     private static function store(array &$callables, array $callable, ?string $reason): void
     {
@@ -417,7 +458,9 @@ final class RepresentationFacts
     /**
      * Retain contracts and ordered scalar body facts under one shared callable budget.
      *
-     * @param list<array> $truncated
+     * @param list<Truncation> $truncated
+     *
+     * @return Routine
      */
     private static function callable(Stmt\ClassMethod|Stmt\Function_ $node, string $name, ?string $class, array &$truncated): array
     {
@@ -451,6 +494,8 @@ final class RepresentationFacts
 
     /**
      * Native terminal syntax supplies the positive proof; scalar gaps only veto it.
+     *
+     * @param list<Statement> $statements
      */
     private static function isTerminal(Stmt\ClassMethod|Stmt\Function_ $node, array $statements, ?string $class, int $remaining): bool
     {
@@ -491,6 +536,8 @@ final class RepresentationFacts
 
     /**
      * Preserve parameter contracts, defaults and implicit constructor assignments.
+     *
+     * @return array{list<Parameter>, list<Statement>}
      */
     private static function parameters(Stmt\ClassMethod|Stmt\Function_ $node, ?string $class, int &$remaining): array
     {
@@ -527,6 +574,8 @@ final class RepresentationFacts
 
     /**
      * Record dispatch modifiers independently from callable syntax.
+     *
+     * @return array{final: bool, static: bool, visibility: string}
      */
     private static function modifiers(Stmt\ClassMethod|Stmt\Function_ $node): array
     {
@@ -543,6 +592,8 @@ final class RepresentationFacts
 
     /**
      * Preserve straight-line statements and stop at unsupported control or effects.
+     *
+     * @return Statement
      */
     private static function statement(Node $statement, ?string $class, int &$remaining): array
     {
@@ -560,6 +611,8 @@ final class RepresentationFacts
 
     /**
      * Stop body interpretation at an unresolved control or effect boundary.
+     *
+     * @return array{op: 'barrier', reason: string, line: int}
      */
     private static function barrier(string $reason, int $line): array
     {

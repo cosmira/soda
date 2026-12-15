@@ -9,13 +9,22 @@ use Cosmira\Soda\Analysis\ProjectFacts;
 /**
  * Executes bounded scalar callable facts with a separate environment for every invocation.
  *
+ * @phpstan-import-type Expression from RepresentationFacts
+ * @phpstan-import-type Parameter from RepresentationFacts
+ * @phpstan-import-type Routine from RepresentationFacts
+ * @phpstan-import-type Declaration from RepresentationFacts
+ * @phpstan-import-type Statement from RepresentationFacts
+ * @phpstan-import-type Collected from RepresentationFacts
+ *
+ * @phpstan-type IndexedRoutine Routine&array{file: string, ...}
+ * @phpstan-type Frame array{file: string, line: int, name: string, id: string, class: ?string, depth: int, ...}
+ * @phpstan-type Site array{line: int, ...}
  * @phpstan-type Point array{file: string, line: int, callable: string, operation: string}
  * @phpstan-type Trace array{
  *   origin: string, representation: string, field: string, fields: array<string, string>,
  *   extraction: Point, path: list<Point>, processed: bool, concept: string, epoch: int
  * }
  * @phpstan-type Value array{type: string, descriptor: string, traces: list<Trace>, history: list<Point>, literal?: scalar|null, ...}
- * @phpstan-type Parameter array{name: string, type: ?string, byRef: bool, default: ?array}
  * @phpstan-type Argument array{name: ?string, value: Value, unpack: bool, byRef: bool}
  * @phpstan-type Instance array{class: string, fields: array<string, Value>, ...}
  */
@@ -30,11 +39,15 @@ final class RepresentationFlow
 
     /**
      * Indexed declarations, with source paths attached after file collection.
+     *
+     * @var array<string, Declaration&array{file: string, ambiguous?: bool, ...}>
      */
     private array $types = [];
 
     /**
      * Callable IR indexed separately from type declarations.
+     *
+     * @var array<string, IndexedRoutine>
      */
     private array $callables = [];
 
@@ -60,6 +73,8 @@ final class RepresentationFlow
 
     /**
      * Active declarations used to stop recursive expansion.
+     *
+     * @var array<string, true>
      */
     private array $stack = [];
 
@@ -101,7 +116,7 @@ final class RepresentationFlow
                 $env[$parameter['name']] = $this->seed($parameter['type'], $callable['id'].':'.$parameter['name']);
             }
 
-            if ($callable['class'] !== null) {
+            if ($callable['class'] !== null && ! $callable['static']) {
                 $env['this'] = $this->seed($callable['class'], $callable['id'].':this');
             }
 
@@ -132,26 +147,8 @@ final class RepresentationFlow
     private function index(ProjectFacts $project): void
     {
         foreach ($project->files as $file => $metrics) {
-            $flow = $metrics['representationFlow'] ?? [];
-            foreach ($flow['types'] ?? [] as $id => $type) {
-                $this->indexType($id, $type, $file);
-            }
-
-            foreach ($flow['callables'] ?? [] as $id => $callable) {
-                if (isset($this->callables[$id])) {
-                    $this->quarantine($id, $callable['line'], 'Ambiguous duplicate declaration.');
-
-                    continue;
-                }
-
-                $this->callables[$id] = [...$callable, 'file' => $file];
-            }
-
-            foreach ($flow['truncated'] ?? [] as $row) {
-                $this->quarantine($row['callable'] ?? '', $row['line'] ?? 1, 'Collector facts were truncated.');
-
-                $point = ['file' => $file, 'line' => $row['line'] ?? 1, 'callable' => $row['callable'] ?? '', 'operation' => 'collection'];
-                $this->gap(self::STATUS_TRUNCATED, $row['reason'] ?? 'Callable fact budget exhausted.', $point, 'collector');
+            if (array_key_exists('representationFlow', $metrics)) {
+                $this->indexFile($file, $metrics['representationFlow']);
             }
         }
 
@@ -168,13 +165,44 @@ final class RepresentationFlow
     }
 
     /**
+     * File-local identities need a source path before they can participate in a project trace.
+     *
+     * @param Collected $flow
+     */
+    private function indexFile(string $file, array $flow): void
+    {
+        foreach ($flow['types'] as $id => $type) {
+            $this->indexType($id, $type, $file);
+        }
+
+        foreach ($flow['callables'] as $id => $callable) {
+            if (isset($this->callables[$id])) {
+                $this->quarantine($id, $callable['line'], 'Ambiguous duplicate declaration.');
+
+                continue;
+            }
+
+            $this->callables[$id] = ['file' => $file] + $callable;
+        }
+
+        foreach ($flow['truncated'] as $row) {
+            $this->quarantine($row['callable'], $row['line'], 'Collector facts were truncated.');
+
+            $point = ['file' => $file, 'line' => $row['line'], 'callable' => $row['callable'], 'operation' => 'collection'];
+            $this->gap(self::STATUS_TRUNCATED, $row['reason'], $point, 'collector');
+        }
+    }
+
+    /**
      * Keep the first type identity and invalidate its proofs when another file redeclares it.
+     *
+     * @param Declaration $type
      */
     private function indexType(string $id, array $type, string $file): void
     {
         $existing = $this->types[$id] ?? null;
         if ($existing === null) {
-            $this->types[$id] = [...$type, 'file' => $file];
+            $this->types[$id] = ['file' => $file] + $type;
 
             return;
         }
@@ -203,11 +231,14 @@ final class RepresentationFlow
     /**
      * Evaluate one invocation with isolated argument bindings and sequential local versions.
      *
+     * @param IndexedRoutine       $callable
+     * @param array<string, Value> $env
+     *
      * @return Value
      */
     private function execute(array $callable, array $env, int $depth): array
     {
-        $frame = [...$callable, 'depth' => $depth];
+        $frame = ['depth' => $depth] + $callable;
         if ($depth > $this->maxDepth || isset($this->stack[$callable['id']])) {
             return $this->unknown('Call expansion is truncated or recursive.', $this->point($frame), 'maxDepth');
         }
@@ -228,6 +259,7 @@ final class RepresentationFlow
     /**
      * Commit only complete native return contracts and known constructor initialization.
      *
+     * @param IndexedRoutine       $callable
      * @param array<string, Value> $env
      * @param Value                $value
      *
@@ -252,6 +284,9 @@ final class RepresentationFlow
 
     /**
      * Match declared result types conservatively while allowing known void and constructor bodies.
+     *
+     * @param IndexedRoutine $callable
+     * @param Value          $value
      */
     private function checkReturnContract(array $callable, array $value): bool
     {
@@ -268,6 +303,12 @@ final class RepresentationFlow
 
     /**
      * Interpret statements in order and stop the frame when any operation is unresolved.
+     *
+     * @param Frame                $frame
+     * @param array<string, Value> $env
+     * @param list<Statement>      $statements
+     *
+     * @return Value
      */
     private function evaluateBody(array $statements, array &$env, array $frame): array
     {
@@ -287,6 +328,12 @@ final class RepresentationFlow
 
     /**
      * Execute one statement protocol; a value terminates the frame and null continues it.
+     *
+     * @param Frame                $frame
+     * @param array<string, Value> $env
+     * @param Statement            $statement
+     *
+     * @return Value|null
      */
     private function statementResult(array $statement, array &$env, array $frame): ?array
     {
@@ -309,6 +356,11 @@ final class RepresentationFlow
 
     /**
      * Support local rebinding and constructor initialization without heap alias claims.
+     *
+     * @param Frame                $frame
+     * @param array<string, Value> $env
+     * @param Value                $value
+     * @param Expression           $target
      */
     private function checkAssign(array $target, array $value, array &$env, array $frame): bool
     {
@@ -337,7 +389,13 @@ final class RepresentationFlow
     /**
      * Bind positional and named arguments for exactly one resolved invocation.
      *
+     * @param IndexedRoutine $callable
+     * @param Frame          $frame
+     * @param Site           $site
+     * @param Value|null     $receiver
      * @param list<Argument> $args
+     *
+     * @return Value
      */
     private function invoke(array $callable, array $args, ?array $receiver, array $frame, array $site): array
     {
@@ -354,7 +412,7 @@ final class RepresentationFlow
             return $this->unknown('Argument representation does not satisfy a proven parameter contract.', $this->point($frame, $site));
         }
 
-        if ($receiver !== null) {
+        if ($receiver !== null && ! $callable['static']) {
             $env['this'] = $receiver;
         }
 
@@ -365,6 +423,9 @@ final class RepresentationFlow
 
     /**
      * Allow public calls and same-class access without inferring inheritance visibility.
+     *
+     * @param IndexedRoutine $callable
+     * @param Frame          $frame
      */
     private function checkVisibility(array $callable, array $frame): bool
     {
@@ -374,6 +435,8 @@ final class RepresentationFlow
     /**
      * Resolve an invocation environment from positional, named and default argument contracts.
      *
+     * @param Frame           $frame
+     * @param Site            $site
      * @param list<Parameter> $parameters
      * @param list<Argument>  $args
      *
@@ -483,23 +546,15 @@ final class RepresentationFlow
     /**
      * Compare jointly correlated reconstruction slots before retaining a structural witness.
      *
+     * @param Frame    $frame
+     * @param Site     $site
      * @param Instance $object
      *
      * @return Instance
      */
     private function reconstructed(array $object, array $frame, array $site): array
     {
-        $traces = [];
-        foreach ($object['fields'] as $value) {
-            foreach ($value['traces'] as $trace) {
-                if ($trace['representation'] !== $object['class']) {
-                    continue;
-                }
-
-                $traces[$trace['origin']] = $trace;
-            }
-        }
-
+        $traces = $this->reconstructionTraces($object);
         foreach ($traces as $trace) {
             $point = $this->point($frame, $site, 'reconstruct '.$object['class']);
             if ($trace['concept'] === 'changed') {
@@ -523,6 +578,33 @@ final class RepresentationFlow
         }
 
         return $object;
+    }
+
+    /**
+     * A concept change excludes the origin even when a later field passes through unchanged.
+     *
+     * @param Instance $object
+     *
+     * @return array<string, Trace>
+     */
+    private function reconstructionTraces(array $object): array
+    {
+        $traces = [];
+        foreach ($object['fields'] as $value) {
+            foreach ($value['traces'] as $trace) {
+                if ($trace['representation'] !== $object['class']) {
+                    continue;
+                }
+
+                $origin = $trace['origin'];
+                $previous = $traces[$origin] ?? null;
+                if ($previous === null || $trace['concept'] === 'changed' || (! $previous['processed'] && $trace['processed'])) {
+                    $traces[$origin] = $trace;
+                }
+            }
+        }
+
+        return $traces;
     }
 
     /**
@@ -578,6 +660,9 @@ final class RepresentationFlow
 
     /**
      * Count every interpreted operation and disclose global exhaustion.
+     *
+     * @param Frame $frame
+     * @param Site  $site
      */
     private function checkStep(array $frame, array $site): bool
     {
@@ -609,6 +694,9 @@ final class RepresentationFlow
 
     /**
      * Record bounded, deduplicated gaps including exhaustion before any witness exists.
+     *
+     * @param Point       $point
+     * @param list<Point> $path
      */
     private function gap(string $status, string $reason, array $point, ?string $limit = null, array $path = []): void
     {
@@ -618,11 +706,14 @@ final class RepresentationFlow
     /**
      * Associate every evidence step with its declaration and expression position.
      *
+     * @param array{file: string, line: int, name: string, ...} $frame
+     * @param Site|array{}                                      $site
+     *
      * @return Point
      */
     private function point(array $frame, array $site = [], string $operation = 'processing'): array
     {
         return ['file' => $frame['file'], 'line' => $site['line'] ?? $frame['line'],
-            'callable' => $frame['name'] ?? $frame['callable'] ?? '', 'operation' => $operation];
+            'callable' => $frame['name'], 'operation' => $operation];
     }
 }

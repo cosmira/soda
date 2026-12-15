@@ -14,6 +14,9 @@ use PhpParser\Node\Expr;
  * through RepresentationCallSyntax. All methods share the owner's callable budget;
  * this Concern retains neither parser nodes nor mutable state.
  *
+ * @phpstan-import-type Expression from RepresentationFacts
+ * @phpstan-import-type Item from RepresentationFacts
+ *
  * @internal
  */
 trait RepresentationValueSyntax
@@ -35,10 +38,14 @@ trait RepresentationValueSyntax
 
     /**
      * A returned allocation may eagerly consume pure arguments; nested allocations remain effects.
+     *
+     * @param Expression $value
+     *
+     * @return array<string, true>|null
      */
     private static function returnedVariables(array $value): ?array
     {
-        if (($value['op'] ?? null) !== 'new') {
+        if ($value['op'] !== 'new') {
             return self::pureReturnVariables($value);
         }
 
@@ -65,10 +72,14 @@ trait RepresentationValueSyntax
 
     /**
      * Only local values, native literals and array values are read without intervening dispatch.
+     *
+     * @param Expression $value
+     *
+     * @return array<string, true>|null
      */
     private static function pureReturnVariables(array $value): ?array
     {
-        return match ($value['op'] ?? null) {
+        return match ($value['op']) {
             'variable'          => [$value['name'] => true],
             self::VALUE_LITERAL => [],
             self::VALUE_ARRAY   => self::arrayReturnVariables($value['items']),
@@ -78,6 +89,10 @@ trait RepresentationValueSyntax
 
     /**
      * Literal keys cannot mutate a later value binding or introduce a deferred scope.
+     *
+     * @param list<Item> $items
+     *
+     * @return array<string, true>|null
      */
     private static function arrayReturnVariables(array $items): ?array
     {
@@ -100,6 +115,8 @@ trait RepresentationValueSyntax
 
     /**
      * Native key coercion and append indexing must not erase an earlier payload value.
+     *
+     * @param list<Item> $items
      */
     private static function hasDistinctReturnKeys(array $items): bool
     {
@@ -116,7 +133,7 @@ trait RepresentationValueSyntax
                 continue;
             }
 
-            if (($key['op'] ?? null) !== self::VALUE_LITERAL) {
+            if ($key['op'] !== self::VALUE_LITERAL) {
                 return false;
             }
 
@@ -169,6 +186,8 @@ trait RepresentationValueSyntax
 
     /**
      * Reduce leaf syntax to scalar facts before dispatching composite expressions.
+     *
+     * @return Expression
      */
     private static function expression(Node $node, ?string $class, int &$remaining): array
     {
@@ -178,12 +197,12 @@ trait RepresentationValueSyntax
             return self::unknown('fact budget exceeded', $line);
         }
 
-        return match ($node->getType()) {
-            'Expr_Variable'                               => self::variable($node),
-            'Scalar_String', 'Scalar_Int', 'Scalar_Float' => self::literal($node),
-            'Expr_ConstFetch'                             => self::constant($node),
-            'Expr_PropertyFetch'                          => self::property($node, $class, $remaining),
-            default                                       => self::composite($node, $class, $remaining),
+        return match (true) {
+            $node instanceof Expr\Variable                                                                               => self::variable($node),
+            $node instanceof Node\Scalar\String_, $node instanceof Node\Scalar\Int_, $node instanceof Node\Scalar\Float_ => self::literal($node),
+            $node instanceof Expr\ConstFetch                                                                             => self::constant($node),
+            $node instanceof Expr\PropertyFetch                                                                          => self::property($node, $class, $remaining),
+            default                                                                                                      => self::composite($node, $class, $remaining),
         };
     }
 

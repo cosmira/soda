@@ -7,6 +7,12 @@ namespace Cosmira\Soda\Analysis\Representation;
 /**
  * Expression transfer rules belonging to the bounded representation interpreter.
  *
+ * @phpstan-import-type Frame from RepresentationFlow
+ * @phpstan-import-type CallSite from RepresentationFacts
+ * @phpstan-import-type Operand from RepresentationFacts
+ * @phpstan-import-type Item from RepresentationFacts
+ * @phpstan-import-type Input from RepresentationFacts
+ * @phpstan-import-type Expression from RepresentationFacts
  * @phpstan-import-type Point from RepresentationFlow
  * @phpstan-import-type Value from RepresentationFlow
  * @phpstan-import-type Argument from RepresentationFlow
@@ -78,6 +84,10 @@ trait RepresentationExpressions
     /**
      * Evaluate one scalar IR expression without executing application code.
      *
+     * @param Expression           $node
+     * @param Frame                $frame
+     * @param array<string, Value> $env
+     *
      * @return Value
      */
     private function expression(array $node, array &$env, array $frame): array
@@ -91,6 +101,10 @@ trait RepresentationExpressions
 
     /**
      * Dispatch the collected expression protocol after its work budget is charged.
+     *
+     * @param Expression           $node
+     * @param Frame                $frame
+     * @param array<string, Value> $env
      *
      * @return Value
      */
@@ -111,14 +125,25 @@ trait RepresentationExpressions
 
     /**
      * Keep the collector reason and source point for unsupported expression protocols.
+     *
+     * @param array{line: int, reason: string, ...} $node
+     * @param Frame                                 $frame
+     *
+     * @return Value
      */
     private function unsupportedExpression(array $node, array $frame): array
     {
-        return $this->unknown($node['reason'] ?? 'Unsupported expression.', $this->point($frame, $node));
+        return $this->unknown($node['reason'], $this->point($frame, $node));
     }
 
     /**
      * Resolve one local binding while retaining an explicit unresolved origin.
+     *
+     * @param array{line: int, name: string, ...} $node
+     * @param Frame                               $frame
+     * @param array<string, Value>                $env
+     *
+     * @return Value
      */
     private function binding(array $node, array $env, array $frame): array
     {
@@ -190,6 +215,12 @@ trait RepresentationExpressions
 
     /**
      * Attach a proven field extraction while retaining earlier nested representation paths.
+     *
+     * @param array{line: int, name: string, receiver: Operand, ...} $node
+     * @param Frame                                                  $frame
+     * @param array<string, Value>                                   $env
+     *
+     * @return Value
      */
     private function property(array $node, array &$env, array $frame): array
     {
@@ -218,6 +249,12 @@ trait RepresentationExpressions
 
     /**
      * Resolve exact dispatch or explicit core contracts before transferring argument evidence.
+     *
+     * @param CallSite             $node
+     * @param Frame                $frame
+     * @param array<string, Value> $env
+     *
+     * @return Value
      */
     private function call(array $node, array &$env, array $frame): array
     {
@@ -238,6 +275,13 @@ trait RepresentationExpressions
 
     /**
      * Validate receiver dispatch and declaration eligibility before interpreting a method.
+     *
+     * @param CallSite       $node
+     * @param Frame          $frame
+     * @param Value|null     $receiver
+     * @param list<Argument> $args
+     *
+     * @return Value
      */
     private function methodCall(array $node, array $args, ?array $receiver, array $frame): array
     {
@@ -265,7 +309,9 @@ trait RepresentationExpressions
     /**
      * Evaluate each argument at its own source location before binding named inputs.
      *
-     * @param list<array{name: ?string, value: array, unpack: bool, byRef: bool}> $arguments
+     * @param Frame                $frame
+     * @param array<string, Value> $env
+     * @param list<Input>          $arguments
      *
      * @return list<Argument>
      */
@@ -277,6 +323,12 @@ trait RepresentationExpressions
 
     /**
      * Reconstruct declared fields only through the actual known constructor body.
+     *
+     * @param array{line: int, class: ?string, args: list<Input>, ...} $node
+     * @param Frame                                                    $frame
+     * @param array<string, Value>                                     $env
+     *
+     * @return Value
      */
     private function construct(array $node, array &$env, array $frame): array
     {
@@ -308,6 +360,8 @@ trait RepresentationExpressions
     /**
      * Apply versioned pure core profiles to exact global function names only.
      *
+     * @param CallSite       $node
+     * @param Frame          $frame
      * @param list<Argument> $args
      *
      * @return Value
@@ -395,7 +449,7 @@ trait RepresentationExpressions
     {
         $arrayOperation = in_array($kind, [self::TYPE_ARRAY, self::PROFILE_REVERSE, self::PROFILE_VALUES], true);
         $expected = $arrayOperation ? self::TYPE_ARRAY : self::TYPE_STRING;
-        if ($source['type'] !== $expected || ! $this->hasProfileInputs($bound, $arrayOperation)) {
+        if ($source['type'] !== $expected || ! $this->hasProfileInputs($bound)) {
             return $this->unknown('Core profile input representation is unresolved.', $point);
         }
 
@@ -441,11 +495,14 @@ trait RepresentationExpressions
      *
      * @param array<string, Value> $bound
      */
-    private function hasProfileInputs(array $bound, bool $arrayOperation): bool
+    private function hasProfileInputs(array $bound): bool
     {
         foreach ($bound as $name => $value) {
-            $arrayType = $name === self::TYPE_ARRAY ? self::TYPE_ARRAY : self::TYPE_BOOL;
-            $expected = $arrayOperation ? $arrayType : self::TYPE_STRING;
+            $expected = match ($name) {
+                self::TYPE_ARRAY => self::TYPE_ARRAY,
+                'preserve_keys'  => self::TYPE_BOOL,
+                default          => self::TYPE_STRING,
+            };
             if ($value['type'] !== $expected) {
                 return false;
             }
@@ -456,6 +513,12 @@ trait RepresentationExpressions
 
     /**
      * Transfer dependencies through eager native arithmetic and concatenation only.
+     *
+     * @param array{line: int, operator: string, left: Operand, right: Operand, ...} $node
+     * @param Frame                                                                  $frame
+     * @param array<string, Value>                                                   $env
+     *
+     * @return Value
      */
     private function binary(array $node, array &$env, array $frame): array
     {
@@ -497,6 +560,12 @@ trait RepresentationExpressions
 
     /**
      * Preserve native dependencies across supported casts without invoking object conversion.
+     *
+     * @param array{line: int, type: string, value: Operand, ...} $node
+     * @param Frame                                               $frame
+     * @param array<string, Value>                                $env
+     *
+     * @return Value
      */
     private function cast(array $node, array &$env, array $frame): array
     {
@@ -513,6 +582,12 @@ trait RepresentationExpressions
 
     /**
      * Describe literal array key and element types without losing slot dependencies.
+     *
+     * @param array{line: int, items: list<Item>, ...} $node
+     * @param Frame                                    $frame
+     * @param array<string, Value>                     $env
+     *
+     * @return Value
      */
     private function arrayValue(array $node, array &$env, array $frame): array
     {

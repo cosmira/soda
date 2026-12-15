@@ -7,6 +7,7 @@ namespace Cosmira\Soda\Tests;
 use Cosmira\Soda\Analysis\FactCollector;
 use Cosmira\Soda\Analysis\ProjectFacts;
 use Cosmira\Soda\Analysis\Representation\RepresentationFlow;
+use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
 
 final class RepresentationFlowSafetyTest extends TestCase
@@ -130,6 +131,35 @@ final class RepresentationFlowSafetyTest extends TestCase
         ]);
         $this->assertSame([], $report['candidates']);
         $this->assertStringContainsString('integer overflow contract is unresolved', (string) json_encode($report['partial']));
+    }
+
+    #[TestWith(['trim($this->left), $this->right', 1, 0])]
+    #[TestWith(['$this->left, trim($this->right)', 1, 0])]
+    #[TestWith(['\\md5($this->left), trim($this->right)', 0, 1])]
+    #[TestWith(['trim($this->left), \\md5($this->right)', 0, 1])]
+    #[TestWith(['$this->left, $this->right', 0, 0])]
+    public function testReconstructionConsidersBothFields(string $args, int $candidates, int $excluded): void
+    {
+        $report = $this->report([
+            'final readonly class Pair {
+                public function __construct(private string $left, private string $right) {}
+                public function normalize(): Pair { return new Pair('.$args.'); }
+            }',
+        ]);
+        self::assertCount($candidates, $report['candidates']);
+        self::assertCount($excluded, $report['excluded']);
+    }
+
+    public function testStaticMethodHasNoInstanceEvenWhenCalledThroughAnObject(): void
+    {
+        $report = $this->report([
+            'final readonly class Text {
+                public function __construct(private string $text) {}
+                public static function normalize(): Text { return new Text(trim($this->text)); }
+            }
+            function run(Text $input): Text { return $input->normalize(); }',
+        ]);
+        self::assertSame([], $report['candidates']);
     }
 
     private function report(array $bodies): array
