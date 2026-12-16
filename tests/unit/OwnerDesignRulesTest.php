@@ -81,6 +81,14 @@ final class OwnerDesignRulesTest extends TestCase
         self::assertCount(1, $this->findings($rule, [$post, $comment, str_replace('Domain', 'Other', $other)]));
     }
 
+    public function testCommentedEmptyStatementInsideCopiedConcern(): void
+    {
+        $body = 'if (! $this->archived) { $this->archived = true; }';
+        $first = str_replace('$this->archived = true;', $body, $this->archive('Post'));
+        $second = str_replace(['class Post', 'if (! $this->archived) {'], ['class Comment', 'if (! $this->archived) { /* reserved */;'], $first);
+        self::assertCount(1, $this->findings(new RepeatedOwnerConcern, [$first, $second]));
+    }
+
     public function testConcernThresholdsAndDifferentBehavior(): void
     {
         $first = $this->archive('Post');

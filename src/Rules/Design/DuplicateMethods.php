@@ -150,10 +150,7 @@ final class DuplicateMethods extends Check
                     continue;
                 }
 
-                $key = $row['key'];
-                $bucket = $buckets[$key] ?? [];
-                $bucket[] = [...$row, 'file' => $file, 'name' => $name];
-                $buckets[$key] = $bucket;
+                $buckets[$row['key']][] = [...$row, 'file' => $file, 'name' => $name];
             }
         }
 
@@ -177,35 +174,41 @@ final class DuplicateMethods extends Check
     }
 
     /**
-     * A close match with one member cannot bridge two unrelated methods.
+     * Fill the first group in scan order, then retry rejected methods together.
+     * Identical name lists have the same score against every member of this bucket.
      *
      * @param non-empty-list<Copy> $bucket
      *
-     * @return list<Group>
+     * @return iterable<Group>
      */
-    private function groups(array $bucket): array
+    private function groups(array $bucket): iterable
     {
-        $groups = [];
-        foreach ($bucket as $candidate) {
-            foreach ($groups as $index => $group) {
-                $copies = $group['copies'];
-                $score = $group['score'];
-                foreach ($copies as $member) {
-                    $score = min($score, $this->pairScore($candidate, $member));
+        $pending = $bucket;
+        while ($pending !== []) {
+            $first = array_shift($pending);
+            $copies = [$first];
+            $variants = [serialize($first['names']) => $first];
+            $score = 100;
+            $rejected = [];
+            foreach ($pending as $candidate) {
+                $key = serialize($candidate['names']);
+                $minimum = array_key_exists($key, $variants)
+                    ? $score
+                    : min(array_map(fn (array $member): int => $this->pairScore($candidate, $member), $variants));
+                if ($minimum < $this->similarity) {
+                    $rejected[] = $candidate;
+
+                    continue;
                 }
 
-                if ($score >= $this->similarity) {
-                    $copies[] = $candidate;
-                    $groups[$index] = ['copies' => $copies, 'score' => $score];
-
-                    continue 2;
-                }
+                $score = min($score, $minimum);
+                $variants[$key] = $candidate;
+                $copies[] = $candidate;
             }
 
-            $groups[] = ['copies' => [$candidate], 'score' => 100];
+            yield ['copies' => $copies, 'score' => $score];
+            $pending = $rejected;
         }
-
-        return $groups;
     }
 
     /**
@@ -218,9 +221,6 @@ final class DuplicateMethods extends Check
     {
         $left = $candidate['names'];
         $right = $member['names'];
-        if ($left === $right) {
-            return 100;
-        }
 
         $leftPositions = array_flip($left);
         $rightPositions = array_flip($right);

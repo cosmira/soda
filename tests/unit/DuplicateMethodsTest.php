@@ -71,6 +71,30 @@ final class DuplicateMethodsTest extends TestCase
         self::assertStringNotContainsString('Remove unused branches', $results->first()->message);
     }
 
+    #[TestWith(['foreach'])]
+    #[TestWith(['if'])]
+    public function testCommentedEmptyStatementsDoNotChangeTheFingerprint(string $before): void
+    {
+        $other = str_replace($before, '/* reserved */; '.$before, self::METHOD);
+        $files = $this->files(['First' => self::METHOD, 'Second' => $other]);
+        $findings = (new Runner)->check($files, [new DuplicateMethods(similarity: 100)])->violations;
+        self::assertSame(['duplicate_methods'], $findings->pluck('rule')->all());
+    }
+
+    public function testInterleavedCopiesKeepTheirOrderAndMinimumScore(): void
+    {
+        $other = str_replace('user_id', 'team_id', self::LOOKUP);
+        $files = $this->files(['First' => self::LOOKUP, 'Second' => $other, 'Third' => self::LOOKUP, 'Fourth' => $other]);
+        $hits = (new Runner)->check($files, [new DuplicateMethods(minOccurrences: 3)])->violations;
+        self::assertCount(1, $hits);
+        self::assertSame('Third', $hits->first()->class);
+        self::assertSame(3, $hits->first()->value);
+        self::assertStringStartsWith('Minimum pairwise similarity: 92%. Differences: user_id → team_id.', $hits->first()->message);
+
+        $exact = (new Runner)->check($files, [new DuplicateMethods(similarity: 100)])->violations;
+        self::assertSame(['Third', 'Fourth'], $exact->pluck('class')->all());
+    }
+
     public function testGroupsAdaptedFieldsAndFiltersBeforeCounting(): void
     {
         $other = str_replace('user_id', 'team_id', self::LOOKUP);

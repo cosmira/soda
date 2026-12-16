@@ -148,6 +148,8 @@ A rename must be consistent. For example, `between($this->start, $this->end)` ca
 
 ### Which methods qualify
 
+Comments and empty statements do not affect a match, even inside a loop or branch. Soda preserves the order of executable statements.
+
 A method needs two decisions, or one decision with at least three top-level statements. Each `if`, `elseif`, loop or `catch` counts once. A `match` arm counts if a condition is a call or binary expression. A literal lookup table alone does not count.
 
 A parameterless closure with an explicit `use` list can contribute decisions inside a transaction. Soda skips other nested functions, arrow functions, nested classes, magic methods and methods returning by reference.

@@ -105,12 +105,12 @@ trait DesignSyntax
 
         if (is_array($value)) {
             $parts = [];
-            foreach ($value as $key => $child) {
+            foreach ($value as $child) {
                 if ($child instanceof Stmt\Nop) {
                     continue;
                 }
 
-                $parts[$key] = $this->syntax($child, $variables, $slots);
+                $parts[] = $this->syntax($child, $variables, $slots);
             }
 
             return $parts;

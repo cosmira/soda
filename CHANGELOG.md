@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+## 3.0.19 - 2026-12-16
+
+- Ignore commented empty statements when comparing duplicate methods and
+  repeated owner concerns, including nested blocks.
+- Compare each distinct set of names once per duplicate group while preserving
+  the order and location of every copy.
+
 ## 3.0.18 - 2026-12-16
 
 - Recognize local interfaces used in promoted property PHPDoc and in generic
