@@ -37,6 +37,7 @@ final class PromotedPropertyPhpDocTest extends TestCase
 
     public static function parameterTypes(): iterable
     {
+        yield 'separate tags preserve case and order' => ["int \$Count\n * @psalm-param string \$label\n * @param int \$Count", 'public string $label, public int $count, public int $Count', ['count']];
         yield 'multiline shape' => ["array{\n * stop: bool,\n *} \$config", 'public array $config', []];
         yield 'multiline nested generics' => ["array<string,\n * array<int, string>> \$config", 'public array $config', []];
         yield 'callable parameter is not the promoted field' => ['Closure(string $label): void $callback', 'public \Closure $callback, public string $label', ['label']];
@@ -98,6 +99,8 @@ PHP);
         yield 'ordinary parameter' => ['class Example { function __construct(int $one) {} }', $all, []];
         yield 'own block' => ["class Example { function __construct(\n/**\n * The retry limit.\n */\npublic int \$limit) {} }", $all, []];
         yield 'one line' => ['class Example { function __construct(/** Retry limit. */ public int $limit) {} }', $all, ['limit']];
+        yield 'type starts on continuation line' => ["class Example {\n/**\n * Request options.\n * @param\n * array<string, int> \$config\n */\nfunction __construct(public array \$config) {} }", $all, []];
+        yield 'empty tag does not consume the next one' => ["class Example {\n/**\n * Request options.\n * @param\n * @phpstan-param int \$count\n */\nfunction __construct(public int \$count, public int \$missing) {} }", $all, ['missing']];
         yield 'constructor tag' => ["class Example {\n/**\n * @param int \$limit The retry limit.\n */\nfunction __construct(public int \$limit) {} }", $all, ['limit']];
         yield 'generic type' => ["class Example {\n/**\n * @param array<string, int> \$limits\n */\nfunction __construct(public array \$limits) {} }", $all, ['limits']];
         yield 'wrong tag' => ["class Example {\n/**\n * Configure retry limits.\n *\n * @param int \$limits\n */\nfunction __construct(public int \$limit) {} }", $all, ['limit']];

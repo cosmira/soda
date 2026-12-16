@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+## 3.0.17 - 2026-12-16
+
+- Parse constructor parameter tags once for promoted properties and recognize
+  types starting on the line after `@param`.
+
 ## 3.0.16 - 2026-12-16
 
 - Prevent quality and research reports from overwriting PHP files loaded

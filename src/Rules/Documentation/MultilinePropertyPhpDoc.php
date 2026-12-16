@@ -66,6 +66,8 @@ final class MultilinePropertyPhpDoc extends Check
      */
     private function promotedViolations(FileFacts $file, ClassLike $class, ClassMethod $constructor): iterable
     {
+        $comments = new MultilinePhpDocComment;
+        $documented = null;
         foreach ($constructor->params as $parameter) {
             $name = $parameter->var instanceof Variable ? $parameter->var->name : null;
             if (! $parameter->isPromoted() || ! is_string($name)) {
@@ -74,7 +76,12 @@ final class MultilinePropertyPhpDoc extends Check
 
             $visibility = $this->visibility($parameter);
             $selected = in_array($visibility, $this->visibilities, true);
-            if (! $selected || $this->isPromotedDocumented($parameter, $constructor)) {
+            if (! $selected || $comments->isValid($parameter)) {
+                continue;
+            }
+
+            $documented ??= $this->documentedParameters($constructor, $comments);
+            if (array_key_exists($name, $documented)) {
                 continue;
             }
 
@@ -88,39 +95,39 @@ final class MultilinePropertyPhpDoc extends Check
     }
 
     /**
-     * Accept a property docblock or its exact parameter tag on the constructor.
+     * Index exact tag targets once per constructor.
      *
      * @throws ParserException
+     *
+     * @return array<string, true>
      */
-    private function isPromotedDocumented(Param $parameter, ClassMethod $constructor): bool
+    private function documentedParameters(ClassMethod $constructor, MultilinePhpDocComment $comments): array
     {
-        $comments = new MultilinePhpDocComment;
-        if ($comments->isValid($parameter)) {
-            return true;
-        }
-
-        if (! $comments->isValid($constructor) || ! $parameter->var instanceof Variable) {
-            return false;
+        if (! $comments->isValid($constructor)) {
+            return [];
         }
 
         $comment = $constructor->getDocComment()?->getText() ?? '';
         $comment = preg_replace('/^\h*\*\h?/m', '', str_replace(["\r\n", "\r"], "\n", $comment)) ?? $this->failDocblock();
-        if (preg_match_all('/^\h*@(?:phpstan-|psalm-)?param\h+(.+?)(?=^\h*@[a-zA-Z]|\z)/ms', $comment, $annotations) === false) {
+
+        if (preg_match_all('/^\h*@(?:phpstan-|psalm-)?param(?=[\h\n])\h*(.+?)(?=^\h*@[a-zA-Z]|\z)/ms', $comment, $tags, PREG_SET_ORDER) === false) {
             $this->failDocblock();
         }
 
-        foreach ($annotations[1] as $annotation) {
-            $hasType = preg_match('/^(?:\??[a-zA-Z_\x80-\xff\\\\]|-?[0-9]|[\'"(]|\$this\b)/', ltrim($annotation));
+        $names = [];
+        foreach (array_column($tags, 1) as $tag) {
+            $hasType = preg_match('/^(?:\??[a-zA-Z_\x80-\xff\\\\]|-?[0-9]|[\'"(]|\$this\b)/', ltrim($tag));
             if ($hasType === false) {
                 $this->failDocblock();
             }
 
-            if ($hasType === 1 && $this->doesAnnotationTarget($annotation, (string) $parameter->var->name)) {
-                return true;
+            $name = $hasType === 1 ? $this->annotationTarget($tag) : null;
+            if ($name !== null) {
+                $names[$name] = true;
             }
         }
 
-        return false;
+        return $names;
     }
 
     /**
@@ -128,13 +135,13 @@ final class MultilinePropertyPhpDoc extends Check
      *
      * @throws ParserException
      */
-    private function doesAnnotationTarget(string $annotation, string $variable): bool
+    private function annotationTarget(string $annotation): ?string
     {
         $typeSource = preg_replace('/\'(?:[^\'\\\\]|\\\\.)*\'|"(?:[^"\\\\]|\\\\.)*"/s', "'literal'", $annotation) ?? $this->failDocblock();
         $depth = 0;
         foreach (PhpToken::tokenize('<?php '.$typeSource) as $token) {
             if ($token->id === T_VARIABLE && $depth === 0 && $token->text !== '$this') {
-                return $token->text === '$'.$variable;
+                return substr($token->text, 1);
             }
 
             $depth += match ($token->text) {
@@ -143,11 +150,11 @@ final class MultilinePropertyPhpDoc extends Check
                 default                  => 0,
             };
             if ($depth < 0) {
-                return false;
+                return null;
             }
         }
 
-        return false;
+        return null;
     }
 
     /**
