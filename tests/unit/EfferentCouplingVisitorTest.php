@@ -50,6 +50,15 @@ PHP;
         $this->assertSame(7, $result['App\Foo']);
     }
 
+    public function testTypeIdentityIgnoresCaseAndKeepsTheFirstSpelling(): void
+    {
+        $visitor = new EfferentCouplingVisitor;
+        $this->traversePhpFile('<?php class A extends Base { function copy(BASE $value): base {} }', $visitor);
+
+        self::assertSame(['A' => 1], $visitor->couplingCountsByClass());
+        self::assertSame(['A' => ['Base']], $visitor->dependenciesByClass());
+    }
+
     public function testSelfReturnNotCountedAsExternal(): void
     {
         $code = <<<'PHP'

@@ -82,8 +82,9 @@ final class ModuleBoundaries extends Check
                 continue;
             }
 
+            [$sourceModule] = $source;
             foreach ($dependencies[$name] ?? [] as $dependency) {
-                if (! $this->isPrivateDependency($source, $dependency)) {
+                if (! $this->isPrivateDependency($sourceModule, $dependency)) {
                     continue;
                 }
 
@@ -99,15 +100,14 @@ final class ModuleBoundaries extends Check
     /**
      * Same-module references and explicitly public target namespaces remain accessible.
      */
-    private function isPrivateDependency(string $source, string $dependency): bool
+    private function isPrivateDependency(string $sourceModule, string $dependency): bool
     {
         $target = $this->relativeType($dependency);
         if ($target === null) {
             return false;
         }
 
-        [$sourceModule] = explode('\\', $source, 2);
-        [$targetModule, $type] = explode('\\', $target, 2);
+        [$targetModule, $type] = $target;
         if ($sourceModule === $targetModule) {
             return false;
         }
@@ -129,8 +129,10 @@ final class ModuleBoundaries extends Check
 
     /**
      * Strip the root without confusing similarly named namespaces or root-level types with modules.
+     *
+     * @return array{string, string}|null
      */
-    private function relativeType(string $type): ?string
+    private function relativeType(string $type): ?array
     {
         $prefix = strtolower(trim($this->namespace, '\\')).'\\';
         $normalized = strtolower(ltrim($type, '\\'));
@@ -139,7 +141,8 @@ final class ModuleBoundaries extends Check
         }
 
         $relative = substr($normalized, strlen($prefix));
+        $separator = strpos($relative, '\\');
 
-        return str_contains($relative, '\\') ? $relative : null;
+        return $separator === false ? null : [substr($relative, 0, $separator), substr($relative, $separator + 1)];
     }
 }

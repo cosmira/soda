@@ -98,6 +98,8 @@ PHP);
         yield 'case insensitive' => ['APP\\MODULES\\AUDIT', 'app\\modules\\directory\\facades\\Directory', 0];
         yield 'external dependency' => ['App\\Modules\\Audit', 'Illuminate\\Support\\Collection', 0];
         yield 'external caller' => ['App\\Console', 'App\\Modules\\Directory\\Models\\Person', 0];
+        yield 'caller at root' => ['App\\Modules', 'App\\Modules\\Directory\\Person', 0];
+        yield 'target at root' => ['App\\Modules\\Audit', 'App\\Modules\\Directory', 0];
         yield 'similar root' => ['App\\ModulesExtra\\Audit', 'App\\Modules\\Directory\\Models\\Person', 0];
     }
 
@@ -109,7 +111,7 @@ namespace App\Modules\Audit;
 use App\Modules\Directory\Models\Person as Employee;
 use App\Modules\Directory\Models\UnusedImport;
 trait Consumer {
-    function run(Employee $person): Employee { return new Employee; }
+    function run(Employee $person): \app\modules\directory\models\person { return new Employee; }
 }
 PHP);
         self::assertCount(1, $findings);

@@ -24,7 +24,7 @@ final class AdditionalMaintainabilityRulesTest extends TestCase
 namespace App\Analysis;
 use App\Commands\Run as Command;
 class Worker {
-    public function run(Command $input): Command { return new Command; }
+    public function run(Command $input): \app\commands\run { return new Command; }
 }
 PHP;
         $findings = $this->findings(new ForbiddenDependencies(['App\Analysis' => ['App\Commands']]), $source);

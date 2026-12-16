@@ -8,6 +8,8 @@
 
 Efferent coupling (Ce) counts the distinct outside types a class depends on: every one of them is a reason the class may change and a dependency that must be understood and stubbed in tests. The rule reports classes whose outgoing dependency count exceeds the limit. Review which dependencies belong to this operation; remove unnecessary indirection, and introduce a boundary only when it represents a meaningful collaboration, not merely to lower the count.
 
+References to the same fully qualified type count once, even when their capitalization differs.
+
 ## Examples
 
 ```php

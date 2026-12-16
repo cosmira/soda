@@ -18,7 +18,7 @@ final class EfferentCouplingGraph
     /**
      * Distinct outgoing dependency names grouped by owning class.
      *
-     * @var array<string, array<string, true>>
+     * @var array<string, array<string, string>>
      */
     private array $dependencies = [];
 
@@ -97,7 +97,7 @@ final class EfferentCouplingGraph
         }
 
         $edges = $this->dependencies[$owner] ?? [];
-        $edges[$fqcn] = true;
+        $edges[strtolower($fqcn)] ??= $fqcn;
         $this->dependencies[$owner] = $edges;
     }
 
@@ -124,6 +124,6 @@ final class EfferentCouplingGraph
      */
     public function dependenciesByClass(): array
     {
-        return array_map(array_keys(...), $this->dependencies);
+        return array_map(array_values(...), $this->dependencies);
     }
 }

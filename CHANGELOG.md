@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+## 3.0.5 - 2026-12-16
+
+- Count each external PHP type once regardless of case. Module boundaries and
+  forbidden dependencies report the first spelling without duplicate findings.
+
 ## 3.0.4 - 2026-12-16
 
 - Account for nullsafe calls when checking whether a private method has a
