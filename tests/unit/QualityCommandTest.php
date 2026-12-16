@@ -430,7 +430,16 @@ PHP);
 return \\Cosmira\\Soda\\Config\\Soda::configure()->with([new class extends \\Cosmira\\Soda\\Contracts\\Check {
     public function id(): string { return 'custom'; }
     public function checkProject(\\Cosmira\\Soda\\Analysis\\ProjectFacts \$project): iterable {
-        {$link}(__DIR__.'/$target', __DIR__.'/research.json');
+        \$path = __DIR__.'/$target';
+        if ('$target' === 'missing.json') {
+            touch(\$path);
+        }
+        if (! {$link}(realpath(\$path), __DIR__.'/research.json')) {
+            throw new \\RuntimeException('Cannot create test link');
+        }
+        if ('$target' === 'missing.json') {
+            unlink(\$path);
+        }
         return [];
     }
 }]);
@@ -451,6 +460,10 @@ PHP);
             $output = new BufferedOutput();
             $exit = $artisan->run($input, $output);
 
+            if ($target === 'missing.json') {
+                self::assertTrue(is_link($research));
+                self::assertFileDoesNotExist($project['dir'].'/missing.json');
+            }
             self::assertSame($source, file_get_contents($project['php']));
             self::assertSame('keep', file_get_contents($existing));
             self::assertSame('previous report', file_get_contents($quality));
