@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Cosmira\Soda\Analysis\Structure;
 
 use Cosmira\Soda\Analysis\AnonymousClassBoundary;
+use Cosmira\Soda\Analysis\ConditionExtractor;
 use Cosmira\Soda\Analysis\FactVisitor;
 use Cosmira\Soda\Analysis\FileFacts;
 
@@ -217,8 +218,10 @@ final class TellDontAskVisitor extends FactVisitor
             return;
         }
 
+        $method = $this->currentMethod();
+        $class = strstr($method ?? '', '::', true);
         foreach (array_merge([], ...$commandGroups) as $command) {
-            $question = TellDontAskBranchMatcher::firstMatch($questions, $command);
+            $question = $this->firstMatch($questions, $command);
 
             if ($question === null) {
                 continue;
@@ -226,13 +229,46 @@ final class TellDontAskVisitor extends FactVisitor
 
             $this->result[] = [
                 'line'     => $line,
-                'method'   => $this->currentMethod(),
-                'class'    => TellDontAskBranchMatcher::currentClassName($this->currentMethod()),
+                'method'   => $method,
+                'class'    => $class === false ? null : $class,
                 'receiver' => $command['receiver'],
                 'question' => $question['method'],
                 'command'  => $command['method'],
             ];
         }
+    }
+
+    /**
+     * Match a queried receiver to a subsequent command while excluding calls on the owner itself.
+     *
+     * @param list<array{receiver: string, receiverKey: string, method: string, result?: string}>   $questions
+     * @param array{receiver: string, receiverKey: string, method: string, arguments: list<string>} $command
+     *
+     * @return array{receiver: string, receiverKey: string, method: string, result?: string}|null
+     */
+    private function firstMatch(array $questions, array $command): ?array
+    {
+        if (in_array($command['receiver'], ['$this', 'self', 'static'], true)) {
+            return null;
+        }
+
+        foreach ($questions as $question) {
+            if ($question['receiverKey'] !== $command['receiverKey']) {
+                continue;
+            }
+
+            if (strcasecmp($question['method'], $command['method']) === 0) {
+                continue;
+            }
+
+            if (isset($question['result']) && in_array($question['result'], $command['arguments'], true)) {
+                continue;
+            }
+
+            return $question;
+        }
+
+        return null;
     }
 
     /**
@@ -261,8 +297,7 @@ final class TellDontAskVisitor extends FactVisitor
     private function collectFromLoop(Node $loop): void
     {
         /** @var Node\Stmt\While_|Node\Stmt\For_ $loop */
-        $conditions = $loop->cond;
-        $condition = is_array($conditions) ? end($conditions) : $conditions;
+        $condition = ConditionExtractor::extract($loop);
         if ($condition instanceof Expr) {
             $this->collectFromConditional($condition, $loop->getStartLine(), $this->commandCollector->fromStatements($loop->stmts));
         }
