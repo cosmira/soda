@@ -49,12 +49,13 @@ empty statement between the catch and the return does not count as work.
 The return may carry
 the local directly, in a native array value, or in an explicitly named new
 object's positional or named arguments, such as `new Outcome(value: $result)`.
-Signed numeric keys preserve the fallback in `[-1 => $result]`. In
-`[-1 => $result, "-1" => null]`, PHP replaces the same entry and loses the fallback.
 Other arguments must be local values, literals or native arrays. Intervening statements, conditional definitions, calls or nested
 allocations in the return expression, references, colliding array keys and an
 enclosing `finally` leave this path unproved. A fallback that is then discarded
 does not supply an outcome.
+
+Signed numeric keys preserve the fallback in `[-1 => $result]`. In
+`[-1 => $result, "-1" => null]`, PHP replaces the same entry and loses the fallback.
 
 ## Examples
 
