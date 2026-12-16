@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 3.0.63 - 2026-12-17
+
 - Track calls through local aliases, including reference and null-coalescing assignments. Report unrelated unused methods when all alias calls are explicit.
 
 ## 3.0.62 - 2026-12-16
