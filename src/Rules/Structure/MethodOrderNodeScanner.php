@@ -119,6 +119,10 @@ final readonly class MethodOrderNodeScanner
     {
         $calls = [];
         foreach ($method->stmts ?? [] as $statement) {
+            if ($statement->getType() === 'Stmt_Nop') {
+                continue;
+            }
+
             if (! $statement instanceof Stmt\Expression) {
                 return [];
             }

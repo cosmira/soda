@@ -44,43 +44,17 @@ final class MethodsFollowCallOrder extends Check
     private function violationsForClass(string $file, MethodOrderClassAnalysis $class): array
     {
         $violations = [];
-
-        foreach ($class->methods as $caller) {
-            array_push($violations, ...$this->violationsForCaller(
-                $file,
-                $class,
-                $caller,
-            ));
-        }
-
-        return $violations;
-    }
-
-    /**
-     * Compare a caller's consecutive targets with their declaration order, excluding cycles.
-     *
-     * @return list<Violation>
-     */
-    private function violationsForCaller(
-        string $file,
-        MethodOrderClassAnalysis $class,
-        MethodOrderMethod $caller,
-    ): array {
-        $callsCount = count($caller->calls);
-        if ($callsCount < 2) {
-            return [];
-        }
-
-        $violations = [];
-        $previousCall = null;
         $byName = $class->methodsByName();
+        foreach ($class->methods as $caller) {
+            $previous = null;
+            foreach ($caller->calls as $call) {
+                $current = $byName[$call] ?? throw new \LogicException("Unknown helper {$call} in {$class->name}.");
+                if ($previous !== null && $class->isOutOfOrder($previous->normalizedName, $call)) {
+                    $violations[] = $this->violation($file, $class, $caller, $previous, $current);
+                }
 
-        foreach ($caller->calls as $call) {
-            if ($class->isOutOfOrder($previousCall, $call)) {
-                $violations[] = $this->violation($file, $class, $caller, $byName[$previousCall], $byName[$call]);
+                $previous = $current;
             }
-
-            $previousCall = $call;
         }
 
         return $violations;

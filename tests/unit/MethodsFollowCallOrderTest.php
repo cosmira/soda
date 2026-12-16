@@ -247,6 +247,9 @@ PHP);
     {
         $private = 'private function commit() {} private function prepare() {}';
         yield 'private direct' => ['$this->prepare(); $this->commit();', $private, 1];
+        yield 'trailing comment' => ['$this->prepare(); $this->commit(); /* done */', $private, 1];
+        yield 'cycle followed by reversed pair' => ['$this->prepare(); $this->retry(); $this->prepare(); $this->commit();', $private.' private function retry() {}', 1];
+        yield 'overlapping cycles' => ['$this->prepare(); $this->retry(); $this->prepare(); $this->commit(); $this->retry();', $private.' private function retry() {}', 0];
         yield 'case insensitive' => ['$this->PREPARE(); $this->COMMIT();', $private, 1];
         yield 'self static' => ['self::PREPARE(); self::commit();', 'private static function commit() {} private static function prepare() {}', 1];
         yield 'public methods' => ['$this->prepare(); $this->commit();', 'public function commit() {} public function prepare() {}', 0];

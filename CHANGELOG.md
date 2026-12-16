@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+## 3.0.30 - 2026-12-16
+
+- Keep checking private helper order after trailing comments. Index declarations
+  once and detect cycles within each exclusive call sequence in linear time.
+
 ## 3.0.29 - 2026-12-16
 
 - Exclude calls with extra arguments from fragmented owner behavior reports.

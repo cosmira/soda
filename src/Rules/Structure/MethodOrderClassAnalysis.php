@@ -7,14 +7,21 @@ namespace Cosmira\Soda\Rules\Structure;
 /**
  * @internal
  */
-final class MethodOrderClassAnalysis
+final readonly class MethodOrderClassAnalysis
 {
     /**
-     * Cached cyclic call-order edges excluded from ordering requirements.
+     * Declaration indexes distinguish methods written on the same line.
      *
-     * @var array<string, true>|null
+     * @var array<string, int>
      */
-    private ?array $cycles = null;
+    private array $positions;
+
+    /**
+     * Adjacent calls inside a repeated sequence cannot impose a declaration order.
+     *
+     * @var array<string, true>
+     */
+    private array $cycles;
 
     /**
      * Retain declared method order and call relationships for one class.
@@ -26,91 +33,64 @@ final class MethodOrderClassAnalysis
         /**
          * Original class declaration name retained for ordering diagnostics.
          */
-        public readonly string $name,
+        public string $name,
         /**
          * Methods in declaration order with their recorded call sequences.
          */
-        public readonly array $methods,
-    ) {}
+        public array $methods,
+    ) {
+        $this->positions = array_flip(array_column($methods, 'normalizedName'));
+        $this->cycles = $this->cyclicEdges();
+    }
 
     /**
      * Check a call-order constraint, ignoring contradictory edges within cycles.
      */
     public function isOutOfOrder(?string $first, string $second): bool
     {
-        if ($first === null) {
+        if ($first === null || array_key_exists($first.'>'.$second, $this->cycles)) {
             return false;
         }
 
-        $this->cycles ??= $this->cyclicEdges();
-        $isCyclic = isset($this->cycles[$first.'>'.$second]);
-        if ($isCyclic) {
-            return false;
-        }
-
-        $positions = array_flip(array_keys($this->methodsByName()));
-
-        return $positions[$first] > $positions[$second];
+        return $this->position($first) > $this->position($second);
     }
 
     /**
-     * Find call-order constraints participating in cycles so contradictory ordering is ignored.
+     * The scanner only emits calls to declared private helpers.
+     */
+    private function position(string $name): int
+    {
+        return $this->positions[$name] ?? throw new \LogicException("Unknown helper {$name} in {$this->name}.");
+    }
+
+    /**
+     * Each helper belongs to one caller. A repeated target closes a cycle
+     * across every intervening edge, including overlapping repetitions.
      *
      * @return array<string, true>
      */
     private function cyclicEdges(): array
     {
-        $graph = [];
+        $cyclic = [];
         foreach ($this->methods as $caller) {
+            $last = array_flip($caller->calls);
+            if (count($last) === count($caller->calls)) {
+                continue;
+            }
+
+            $end = -1;
             $previous = null;
-            foreach ($caller->calls as $call) {
-                if ($previous !== null) {
-                    $targets = $graph[$previous] ?? [];
-                    $targets[] = $call;
-                    $graph[$previous] = array_values(array_unique($targets));
+            foreach ($caller->calls as $index => $call) {
+                if ($previous !== null && $index <= $end) {
+                    $cyclic[$previous.'>'.$call] = true;
                 }
 
+                $end = max($end, $last[$call]);
                 $previous = $call;
             }
         }
 
-        $cyclic = [];
-        foreach ($graph as $from => $targets) {
-            foreach ($targets as $to) {
-                if ($this->hasPath($to, $from, $graph)) {
-                    $cyclic[$from.'>'.$to] = true;
-                }
-            }
-        }
-
         return $cyclic;
-    }
-
-    /**
-     * Determine graph reachability without revisiting nodes.
-     *
-     * @param array<string, list<string>> $graph
-     * @param array<string, true>         $visited
-     */
-    private function hasPath(string $from, string $target, array $graph, array $visited = []): bool
-    {
-        if ($from === $target) {
-            return true;
-        }
-
-        if (isset($visited[$from])) {
-            return false;
-        }
-
-        $visited[$from] = true;
-
-        foreach ($graph[$from] ?? [] as $next) {
-            if ($this->hasPath($next, $target, $graph, $visited)) {
-                return true;
-            }
-        }
-
-        return false;
     }
 
     /**
@@ -120,12 +100,6 @@ final class MethodOrderClassAnalysis
      */
     public function methodsByName(): array
     {
-        $out = [];
-
-        foreach ($this->methods as $method) {
-            $out[$method->normalizedName] = $method;
-        }
-
-        return $out;
+        return array_column($this->methods, null, 'normalizedName');
     }
 }
