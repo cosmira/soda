@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 3.0.46 - 2026-12-16
+
 - Preserve literal paths and metric scopes in command errors when input contains console formatting tags.
 - Preserve the original parser exception alongside the line and byte column of invalid rule expressions.
 - Fail immediately when a nesting tracker closes a scope or control structure that was never opened.
