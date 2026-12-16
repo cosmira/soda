@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 3.0.65 - 2026-12-17
+
 - Check only the final expression of a comma-separated `for` test when counting boolean operands, checking grouping and finding assignments.
 - Detect repeated list copies before a trailing `continue` and when appending lists returned by methods on `$this` in final classes.
 
