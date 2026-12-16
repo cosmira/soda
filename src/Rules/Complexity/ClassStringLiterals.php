@@ -58,11 +58,9 @@ final class ClassStringLiterals extends NodeVisitorAbstract
 
         if ($node instanceof Node\Scalar\String_ && ! $this->isArrayKey($node)) {
             $key = 'literal:'.$node->value;
-            $group = $this->groups[$key] ?? ['value' => $node->value, 'lines' => []];
-            $lines = $group['lines'];
-            $lines[] = $node->getStartLine();
-            $group['lines'] = $lines;
-            $this->groups[$key] = $group;
+            $this->groups[$key] ??= ['value' => $node->value, 'lines' => []];
+            $group = &$this->groups[$key];
+            $group['lines'][] = $node->getStartLine();
         }
 
         return null;

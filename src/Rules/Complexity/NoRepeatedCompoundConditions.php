@@ -20,7 +20,7 @@ use PhpParser\NodeFinder;
 /**
  * Reports structural repetition without claiming shared domain meaning.
  *
- * @phpstan-type Occurrence array{name: string, file: string, lines: non-empty-list<int>}
+ * @phpstan-type Occurrence array{origin: string, name: string, file: string, lines: non-empty-list<int>}
  *
  * @phpstan-import-type ProjectDeclaration from BehaviorComposition
  * @phpstan-import-type ProjectTypes from BehaviorComposition
@@ -56,7 +56,12 @@ final class NoRepeatedCompoundConditions extends Check
             }
 
             $name = CallableIdentity::type($class);
-            foreach ($this->groups($class, $scope->properties($class), $scope) as $methods) {
+            foreach ($this->groups($class, $scope->properties($class), $scope) as $occurrences) {
+                $methods = [];
+                foreach ($occurrences as [$method, $line]) {
+                    $methods[$method][] = $line;
+                }
+
                 if (count($methods) >= $this->minMethods) {
                     yield $this->violation($file->path, $name, $methods);
                 }
@@ -77,7 +82,12 @@ final class NoRepeatedCompoundConditions extends Check
             }
 
             $groups = $this->composedGroups($type, $resolved);
-            foreach ($groups as $methods) {
+            foreach ($groups as $occurrences) {
+                $methods = [];
+                foreach ($occurrences as $occurrence) {
+                    $methods[$occurrence['origin']] ??= $occurrence;
+                }
+
                 if (count($methods) < $this->minMethods) {
                     continue;
                 }
@@ -99,32 +109,29 @@ final class NoRepeatedCompoundConditions extends Check
      * @param ProjectDeclaration $type
      * @param ProjectTypes       $resolved
      *
-     * @return array<string, non-empty-array<string, Occurrence>>
+     * @return array<string, non-empty-list<Occurrence>>
      */
     private function composedGroups(array $type, array $resolved): array
     {
         $groups = [];
         foreach ($type['methods'] as $method) {
-            $origin = $method['origin'];
+            $positions = [];
             foreach ($method['conditions'] as $condition) {
                 $bindings = $this->propertyBindings($condition['properties'], $method, $type, $resolved);
                 if ($bindings === null) {
                     continue;
                 }
 
-                foreach ($condition['relativeConstants'] ?? [] as $owner) {
+                foreach ($condition['relativeConstants'] as $owner) {
                     $bindings['constant:'.$owner] = $owner === 'static' ? strtolower($type['name']) : $method['scope'];
                 }
 
                 $key = $condition['key'].serialize($bindings);
-                $occurrences = $groups[$key] ?? [];
-                $previous = $occurrences[$origin] ?? null;
-                $lines = $previous['lines'] ?? [];
-                $lines[] = $condition['line'];
-                $occurrences[$origin] = [
-                    'name' => $previous['name'] ?? $method['name'], 'file' => $method['file'], 'lines' => $lines,
-                ];
-                $groups[$key] = $occurrences;
+                $positions[$key][] = $condition['line'];
+            }
+
+            foreach ($positions as $key => $lines) {
+                $groups[$key][] = ['origin' => $method['origin'], 'name' => $method['name'], 'file' => $method['file'], 'lines' => $lines];
             }
         }
 
@@ -177,7 +184,7 @@ final class NoRepeatedCompoundConditions extends Check
      *
      * @param array<string, true> $properties
      *
-     * @return array<string, non-empty-array<string, non-empty-list<int>>>
+     * @return array<string, non-empty-list<array{string, int}>>
      */
     private function groups(Stmt\Class_ $class, array $properties, CompoundConditionScope $scope): array
     {
@@ -191,11 +198,7 @@ final class NoRepeatedCompoundConditions extends Check
                     continue;
                 }
 
-                $methods = $groups[$key] ?? [];
-                $positions = $methods[$name] ?? [];
-                $positions[] = $condition->getStartLine();
-                $methods[$name] = $positions;
-                $groups[$key] = $methods;
+                $groups[$key][] = [$name, $condition->getStartLine()];
             }
         }
 

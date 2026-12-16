@@ -150,6 +150,25 @@ final class ExplicitBehaviorCandidatesTest extends TestCase
         return $declaration.' { '.$properties.$methods.' }';
     }
 
+    public function testMultipleLinesInOneMethodCountAsOneConsumer(): void
+    {
+        $source = <<<'PHP'
+            class Subscription {
+                private bool $active, $paused;
+                function first() {
+                    if ($this->active && !$this->paused) {}
+                    if ($this->active && !$this->paused) {}
+                }
+                function second() { if ($this->active && !$this->paused) {} }
+            }
+            PHP;
+
+        self::assertSame([], $this->findings(new NoRepeatedCompoundConditions, $source));
+        $hits = $this->findings(new NoRepeatedCompoundConditions(2), $source);
+        self::assertCount(1, $hits);
+        self::assertStringContainsString('first() at lines 4, 5; second() at lines 7', $hits[0]->message);
+    }
+
     public function testRepetitionThresholdsAndEvidence(): void
     {
         $rule = new NoRepeatedCompoundConditions;

@@ -90,6 +90,25 @@ PHP;
         self::assertStringContainsString('"ready"', $finding->message);
     }
 
+    public function testNumericStringsKeepTheirSpellingAndLineOrder(): void
+    {
+        $source = <<<'PHP'
+            <?php class Worker {
+                function run() {
+                    send('0123', '123');
+                    send('123', '0123');
+                    send('0123');
+                    send('123');
+                }
+            }
+            PHP;
+        $hits = FiveRuleFixture::findings(new NoRepeatedStringLiterals, $source);
+
+        self::assertCount(2, $hits);
+        self::assertStringStartsWith('Repeated string "0123" at lines 3, 4, 5.', $hits[0]->message);
+        self::assertStringStartsWith('Repeated string "123" at lines 3, 4, 6.', $hits[1]->message);
+    }
+
     public function testBinaryStringsRetainDistinctBytesInReports(): void
     {
         $source = '<?php class Frame { function send() { write("frame\xff", "frame\xff", "frame\xff", "frame\xfe", "frame\xfe", "frame\xfe"); } }';

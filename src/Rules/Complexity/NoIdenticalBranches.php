@@ -63,9 +63,7 @@ final class NoIdenticalBranches extends Check
             }
 
             $key = $printer->prettyPrintExpr($branch);
-            $lines = $groups[$key] ?? [];
-            $lines[] = $branch->getStartLine();
-            $groups[$key] = $lines;
+            $groups[$key][] = $branch->getStartLine();
         }
 
         return array_values(array_filter($groups, static fn (array $lines): bool => count($lines) > 1));

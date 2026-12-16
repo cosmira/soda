@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+## 3.0.40 - 2026-12-16
+
+- Collect repeated string literals, identical branches and compound conditions without repeatedly copying their locations.
 - Avoid copying growing groups when reporting repeated decisions, updates, configuration sequences, copied concerns and fragmented operations.
 - Detect duplicate methods that rename fields or relations in nullsafe calls while preserving differences in control flow.
 
