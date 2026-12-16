@@ -27,9 +27,7 @@ return RectorConfig::configure()
         codeQuality: true,
         typeDeclarations: true,
         privatization: true,
-        earlyReturn: true,
         codingStyle: true,
-        instanceOf: true,
     )
     ->withSets([
         PHPUnitSetList::PHPUNIT_CODE_QUALITY,
