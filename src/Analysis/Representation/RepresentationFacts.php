@@ -157,11 +157,16 @@ final class RepresentationFacts
             return null;
         }
 
-        $name = self::retryLocal($try, $scope);
-        $failure = self::retryThrow($loop, $scope);
+        $catch = array_values($try->catches)[0] ?? null;
+        $name = $catch?->var?->name;
+        if ($catch === null || ! is_string($name) || StatementLists::executable($catch->stmts) !== []) {
+            return null;
+        }
 
-        return $name !== null && $failure instanceof Node && self::hasRetryValues($try, $loop, $failure, $name)
-            ? array_values($try->catches)[0]->getStartFilePos() : null;
+        $failure = self::retryThrow($loop, $scope, $name);
+
+        return $failure instanceof Node && self::hasRetryValues($try, $loop, $failure, $name)
+            ? $catch->getStartFilePos() : null;
     }
 
     /**
@@ -184,31 +189,16 @@ final class RepresentationFacts
     }
 
     /**
-     * Shared parameters remain outside the bounded retry binding proof.
+     * Exhaustion must throw the local failure without sharing it through a reference.
      */
-    private static function retryLocal(Stmt\TryCatch $try, Stmt\ClassMethod|Stmt\Function_ $scope): ?string
+    private static function retryThrow(Stmt\Foreach_ $loop, Stmt\ClassMethod|Stmt\Function_ $scope, string $name): ?Throw_
     {
-        $catch = array_values($try->catches)[0];
-        $name = $catch->var?->name;
-        $body = StatementLists::executable($catch->stmts);
-        if (! is_string($name) || $body !== []) {
-            return null;
-        }
-
         foreach ($scope->params as $parameter) {
             if ($parameter->byRef && self::parameterName($parameter->var) === $name) {
                 return null;
             }
         }
 
-        return $name;
-    }
-
-    /**
-     * Exhaustion reaches the next and final statement in this own callable body.
-     */
-    private static function retryThrow(Stmt\Foreach_ $loop, Stmt\ClassMethod|Stmt\Function_ $scope): ?Throw_
-    {
         $body = StatementLists::executable($scope->stmts ?? []);
         $last = $body[1] ?? null;
         if (count($body) !== 2 || $body[0] !== $loop || ! $last instanceof Stmt\Expression) {
@@ -297,11 +287,16 @@ final class RepresentationFacts
      */
     private static function nextReturn(Stmt\TryCatch $try, array $siblings): ?Return_
     {
-        $ordered = array_values($siblings);
-        $position = array_search($try, $ordered, true);
-        $following = $position === false ? null : ($ordered[$position + 1] ?? null);
+        $found = false;
+        foreach ($siblings as $statement) {
+            if ($found && ! $statement instanceof Stmt\Nop) {
+                return $statement instanceof Return_ ? $statement : null;
+            }
 
-        return $following instanceof Return_ ? $following : null;
+            $found = $found || $statement === $try;
+        }
+
+        return null;
     }
 
     /**

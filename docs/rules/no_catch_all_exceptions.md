@@ -42,7 +42,9 @@ exposure of the catch local leave this bounded path unproved. Closure bodies
 remain outside this retry proof.
 
 A catch may also define its fallback in one ordinary local assignment and use
-that unchanged local in the immediately following return. The return may carry
+that unchanged local in the next executable return statement. A commented
+empty statement between the catch and the return does not count as work.
+The return may carry
 the local directly, in a native array value, or in an explicitly named new
 object's arguments. Other arguments must be local values, literals or native
 arrays. Intervening statements, conditional definitions, calls or nested

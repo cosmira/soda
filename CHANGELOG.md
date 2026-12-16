@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+## 3.0.22 - 2026-12-16
+
+- Ignore commented empty statements between a broad catch and its fallback
+  return while still reporting intervening work.
+
 ## 3.0.21 - 2026-12-16
 
 - Avoid ask-then-tell false positives for nullable native parameters and

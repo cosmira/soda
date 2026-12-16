@@ -307,6 +307,9 @@ final class NoCatchAllExceptionsTest extends TestCase
         yield 'selector retry: closure inside finally remains unsupported' => ['function outer($selectors){try{return function()use($selectors){foreach((array)$selectors as$selector){try{return probe($selector);}catch(\\Exception $error){}}throw$error;};}finally{report();}}', 1];
         yield 'selector retry: iterator unknown' => ['function target($selectors){foreach($selectors as$selector){try{return probe($selector);}catch(\\Exception$error){}}throw$error;}', 1];
 
+        yield 'commented empty statement before local return' => ['function target() { '.$try.' /* fallback */ ; return $result; }', 0];
+        yield 'commented empty statements at file scope' => [$try.' /* first */ ; /* second */ ; return $result;', 0, false];
+        yield 'commented empty statement before work' => ['function target() { '.$try.' /* fallback */ ; record(); return $result; }', 1];
         yield 'direct local fallback' => ['function target() { '.$try.' return $result; }', 0];
         yield 'class caller carries fallback in explicit allocation' => ['class Consumer { public function target() { '.$try.' return new Outcome($result); } }', 0];
         yield 'native array value carries fallback' => ['function target() { '.$try.' return ["error" => $result, "other" => null]; }', 0];
