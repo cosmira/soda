@@ -38,6 +38,8 @@ final readonly class StateWriteSearch
     {
         return self::hasStateWrite($node) || self::hasMatch($node, static fn (Node $inner): bool => $inner instanceof Expr\CallLike
             || in_array($inner->getType(), ['Expr_PreInc', 'Expr_PostInc', 'Expr_PreDec', 'Expr_PostDec'], true)
+            || ($inner instanceof Expr\Variable && ! is_string($inner->name))
+            || ($inner instanceof Expr\StaticPropertyFetch && ! $inner->name instanceof Identifier)
             || ($inner instanceof Expr\PropertyFetch && ($inner !== $node || ! self::isPlainProperty($inner)))
             || ($inner instanceof Expr\ArrayDimFetch && ! self::isInertArrayTarget($inner)));
     }
@@ -47,7 +49,7 @@ final readonly class StateWriteSearch
      */
     private static function isInertArrayTarget(Expr\ArrayDimFetch $target): bool
     {
-        if (! $target->var instanceof Expr\Variable || ! is_string($target->var->name) || ! self::isLiteralArrayKey($target->dim)) {
+        if (! $target->var instanceof Expr\Variable || ! is_string($target->var->name) || ! self::isStringOrInteger($target->dim)) {
             return false;
         }
 
@@ -60,9 +62,9 @@ final readonly class StateWriteSearch
     /**
      * Literal string and integer keys have neither conversion effects nor changing selectors.
      */
-    private static function isLiteralArrayKey(?Node $key): bool
+    private static function isStringOrInteger(?Node $key): bool
     {
-        return $key instanceof Node\Scalar\String_ || $key instanceof Node\Scalar\Int_;
+        return in_array($key?->getType(), ['Scalar_String', 'Scalar_Int'], true);
     }
 
     /**
@@ -74,7 +76,7 @@ final readonly class StateWriteSearch
             return is_string($value->name);
         }
 
-        if ($value instanceof Node\Scalar\String_ || $value instanceof Node\Scalar\Int_) {
+        if (self::isStringOrInteger($value)) {
             return true;
         }
 

@@ -8,7 +8,7 @@
 
 `$value = $value ?? $fallback` names the target twice and asks the reader to confirm both spellings agree. The `??=` operator assigns the fallback in one step and evaluates the target once. The rule compares assignments whose right side is a null coalesce whose left operand prints exactly like the assignment target.
 
-Targets evaluated through calls, assignments or increments stay outside the comparison: the merged operator would evaluate them once instead of twice, changing behavior.
+Targets evaluated through calls, assignments or increments stay outside the comparison: the merged operator would evaluate them once instead of twice, changing behavior. Dynamic names such as `$$name` and `Record::$$name` can invoke `__toString()` twice. Using `??=` can skip the second conversion.
 
 An array offset qualifies only in the first statement of a callable, on a by-value native `array` parameter with a literal string or integer key. Its fallback must be a named local, a string or integer literal, `true`, `false`, `null`, or a literal array of these values without references or unpacking. Unknown containers, nested offsets and earlier setup stay outside this bounded proof: `ArrayAccess::offsetSet()` observes the write that `??=` can skip.
 
