@@ -44,6 +44,33 @@ final class ProjectMethodUsageTest extends TestCase
                 ['class Owner { private function save() {} function run('.$type.' $item) { $item?->save(); } }'], [],
             ];
         }
+        yield 'getter calls a private method' => [
+            ['class Owner { public string $text { get => $this->load(); } private function load(): string { return ""; } private function dead() {} }'],
+            ['Owner::dead'],
+        ];
+        yield 'trait getter uses the consuming scope' => [
+            ['trait ReadsText { public string $text { get { return self::load(); } } }',
+                'class Owner { use ReadsText; private static function load(): string { return ""; } }',
+                'class Other { private static function load(): string { return ""; } }'],
+            ['Other::load'],
+        ];
+        yield 'promoted setter calls a trait method' => [
+            ['trait Cleaner { private function clean($value) { return trim($value); } }',
+                'class Owner { use Cleaner; function __construct(public string $text { set => $this->clean($value); }) {} }'],
+            [],
+        ];
+        yield 'implicit setter input inherits the property type' => [
+            ['class Owner { public self $next { set => $value->copy(); } private function copy(): self { return clone $this; } }'],
+            [],
+        ];
+        yield 'explicit setter parameter has its own type' => [
+            ['class Owner { public self $next { set(self $item) { $this->next = $item->copy(); } } private function copy(): self { return clone $this; } }'],
+            [],
+        ];
+        yield 'block setter calls a private method' => [
+            ['class Owner { public string $text { set(string $input) { $this->text = $this->clean($input); } } private function clean($input) { return trim($input); } }'],
+            [],
+        ];
         yield 'owner calls separate concern' => [
             ['namespace App; trait Concern { private function save() {} }', 'namespace App; class Owner { use Concern; public function run() { $this->SAVE(); } }'], [],
         ];

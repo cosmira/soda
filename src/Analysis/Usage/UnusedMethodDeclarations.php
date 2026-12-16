@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Cosmira\Soda\Analysis\Usage;
 
 use Cosmira\Soda\Analysis\CallableIdentity;
+use Cosmira\Soda\Analysis\ClassFactsExtractor;
 use Cosmira\Soda\Analysis\Composition\BehaviorComposition;
 use Cosmira\Soda\Analysis\Composition\TraitUseFacts;
 use PhpParser\Node;
@@ -86,7 +87,35 @@ final class UnusedMethodDeclarations
             ];
         }
 
-        return $methods;
+        return $methods + self::hooks($type);
+    }
+
+    /**
+     * Property hooks own calls in the consuming class but cannot be unused methods.
+     *
+     * @return array<string, Method>
+     */
+    private static function hooks(Stmt\ClassLike $type): array
+    {
+        $hooks = [];
+        $members = [...$type->getProperties(), ...($type->getMethod('__construct')->params ?? [])];
+        foreach ($members as $member) {
+            foreach ($member->hooks ?? [] as $hook) {
+                $name = CallableIdentity::type($type).'::'.CallableIdentity::name($hook);
+                $bindings = $hook->name->toLowerString() === 'set' && $hook->params === []
+                    ? ['value' => ClassFactsExtractor::namedType($member->type)]
+                    : [];
+                $hooks[$name] = [
+                    'name'       => $name, 'line' => $hook->getStartLine(),
+                    'visibility' => self::visibility($member->flags),
+                    'abstract'   => $hook->body === null,
+                    'candidate'  => false,
+                    'calls'      => UnusedMethodCalls::collect([$hook], true, $bindings),
+                ];
+            }
+        }
+
+        return $hooks;
     }
 
     /**

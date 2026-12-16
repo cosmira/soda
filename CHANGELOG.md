@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+## 3.0.14 - 2026-12-16
+
+- Count calls from PHP 8.4 property hooks when checking for unused methods.
+
 ## 3.0.13 - 2026-12-16
 
 - Keep invalid and incomplete constructor initialization out of confirmed
