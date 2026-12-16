@@ -129,10 +129,6 @@ final readonly class ParameterInputFacts
     {
         $rows = [];
         foreach ((new NodeFinder)->findInstanceOf($nodes, Node\FunctionLike::class) as $callable) {
-            if (self::isEventListener($callable)) {
-                continue;
-            }
-
             $analysis = (new ParameterControlAnalysis)->analyze($callable);
             $modes = $analysis['modes'];
             if ($modes === []) {
@@ -140,7 +136,12 @@ final readonly class ParameterInputFacts
             }
 
             [, $method, , $class] = self::identity($callable);
-            foreach (array_values($callable->getParams()) as $position => $parameter) {
+            $parameters = array_values($callable->getParams());
+            if (self::isEventListener($callable)) {
+                unset($parameters[0]);
+            }
+
+            foreach ($parameters as $position => $parameter) {
                 $name = $parameter->var instanceof Expr\Variable ? $parameter->var->name : null;
                 if (is_string($name) && array_key_exists($name, $modes)) {
                     $rows[] = [
@@ -177,11 +178,15 @@ final readonly class ParameterInputFacts
     private static function isTypedListener(Node\FunctionLike $callable): bool
     {
         $registration = self::registration($callable, 'listen');
-        if ($registration === null || count($registration[1]) !== 1) {
+        if ($registration === null) {
             return false;
         }
 
-        [$receiver] = $registration;
+        [$receiver, $args] = $registration;
+        if (count($args) !== 1 || ($args['events'] ?? $args[0] ?? null) !== $callable) {
+            return false;
+        }
+
         $dispatcher = $receiver instanceof Expr
             ? self::isDispatcher($receiver)
             : ClassFactsExtractor::namedType($receiver) === 'illuminate\\support\\facades\\event';
@@ -192,7 +197,7 @@ final readonly class ParameterInputFacts
     /**
      * Only a direct listener argument registers a callback.
      *
-     * @return array{Node, list<Node\Arg>}|null
+     * @return array{Node, array<array-key, Expr>}|null
      */
     private static function registration(Node\FunctionLike $listener, string $method): ?array
     {
@@ -217,9 +222,27 @@ final readonly class ParameterInputFacts
             return null;
         }
 
-        $args = array_values($call->getArgs());
+        return [$receiver, self::listenerArguments($call)];
+    }
 
-        return in_array($argument, $args, true) ? [$receiver, $args] : null;
+    /**
+     * Named arguments keep their labels. Only positional arguments depend on source order.
+     *
+     * @return array<array-key, Expr>
+     */
+    private static function listenerArguments(Expr\CallLike $call): array
+    {
+        $args = [];
+        foreach (array_values($call->getArgs()) as $index => $arg) {
+            $key = $arg->name?->toString() ?? $index;
+            if ($arg->unpack || array_key_exists($key, $args)) {
+                return [];
+            }
+
+            $args[$key] = $arg->value;
+        }
+
+        return $args;
     }
 
     /**
@@ -303,14 +326,16 @@ final readonly class ParameterInputFacts
     private static function isEventListener(Node\FunctionLike $callable): bool
     {
         $registration = self::registration($callable, 'on');
-        if ($registration === null || count($registration[1]) !== 2) {
+        if ($registration === null) {
             return false;
         }
 
-        [$receiver, [$event, $handler]] = $registration;
+        [$receiver, $args] = $registration;
+        $event = $args['event'] ?? $args[0] ?? null;
+        $handler = $args['callback'] ?? $args[1] ?? null;
 
-        return $handler->value === $callable && $receiver instanceof Expr\Variable && $receiver->name === 'this'
-            && $event->value instanceof Node\Scalar\String_ && $event->value->value === 'key'
+        return count($args) === 2 && $handler === $callable && $receiver instanceof Expr\Variable && $receiver->name === 'this'
+            && $event instanceof Node\Scalar\String_ && $event->value === 'key'
             && str_starts_with(CallableIdentity::enclosingMethod($receiver) ?? '', 'Laravel\\Prompts\\');
     }
 

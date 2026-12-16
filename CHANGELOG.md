@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Respect named arguments in Laravel event registrations and keep checking additional parameters of Prompts key listeners.
 - Keep the declared factory return type when a PHPDoc description mentions `@return`.
 - Preserve trait import order for naming and parameter checks when parser nodes have non-sequential or string keys.
 

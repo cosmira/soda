@@ -384,6 +384,26 @@ final class ModeContractsTest extends TestCase
         self::assertStringContainsString('$route', $modes[2]->message);
     }
 
+    public function testOnlyTheKeySlotIsFixedWhenPromptsArgumentsAreNamed(): void
+    {
+        $this->source(<<<'PHP'
+            namespace Laravel\Prompts;
+            class Input {
+                public function listen() {
+                    $this->on(callback: fn ($key) => match ($key) { 0 => save(), 1 => send() }, event: 'key');
+                    $this?->on(event: 'key', callback: fn ($key, $mode = 0) => match ($mode) { 0 => save(), 1 => send() });
+                    $this->on('key', callback: fn ($key) => match ($key) { 0 => save(), 1 => send() });
+                    $this->on(callback: fn ($action) => match ($action) { 0 => save(), 1 => send() }, event: 'other');
+                }
+            }
+            PHP);
+
+        $modes = (new Runner)->check($this->files, [new NoModeParameters])->violations;
+        self::assertCount(2, $modes);
+        self::assertStringContainsString('$mode', $modes[0]->message);
+        self::assertStringContainsString('$action', $modes[1]->message);
+    }
+
     public function testStreamSeekIsBoundOnlyToTheRegisteredWrapper(): void
     {
         $this->source(<<<'PHP'

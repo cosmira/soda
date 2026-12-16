@@ -119,6 +119,18 @@ final class NoUnusedParametersTest extends TestCase
         self::assertStringContainsString('$untyped', $findings[5]->message);
     }
 
+    public function testOnlyTheEventsArgumentSuppliesAnInferredEventType(): void
+    {
+        $findings = $this->findings('<?php
+            use Illuminate\Support\Facades\Event;
+            Event::listen(events: fn (Received $event) => flush());
+            Event::listen(listener: fn (Received $explicit) => flush());
+        ');
+
+        self::assertCount(1, $findings);
+        self::assertStringContainsString('$explicit', $findings[0]->message);
+    }
+
     public function testOnlyLaravelDispatchersInferEventsFromTheirListeners(): void
     {
         $findings = $this->findings('<?php
