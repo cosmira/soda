@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Avoid copying growing groups when reporting repeated decisions, updates, configuration sequences, copied concerns and fragmented operations.
 - Detect duplicate methods that rename fields or relations in nullsafe calls while preserving differences in control flow.
 
 ## 3.0.39 - 2026-12-16

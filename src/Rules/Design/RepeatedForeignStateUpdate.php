@@ -59,9 +59,34 @@ final class RepeatedForeignStateUpdate extends Check
      */
     public function checkProject(ProjectFacts $project): iterable
     {
+        foreach ($this->updatesByField($project) as $consumers) {
+            if (count($consumers) < $this->minConsumers) {
+                continue;
+            }
+
+            $first = $consumers[0];
+            yield new Violation(
+                rule: $this->id(), file: $first['file'], value: count($consumers), threshold: $this->minConsumers - 1,
+                line: $first['line'],
+                message: 'The same arithmetic update of '.$first['owner'].'::$'.$first['field'].' is computed outside its owner in '.count($consumers)
+                    .' consumers: '.DesignEvidence::locations($consumers).'. Expression: '.$first['expression'].'.'
+                    .' If these express one domain operation, introduce a named method on '.$first['owner'].' (for example, debit($amount) for a balance subtraction).'
+                    .' A concern can organize related owner behavior. Transport records and generic numeric structures may intentionally expose this API; review the contract. No atomicity is inferred.',
+            );
+        }
+    }
+
+    /**
+     * Keep the first occurrence in each callable, in project order.
+     *
+     * @return array<string, non-empty-list<array{name: string, file: string, line: int, owner: string, field: string, expression: string}>>
+     */
+    private function updatesByField(ProjectFacts $project): array
+    {
         $types = DesignEvidence::types($project->files);
         $groups = [];
         foreach ($project->files as $file => $metrics) {
+            $seen = [];
             $design = $metrics['ownerDesign'] ?? [];
             foreach ($design['updates'] ?? [] as $update) {
                 $owner = $types[$update['type']] ?? null;
@@ -75,27 +100,18 @@ final class RepeatedForeignStateUpdate extends Check
                 }
 
                 $key = $update['type'].':'.$field.':'.$update['key'];
-                $consumers = $groups[$key] ?? [];
-                $consumers[$file.':'.$update['name']] ??= [...$update, 'file' => $file, 'owner' => $owner['name'], 'field' => $field];
-                $groups[$key] = $consumers;
+                $identity = $key."\0".$update['name'];
+                if (! array_key_exists($identity, $seen)) {
+                    $seen[$identity] = true;
+                    $groups[$key][] = [
+                        'name'  => $update['name'], 'file' => $file, 'line' => $update['line'],
+                        'owner' => $owner['name'], 'field' => $field, 'expression' => $update['expression'],
+                    ];
+                }
             }
         }
 
-        foreach ($groups as $consumers) {
-            if (count($consumers) < $this->minConsumers) {
-                continue;
-            }
-
-            $first = reset($consumers);
-            yield new Violation(
-                rule: $this->id(), file: $first['file'], value: count($consumers), threshold: $this->minConsumers - 1,
-                line: $first['line'],
-                message: 'The same arithmetic update of '.$first['owner'].'::$'.$first['field'].' is computed outside its owner in '.count($consumers)
-                    .' consumers: '.DesignEvidence::locations($consumers).'. Expression: '.$first['expression'].'.'
-                    .' If these express one domain operation, introduce a named method on '.$first['owner'].' (for example, debit($amount) for a balance subtraction).'
-                    .' A concern can organize related owner behavior. Transport records and generic numeric structures may intentionally expose this API; review the contract. No atomicity is inferred.',
-            );
-        }
+        return $groups;
     }
 
     /**
@@ -136,12 +152,7 @@ final class RepeatedForeignStateUpdate extends Check
      */
     private function isMatchingUpdateGetter(?array $getter, string $field, bool $finalOwner): bool
     {
-        if ($getter === null) {
-            return false;
-        }
-
-        $final = $finalOwner || $getter['final'];
-
-        return $getter['numericGetter'] && $getter['getter'] === $field && $final;
+        return $getter !== null && $getter['numericGetter'] && $getter['getter'] === $field
+            && ($finalOwner || $getter['final']);
     }
 }

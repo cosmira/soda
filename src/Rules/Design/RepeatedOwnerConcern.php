@@ -76,7 +76,7 @@ final class RepeatedOwnerConcern extends Check
     /**
      * Group owners that share an identical stateful member contract fingerprint.
      *
-     * @return array<string, non-empty-array<string, Concern>>
+     * @return array<string, non-empty-list<Concern>>
      */
     private function repeatedGroups(ProjectFacts $project): array
     {
@@ -88,7 +88,8 @@ final class RepeatedOwnerConcern extends Check
                 }
 
                 $evidence = $this->concernEvidence($type, $members);
-                $repeated = $this->registerGroupOwner($repeated, $type, $members, $evidence);
+                $key = $this->groupKey($type, $members, $evidence);
+                $repeated[$key][] = $evidence;
             }
         }
 
@@ -96,16 +97,13 @@ final class RepeatedOwnerConcern extends Check
     }
 
     /**
-     * Register one owner under the fingerprint of its shared state and method contracts.
+     * Compare fields by name and methods in declaration order.
      *
-     * @param array<string, non-empty-array<string, Concern>> $repeated
-     * @param OwnerType                                       $type
-     * @param Group                                           $members
-     * @param Concern                                         $evidence
-     *
-     * @return array<string, non-empty-array<string, Concern>>
+     * @param OwnerType $type
+     * @param Group     $members
+     * @param Concern   $evidence
      */
-    private function registerGroupOwner(array $repeated, array $type, array $members, array $evidence): array
+    private function groupKey(array $type, array $members, array $evidence): string
     {
         $state = array_intersect_key($type['propertyContracts'], array_fill_keys($evidence['fields'], true));
         ksort($state);
@@ -114,27 +112,22 @@ final class RepeatedOwnerConcern extends Check
             $contracts[$name] = [$method['visibility'], $method['final'], $method['body']];
         }
 
-        $key = hash('sha256', serialize([$state, $contracts]));
-        $owners = $repeated[$key] ?? [];
-        $owners[$type['name']] = $evidence;
-        $repeated[$key] = $owners;
-
-        return $repeated;
+        return hash('sha256', serialize([$state, $contracts]));
     }
 
     /**
      * Report one duplicated owner group with its locations and required owner fields.
      *
-     * @param non-empty-array<string, Concern> $owners
+     * @param non-empty-list<Concern> $owners
      */
     private function ownerViolation(array $owners): Violation
     {
-        $first = reset($owners);
+        $first = $owners[0];
         $rows = array_merge(...array_column($owners, 'rows'));
         $origin = $rows[0];
 
         return new Violation(
-            rule: $this->id(), file: $origin['file'], value: count($owners), threshold: $this->minOwners - 1, class: array_key_first($owners), line: $origin['line'],
+            rule: $this->id(), file: $origin['file'], value: count($owners), threshold: $this->minOwners - 1, class: $first['owner'], line: $origin['line'],
             message: 'The same stateful method group is copied across '.count($owners).' owners: '.DesignEvidence::locations($rows).'.'
                     .' Required owner fields: '.implode(', ', $first['fields']).'.'
                     ." If these express one behavior contract, share a concern (trait) on the owners; preserve each owner's invariants.",

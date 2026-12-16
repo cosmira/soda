@@ -60,6 +60,7 @@ final class RepeatedForeignStateDecision extends Check
         $types = DesignEvidence::types($project->files);
         $groups = [];
         foreach ($project->files as $file => $metrics) {
+            $seen = [];
             $design = $metrics['ownerDesign'] ?? [];
             foreach ($design['decisions'] ?? [] as $decision) {
                 $owner = $types[$decision['type']] ?? null;
@@ -68,19 +69,19 @@ final class RepeatedForeignStateDecision extends Check
                 }
 
                 $key = $decision['type'].':'.$decision['key'];
-                $consumers = $groups[$key] ?? [];
-                $identity = $file.':'.$decision['name'];
-                $consumers[$identity] ??= [...$decision, 'file' => $file, 'owner' => $owner['name']];
-                $groups[$key] = $consumers;
+                $identity = $key."\0".$decision['name'];
+                if (! array_key_exists($identity, $seen)) {
+                    $seen[$identity] = true;
+                    $groups[$key][] = ['name' => $decision['name'], 'file' => $file, 'line' => $decision['line'], 'owner' => $owner['name']];
+                }
             }
         }
 
-        foreach ($groups as $consumers) {
-            if (count($consumers) < $this->minConsumers) {
+        foreach ($groups as $rows) {
+            if (count($rows) < $this->minConsumers) {
                 continue;
             }
 
-            $rows = array_values($consumers);
             $first = $rows[0];
             yield new Violation(
                 rule: $this->id(), file: $first['file'], value: count($rows), threshold: $this->minConsumers - 1,

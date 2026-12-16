@@ -20,6 +20,8 @@ use InvalidArgumentException;
  * @phpstan-import-type SetupCall from ConfigurationEvidence
  * @phpstan-import-type OwnerMethod from OwnerStateEvidence
  * @phpstan-import-type OwnerType from OwnerStateEvidence
+ *
+ * @phpstan-type Scenario array{name: string, file: string, line: int, owner: string, steps: list<string>, returnsObject: bool}
  */
 #[Rule(
     label: 'Repeated object configuration:',
@@ -64,9 +66,26 @@ final class RepeatedConfigurationSequence extends Check
      */
     public function checkProject(ProjectFacts $project): iterable
     {
+        foreach ($this->scenariosBySequence($project) as $scenarios) {
+            if (count($scenarios) < $this->minOccurrences) {
+                continue;
+            }
+
+            yield $this->violation($scenarios);
+        }
+    }
+
+    /**
+     * Keep the first occurrence in each callable, in project order.
+     *
+     * @return array<string, non-empty-list<Scenario>>
+     */
+    private function scenariosBySequence(ProjectFacts $project): array
+    {
         $types = DesignEvidence::types($project->files);
         $groups = [];
         foreach ($project->files as $file => $metrics) {
+            $seen = [];
             $design = $metrics['ownerDesign'] ?? [];
             foreach ($design['sequences'] ?? [] as $sequence) {
                 $type = $types[$sequence['type']] ?? null;
@@ -80,25 +99,24 @@ final class RepeatedConfigurationSequence extends Check
                 }
 
                 $key = $sequence['type'].':'.implode(':', $steps);
-                $scenarios = $groups[$key] ?? [];
-                $scenarios[$file.':'.$sequence['name']] ??= [...$sequence, 'file' => $file, 'owner' => $type['name'], 'steps' => $steps];
-                $groups[$key] = $scenarios;
+                $identity = $key."\0".$sequence['name'];
+                if (! array_key_exists($identity, $seen)) {
+                    $seen[$identity] = true;
+                    $groups[$key][] = [
+                        'name'  => $sequence['name'], 'file' => $file, 'line' => $sequence['line'],
+                        'owner' => $type['name'], 'steps' => $steps, 'returnsObject' => $sequence['returnsObject'],
+                    ];
+                }
             }
         }
 
-        foreach ($groups as $scenarios) {
-            if (count($scenarios) < $this->minOccurrences) {
-                continue;
-            }
-
-            yield $this->violation(array_values($scenarios));
-        }
+        return $groups;
     }
 
     /**
      * Include the execution boundary and all participating consumers in one finding.
      *
-     * @param non-empty-list<array{name: string, file: string, line: int, owner: string, steps: list<string>, returnsObject: bool, ...}> $rows
+     * @param non-empty-list<Scenario> $rows
      */
     private function violation(array $rows): Violation
     {

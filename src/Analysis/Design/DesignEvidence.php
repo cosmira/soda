@@ -132,10 +132,17 @@ final class DesignEvidence
     }
 
     /**
-     * Describe all evidence locations using stable source names and lines.
+     * Keep each rule's discovery order in the report.
+     *
+     * @param array<array-key, array{name: string, file: string, line: int, ...}> $rows
      */
     public static function locations(array $rows): string
     {
-        return implode('; ', array_map(static fn (array $row): string => $row['name'].' at '.$row['file'].':'.$row['line'], $rows));
+        $locations = [];
+        foreach ($rows as $row) {
+            $locations[] = $row['name'].' at '.$row['file'].':'.$row['line'];
+        }
+
+        return implode('; ', $locations);
     }
 }

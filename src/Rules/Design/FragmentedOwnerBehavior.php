@@ -74,9 +74,7 @@ final class FragmentedOwnerBehavior extends Check
         foreach ($types as $type) {
             $operations = $this->operations($type, $types, $used);
             foreach ($operations as $owner => $rows) {
-                $classes = $groups[$owner] ?? [];
-                $classes[$type['name']] = $rows;
-                $groups[$owner] = $classes;
+                $groups[$owner][] = $rows;
             }
         }
 
@@ -85,7 +83,7 @@ final class FragmentedOwnerBehavior extends Check
                 continue;
             }
 
-            $rows = array_merge(...array_values($classes));
+            $rows = array_merge(...$classes);
             $origin = $rows[0];
             yield new Violation(
                 rule: $this->id(), file: $origin['file'], value: count($classes), threshold: $this->minClasses - 1,
@@ -123,9 +121,7 @@ final class FragmentedOwnerBehavior extends Check
                 continue;
             }
 
-            $operations = $rows[$owner] ?? [];
-            $operations[] = ['name' => $type['name'].'::'.$method['name'].'()', 'file' => $type['file'], 'line' => $method['line']];
-            $rows[$owner] = $operations;
+            $rows[$owner][] = ['name' => $type['name'].'::'.$method['name'].'()', 'file' => $type['file'], 'line' => $method['line']];
         }
 
         return $rows;

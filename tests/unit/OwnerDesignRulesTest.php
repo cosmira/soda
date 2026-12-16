@@ -187,6 +187,23 @@ PHP]));
         self::assertSame(3, substr_count($issues[0]->message, '{anonymous}@1:'));
     }
 
+    public function testInterleavedQuestionsKeepSeparateConsumersInSourceOrder(): void
+    {
+        $source = <<<'PHP'
+            <?php namespace App;
+            use Domain\Post;
+            function first(Post $p) { return $p->published && !$p->deleted; }
+            function second(Post $p) { return $p->published && $p->deleted; }
+            function third(Post $p) { return $p->published && !$p->deleted; }
+            function fourth(Post $p) { return $p->published && $p->deleted; }
+            PHP;
+
+        $hits = $this->findings(new RepeatedForeignStateDecision(minConsumers: 2), [$this->owner(), $source]);
+        self::assertSame([2, 2], array_column($hits, 'value'));
+        self::assertMatchesRegularExpression('/first at .+:3; .+third at .+:5/', $hits[0]->message);
+        self::assertMatchesRegularExpression('/second at .+:4; .+fourth at .+:6/', $hits[1]->message);
+    }
+
     public function testRepeatedForeignQuestionCountsDistinctConsumersAndAliases(): void
     {
         $sources = [$this->owner()];

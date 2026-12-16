@@ -13,7 +13,7 @@ use Cosmira\Soda\Analysis\Design\OwnerStateEvidence;
  * @phpstan-import-type OwnerType from OwnerStateEvidence
  *
  * @phpstan-type Group array<string, OwnerMethod>
- * @phpstan-type Concern array{fields: list<string>, rows: list<array{name: string, file: string, line: int}>}
+ * @phpstan-type Concern array{owner: string, fields: list<string>, rows: list<array{name: string, file: string, line: int}>}
  *
  * @internal
  */
@@ -140,6 +140,6 @@ trait OwnerGroups
         $fields = array_values(array_unique($fields));
         sort($fields);
 
-        return ['fields' => $fields, 'rows' => $rows];
+        return ['owner' => $type['name'], 'fields' => $fields, 'rows' => $rows];
     }
 }
