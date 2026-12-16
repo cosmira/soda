@@ -631,7 +631,7 @@ trait FactoryParameterDispatch
     private static function recordFieldWrite(array &$flow, string $field, array $write): void
     {
         $writes = $flow['writes'];
-        $writes[$field] = [...($writes[$field] ?? []), $write];
+        $writes[$field][] = $write;
         $flow['writes'] = $writes;
     }
 

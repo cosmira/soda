@@ -224,7 +224,7 @@ final class Cohesion
                 ? ['unknown' => [...$type['unknown'], 'duplicate declaration '.$name]] + $type
                 : $types[$key] ?? throw new \LogicException('Missing composed declaration '.$key);
             if ($this->hasInheritedPrivateMembers($surface, $types)) {
-                $surface['unknown'] = [...$surface['unknown'], 'inherited private member identity requires scope resolution'];
+                $surface['unknown'][] = 'inherited private member identity requires scope resolution';
             }
 
             $composed = $this->connections($surface);

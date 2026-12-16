@@ -110,7 +110,7 @@ final readonly class TellDontAskCommandCollector
 
         foreach ($statements as $statement) {
             if ($statement instanceof Expression) {
-                $commands = [...$commands, ...$this->fromExpr($statement->expr)];
+                array_push($commands, ...$this->fromExpr($statement->expr));
 
                 continue;
             }
@@ -121,16 +121,16 @@ final readonly class TellDontAskCommandCollector
                 continue;
             }
 
-            $commands = [...$commands, ...$this->fromStatements($statement->stmts)];
+            array_push($commands, ...$this->fromStatements($statement->stmts));
 
             foreach ($statement->elseifs as $elseif) {
-                $commands = [...$commands, ...$this->fromStatements($elseif->stmts)];
+                array_push($commands, ...$this->fromStatements($elseif->stmts));
             }
 
             $elseStatements = $statement->else->stmts ?? [];
 
             if ($elseStatements !== []) {
-                $commands = [...$commands, ...$this->fromStatements($elseStatements)];
+                array_push($commands, ...$this->fromStatements($elseStatements));
             }
         }
 

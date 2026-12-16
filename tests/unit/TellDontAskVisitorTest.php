@@ -264,6 +264,21 @@ PHP;
         $this->assertSame('notify', $result[0]['command']);
     }
 
+    public function testCommandsKeepSourceOrderAcrossNestedBranches(): void
+    {
+        $hits = $this->parseAndCollect('<?php
+            function run($user, $flag) {
+                if ($user->isReady()) {
+                    $user->start();
+                    if ($flag) { $user->save(); }
+                    elseif (!$flag) { $user->skip(); }
+                    else { $user->reset(); }
+                    $user->save();
+                }
+            }');
+        self::assertSame(['start', 'save', 'skip', 'reset', 'save'], array_column($hits, 'command'));
+    }
+
     public function testNestedConditions(): void
     {
         $code = <<<'PHP'

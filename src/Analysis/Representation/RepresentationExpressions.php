@@ -328,7 +328,7 @@ trait RepresentationExpressions
         $trace = ['origin' => $receiver['origin'], 'representation' => $receiver['class'], 'field' => $node['name'],
             'fields'       => $fields, 'extraction' => $point, 'path' => [...$receiver['history'], $point],
             'processed'    => false, 'concept' => self::TYPE_UNKNOWN, 'epoch' => $this->epoch];
-        $value['traces'] = [...$value['traces'], $trace];
+        $value['traces'][] = $trace;
 
         return $this->visit($value, $point);
     }
@@ -716,7 +716,7 @@ trait RepresentationExpressions
     private function visit(array $value, array $point): array
     {
         if (count($value['history']) < $this->maxSteps) {
-            $value['history'] = [...$value['history'], $point];
+            $value['history'][] = $point;
         }
 
         foreach ($value['traces'] as &$trace) {
@@ -727,7 +727,7 @@ trait RepresentationExpressions
             }
 
             if (end($trace['path']) !== $point) {
-                $trace['path'] = [...$trace['path'], $point];
+                $trace['path'][] = $point;
             }
         }
 

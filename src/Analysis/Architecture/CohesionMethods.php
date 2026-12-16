@@ -62,7 +62,7 @@ trait CohesionMethods
         while ($nodes !== []) {
             $node = array_pop($nodes);
             if ($node instanceof Node\FunctionLike) {
-                $result['unknown'] = [...$result['unknown'], 'nested callable may capture this'];
+                $result['unknown'][] = 'nested callable may capture this';
 
                 continue;
             }
@@ -119,12 +119,12 @@ trait CohesionMethods
         $key = $isField ? 'fields' : self::CALLS;
         $name = $this->literalMember($node->name);
         if ($name !== null) {
-            $result[$key] = [...$result[$key], $name];
+            $result[$key][] = $name;
 
             return $result;
         }
 
-        $result['unknown'] = [...$result['unknown'], 'dynamic this member'];
+        $result['unknown'][] = 'dynamic this member';
 
         return $result;
     }
@@ -158,14 +158,14 @@ trait CohesionMethods
         $receiver = strtolower($node->class->toString());
         $name = $this->literalMember($node->name);
         if ($receiver === 'self' && $name !== null) {
-            $result['calls'] = [...$result['calls'], $name];
+            $result['calls'][] = $name;
 
             return $result;
         }
 
         $isLateBound = in_array($receiver, ['self', 'parent', 'static'], true);
         if ($isLateBound) {
-            $result['unknown'] = [...$result['unknown'], 'unresolved '.$receiver.' call'];
+            $result['unknown'][] = 'unresolved '.$receiver.' call';
         }
 
         return $result;
@@ -196,7 +196,7 @@ trait CohesionMethods
         };
         if ($evidence !== null) {
             [$category, $reason] = $evidence;
-            $result[$category] = [...$result[$category], $reason];
+            $result[$category][] = $reason;
         }
 
         return $result;

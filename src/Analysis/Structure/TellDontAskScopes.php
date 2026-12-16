@@ -201,11 +201,11 @@ trait TellDontAskScopes
      */
     private function recordBindingEvent(array &$events, string $name, int $position, ?Node $target = null): void
     {
-        $events[$name] = [...($events[$name] ?? []), $position];
+        $events[$name][] = $position;
         $base = $this->indexedContainer($target);
         if ($base !== null) {
             $group = $base.'[*]';
-            $events[$group] = [...($events[$group] ?? []), $position];
+            $events[$group][] = $position;
         }
     }
 

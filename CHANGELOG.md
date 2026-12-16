@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Avoid repeatedly copying growing lists while collecting commands, method calls and analysis traces.
+
 ## 3.0.63 - 2026-12-17
 
 - Track calls through local aliases, including reference and null-coalescing assignments. Report unrelated unused methods when all alias calls are explicit.

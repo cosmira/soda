@@ -169,7 +169,7 @@ final readonly class BooleanMethodPrefixInspector
                 return true;
             }
 
-            $pending = [...$pending, ...$ancestorType['inherits']];
+            array_push($pending, ...$ancestorType['inherits']);
         }
 
         return false;

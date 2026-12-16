@@ -177,7 +177,7 @@ final class BehaviorComposition
                     continue;
                 }
 
-                $import['unknown'] = [...$import['unknown'], 'trait conflict across use groups '.$method];
+                $import['unknown'][] = 'trait conflict across use groups '.$method;
             }
 
             $imported += $concrete;
@@ -261,7 +261,7 @@ final class BehaviorComposition
     {
         $ambiguous = $base['ambiguousProperties'] ?? [];
         foreach ($this->redeclarations($base, $trait) as $property) {
-            $base['unknown'] = [...$base['unknown'], 'trait property compatibility unresolved '.$property];
+            $base['unknown'][] = 'trait property compatibility unresolved '.$property;
             $ambiguous[$property] = true;
         }
 
@@ -273,7 +273,7 @@ final class BehaviorComposition
         $base['blockedReads'] = ($base['blockedReads'] ?? []) + ($trait['blockedReads'] ?? []);
         $base['propertyOrigins'] = ($base['propertyOrigins'] ?? []) + ($trait['propertyOrigins'] ?? []);
         $base['ambiguousProperties'] = ($base['ambiguousProperties'] ?? []) + ($trait['ambiguousProperties'] ?? []);
-        $base['unknown'] = [...$base['unknown'], ...$trait['unknown']];
+        array_push($base['unknown'], ...$trait['unknown']);
 
         foreach ($trait['methods'] as $method => $body) {
             $candidates = $sources[$method] ?? [];
@@ -299,7 +299,7 @@ final class BehaviorComposition
             $concrete = array_filter($candidates, static fn (array $body): bool => ! ($body['abstract'] ?? false));
             $candidates = $concrete === [] ? $candidates : $concrete;
             if (! isset($own[$method]) && ! $this->hasSingleImplementation($candidates)) {
-                $base['unknown'] = [...$base['unknown'], 'trait method conflict '.$method];
+                $base['unknown'][] = 'trait method conflict '.$method;
 
                 continue;
             }
@@ -456,14 +456,14 @@ final class BehaviorComposition
         $candidates = $sources[$method] ?? [];
         $isAmbiguous = $adaptation['trait'] === null && count($candidates) !== 1;
         if ($isAmbiguous) {
-            $base['unknown'] = [...$base['unknown'], 'ambiguous trait alias '.$method];
+            $base['unknown'][] = 'ambiguous trait alias '.$method;
 
             return [$methods, $base];
         }
 
         $body = $adaptation['trait'] === null ? reset($candidates) : ($candidates[$adaptation['trait']] ?? null);
         if (! is_array($body)) {
-            $base['unknown'] = [...$base['unknown'], 'unresolved trait alias '.$method];
+            $base['unknown'][] = 'unresolved trait alias '.$method;
 
             return [$methods, $base];
         }
