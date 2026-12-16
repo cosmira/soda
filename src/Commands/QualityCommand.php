@@ -85,12 +85,10 @@ final class QualityCommand extends Command
         }
 
         try {
-            $file = $this->reportPath('report-file');
-            $research = $this->reportPath('research-json');
-            $this->validateReports($file, $research);
-            $result = $this->analyze($directories, $root, [$file, $research]);
+            [$file, $research] = $this->reportPaths();
+            [$result, $sources] = $this->analyze($directories, $root, [$file, $research]);
             $metadata = new RuleMetadata(RuleCatalog::definitions());
-            $report = $this->writeReports($result, $metadata, $file, $research);
+            $report = $this->writeReports($result, $metadata, $file, $research, $sources);
         } catch (ConfigException $configException) {
             $this->error($configException->getMessage());
 
@@ -108,22 +106,26 @@ final class QualityCommand extends Command
     }
 
     /**
-     * Reject inconsistent output options before loading application configuration.
+     * Both destinations must remain writable and distinct through analysis.
      *
      * @throws ConfigException
+     *
+     * @return array{?string, ?string}
      */
-    private function validateReports(?string $file, ?string $research): void
+    private function reportPaths(): array
     {
+        $file = $this->reportPath('report-file');
+        $research = $this->reportPath('research-json');
         $type = $this->option('report-type');
         $omitted = $type === null && ! $this->input->hasParameterOption('--report-type');
         throw_if(! $omitted && ! in_array($type, self::REPORT_TYPES, true), ConfigException::class, 'The report type must be one of: json, junit, teamcity.');
         throw_if($file !== null && $omitted, ConfigException::class, '--report-file requires --report-type.');
-        if ($file === null || $research === null) {
-            return;
+        if ($file !== null && $research !== null) {
+            $sameFile = $file === $research || (is_file($file) && is_file($research) && stat($file) === stat($research));
+            throw_if($sameFile, ConfigException::class, '--report-file and --research-json must use different files.');
         }
 
-        $sameFile = $file === $research || (is_file($file) && is_file($research) && stat($file) === stat($research));
-        throw_if($sameFile, ConfigException::class, '--report-file and --research-json must use different files.');
+        return [$file, $research];
     }
 
     /**
@@ -134,8 +136,10 @@ final class QualityCommand extends Command
      * @param list<string|null>      $reports
      *
      * @throws ConfigException
+     *
+     * @return array{QualityResult, list<string>}
      */
-    private function analyze(array $requested, string $root, array $reports): QualityResult
+    private function analyze(array $requested, string $root, array $reports): array
     {
         $configPath = $this->pathOption('config');
         $paths = $this->cliExclusions();
@@ -156,7 +160,7 @@ final class QualityCommand extends Command
 
         throw_if($files === [], ConfigException::class, 'No files found to scan');
 
-        return $this->runner->check($files, $config->checks());
+        return [$this->runner->check($files, $config->checks()), $sources];
     }
 
     /**
@@ -345,9 +349,11 @@ final class QualityCommand extends Command
     /**
      * Return only the report destined for stdout after all requested files are written.
      *
+     * @param list<string> $sources All discovered inputs, including excluded files.
+     *
      * @throws ConfigException
      */
-    private function writeReports(QualityResult $result, RuleMetadata $metadata, ?string $file, ?string $research): ?string
+    private function writeReports(QualityResult $result, RuleMetadata $metadata, ?string $file, ?string $research, array $sources): ?string
     {
         $report = match ($this->option('report-type')) {
             'json'     => $this->json((new QualityJsonReportFormatter($metadata))->format($result))."\n",
@@ -359,19 +365,25 @@ final class QualityCommand extends Command
         $outputs = [];
         if ($file !== null && $report !== null) {
             $outputs[$file] = $report;
+            $report = null;
         }
 
         if ($research !== null) {
             $outputs[$research] = $this->json((new ResearchJsonReportFormatter)->format($result));
         }
 
-        // Checks and formatters can load additional PHP files after discovery.
-        $this->protectInputs(array_keys($outputs), []);
+        // Checks and formatters can load files or change links after discovery.
+        if ($outputs !== []) {
+            clearstatcache(true);
+            $this->protectInputs(array_keys($outputs), $sources);
+            throw_if($this->reportPaths() !== [$file, $research], ConfigException::class, 'Cannot write reports: destination changed during analysis.');
+        }
+
         foreach ($outputs as $path => $content) {
             throw_if(file_put_contents($path, $content) !== strlen($content), ConfigException::class, 'Failed to write report to '.$path);
         }
 
-        return $file === null ? $report : null;
+        return $report;
     }
 
     /**

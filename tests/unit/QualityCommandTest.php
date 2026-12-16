@@ -411,6 +411,70 @@ PHP);
         }
     }
 
+    #[TestWith(['link', 'Example.php'])]
+    #[TestWith(['symlink', 'Example.php'])]
+    #[TestWith(['link', 'quality.json'])]
+    #[TestWith(['symlink', 'missing.json'])]
+    #[TestWith(['symlink', 'existing.json'])]
+    public function testReportsRemainDistinctFromInputsAndEachOtherAfterAnalysis(string $link, string $target): void
+    {
+        $project = $this->minimalConfiguredProject('soda-late-link');
+        $quality = $project['dir'].'/quality.json';
+        $research = $project['dir'].'/research.json';
+        $existing = $project['dir'].'/existing.json';
+        file_put_contents($existing, 'keep');
+        $source = file_get_contents($project['php']);
+        file_put_contents($quality, 'previous report');
+        file_put_contents($project['soda'], <<<PHP
+<?php
+return \\Cosmira\\Soda\\Config\\Soda::configure()->with([new class extends \\Cosmira\\Soda\\Contracts\\Check {
+    public function id(): string { return 'custom'; }
+    public function checkProject(\\Cosmira\\Soda\\Analysis\\ProjectFacts \$project): iterable {
+        {$link}(__DIR__.'/$target', __DIR__.'/research.json');
+        return [];
+    }
+}]);
+PHP);
+
+        try {
+            $container = new Application();
+            $artisan = new ConsoleApplication($container, new Dispatcher($container), '8.0');
+            $artisan->setAutoExit(false);
+            $artisan->add($container->make(QualityCommand::class));
+            $input = new ArrayInput([
+                'command'         => 'quality',
+                'path'            => [$project['dir']],
+                '--report-type'   => 'json',
+                '--report-file'   => $quality,
+                '--research-json' => $research,
+            ]);
+            $output = new BufferedOutput();
+            $exit = $artisan->run($input, $output);
+
+            self::assertSame($source, file_get_contents($project['php']));
+            self::assertSame('keep', file_get_contents($existing));
+            self::assertSame('previous report', file_get_contents($quality));
+            self::assertSame(1, $exit);
+            $reason = match ($target) {
+                'quality.json'  => 'different files',
+                'existing.json' => 'destination changed',
+                'missing.json'  => 'Cannot write',
+                default         => 'Cannot overwrite input',
+            };
+            self::assertStringContainsString($reason, $output->fetch());
+        } finally {
+            if (is_file($research) || is_link($research)) {
+                unlink($research);
+            }
+            unlink($existing);
+            unlink($quality);
+            if (is_file($project['dir'].'/missing.json')) {
+                unlink($project['dir'].'/missing.json');
+            }
+            $this->cleanupMinimalConfiguredProject($project);
+        }
+    }
+
     public function testHardLinkedReportsCannotOverwriteEachOther(): void
     {
         $project = $this->minimalConfiguredProject('soda-linked-reports');

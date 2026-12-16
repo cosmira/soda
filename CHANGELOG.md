@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+## 3.0.41 - 2026-12-16
+
+- Recheck both report destinations before writing so links created during analysis cannot redirect a report onto a source file or the other report.
+
 ## 3.0.40 - 2026-12-16
 
 - Collect repeated string literals, identical branches and compound conditions without repeatedly copying their locations.
