@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+## 3.0.58 - 2026-12-16
+
+- Ignore TODO and FIXME inside Unicode identifiers and spaced PHP member access while reporting later markers on the same line.
+
 ## 3.0.57 - 2026-12-16
 
 - Recognize quoted calls that terminate broad catches and trace quoted method and property names in representation reports.

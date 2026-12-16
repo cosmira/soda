@@ -72,7 +72,8 @@ final class SourceCommentIssueScanner
      */
     private static function marker(string $text): ?string
     {
-        $found = preg_match('/`+[^`]*`+(*SKIP)(*F)|(?<![$\\\\]|->|::)\b(?:TODO|FIXME)\b(?!::|\\\\)/i', $text, $matches);
+        $unicode = mb_check_encoding($text, 'UTF-8') ? 'u' : '';
+        $found = preg_match('/(?:`+[^`]*`+|(?:->|::)\h*\w+)(*SKIP)(*F)|(?<![$\\\\])\b(?:TODO|FIXME)\b(?!\h*::|\\\\)/i'.$unicode, $text, $matches);
         if ($found === false) {
             throw new ParserException('Cannot scan comments: '.preg_last_error_msg());
         }

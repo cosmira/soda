@@ -11,7 +11,8 @@ A TODO or FIXME comment is an anonymous promise: it records that someone intende
 Soda reports the first marker on each comment line, including PHPDoc tags
 and markers with an issue number or a username. Inline examples in backticks,
 PHP variables such as `$todo` and member names or qualified names such as `Domain\Todo` are
-ignored. A marker after an example still counts.
+ignored. This includes spaced member access such as `Status :: TODO`.
+A marker after an example still counts.
 
 If a regular expression fails during comment analysis, Soda reports `parse_error`
 with the PCRE error message for that file.
