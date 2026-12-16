@@ -45,14 +45,14 @@ final class NoRedundantLocalInterfaces extends Check
             $usage = $facts['interfaceUsage'] ?? [];
             $references += $usage['references'] ?? [];
             $dependencies = array_replace_recursive($dependencies, $usage['dependencies'] ?? []);
-            foreach ($usage['declarations'] ?? [] as $key => $declaration) {
-                $declarations[$key] = $declaration + ['file' => $file];
+            foreach ($usage['declarations'] ?? [] as $declaration) {
+                $declarations[] = $declaration + ['file' => $file];
             }
         }
 
         $references = $this->reachable($references, $dependencies);
-        foreach ($declarations as $key => $declaration) {
-            if (array_key_exists($key, $references)) {
+        foreach ($declarations as $declaration) {
+            if (array_key_exists(strtolower($declaration['name']), $references)) {
                 continue;
             }
 

@@ -11,6 +11,7 @@ use Cosmira\Soda\Analysis\ProjectFacts;
 use Cosmira\Soda\Contracts\Check;
 use Cosmira\Soda\Rules\Architecture\NoEmptyLocalInterfaces;
 use Cosmira\Soda\Rules\Architecture\NoRedundantLocalInterfaces;
+use PhpParser\Node\Stmt\Interface_;
 use PhpParser\ParserFactory;
 use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
@@ -31,6 +32,41 @@ final class LocalInterfaceRulesTest extends TestCase
     {
         $source = ['<?php namespace Contracts; interface ParentContract { function run(); }', '<?php namespace App; use Contracts\\ParentContract as Base; interface Child extends Base {}'];
         self::assertSame([], $this->findings(new NoEmptyLocalInterfaces, $source));
+    }
+
+    public function testMissingInterfaceNameStopsCollection(): void
+    {
+        $interface = new Interface_('Role');
+        $interface->name = null;
+
+        $this->expectException(ParserException::class);
+        $this->expectExceptionMessage('Missing interface name');
+        InterfaceFacts::collect([$interface]);
+    }
+
+    #[TestWith(['if ($modern) { interface Role { function run(); } } else { interface ROLE {} }'])]
+    #[TestWith(['interface Role { function run(); }', 'interface ROLE {}'])]
+    #[TestWith(['interface ROLE {}', 'interface Role { function run(); }'])]
+    public function testAlternativeInterfacesCannotProveAnEmptyInheritedContract(string ...$definitions): void
+    {
+        $sources = array_map(static fn (string $code): string => '<?php '.$code, $definitions);
+        $sources[] = '<?php interface Worker extends Role {} function work(Worker $worker) {}';
+
+        self::assertSame([], $this->findings(new NoEmptyLocalInterfaces, $sources));
+        self::assertSame([], $this->findings(new NoRedundantLocalInterfaces, $sources));
+    }
+
+    public function testEachUnusedInterfaceDeclarationKeepsItsLocation(): void
+    {
+        $sources = ['<?php if ($modern) {
+            interface Role { function run(); }
+        } else {
+            interface ROLE {}
+        }', '<?php interface Role {}'];
+
+        $findings = $this->findings(new NoRedundantLocalInterfaces, $sources);
+        self::assertSame([2, 4, 1], array_column($findings, 'line'));
+        self::assertSame(['Role', 'ROLE', 'Role'], array_column($findings, 'class'));
     }
 
     public function testEmptyMarkersCanDeclareAnExplicitProtocol(): void

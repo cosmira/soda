@@ -47,19 +47,24 @@ final class NoEmptyLocalInterfaces extends Check
     {
         $interfaces = [];
         $tested = [];
+        $excluded = array_fill_keys(array_map(strtolower(...), $this->protocols), false);
         foreach ($project->files as $file => $facts) {
             $usage = $facts['interfaceUsage'] ?? [];
             $tested += $usage['typeTests'] ?? [];
-            foreach ($usage['declarations'] ?? [] as $key => $declaration) {
+            foreach ($usage['declarations'] ?? [] as $declaration) {
+                $key = strtolower($declaration['name']);
+                if (array_key_exists($key, $interfaces)) {
+                    $excluded[$key] = false;
+                }
+
                 $interfaces[$key] = $declaration + ['file' => $file];
             }
         }
 
         $contracts = ExternalParameterContracts::resolve($interfaces, array_keys($project->files));
-        $protocols = array_fill_keys(array_map(strtolower(...), $this->protocols), true);
         foreach ($interfaces as $key => $declaration) {
-            $seen = [];
-            if (array_key_exists($key, $tested) || ! $this->isEmpty($key, $contracts, $protocols, $seen)) {
+            $seen = $excluded;
+            if (array_key_exists($key, $tested) || ! $this->isEmpty($key, $contracts, $seen)) {
                 continue;
             }
 
@@ -72,22 +77,18 @@ final class NoEmptyLocalInterfaces extends Check
     }
 
     /**
-     * Every reachable parent must be known and empty before a marker is proven.
+     * Excluded contracts stop the search. Revisiting a cycle adds no members.
      *
      * @param array<string, InterfaceDeclaration|ParameterType> $interfaces
-     * @param array<string, true>                               $protocols
-     * @param array<string, true>                               $seen
+     * @param array<string, bool>                               $seen
      */
-    private function isEmpty(string $key, array $interfaces, array $protocols, array &$seen): bool
+    private function isEmpty(string $key, array $interfaces, array &$seen): bool
     {
         if (array_key_exists($key, $seen)) {
-            return true;
+            return $seen[$key];
         }
 
         $seen[$key] = true;
-        if (array_key_exists($key, $protocols)) {
-            return false;
-        }
 
         $declaration = $interfaces[$key] ?? null;
         if ($declaration === null) {
@@ -99,7 +100,7 @@ final class NoEmptyLocalInterfaces extends Check
         }
 
         foreach ($declaration['parents'] as $parent) {
-            if (! $this->isEmpty($parent, $interfaces, $protocols, $seen)) {
+            if (! $this->isEmpty($parent, $interfaces, $seen)) {
                 return false;
             }
         }

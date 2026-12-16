@@ -92,24 +92,43 @@ final class InterfaceFacts
     }
 
     /**
+     * Only classes may be anonymous.
+     *
+     * @throws ParserException
+     */
+    private static function interfaceName(Stmt\Interface_ $interface): string
+    {
+        $name = $interface->namespacedName ?? $interface->name ?? throw new ParserException('Missing interface name at line '.$interface->getStartLine());
+
+        return $name->toString();
+    }
+
+    /**
      * Index every declared interface with its method signatures and inherited contracts.
      *
      * @param list<Node> $nodes
+     *
+     * @throws ParserException
      *
      * @return array<string, InterfaceDeclaration>
      */
     private static function declaredInterfaces(array $nodes): array
     {
         $interfaces = [];
-        foreach ((new NodeFinder)->findInstanceOf($nodes, Stmt\Interface_::class) as $interface) {
-            $name = ($interface->namespacedName ?? $interface->name)->toString();
+        foreach ((new NodeFinder)->findInstanceOf($nodes, Stmt\Interface_::class) as $index => $interface) {
+            $name = self::interfaceName($interface);
             $parents = array_map(static fn (Node\Name $parent): string => $parent->toString(), array_values($interface->extends));
             $methods = [];
             foreach ($interface->getMethods() as $method) {
                 $methods[] = strtolower($method->name->toString());
             }
 
-            $interfaces[strtolower($name)] = [
+            $key = strtolower($name);
+            if (array_key_exists($key, $interfaces)) {
+                $key .= '@'.$index;
+            }
+
+            $interfaces[$key] = [
                 'name'          => $name,
                 'isInterface'   => true,
                 'hasProperties' => $interface->getProperties() !== [],
@@ -127,6 +146,8 @@ final class InterfaceFacts
      * Separate free type references from dependencies owned by an interface declaration.
      *
      * @param list<Node> $nodes
+     *
+     * @throws ParserException
      *
      * @return array{0: array<string, true>, 1: array<string, array<string, true>>, 2: array<string, true>}
      */
@@ -216,13 +237,15 @@ final class InterfaceFacts
 
     /**
      * Interface signatures and inheritance only consume contracts when the owning interface is used.
+     *
+     * @throws ParserException
      */
     private static function interfaceOwner(Node $node): ?string
     {
         $parent = $node;
         while ($parent instanceof Node) {
             if ($parent instanceof Stmt\Interface_) {
-                return strtolower(($parent->namespacedName ?? $parent->name)->toString());
+                return strtolower(self::interfaceName($parent));
             }
 
             $parent = $parent->getAttribute(self::PARENT_ATTRIBUTE);

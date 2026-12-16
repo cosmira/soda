@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+## 3.0.52 - 2026-12-16
+
+- Preserve conditional interface declarations, report each unused location and avoid empty-contract advice for ambiguous parents.
+
 ## 3.0.51 - 2026-12-16
 
 - Check class, method and namespace name lengths even when a name matches a built-in variable.
