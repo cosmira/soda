@@ -239,9 +239,9 @@ final class ExternalParameterContractsTest extends TestCase
 
             self::assertSame($expected, array_column($result->violations->all(), 'class'));
 
-            $this->write($root, 'vendor/vendor/api/src/Scope.php', '<?php interface Broken {');
+            $broken = $this->write($root, 'vendor/vendor/api/src/Scope.php', '<?php interface Broken {');
             $this->expectException(ConfigException::class);
-            $this->expectExceptionMessage('src/Scope.php: Syntax error');
+            $this->expectExceptionMessage(realpath($broken).': Syntax error');
             (new Runner)->check([$path], [new $rule]);
         });
     }
