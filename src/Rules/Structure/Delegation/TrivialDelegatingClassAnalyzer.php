@@ -62,23 +62,20 @@ final readonly class TrivialDelegatingClassAnalyzer
      */
     private function findingFor(Class_ $class): ?TrivialDelegatingClassFinding
     {
-        $isInspectable = $this->classPolicy->isInspectableConcrete($class);
-        if (! $isInspectable) {
+        if (! $this->classPolicy->isInspectableConcrete($class)) {
             return null;
         }
 
         $methods = $this->operations($class);
-        $delegates = array_unique(array_map($this->methodProbe->delegatedProperty(...), $methods));
-        $delegate = reset($delegates);
-        $isTransparent = count($delegates) === 1 && is_string($delegate)
-            && $this->classPolicy->hasOnlyDelegateState($class, $delegate);
-        if (! $isTransparent) {
+        if ($methods === []) {
             return null;
         }
 
-        $onlyWiresDelegate = $this->classPolicy->doesConstructorOnlyWireDelegate($class, $delegate);
-
-        if (! $onlyWiresDelegate) {
+        $delegates = array_unique(array_map($this->methodProbe->delegatedProperty(...), $methods));
+        $delegate = reset($delegates);
+        if (count($delegates) !== 1 || ! is_string($delegate)
+            || ! $this->classPolicy->hasOnlyDelegateState($class, $delegate)
+            || ! $this->classPolicy->doesConstructorOnlyWireDelegate($class, $delegate)) {
             return null;
         }
 

@@ -14,8 +14,12 @@ use Cosmira\Soda\Support\ConfigException;
 /**
  * Rejects local marker interfaces unless an explicit external protocol requires them.
  *
- * @phpstan-import-type InterfaceDeclaration from \Cosmira\Soda\Analysis\InterfaceFacts
- * @phpstan-import-type ParameterType from \Cosmira\Soda\Analysis\InheritedParameterContracts
+ * @phpstan-import-type MethodSignature from \Cosmira\Soda\Analysis\InheritedParameterContracts
+ *
+ * @phpstan-type Contract array{
+ *     isInterface: bool, hasProperties: bool, parents: list<string>,
+ *     methods: list<string>|array<string, MethodSignature>, ...
+ * }
  */
 #[Rule(
     label: 'Empty local interfaces:',
@@ -79,8 +83,8 @@ final class NoEmptyLocalInterfaces extends Check
     /**
      * Excluded contracts stop the search. Revisiting a cycle adds no members.
      *
-     * @param array<string, InterfaceDeclaration|ParameterType> $interfaces
-     * @param array<string, bool>                               $seen
+     * @param array<string, Contract> $interfaces
+     * @param array<string, bool>     $seen
      */
     private function isEmpty(string $key, array $interfaces, array &$seen): bool
     {
