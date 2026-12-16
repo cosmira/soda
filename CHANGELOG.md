@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 3.0.61 - 2026-12-16
+
 - Skip coalescing assignment suggestions for dynamic variable and static property names.
 - Detect conditional commands in disjunctions, elseif branches and pre-test loops. Ignore case-only method differences and the test in shorthand ternaries.
 
