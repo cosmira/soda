@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace Cosmira\Soda\Analysis\Usage;
 
 use Cosmira\Soda\Analysis\CallableIdentity;
-use Cosmira\Soda\Analysis\ClassFactsExtractor;
 use Cosmira\Soda\Analysis\Control\ParameterControlAnalysis;
 use Cosmira\Soda\Analysis\NativeStreamContract;
 use PhpParser\Node;
@@ -27,6 +26,9 @@ use PhpParser\NodeFinder;
 final readonly class ParameterInputFacts
 {
     use LocalVariableScope;
+    use UnusedMethodReceivers {
+        parameters as private;
+    }
 
     /**
      * Lexical owner supplied by the parser.
@@ -170,7 +172,7 @@ final readonly class ParameterInputFacts
 
         $owner = $callable->getAttribute(self::PARENT);
 
-        return $owner?->getType() === 'Stmt_Class' && $owner->isAbstract()
+        return $owner instanceof Stmt\Class_ && $owner->isAbstract()
             && strtolower($callable->name->toString()) !== '__construct'
             && array_filter($callable->stmts ?? [], static fn (Node $node): bool => $node->getType() !== 'Stmt_Nop') === [];
     }
@@ -192,7 +194,7 @@ final readonly class ParameterInputFacts
 
         $dispatcher = $receiver instanceof Expr
             ? self::isDispatcher($receiver)
-            : ClassFactsExtractor::namedType($receiver) === 'illuminate\\support\\facades\\event';
+            : self::receiver($receiver, []) === 'illuminate\\support\\facades\\event';
 
         return $dispatcher && self::hasEventType($callable);
     }
@@ -205,43 +207,36 @@ final readonly class ParameterInputFacts
     private static function registration(Node\FunctionLike $listener, string $method): ?array
     {
         $argument = $listener->getAttribute(self::PARENT);
-        $call = $argument instanceof Node ? $argument->getAttribute(self::PARENT) : null;
-        $type = $call?->getType();
-        if (! in_array($type, ['Expr_MethodCall', 'Expr_NullsafeMethodCall', 'Expr_StaticCall'], true)) {
+        $parent = $argument instanceof Node ? $argument->getAttribute(self::PARENT) : null;
+        $parts = $parent instanceof Node ? self::methodParts($parent) : null;
+        if ($parts === null) {
             return null;
         }
 
-        $name = $call->name instanceof Node\Scalar\String_ ? $call->name->value : $call->name;
-        if ($name instanceof Expr || strcasecmp((string) $name, $method) !== 0) {
+        [$receiver, $call] = $parts;
+        if ($call->getType() === 'Expr_StaticCall' && $receiver instanceof Expr) {
             return null;
         }
 
-        $static = $type === 'Expr_StaticCall';
-        $receiver = $static ? $call->class : $call->var;
-        if ($static && $receiver instanceof Expr) {
+        $literal = $call->name instanceof Node\Scalar\String_ ? $call->name->value : $call->name;
+        if ($literal instanceof Expr || strcasecmp((string) $literal, $method) !== 0) {
             return null;
         }
 
-        if (! $call instanceof Expr\CallLike) {
-            return null;
-        }
-
-        return [$receiver, self::listenerArguments($call)];
+        return CallableIdentity::isInvocation($call) ? [$receiver, self::listenerArguments($call->getArgs())] : null;
     }
 
     /**
      * Named arguments keep their labels. Only positional arguments depend on source order.
      *
+     * @param Node\Arg[] $arguments
+     *
      * @return array<array-key, Expr>
      */
-    private static function listenerArguments(Expr\CallLike $call): array
+    private static function listenerArguments(array $arguments): array
     {
-        if (! CallableIdentity::isInvocation($call)) {
-            return [];
-        }
-
         $args = [];
-        foreach (array_values($call->getArgs()) as $index => $arg) {
+        foreach (array_values($arguments) as $index => $arg) {
             $key = $arg->name?->toString() ?? $index;
             if ($arg->unpack || array_key_exists($key, $args) || (is_int($key) && ! array_is_list($args))) {
                 return [];
@@ -293,19 +288,10 @@ final readonly class ParameterInputFacts
             return false;
         }
 
-        foreach ($scope->getParams() as $parameter) {
-            if (! $parameter->var instanceof Expr\Variable || $parameter->var->name !== $name) {
-                continue;
-            }
+        $bindings = self::parameters($scope->getParams());
 
-            if (! in_array(ClassFactsExtractor::namedType($parameter->type), $types, true)) {
-                return false;
-            }
-
-            return ! self::hasLocalWrite($scope->getStmts() ?? [], [$name], $receiver->getStartFilePos());
-        }
-
-        return false;
+        return in_array($bindings[$name] ?? null, $types, true)
+            && ! self::hasLocalWrite($scope->getStmts() ?? [], [$name], $receiver->getStartFilePos());
     }
 
     /**

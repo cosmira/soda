@@ -57,13 +57,13 @@ trait UnusedMethodReceivers
     /**
      * Direct calls and fluent receivers share the same target and method syntax.
      *
-     * @return array{Node, Node}|null
+     * @return array{Node, Expr\MethodCall|Expr\NullsafeMethodCall|Expr\StaticCall}|null
      */
     private static function methodParts(Node $node): ?array
     {
         return match (true) {
-            $node instanceof Expr\MethodCall, $node instanceof Expr\NullsafeMethodCall => [$node->var, $node->name],
-            $node instanceof Expr\StaticCall                                           => [$node->class, $node->name],
+            $node instanceof Expr\MethodCall, $node instanceof Expr\NullsafeMethodCall => [$node->var, $node],
+            $node instanceof Expr\StaticCall                                           => [$node->class, $node],
             default                                                                    => null,
         };
     }

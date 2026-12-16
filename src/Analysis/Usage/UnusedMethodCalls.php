@@ -72,9 +72,9 @@ final class UnusedMethodCalls
     {
         $call = self::methodParts($node);
         if ($call !== null) {
-            [$target, $name] = $call;
+            [$target, $method] = $call;
 
-            return self::reference(self::receiver($target, $bindings), $name);
+            return self::reference(self::receiver($target, $bindings), $method->name);
         }
 
         if ($node instanceof Expr\Array_ && count($node->items) >= 2) {
