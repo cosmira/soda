@@ -170,7 +170,10 @@ final class NamingVisitor extends FactVisitor
         $traits = [];
         $resolved = true;
         foreach ($node->getTraitUses() as $use) {
-            array_push($traits, ...array_map(static fn (Node\Name $trait): string => $trait->toString(), $use->traits));
+            foreach ($use->traits as $trait) {
+                $traits[] = $trait->toString();
+            }
+
             $resolved = $resolved && $use->adaptations === [];
         }
 

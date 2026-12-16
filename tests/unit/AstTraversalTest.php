@@ -10,6 +10,7 @@ use Cosmira\Soda\Analysis\ClassFactsExtractor;
 use Cosmira\Soda\Analysis\Composition\ClassBehaviorFacts;
 use Cosmira\Soda\Analysis\EfferentCouplingVisitor;
 use Cosmira\Soda\Analysis\FileFacts;
+use Cosmira\Soda\Analysis\InheritedParameterContracts;
 use Cosmira\Soda\Analysis\InterfaceFacts;
 use Cosmira\Soda\Analysis\Naming\NamingVisitor;
 use Cosmira\Soda\Analysis\PrivateStateFacts;
@@ -95,6 +96,22 @@ final class AstTraversalTest extends TestCase
         $file = new FileFacts('normalize.php', $source, $nodes, []);
 
         self::assertCount($expected, iterator_to_array((new NoReassignedParameters)->checkFile($file)));
+    }
+
+    #[TestWith([['first', 'second']])]
+    #[TestWith([[8, 2]])]
+    public function testTraitImportsKeepDeclarationOrderRegardlessOfParserKeys(array $keys): void
+    {
+        $nodes = $this->parseSnippet('class Job { use First, Second { run as execute; } }');
+        $nodes = (new NodeTraverser(new NameResolver))->traverse($nodes);
+        $use = $nodes[0]->getTraitUses()[0];
+        $use->traits = array_combine($keys, $use->traits);
+
+        $visitor = new NamingVisitor;
+        (new NodeTraverser($visitor))->traverse($nodes);
+        self::assertSame(['First', 'Second'], $visitor->facts()['types'][0]['traits']);
+        $contracts = InheritedParameterContracts::collect($nodes);
+        self::assertSame(['first', 'second'], $contracts['job']['traitAliases']['execute'][0]['traits']);
     }
 
     public function testInterfaceNamesRemainListsWithSparseParserKeys(): void

@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Keep the declared factory return type when a PHPDoc description mentions `@return`.
+- Preserve trait import order for naming and parameter checks when parser nodes have non-sequential or string keys.
+
 ## 3.0.41 - 2026-12-16
 
 - Recheck both report destinations before writing so links created during analysis cannot redirect a report onto a source file or the other report.

@@ -15,6 +15,8 @@ use PhpParser\NodeVisitor\NameResolver;
 /**
  * Reads construction forwarding and return bounds from declared factory signatures.
  *
+ * @phpstan-import-type TraitImport from \Cosmira\Soda\Analysis\InheritedParameterContracts
+ *
  * @internal
  */
 trait FactorySignatures
@@ -109,7 +111,9 @@ trait FactorySignatures
      */
     private static function documentedReturn(string $comment): ?string
     {
-        $count = preg_match_all('/@(?:phpstan-|psalm-)?return\s+/i', $comment);
+        $doc = preg_replace('~^\h*\*\h?~m', '', str_replace(["\r\n", "\r"], "\n", $comment)) ?? self::failDocblock();
+        $tag = '^\h*(?:/\*\*\h*)?@(?:phpstan-|psalm-)?return\s+';
+        $count = preg_match_all('~'.$tag.'~mi', $doc);
         if ($count === false) {
             self::failDocblock();
         }
@@ -118,8 +122,7 @@ trait FactorySignatures
             return null;
         }
 
-        $doc = preg_replace('~^\h*\*\h?~m', '', str_replace(["\r\n", "\r"], "\n", $comment)) ?? self::failDocblock();
-        $found = preg_match('~^\h*(?:/\*\*\h*)?@(?:phpstan-|psalm-)?return\s+\K\\\\?[a-z_\x80-\xff][\w\x80-\xff]*(?:\\\\[a-z_\x80-\xff][\w\x80-\xff]*)*(?=\s|\*/)(?!\s*[|&<\[])~mi', $doc, $match);
+        $found = preg_match('~'.$tag.'\K\\\\?[a-z_\x80-\xff][\w\x80-\xff]*(?:\\\\[a-z_\x80-\xff][\w\x80-\xff]*)*(?=\s|\*/)(?!\s*[|&<\[])~mi', $doc, $match);
         if ($found === false) {
             self::failDocblock();
         }
@@ -171,6 +174,8 @@ trait FactorySignatures
 
     /**
      * An abstract method alias adds a separate requirement within the exact importing use group.
+     *
+     * @return array<string, list<TraitImport>>
      */
     private static function traitAliases(Stmt\ClassLike $class): array
     {
@@ -182,13 +187,13 @@ trait FactorySignatures
                 }
 
                 $name = ($adaptation->newName ?? $adaptation->method)->toLowerString();
-                $sources = $adaptation->trait instanceof Node ? [$adaptation->trait] : $use->traits;
-                $aliases[$name] = [...($aliases[$name] ?? []), [
+                $sources = $adaptation->trait instanceof Node ? [$adaptation->trait] : array_values($use->traits);
+                $aliases[$name][] = [
                     'method'   => $adaptation->method->toLowerString(),
                     'renamed'  => $name !== $adaptation->method->toLowerString(),
                     'modifier' => $adaptation->newModifier,
                     'traits'   => array_map(static fn (Name $trait): string => $trait->toLowerString(), $sources),
-                ]];
+                ];
             }
         }
 
