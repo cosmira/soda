@@ -42,12 +42,27 @@ trait RepresentationCallSyntax
     private static function composite(Node $node, ?string $class, int &$remaining): array
     {
         return match (true) {
-            $node instanceof Expr\MethodCall => self::methodCall($node, $class, $remaining),
-            $node instanceof Expr\StaticCall => self::staticCall($node, $class, $remaining),
-            $node instanceof Expr\FuncCall   => self::functionCall($node, $class, $remaining),
-            $node instanceof Expr\New_       => self::allocation($node, $class, $remaining),
-            default                          => self::operation($node, $class, $remaining),
+            $node instanceof Expr\PropertyFetch                                                                          => self::property($node, $class, $remaining),
+            $node instanceof Expr\MethodCall                                                                             => self::methodCall($node, $class, $remaining),
+            $node instanceof Expr\StaticCall                                                                             => self::staticCall($node, $class, $remaining),
+            $node instanceof Expr\FuncCall                                                                               => self::functionCall($node, $class, $remaining),
+            $node instanceof Expr\New_                                                                                   => self::allocation($node, $class, $remaining),
+            default                                                                                                      => self::operation($node, $class, $remaining),
         };
+    }
+
+    /**
+     * Preserve only a statically named instance field access.
+     *
+     * @return Expression
+     */
+    private static function property(Expr\PropertyFetch $node, ?string $class, int &$remaining): array
+    {
+        if (! $node->name instanceof Node\Identifier) {
+            return self::unknown('dynamic property', $node->getStartLine());
+        }
+
+        return ['op' => 'property', 'receiver' => self::expression($node->var, $class, $remaining), 'name' => $node->name->toString(), 'line' => $node->getStartLine()];
     }
 
     /**
@@ -223,24 +238,6 @@ trait RepresentationCallSyntax
     }
 
     /**
-     * Static storage, hooks and initializers require facts absent from this narrow IR.
-     */
-    private static function hasSupportedStorage(Stmt\Property $property): bool
-    {
-        if ($property->isStatic() || $property->hooks !== []) {
-            return false;
-        }
-
-        foreach ($property->props as $item) {
-            if ($item->default !== null) {
-                return false;
-            }
-        }
-
-        return true;
-    }
-
-    /**
      * Explicit and promoted properties share the same type and write constraints.
      *
      * @return array{array<string, ?string>, array<string, bool>}
@@ -250,8 +247,9 @@ trait RepresentationCallSyntax
         $properties = [];
         $readonly = [];
         foreach ($type->getProperties() as $property) {
-            $eligible = $eligible && self::hasSupportedStorage($property);
+            $eligible = $eligible && ! $property->isStatic() && $property->hooks === [];
             foreach ($property->props as $item) {
+                $eligible = $eligible && $item->default === null;
                 $field = $item->name->toString();
                 $properties[$field] = self::nativeType($property->type, $class);
                 $readonly[$field] = $property->isReadonly();

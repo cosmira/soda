@@ -18,6 +18,16 @@ use PHPUnit\Framework\TestCase;
 
 final class RepresentationFactsTest extends TestCase
 {
+    public function testSignedLiteralsKeepTheirValueAndOnlyNormalizeAsKeys(): void
+    {
+        $facts = $this->collect('<?php function rows($key) { return [-2 => -1.5, +3 => +4, -$key]; }');
+        $items = $facts['callables']['rows']['statements'][0]['value']['items'];
+
+        self::assertSame([-2, 3], array_column(array_column($items, 'key'), 'value'));
+        self::assertSame([-1.5, 4], array_column(array_column($items, 'value'), 'value'));
+        self::assertSame('unknown', $items[2]['value']['op']);
+    }
+
     public function testAutomaticOffsetsStopAtTheNativeIntegerLimit(): void
     {
         $prefix = '<?php function rows() { return ['.(PHP_INT_MAX - 1).' => 1, 2';

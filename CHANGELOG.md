@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+## 3.0.54 - 2026-12-16
+
+- Recognize signed numeric literals in returned catch outcomes and representation paths. Keep reporting overwritten fallback values.
+
 ## 3.0.53 - 2026-12-16
 
 - Keep explicit constructor calls and unproven argument binding on classes without constructors out of confirmed representation paths.

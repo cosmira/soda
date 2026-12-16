@@ -207,9 +207,8 @@ trait RepresentationValueSyntax
 
         return match (true) {
             $node instanceof Expr\Variable                                                                               => self::variable($node),
-            $node instanceof Node\Scalar\String_, $node instanceof Node\Scalar\Int_, $node instanceof Node\Scalar\Float_ => self::literal($node),
+            $node instanceof Node\Scalar\String_, $node instanceof Node\Scalar\Int_, $node instanceof Node\Scalar\Float_ => self::literal($node->value, $line),
             $node instanceof Expr\ConstFetch                                                                             => self::constant($node),
-            $node instanceof Expr\PropertyFetch                                                                          => self::property($node, $class, $remaining),
             default                                                                                                      => self::composite($node, $class, $remaining),
         };
     }
@@ -226,13 +225,9 @@ trait RepresentationValueSyntax
      *
      * @return Expression
      */
-    private static function literal(Node\Scalar\String_|Node\Scalar\Int_|Node\Scalar\Float_ $node): array
+    private static function literal(int|float|string|bool|null $value, int $line): array
     {
-        $type = match ($node->getType()) {
-            'Scalar_String' => 'string', 'Scalar_Int' => 'int', default => 'float'
-        };
-
-        return ['op' => self::VALUE_LITERAL, 'value' => $node->value, 'type' => $type, 'line' => $node->getStartLine()];
+        return ['op' => self::VALUE_LITERAL, 'value' => $value, 'type' => get_debug_type($value), 'line' => $line];
     }
 
     /**
@@ -259,21 +254,7 @@ trait RepresentationValueSyntax
             return self::unknown($node->getType(), $node->getStartLine());
         }
 
-        return ['op' => self::VALUE_LITERAL, 'value' => $name === self::NATIVE_NULL ? null : $name === 'true', 'type' => $name === self::NATIVE_NULL ? self::NATIVE_NULL : 'bool', 'line' => $node->getStartLine()];
-    }
-
-    /**
-     * Preserve only a statically named instance field access.
-     *
-     * @return Expression
-     */
-    private static function property(Expr\PropertyFetch $node, ?string $class, int &$remaining): array
-    {
-        if (! $node->name instanceof Node\Identifier) {
-            return self::unknown('dynamic property', $node->getStartLine());
-        }
-
-        return ['op' => 'property', 'receiver' => self::expression($node->var, $class, $remaining), 'name' => $node->name->toString(), 'line' => $node->getStartLine()];
+        return self::literal($name === self::NATIVE_NULL ? null : $name === 'true', $node->getStartLine());
     }
 
     /**
@@ -284,6 +265,13 @@ trait RepresentationValueSyntax
     private static function operation(Node $node, ?string $class, int &$remaining): array
     {
         $line = $node->getStartLine();
+        if (($node instanceof Expr\UnaryMinus || $node instanceof Expr\UnaryPlus)
+            && ($node->expr instanceof Node\Scalar\Int_ || $node->expr instanceof Node\Scalar\Float_)) {
+            $number = $node->expr->value;
+
+            return self::literal($node instanceof Expr\UnaryMinus ? -$number : $number, $line);
+        }
+
         if ($node instanceof Expr\BinaryOp) {
             return ['op' => 'binary', 'operator' => $node->getOperatorSigil(), 'left' => self::expression($node->left, $class, $remaining),
                 'right'  => self::expression($node->right, $class, $remaining), 'line' => $line];
@@ -323,7 +311,7 @@ trait RepresentationValueSyntax
                 return self::unknown('ambiguous array offset', $node->getStartLine());
             }
 
-            $literal = $key === null ? null : ['op' => self::VALUE_LITERAL, 'line' => $key['line'], 'value' => $offset, 'type' => get_debug_type($offset)];
+            $literal = $key === null ? null : ['op' => self::VALUE_LITERAL, 'line' => $key['line'], 'value' => $offset, 'type' => is_int($offset) ? 'int' : 'string'];
             $items[] = ['key' => $literal, 'value' => self::expression($item->value, $class, $remaining)];
             if ($remaining < 0) {
                 break;

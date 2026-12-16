@@ -339,6 +339,9 @@ final class NoCatchAllExceptionsTest extends TestCase
         yield 'earlier nested allocation can rebind fallback' => ['function target() { '.$try.' return new Outcome(new Mutator($result), $result); }', 1];
         yield 'returned closure defers value use' => ['function target() { '.$try.' return fn () => $result; }', 1];
         yield 'array reference is unsupported' => ['function target() { '.$try.' return [&$result]; }', 1];
+        yield 'negative key keeps fallback' => ['function target() { '.$try.' return [-1 => $result]; }', 0];
+        yield 'positive signed key keeps fallback' => ['function target() { '.$try.' return [+1 => $result]; }', 0];
+        yield 'negative numeric string replaces fallback' => ['function target() { '.$try.' return [-1 => $result, "-1" => null]; }', 1];
         yield 'duplicate string key erases fallback' => ['function target() { '.$try.' return ["result" => $result, "result" => null]; }', 1];
         yield 'numeric string key collides with integer' => ['function target() { '.$try.' return [1 => $result, "1" => null]; }', 1];
         yield 'boolean key collides with integer' => ['function target() { '.$try.' return [1 => $result, true => null]; }', 1];

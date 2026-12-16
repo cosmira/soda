@@ -19,7 +19,7 @@ use PhpParser\NodeFinder;
  *
  * @phpstan-type Operand array{op: string, line: int, name?: string, value?: mixed, ...}
  * @phpstan-type Input array{name: ?string, value: Operand, unpack: bool, byRef: bool}
- * @phpstan-type Item array{key: ?Operand, value: Operand}
+ * @phpstan-type Item array{key: array{op: 'literal', line: int, value: int|string, type: 'int'|'string'}|null, value: Operand}
  * @phpstan-type CallSite array{op: 'call', line: int, name: string, receiver: ?Operand, class: ?string, kind: string, args: list<Input>}
  * @phpstan-type Expression CallSite
  *   |array{op: 'literal', line: int, type: string, value: scalar|null}
