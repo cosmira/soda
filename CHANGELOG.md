@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+## 3.0.49 - 2026-12-16
+
+- Report unresolved `new self()` outside a class without triggering a PHP 8.5 null array key deprecation during representation analysis.
+
 ## 3.0.48 - 2026-12-16
 
 - Distinguish namespace-local constants from global constants in repeated conditions and mode parameters.

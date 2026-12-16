@@ -44,35 +44,6 @@ final class RepresentationFlow
     private const CONSTRUCTOR_SUFFIX = '::__construct';
 
     /**
-     * Indexed declarations, with source paths attached after file collection.
-     *
-     * @var array<string, Declaration&array{file: string, ambiguous?: bool, ...}>
-     */
-    private array $types = [];
-
-    /**
-     * Callable IR indexed separately from type declarations.
-     *
-     * @var array<string, IndexedRoutine>
-     */
-    private array $callables = [];
-
-    /**
-     * Research findings and coverage; none are quality violations.
-     */
-    private ResearchEvidence $evidence;
-
-    /**
-     * Number of expanded statements and expressions in this run.
-     */
-    private int $work = 0;
-
-    /**
-     * Invalidate evidence preceding an unresolved potentially mutating operation.
-     */
-    private int $epoch = 0;
-
-    /**
      * Active declarations used to stop recursive expansion.
      *
      * @var array<string, true>
@@ -90,12 +61,14 @@ final class RepresentationFlow
         /**
          * Maximum interpreted operations.
          */
-        private readonly int $maxSteps,
+        int $maxSteps,
         /**
          * Maximum retained round-trip witnesses.
          */
         private readonly int $maxCandidates,
-    ) {}
+    ) {
+        $this->maxSteps = $maxSteps;
+    }
 
     /**
      * Analyze deterministic declaration order and retain no source or AST.
@@ -684,64 +657,5 @@ final class RepresentationFlow
             'message'              => 'Extraction and reconstruction of '.$name.' are connected through processing contracts. Meaning and boundary purpose remain unknown; inspect the operations before considering representation changes.',
         ];
         $this->evidence->candidate($key, $candidate);
-    }
-
-    /**
-     * Count every interpreted operation and disclose global exhaustion.
-     *
-     * @param Frame $frame
-     * @param Site  $site
-     */
-    private function checkStep(array $frame, array $site): bool
-    {
-        if ($this->work >= $this->maxSteps) {
-            $this->gap(self::STATUS_TRUNCATED, 'Global interpretation budget exhausted.', $this->point($frame, $site), self::LIMIT_STEPS);
-
-            return false;
-        }
-
-        $this->work++;
-
-        return true;
-    }
-
-    /**
-     * Make unresolved operations visible and invalidate all possibly affected evidence.
-     *
-     * @param Point $point
-     *
-     * @return Value
-     */
-    private function unknown(string $reason, array $point, ?string $limit = null): array
-    {
-        $this->epoch++;
-        $this->gap($limit === null ? self::TYPE_UNKNOWN : self::STATUS_TRUNCATED, $reason, $point, $limit);
-
-        return $this->value(self::TYPE_UNKNOWN);
-    }
-
-    /**
-     * Record bounded, deduplicated gaps including exhaustion before any witness exists.
-     *
-     * @param Point       $point
-     * @param list<Point> $path
-     */
-    private function gap(string $status, string $reason, array $point, ?string $limit = null, array $path = []): void
-    {
-        $this->evidence->gap($status, $reason, $point, $limit, $path);
-    }
-
-    /**
-     * Associate every evidence step with its declaration and expression position.
-     *
-     * @param array{file: string, line: int, name: string, ...} $frame
-     * @param Site|array{}                                      $site
-     *
-     * @return Point
-     */
-    private function point(array $frame, array $site = [], string $operation = 'processing'): array
-    {
-        return ['file' => $frame['file'], 'line' => $site['line'] ?? $frame['line'],
-            'callable' => $frame['name'], 'operation' => $operation];
     }
 }

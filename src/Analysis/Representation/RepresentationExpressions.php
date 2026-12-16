@@ -7,6 +7,9 @@ namespace Cosmira\Soda\Analysis\Representation;
 /**
  * Expression transfer rules belonging to the bounded representation interpreter.
  *
+ * @phpstan-import-type IndexedRoutine from RepresentationFlow
+ * @phpstan-import-type Declaration from RepresentationFacts
+ * @phpstan-import-type Site from RepresentationFlow
  * @phpstan-import-type Frame from RepresentationFlow
  * @phpstan-import-type CallSite from RepresentationFacts
  * @phpstan-import-type Operand from RepresentationFacts
@@ -81,6 +84,64 @@ trait RepresentationExpressions
      * Distinguish objects and invocations even when declarations and types coincide.
      */
     private int $serial = 0;
+
+    /**
+     * Indexed declarations, with source paths attached after file collection.
+     *
+     * @var array<string, Declaration&array{file: string, ambiguous?: bool, ...}>
+     */
+    private array $types = [];
+
+    /**
+     * Callable IR indexed separately from type declarations.
+     *
+     * @var array<string, IndexedRoutine>
+     */
+    private array $callables = [];
+
+    /**
+     * Research findings and coverage; none are quality violations.
+     */
+    private ResearchEvidence $evidence;
+
+    /**
+     * Number of expanded statements and expressions in this run.
+     */
+    private int $work = 0;
+
+    /**
+     * Invalidate evidence preceding an unresolved potentially mutating operation.
+     */
+    private int $epoch = 0;
+
+    /**
+     * Expressions and statements consume the same operation budget.
+     */
+    private readonly int $maxSteps;
+
+    /**
+     * A call resumes statement execution in a fresh frame.
+     *
+     * @param IndexedRoutine $callable
+     * @param list<Argument> $args
+     * @param Value|null     $receiver
+     * @param Frame          $frame
+     * @param Site           $site
+     *
+     * @return Value
+     */
+    abstract private function invoke(array $callable, array $args, ?array $receiver, array $frame, array $site): array;
+
+    /**
+     * Only the enclosing flow can correlate construction with an earlier extraction.
+     *
+     * @param Instance $object
+     * @param Frame    $frame
+     * @param Site     $site
+     *
+     * @return Instance
+     */
+    abstract private function reconstructed(array $object, array $frame, array $site, string $name): array;
 
     /**
      * Evaluate one scalar IR expression without executing application code.
@@ -350,12 +411,13 @@ trait RepresentationExpressions
     {
         $args = $this->arguments($node['args'], $env, $frame);
         $types = $this->types;
-        $type = $types[$node['class']] ?? null;
-        if ($node['class'] === null || $type === null || ! $type['eligible']) {
+        $class = $node['class'];
+        $type = $class === null ? null : ($types[$class] ?? null);
+        if ($class === null || $type === null || ! $type['eligible']) {
             return $this->unknown('Constructor or representation declaration is unknown.', $this->point($frame, $node));
         }
 
-        $object = $this->instance($node['class'], $frame['id'].':new');
+        $object = $this->instance($class, $frame['id'].':new');
         $id = $type['constructor'];
         if ($id !== null) {
             $callables = $this->callables;
@@ -651,5 +713,64 @@ trait RepresentationExpressions
         }
 
         return $value;
+    }
+
+    /**
+     * Count every interpreted operation and disclose global exhaustion.
+     *
+     * @param Frame $frame
+     * @param Site  $site
+     */
+    private function checkStep(array $frame, array $site): bool
+    {
+        if ($this->work >= $this->maxSteps) {
+            $this->gap(self::STATUS_TRUNCATED, 'Global interpretation budget exhausted.', $this->point($frame, $site), self::LIMIT_STEPS);
+
+            return false;
+        }
+
+        $this->work++;
+
+        return true;
+    }
+
+    /**
+     * Make unresolved operations visible and invalidate all possibly affected evidence.
+     *
+     * @param Point $point
+     *
+     * @return Value
+     */
+    private function unknown(string $reason, array $point, ?string $limit = null): array
+    {
+        $this->epoch++;
+        $this->gap($limit === null ? self::TYPE_UNKNOWN : self::STATUS_TRUNCATED, $reason, $point, $limit);
+
+        return $this->value(self::TYPE_UNKNOWN);
+    }
+
+    /**
+     * Record bounded, deduplicated gaps including exhaustion before any witness exists.
+     *
+     * @param Point       $point
+     * @param list<Point> $path
+     */
+    private function gap(string $status, string $reason, array $point, ?string $limit = null, array $path = []): void
+    {
+        $this->evidence->gap($status, $reason, $point, $limit, $path);
+    }
+
+    /**
+     * Associate every evidence step with its declaration and expression position.
+     *
+     * @param array{file: string, line: int, name: string, ...} $frame
+     * @param Site|array{}                                      $site
+     *
+     * @return Point
+     */
+    private function point(array $frame, array $site = [], string $operation = 'processing'): array
+    {
+        return ['file' => $frame['file'], 'line' => $site['line'] ?? $frame['line'],
+            'callable' => $frame['name'], 'operation' => $operation];
     }
 }

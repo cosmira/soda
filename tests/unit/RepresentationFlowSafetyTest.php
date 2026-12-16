@@ -206,6 +206,14 @@ final class RepresentationFlowSafetyTest extends TestCase
         self::assertCount($excluded, $report['excluded']);
     }
 
+    public function testUnresolvedSelfAllocationLeavesAnExplicitGap(): void
+    {
+        $report = $this->report(['function make() { return new self(); }']);
+
+        self::assertTrue($report['coverage']['incomplete']);
+        self::assertStringContainsString('Constructor or representation declaration is unknown.', (string) json_encode($report['partial']));
+    }
+
     public function testStaticMethodHasNoInstanceEvenWhenCalledThroughAnObject(): void
     {
         $report = $this->report([
