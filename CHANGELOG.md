@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Preserve positional parameters used by nullsafe factory, task and collaborator calls.
+
 - Ignore tuple annotations quoted in PHPDoc prose when checking numeric array indexes.
 
 ## 3.0.42 - 2026-12-16

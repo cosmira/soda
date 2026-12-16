@@ -22,20 +22,6 @@ trait FactoryReceiverBinding
     use NativeBindingGuards;
 
     /**
-     * Nonlocal jumps can bypass an earlier lexical assignment.
-     */
-    private static function hasBindingJump(Stmt\ClassMethod $method): bool
-    {
-        foreach ((new NodeFinder)->findInstanceOf($method->stmts ?? [], Stmt\Goto_::class) as $jump) {
-            if (self::isOwnedBy($jump, $method)) {
-                return true;
-            }
-        }
-
-        return false;
-    }
-
-    /**
      * Escaping receivers may be rebound by reference; native guard fallbacks retain their names.
      *
      * @return list<string>|null
@@ -198,7 +184,7 @@ trait FactoryReceiverBinding
     /**
      * Selector writes, keys, nested callables and argument transformations are outside this protocol.
      */
-    private static function sharedTaskCall(Stmt\Foreach_ $loop, Stmt\ClassMethod $method): ?MethodCall
+    private static function sharedTaskCall(Stmt\Foreach_ $loop, Stmt\ClassMethod $method): MethodCall|Expr\NullsafeMethodCall|null
     {
         $selector = self::taskIterationName($loop, $method);
         if ($selector === null) {
@@ -208,7 +194,7 @@ trait FactoryReceiverBinding
         $body = array_filter($loop->stmts, static fn (Node $node): bool => $node->getType() !== 'Stmt_Nop');
         $statement = count($body) === 1 ? reset($body) : null;
         $call = $statement instanceof Stmt\Expression ? $statement->expr : null;
-        if (! $call instanceof MethodCall || self::dispatchVariable($call, $method) !== $selector) {
+        if (! self::isInstanceCall($call) || self::dispatchVariable($call, $method) !== $selector) {
             return null;
         }
 
@@ -220,7 +206,7 @@ trait FactoryReceiverBinding
     /**
      * A local selector on this instance distinguishes dispatch from collaborator calls.
      */
-    private static function dispatchVariable(MethodCall $call, Stmt\ClassMethod $method): ?string
+    private static function dispatchVariable(MethodCall|Expr\NullsafeMethodCall $call, Stmt\ClassMethod $method): ?string
     {
         if (! $call->var instanceof Expr\Variable || $call->var->name !== self::THIS_VARIABLE || ! self::isOwnedBy($call, $method)) {
             return null;

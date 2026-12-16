@@ -257,6 +257,7 @@ final class NoUnusedParametersTest extends TestCase
         $owned = ['install::trailing', 'install::username', 'write::username'];
         yield 'literal property task list' => ['class Tasks { '.$property.' public function run($username, $name) { '.$loop.' } '.$methods.' }', ['install::trailing']];
         yield 'comment after task dispatch' => ['class Tasks { public function run($username, $name) { foreach ('.$list.' as $task) { '.$call.' /* done */ } } '.$methods.' }', ['install::trailing']];
+        yield 'nullsafe task list' => ['class Tasks { '.$property.' public function run($username, $name) { '.str_replace('->{$task}', '?->{$task}', $loop).' } '.$methods.' }', ['install::trailing']];
         yield 'inline task list' => ['class Tasks { public function run($username, $name) { foreach ('.$list.' as $task) { '.$call.' } } '.$methods.' }', ['install::trailing']];
         $optional = 'class Tasks { public function run($username, $name) { foreach (["identify", "install"] as $task) { '.$call.' } } protected function identify($username, $name) { return $username.$name; } ';
         yield 'default read after a supplied read' => [$optional.'protected function install($username, $name, $suffix = "") { return $name.$suffix; } }', []];
@@ -880,6 +881,9 @@ PHP);
         $binding = '$handler = $this->make($class);';
         $call = '$handler->resolve($node)';
         yield 'comment after open construction' => [$binding, 'private function make($class): Bound { return new $class; /* done */ }', $call, 1];
+        yield 'nullsafe receiver' => [$binding, $factory, '$handler?->resolve($node)', 1];
+        yield 'nullsafe factory' => ['$handler = $this?->make($class);', $factory, $call, 1];
+        yield 'nullsafe named argument' => [$binding, $factory, '$handler?->resolve(node: $node)', 2];
         yield 'open dynamic input' => [$binding, $factory, $call, 1];
         yield 'direct finite class' => ['$handler = $this->make(Known::class);', $factory, $call, 2];
         yield 'finite caller alias' => ['$class = Known::class; '.$binding, $factory, $call, 2];
@@ -1065,6 +1069,7 @@ PHP);
         $constructor = 'public function __construct(Grammar $grammar) { $this->grammar = $grammar; }';
         $call = '$method = "compile".format($kind); return $this->grammar->$method($input);';
         $run = 'public function run($kind, $input) { '.$call.' }';
+        yield 'nullsafe collaborator' => ['class Blueprint { '.$field.$constructor.str_replace('->$method', '?->$method', $run).' }', 2];
         yield 'native constructor field' => ['class Blueprint { '.$field.$constructor.$run.' }', 2];
         yield 'promoted constructor field' => ['class Blueprint { public function __construct(private Grammar $grammar) {} '.$run.' }', 2];
         $withSetter = static fn (string $parameter): string => 'class Source { protected $grammar; public function store(Grammar '.$parameter.') { $this->grammar = $grammar; return $this; } public function grammar() { return $this->grammar; } } class Blueprint { '.$field.' public function __construct(Source $source) { $this->grammar = $source->grammar(); } '.$run.' }';
@@ -1075,6 +1080,7 @@ PHP);
         yield 'second setter accepts the receiver' => [$withSetters($known.$quiet), 2];
         yield 'first setter accepts the receiver' => [$withSetters($quiet.$known), 2];
         yield 'comments after getter and setter' => [str_replace('; }', '; /* done */ }', $withSetter('$grammar')), 2];
+        yield 'nullsafe getter' => [str_replace('$source->grammar()', '$source?->grammar()', $withSetter('$grammar')), 2];
         yield 'getter backed by public native setter' => [$withSetter('$grammar'), 2];
         yield 'variadic setter cannot prove an object input' => [$withSetter('...$grammar'), 3];
         yield 'reference setter cannot prove an object input' => [$withSetter('&$grammar'), 3];
@@ -1118,6 +1124,7 @@ PHP);
         $normal = 'if (method_exists($this->grammar, $method) || unknownRhs($method)) { return $this->grammar->$method($input); }';
         $guardCases = [
             'existing field contract without OR'             => ['return $this->grammar->$method($input);', false, '', 2],
+            'nullsafe guarded collaborator'                  => [str_replace('->$method', '?->$method', $normal), true],
             'native exact receiver and selector'             => [$normal, true],
             'keyword OR skips fallback'                      => [str_replace(' || ', ' or ', $normal), true],
             'keyword AND evaluates fallback'                 => [str_replace(' || ', ' and ', $normal), false],
@@ -1211,6 +1218,8 @@ PHP);
         $binding = '$method = "render{$kind}";';
         $call = 'return $this->$method($input);';
         yield 'direct concatenation' => ["return \$this->{'render'.format(\$kind)}(\$input);", 1];
+        yield 'nullsafe selector' => [$binding.' return $this?->$method($input);', 1];
+        yield 'nullsafe unpacked selector' => [$binding.' return $this?->$method(...[$input]);', 2];
         yield 'direct wrong prefix' => ["return \$this->{'other'.format(\$kind)}(\$input);", 2];
         yield 'direct named invocation' => ["return \$this->{'render'.format(\$kind)}(unused: \$input);", 2];
         yield 'direct unpacked invocation' => ["return \$this->{'render'.format(\$kind)}(...[\$input]);", 2];

@@ -38,6 +38,16 @@ trait NativeBindingGuards
     private const NAMESPACED_NAME = 'namespacedName';
 
     /**
+     * A static call has no object receiver to bind.
+     *
+     * @phpstan-assert-if-true Expr\MethodCall|Expr\NullsafeMethodCall $node
+     */
+    private static function isInstanceCall(mixed $node): bool
+    {
+        return $node instanceof Expr\MethodCall || $node instanceof Expr\NullsafeMethodCall;
+    }
+
+    /**
      * A native method_exists guard cannot rebind its object argument.
      */
     private static function variableGuard(Node $variable, ?Expr\Assign $assignment, ?Node $invocation = null): ?string
@@ -79,7 +89,7 @@ trait NativeBindingGuards
      */
     private static function skippedExistenceFallback(Node $reference, Node $invocation): ?string
     {
-        if (! $invocation instanceof Expr\MethodCall) {
+        if (! self::isInstanceCall($invocation)) {
             return null;
         }
 
@@ -119,7 +129,7 @@ trait NativeBindingGuards
     /**
      * The observed call must belong to the true body of this exact native OR condition.
      */
-    private static function matchingExistenceFallback(Expr\BinaryOp $expression, Expr\MethodCall $invocation): ?FuncCall
+    private static function matchingExistenceFallback(Expr\BinaryOp $expression, Expr\MethodCall|Expr\NullsafeMethodCall $invocation): ?FuncCall
     {
         $condition = $expression->getAttribute(self::PARENT_ATTRIBUTE);
         if (! $condition instanceof Stmt\If_ || $condition->cond !== $expression || ! self::isInsideCondition($invocation, $condition)) {
@@ -145,7 +155,7 @@ trait NativeBindingGuards
     /**
      * The native check must describe the same lexical receiver and selector as the observed call.
      */
-    private static function isExistenceTarget(Node $receiver, Node\Arg $method, Expr\MethodCall $invocation): bool
+    private static function isExistenceTarget(Node $receiver, Node\Arg $method, Expr\MethodCall|Expr\NullsafeMethodCall $invocation): bool
     {
         $selector = self::argument($method);
         if ($selector === null || ! $invocation->name instanceof Expr\Variable || $selector !== $invocation->name->name) {
@@ -188,11 +198,7 @@ trait NativeBindingGuards
      */
     private static function hasOpaqueBindings(Stmt\ClassMethod $method): bool
     {
-        if (self::hasBindingJump($method)) {
-            return true;
-        }
-
-        $unsafe = (new NodeFinder)->find($method->stmts ?? [], static fn (Node $node): bool => in_array($node->getType(), ['Expr_Include', 'Expr_Eval'], true) || ($node instanceof Expr\Variable && ! is_string($node->name))
+        $unsafe = (new NodeFinder)->find($method->stmts ?? [], static fn (Node $node): bool => in_array($node->getType(), ['Expr_Include', 'Expr_Eval', 'Stmt_Goto'], true) || ($node instanceof Expr\Variable && ! is_string($node->name))
             || ($node instanceof FuncCall && CallableIdentity::isInvocation($node) && $node->name instanceof Name && $node->name->toLowerString() === 'extract'));
         foreach ($unsafe as $node) {
             if (self::isOwnedBy($node, $method)) {
@@ -206,7 +212,7 @@ trait NativeBindingGuards
     /**
      * Named and unpacked arguments cannot establish a contiguous positional prefix.
      */
-    private static function hasPositionalArguments(Expr\MethodCall $call): bool
+    private static function hasPositionalArguments(Expr\MethodCall|Expr\NullsafeMethodCall $call): bool
     {
         if (! CallableIdentity::isInvocation($call)) {
             return false;
@@ -287,7 +293,7 @@ trait NativeBindingGuards
      */
     private static function hasNormalTaskOperands(Node $expression, Stmt\ClassMethod $method): bool
     {
-        if (! $expression instanceof Expr\Variable && ! $expression instanceof Expr\MethodCall && ! $expression instanceof FuncCall) {
+        if (! $expression instanceof Expr\Variable && ! self::isInstanceCall($expression) && ! $expression instanceof FuncCall) {
             return false;
         }
 

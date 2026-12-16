@@ -41,6 +41,19 @@ trait FactoryParameterDispatch
     }
 
     /**
+     * Both operators supply the same positional arguments when the receiver exists.
+     *
+     * @return array<int, Expr\MethodCall|Expr\NullsafeMethodCall>
+     */
+    private static function instanceCalls(ClassMethod $method): array
+    {
+        $finder = new NodeFinder;
+        $nodes = $method->stmts ?? [];
+
+        return [...$finder->findInstanceOf($nodes, Expr\MethodCall::class), ...$finder->findInstanceOf($nodes, Expr\NullsafeMethodCall::class)];
+    }
+
+    /**
      * Keep literal or bounded method names only when dispatched on the declaring receiver.
      *
      * @return list<string>
@@ -52,7 +65,7 @@ trait FactoryParameterDispatch
             $finder = new NodeFinder;
             $nodes = $method->stmts ?? [];
             $assignments = $finder->findInstanceOf($nodes, Assign::class);
-            foreach ($finder->findInstanceOf($nodes, Expr\MethodCall::class) as $call) {
+            foreach (self::instanceCalls($method) as $call) {
                 $selector = self::dispatchVariable($call, $method);
                 if ($selector === null) {
                     continue;
@@ -87,9 +100,7 @@ trait FactoryParameterDispatch
         $finder = new NodeFinder;
         foreach ($class->getMethods() as $method) {
             $nodes = $method->stmts ?? [];
-            foreach ($finder->find($nodes, static fn (Node $node): bool => in_array($node->getType(), [
-                'Expr_MethodCall', 'Expr_NullsafeMethodCall', 'Expr_StaticCall',
-            ], true)) as $call) {
+            foreach ($finder->find($nodes, static fn (Node $node): bool => self::isInstanceCall($node) || $node->getType() === 'Expr_StaticCall') as $call) {
                 $name = self::calledHook($call, $class, $method);
                 if ($name !== null) {
                     $patterns[] = '/^'.preg_quote($name, '/').self::PATTERN_END;
@@ -185,7 +196,12 @@ trait FactoryParameterDispatch
     {
         $dispatches = [];
         foreach ($class->getMethods() as $method) {
-            array_push($dispatches, ...self::methodDispatch($class, $method, $nodes), ...self::ownMethodDispatch($class, $method));
+            $calls = self::instanceCalls($method);
+            if ($calls === [] || self::hasOpaqueBindings($method)) {
+                continue;
+            }
+
+            array_push($dispatches, ...self::methodDispatch($class, $method, $nodes, $calls), ...self::ownMethodDispatch($class, $method, $calls));
         }
 
         return $dispatches;
@@ -194,18 +210,15 @@ trait FactoryParameterDispatch
     /**
      * Each receiver binding belongs to one lexical method body.
      *
-     * @param Node[] $nodes
+     * @param Node[]                                              $nodes
+     * @param array<int, Expr\MethodCall|Expr\NullsafeMethodCall> $calls
      *
      * @throws ParserException
      *
      * @return list<Dispatch>
      */
-    private static function methodDispatch(Stmt\ClassLike $class, ClassMethod $method, array $nodes): array
+    private static function methodDispatch(Stmt\ClassLike $class, ClassMethod $method, array $nodes, array $calls): array
     {
-        if (self::hasOpaqueBindings($method)) {
-            return [];
-        }
-
         $dispatches = [];
         foreach ($method->stmts ?? [] as $statement) {
             $assignment = $statement instanceof Stmt\Expression ? $statement->expr : null;
@@ -223,7 +236,7 @@ trait FactoryParameterDispatch
                 continue;
             }
 
-            foreach ((new NodeFinder)->findInstanceOf($method->stmts ?? [], Expr\MethodCall::class) as $call) {
+            foreach ($calls as $call) {
                 $name = self::boundMethodName($call, $assignment, $method);
                 if ($name !== null) {
                     $dispatches[] = ['type' => $bound, 'method' => $name, 'arity' => count($call->args), 'guards' => $guards];
@@ -237,17 +250,19 @@ trait FactoryParameterDispatch
     /**
      * Computed calls on this instance can require protected trait implementation slots.
      *
+     * @param array<int, Expr\MethodCall|Expr\NullsafeMethodCall> $calls
+     *
      * @return list<Dispatch>
      */
-    private static function ownMethodDispatch(Stmt\ClassLike $class, ClassMethod $method): array
+    private static function ownMethodDispatch(Stmt\ClassLike $class, ClassMethod $method, array $calls): array
     {
-        if (! $class->name instanceof Identifier || self::hasOpaqueBindings($method)) {
+        if (! $class->name instanceof Identifier) {
             return [];
         }
 
         $owner = ($class->namespacedName ?? $class->name)->toLowerString();
         $dispatches = [];
-        foreach ((new NodeFinder)->findInstanceOf($method->stmts ?? [], Expr\MethodCall::class) as $call) {
+        foreach ($calls as $call) {
             $selector = $call->name;
             if ($selector instanceof Identifier || ! self::isOwnPositionalCall($call, $method)) {
                 continue;
@@ -267,7 +282,7 @@ trait FactoryParameterDispatch
     /**
      * One preceding lexical assignment must select a positional call on this receiver.
      */
-    private static function ownSelector(Expr\MethodCall $call, ClassMethod $method): ?Assign
+    private static function ownSelector(Expr\MethodCall|Expr\NullsafeMethodCall $call, ClassMethod $method): ?Assign
     {
         $selector = $call->name;
         if (! $selector instanceof Expr\Variable) {
@@ -284,7 +299,7 @@ trait FactoryParameterDispatch
     /**
      * Only a positional invocation on this lexical instance establishes its protocol.
      */
-    private static function isOwnPositionalCall(Expr\MethodCall $call, ClassMethod $method): bool
+    private static function isOwnPositionalCall(Expr\MethodCall|Expr\NullsafeMethodCall $call, ClassMethod $method): bool
     {
         $isThis = ($call->var instanceof Expr\Variable && $call->var->name === self::THIS_VARIABLE) || self::ownProperty($call->var) !== null;
 
@@ -296,7 +311,7 @@ trait FactoryParameterDispatch
      *
      * @return list<string>|null
      */
-    private static function selectorGuards(Assign $assignment, Expr\MethodCall $call, ClassMethod $method): ?array
+    private static function selectorGuards(Assign $assignment, Expr\MethodCall|Expr\NullsafeMethodCall $call, ClassMethod $method): ?array
     {
         $guards = self::bindingGuards($assignment, $method, $call);
         if ($guards === null) {
@@ -363,7 +378,7 @@ trait FactoryParameterDispatch
         }
 
         $call = $expression->expr;
-        if (! $call instanceof Expr\MethodCall) {
+        if (! self::isInstanceCall($call)) {
             return null;
         }
 
@@ -376,7 +391,7 @@ trait FactoryParameterDispatch
     /**
      * This receiver selects the declaration whose return bound was read.
      */
-    private static function localFactoryName(Expr\MethodCall $call): ?string
+    private static function localFactoryName(Expr\MethodCall|Expr\NullsafeMethodCall $call): ?string
     {
         $isThis = $call->var instanceof Expr\Variable && $call->var->name === self::THIS_VARIABLE;
         if (! $call->name instanceof Identifier || ! self::hasPositionalArguments($call) || ! $isThis) {
@@ -389,7 +404,7 @@ trait FactoryParameterDispatch
     /**
      * Open inputs and a virtual computed factory preserve a possible receiver family.
      */
-    private static function isComputedFactory(ClassMethod $factory, Expr\MethodCall $call, Stmt\ClassLike $class, ClassMethod $caller): bool
+    private static function isComputedFactory(ClassMethod $factory, Expr\MethodCall|Expr\NullsafeMethodCall $call, Stmt\ClassLike $class, ClassMethod $caller): bool
     {
         if ($call->args === []) {
             return false;
@@ -413,14 +428,13 @@ trait FactoryParameterDispatch
     /**
      * A closed factory must construct its provided class parameter directly.
      */
-    private static function hasOpenConstruction(Expr\New_ $instance, ClassMethod $factory, Expr\MethodCall $call, Stmt\ClassLike $class): bool
+    private static function hasOpenConstruction(Expr\New_ $instance, ClassMethod $factory, Expr\MethodCall|Expr\NullsafeMethodCall $call, Stmt\ClassLike $class): bool
     {
         if (! $instance->class instanceof Expr\Variable) {
             return false;
         }
 
-        $virtual = $class instanceof Stmt\Class_ && ! $class->isFinal() && ! $factory->isPrivate() && ! $factory->isFinal();
-        if ($virtual) {
+        if (self::isOverridable($class, $factory, false)) {
             return true;
         }
 
@@ -457,11 +471,11 @@ trait FactoryParameterDispatch
     /**
      * A direct member access can use the current receiver without passing it as an argument.
      *
-     * @phpstan-assert-if-true Expr\MethodCall|Expr\PropertyFetch $node
+     * @phpstan-assert-if-true Expr\MethodCall|Expr\NullsafeMethodCall|Expr\PropertyFetch $node
      */
     private static function isMemberAccess(mixed $node): bool
     {
-        return $node instanceof Expr\MethodCall || $node instanceof Expr\PropertyFetch;
+        return self::isInstanceCall($node) || $node instanceof Expr\PropertyFetch;
     }
 
     /**
@@ -647,7 +661,7 @@ trait FactoryParameterDispatch
             return self::parameterSource($value, $method);
         }
 
-        if (! $value instanceof Expr\MethodCall || ! $value->var instanceof Expr\Variable || ! $value->name instanceof Identifier || $value->args !== []) {
+        if (! self::isInstanceCall($value) || ! $value->var instanceof Expr\Variable || ! $value->name instanceof Identifier || $value->args !== []) {
             return null;
         }
 
@@ -701,7 +715,7 @@ trait FactoryParameterDispatch
     /**
      * Named or unpacked arguments do not establish a contiguous positional prefix.
      */
-    private static function boundMethodName(Expr\MethodCall $call, Assign $assignment, ClassMethod $method): ?string
+    private static function boundMethodName(Expr\MethodCall|Expr\NullsafeMethodCall $call, Assign $assignment, ClassMethod $method): ?string
     {
         if (! $call->name instanceof Identifier || $call->getStartFilePos() <= $assignment->getEndFilePos()) {
             return null;

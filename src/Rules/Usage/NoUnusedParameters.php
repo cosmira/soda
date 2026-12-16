@@ -24,6 +24,7 @@ use PhpParser\NodeFinder;
 /**
  * Reports unused inputs while preserving positions required by known parent contracts.
  *
+ * @phpstan-import-type MethodFacts from FileFacts
  * @phpstan-import-type Method from BehaviorComposition
  * @phpstan-import-type Surface from BehaviorComposition
  * @phpstan-import-type BehaviorTypes from BehaviorComposition
@@ -36,6 +37,7 @@ use PhpParser\NodeFinder;
  * @phpstan-import-type ParameterTypes from InheritedParameterContracts
  * @phpstan-import-type ParameterInput from ParameterInputFacts
  *
+ * @phpstan-type Functions array<string, MethodFacts|true>
  * @phpstan-type TaskTargets array<string, MethodSignature>
  */
 #[Rule(
@@ -195,6 +197,7 @@ final class NoUnusedParameters extends Check
      *
      * @param ParameterTypes $types
      * @param BehaviorTypes  $surfaces
+     * @param Functions      $functions
      *
      * @return array<string, int|null>
      */
@@ -407,6 +410,7 @@ final class NoUnusedParameters extends Check
      *
      * @param ParameterTypes $types
      * @param BehaviorTypes  $surfaces
+     * @param Functions      $functions
      *
      * @return array<string, int>
      */
@@ -442,7 +446,7 @@ final class NoUnusedParameters extends Check
     private function dispatchTargets(array $call, string $class, array $surface, array $types): array
     {
         $methods = $surface['methods'];
-        if (isset($call['caller'])) {
+        if (! isset($call['type'])) {
             if (! in_array($call['caller'], array_column($methods, 'origin'), true)) {
                 return [];
             }
@@ -468,6 +472,7 @@ final class NoUnusedParameters extends Check
      * @param list<Dispatch> $calls
      * @param ParameterTypes $types
      * @param BehaviorTypes  $surfaces
+     * @param Functions      $functions
      *
      * @return iterable<Dispatch>
      */
@@ -505,6 +510,7 @@ final class NoUnusedParameters extends Check
      * @param Surface        $surface
      * @param ParameterTypes $types
      * @param Method         $caller
+     * @param Functions      $functions
      *
      * @return array{type: string, source: FieldSource}|null
      */
@@ -558,6 +564,7 @@ final class NoUnusedParameters extends Check
      *
      * @param Surface        $surface
      * @param ParameterTypes $types
+     * @param Functions      $functions
      *
      * @return FieldStore|null
      */
@@ -799,7 +806,8 @@ final class NoUnusedParameters extends Check
     /**
      * Source declarations and loaded internal metadata establish complete inheritance edges.
      *
-     * @param ParameterTypes $types
+     * @param ParameterTypes      $types
+     * @param array<string, true> $seen
      */
     private function hasUnknownAncestor(string $name, array $types, array $seen): bool
     {

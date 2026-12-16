@@ -125,9 +125,15 @@ final readonly class InheritedParameterContracts
             return true;
         }
 
-        $open = $class instanceof Stmt\Class_ && ! $class->isFinal();
+        return self::isOverridable($class, $target, $lateBound);
+    }
 
-        return $open && ($target->isPrivate() ? $lateBound : ! $target->isFinal());
+    /**
+     * A private method only varies through late static binding.
+     */
+    private static function isOverridable(Stmt\ClassLike $class, Stmt\ClassMethod $target, bool $lateBound): bool
+    {
+        return $class instanceof Stmt\Class_ && ! $class->isFinal() && ($target->isPrivate() ? $lateBound : ! $target->isFinal());
     }
 
     /**

@@ -68,7 +68,8 @@ violation. Private methods retain their owned inputs;
 complete known contracts still preserve only their declared positions.
 
 Observed positional calls can also establish a protocol for a factory's declared
-receiver family. The rule follows a top-level `$this` factory binding with a native
+receiver family. Both `->` and `?->` supply the same positions when the receiver exists.
+The rule follows a top-level `$this` factory binding with a native
 or single PHPDoc return class, open incoming arguments, and computed construction.
 It preserves only observed public positions on real descendants and selected trait
 methods. This records possible signature ownership, not proof that every descendant
