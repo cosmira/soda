@@ -10,6 +10,27 @@ use PHPUnit\Framework\TestCase;
 
 final class LogicalLineMapTest extends TestCase
 {
+    #[TestWith([PHP_INT_MIN, PHP_INT_MAX, 3])]
+    #[TestWith([3, 5, 1])]
+    #[TestWith([2, 4, 2])]
+    #[TestWith([4, 4, 1])]
+    #[TestWith([5, 6, 0])]
+    #[TestWith([7, 2, 0])]
+    #[TestWith([8, PHP_INT_MAX, 0])]
+    #[TestWith([PHP_INT_MIN, 1, 0])]
+    public function testInclusiveRangesAcrossCommentGaps(int $start, int $end, int $expected): void
+    {
+        $map = LogicalLineMap::fromSource("<?php\nfirst(); second();\n// skip\nthird();\n\n/* skip */\nlast();");
+        self::assertSame($expected, $map->countBetween($start, $end));
+    }
+
+    public function testFileWithoutCode(): void
+    {
+        $map = LogicalLineMap::fromSource("<?php\n// empty");
+        self::assertSame(0, $map->count());
+        self::assertSame(0, $map->countBetween(1, 2));
+    }
+
     #[TestWith(["\n"])]
     #[TestWith(["\r\n"])]
     #[TestWith(["\r"])]

@@ -22,6 +22,8 @@ use PhpParser\Node\Stmt\Trait_;
  * @internal
  *
  * @phpstan-import-type FileMetrics from FileFacts
+ * @phpstan-import-type ClassFacts from FileFacts
+ * @phpstan-import-type MethodFacts from FileFacts
  */
 final class StructureVisitor extends FactVisitor
 {
@@ -33,18 +35,37 @@ final class StructureVisitor extends FactVisitor
     private const PARENT = 'parent';
 
     /**
-     * Accumulated file, namespace, class, and method structural facts.
-     *
-     * @var FileMetrics
+     * Conditional declarations can share a name and still count separately.
      */
-    private array $result = [
-        'file_loc'              => 0,
-        'classes_count'         => 0,
-        'classes'               => [],
-        'interfaceParents'      => [],
-        'methods'               => [],
-        'namespaces'            => [],
-    ];
+    private int $classCount = 0;
+
+    /**
+     * Qualified names retain their spelling for reports and namespace counts.
+     *
+     * @var array<string, ClassFacts>
+     */
+    private array $classes = [];
+
+    /**
+     * Direct interface edges remain separate from class and trait metrics.
+     *
+     * @var array<string, list<string>>
+     */
+    private array $interfaceParents = [];
+
+    /**
+     * Qualified functions and Class::method keys share one callable index.
+     *
+     * @var array<string, MethodFacts>
+     */
+    private array $methods = [];
+
+    /**
+     * Each named class or trait contributes once to its non-global namespace.
+     *
+     * @var array<string, int>
+     */
+    private array $namespaces = [];
 
     /**
      * Preserve collisions before class metrics are keyed by qualified name.
@@ -105,7 +126,7 @@ final class StructureVisitor extends FactVisitor
         }
 
         $name = ($node->namespacedName ?? null)?->toString();
-        if ($name === null || $name === '') {
+        if ($name === null) {
             return;
         }
 
@@ -114,13 +135,19 @@ final class StructureVisitor extends FactVisitor
             return;
         }
 
-        $this->result['classes_count']++;
-        $this->storeClass($name, $this->classRow($node));
-        $this->updateNamespace($name);
+        $this->classCount++;
+        $row = $this->classRow($node);
+        $this->classes[$name] = $row;
+        $namespace = $row['namespace'];
+        if ($namespace !== '') {
+            $this->namespaces[$namespace] = ($this->namespaces[$namespace] ?? 0) + 1;
+        }
     }
 
     /**
      * Compose the structural fact row of one named class or trait declaration.
+     *
+     * @return ClassFacts
      */
     private function classRow(Class_|Trait_ $node): array
     {
@@ -152,9 +179,11 @@ final class StructureVisitor extends FactVisitor
     }
 
     /**
-     * Attach resolved inheritance facts that only concrete classes declare.
+     * Only classes contribute a parent and implemented interfaces.
      *
-     * @param array $row Structural facts collected so far for the declaration.
+     * @param ClassFacts $row
+     *
+     * @return ClassFacts
      */
     private function classParents(Class_|Trait_ $node, array $row): array
     {
@@ -171,48 +200,16 @@ final class StructureVisitor extends FactVisitor
     }
 
     /**
-     * Record one class fact row under its resolved qualified name.
-     *
-     * @param array $row Structural facts of the class or trait declaration.
-     */
-    private function storeClass(string $name, array $row): void
-    {
-        $classes = $this->result['classes'];
-        $classes[$name] = $row;
-        $this->result['classes'] = $classes;
-    }
-
-    /**
      * Handle interface using the current analysis state.
      */
     private function handleInterface(Interface_ $node): void
     {
         $name = ($node->namespacedName ?? null)?->toString();
-        $hasNoName = $name === null || $name === '';
-        if ($hasNoName) {
+        if ($name === null) {
             return;
         }
 
-        $parents = $this->result['interfaceParents'];
-        $parents[$name] = ClassFactsExtractor::extendedInterfaceNames($node);
-        $this->result['interfaceParents'] = $parents;
-    }
-
-    /**
-     * Update namespace using the current analysis state.
-     */
-    private function updateNamespace(string $name): void
-    {
-        $classes = $this->result['classes'];
-        $classRow = $classes[$name];
-        $namespace = $classRow['namespace'] ?? '';
-        if ($namespace === '') {
-            return;
-        }
-
-        $namespaces = $this->result['namespaces'];
-        $namespaces[$namespace] = ($namespaces[$namespace] ?? 0) + 1;
-        $this->result['namespaces'] = $namespaces;
+        $this->interfaceParents[$name] = ClassFactsExtractor::extendedInterfaceNames($node);
     }
 
     /**
@@ -230,7 +227,7 @@ final class StructureVisitor extends FactVisitor
             return;
         }
 
-        $this->recordMethod($node, $class);
+        $this->recordCallable($node, $class.'::'.$node->name->toString());
     }
 
     /**
@@ -244,22 +241,18 @@ final class StructureVisitor extends FactVisitor
     }
 
     /**
-     * Store the per-method fact row, including readonly data field evidence.
+     * Only a constructor can contribute readonly data fields to the callable metrics.
      */
-    private function recordMethod(ClassMethod $node, string $class): void
+    private function recordCallable(ClassMethod|Function_ $node, string $name): void
     {
-        $name = $class.'::'.$node->name->toString();
         $loc = $this->linesBetween($node->getStartLine(), $node->getEndLine());
-        $methods = $this->result['methods'];
-        $methods[$name] = ['line' => $node->getStartLine(), 'loc' => $loc, 'args' => count($node->params)];
-        $readonlyDataFields = PropertyMetrics::readonlyDataFields($node);
+        $row = ['line' => $node->getStartLine(), 'loc' => $loc, 'args' => count($node->params)];
+        $readonlyDataFields = $node instanceof ClassMethod ? PropertyMetrics::readonlyDataFields($node) : null;
         if ($readonlyDataFields !== null) {
-            $row = $methods[$name];
             $row['readonlyDataFields'] = $readonlyDataFields;
-            $methods[$name] = $row;
         }
 
-        $this->result['methods'] = $methods;
+        $this->methods[$name] = $row;
     }
 
     /**
@@ -268,11 +261,7 @@ final class StructureVisitor extends FactVisitor
     private function handleFunction(Function_ $node): void
     {
         $name = ($node->namespacedName ?? null)?->toString();
-        $hasNoName = $name === null || $name === '';
-        /**
-         * @psalm-suppress TypeDoesNotContainType - Name::toString() can return '' for anonymous
-         */
-        if ($hasNoName) {
+        if ($name === null) {
             return;
         }
 
@@ -284,10 +273,7 @@ final class StructureVisitor extends FactVisitor
                 || ($parent instanceof Node && $parent->getType() === 'Stmt_Namespace');
         }
 
-        $loc = $this->linesBetween($node->getStartLine(), $node->getEndLine());
-        $methods = $this->result['methods'];
-        $methods[$name] = ['line' => $node->getStartLine(), 'loc' => $loc, 'args' => count($node->params)];
-        $this->result['methods'] = $methods;
+        $this->recordCallable($node, $name);
     }
 
     /**
@@ -297,11 +283,16 @@ final class StructureVisitor extends FactVisitor
      */
     public function metrics(): array
     {
-        $this->result['namespaceFunctions'] = $this->namespaceFunctions;
-        $this->result['typeDeclarations'] = $this->typeDeclarations;
-        $this->result['file_loc'] = $this->fileLines;
-
-        return $this->result;
+        return [
+            'file_loc'           => $this->fileLines,
+            'classes_count'      => $this->classCount,
+            'classes'            => $this->classes,
+            'interfaceParents'   => $this->interfaceParents,
+            'methods'            => $this->methods,
+            'namespaces'         => $this->namespaces,
+            'namespaceFunctions' => $this->namespaceFunctions,
+            'typeDeclarations'   => $this->typeDeclarations,
+        ];
     }
 
     /**

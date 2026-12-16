@@ -65,6 +65,16 @@ final class StructureVisitorTest extends TestCase
         self::assertSame([], $visitor->violations());
     }
 
+    public function testCountsDeclarationsBeforeIndexingByName(): void
+    {
+        $result = $this->parseAndCollect('<?php namespace App; if ($flag) { class Item {} } else { class Item {} } trait Fields {}');
+
+        self::assertSame(3, $result['classes_count']);
+        self::assertSame(['App' => 3], $result['namespaces']);
+        self::assertSame(['app\\item', 'app\\item', 'app\\fields'], $result['typeDeclarations']);
+        self::assertSame(['App\\Item', 'App\\Fields'], array_keys($result['classes']));
+    }
+
     public function testCollectsPropertiesPerClass(): void
     {
         $code = <<<'PHP'

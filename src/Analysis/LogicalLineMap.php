@@ -12,7 +12,7 @@ final readonly class LogicalLineMap
     /**
      * Retain the physical source lines that contain executable PHP tokens.
      *
-     * @param array<int, true> $codeLines
+     * @param list<int> $codeLines Distinct lines in token order.
      */
     private function __construct(
         /**
@@ -43,11 +43,13 @@ final readonly class LogicalLineMap
             }
         }
 
-        return new self($lines);
+        return new self(array_keys($lines));
     }
 
     /**
      * Return the total number of logical code lines.
+     *
+     * @return non-negative-int
      */
     public function count(): int
     {
@@ -59,15 +61,31 @@ final readonly class LogicalLineMap
      */
     public function countBetween(int $startLine, int $endLine): int
     {
-        $count = 0;
-
-        foreach (array_keys($this->codeLines) as $line) {
-            $isWithinRange = $line >= $startLine && $line <= $endLine;
-            if ($isWithinRange) {
-                $count++;
-            }
+        if ($startLine > $endLine) {
+            return 0;
         }
 
-        return $count;
+        return $this->countThrough($endLine) - $this->countThrough(max(1, $startLine) - 1);
+    }
+
+    /**
+     * The first line beyond the boundary gives the number of preceding code lines.
+     */
+    private function countThrough(int $line): int
+    {
+        $low = 0;
+        $high = $this->count();
+        while ($low < $high) {
+            $middle = intdiv($low + $high, 2);
+            if ($this->codeLines[$middle] <= $line) {
+                $low = $middle + 1;
+
+                continue;
+            }
+
+            $high = $middle;
+        }
+
+        return $low;
     }
 }
