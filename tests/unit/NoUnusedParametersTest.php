@@ -131,6 +131,28 @@ final class NoUnusedParametersTest extends TestCase
         self::assertStringContainsString('$rebound', $findings[3]->message);
     }
 
+    #[TestWith(['?Dispatcher', '$bus?->listen', 0])]
+    #[TestWith(['Dispatcher|null', '$bus->listen', 0])]
+    #[TestWith(['null|Dispatcher', '$bus?->listen', 0])]
+    #[TestWith(['?Application', '$bus["events"]?->listen', 0])]
+    #[TestWith(['Dispatcher|Other', '$bus?->listen', 1])]
+    #[TestWith(['?Dispatcher', 'inspect($bus); $bus = otherBus(); $bus?->listen', 1])]
+    public function testNullableEventDispatcher(string $type, string $registration, int $count): void
+    {
+        $findings = $this->findings('<?php
+            use Illuminate\Contracts\Events\Dispatcher;
+            use Illuminate\Foundation\Application;
+            function boot('.$type.' $bus) {
+                '.$registration.'(fn (Received $event) => flush());
+            }
+        ');
+
+        self::assertCount($count, $findings);
+        if ($count === 1) {
+            self::assertStringContainsString('$event', $findings[0]->message);
+        }
+    }
+
     public function testListenerTypeAndRequiredOverridePreserveOnlyTheirSlots(): void
     {
         $findings = $this->findings('<?php

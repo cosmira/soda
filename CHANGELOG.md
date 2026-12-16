@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+## 3.0.9 - 2026-12-16
+
+- Preserve inferred Laravel event parameters with nullable dispatchers and
+  nullsafe calls. Recognize nullsafe key listeners in Laravel Prompts.
+
 ## 3.0.8 - 2026-12-16
 
 - Recognize callbacks with boolean and floating-point array keys in the unused

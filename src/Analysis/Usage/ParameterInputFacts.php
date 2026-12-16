@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Cosmira\Soda\Analysis\Usage;
 
 use Cosmira\Soda\Analysis\CallableIdentity;
+use Cosmira\Soda\Analysis\ClassFactsExtractor;
 use Cosmira\Soda\Analysis\Control\ParameterControlAnalysis;
 use Cosmira\Soda\Analysis\NativeStreamContract;
 use PhpParser\Node;
@@ -175,34 +176,58 @@ final readonly class ParameterInputFacts
      */
     private static function isTypedListener(Node\FunctionLike $callable): bool
     {
-        $argument = $callable->getAttribute(self::PARENT);
-        $call = $argument instanceof Node ? $argument->getAttribute(self::PARENT) : null;
-
-        if (! in_array($call?->getType(), ['Expr_StaticCall', 'Expr_MethodCall'], true)) {
+        $registration = self::registration($callable, 'listen');
+        if ($registration === null || count($registration[1]) !== 1) {
             return false;
         }
 
-        if (array_values($call->args) !== [$argument]) {
-            return false;
-        }
-
-        if ($call->name instanceof Expr || $call->name->toLowerString() !== 'listen') {
-            return false;
-        }
-
-        $dispatcher = $call instanceof Expr\MethodCall
-            ? self::isDispatcher($call)
-            : ! $call->class instanceof Expr && $call->class->toLowerString() === 'illuminate\\support\\facades\\event';
+        [$receiver] = $registration;
+        $dispatcher = $receiver instanceof Expr
+            ? self::isDispatcher($receiver)
+            : ClassFactsExtractor::namedType($receiver) === 'illuminate\\support\\facades\\event';
 
         return $dispatcher && self::hasEventType($callable);
     }
 
     /**
+     * Only a direct listener argument registers a callback.
+     *
+     * @return array{Node, list<Node\Arg>}|null
+     */
+    private static function registration(Node\FunctionLike $listener, string $method): ?array
+    {
+        $argument = $listener->getAttribute(self::PARENT);
+        $call = $argument?->getAttribute(self::PARENT);
+        $type = $call?->getType();
+        if (! in_array($type, ['Expr_MethodCall', 'Expr_NullsafeMethodCall', 'Expr_StaticCall'], true)) {
+            return null;
+        }
+
+        if ($call->name instanceof Expr || $call->name->toLowerString() !== $method) {
+            return null;
+        }
+
+        $static = $type === 'Expr_StaticCall';
+        $receiver = $static ? $call->class : $call->var;
+        if ($static && $receiver instanceof Expr) {
+            return null;
+        }
+
+        if (! $call instanceof Expr\CallLike || ! CallableIdentity::isInvocation($call)) {
+            return null;
+        }
+
+        $args = array_values($call->getArgs());
+
+        return in_array($argument, $args, true) ? [$receiver, $args] : null;
+    }
+
+    /**
      * The events binding belongs to the application, not to arbitrary arrays.
      */
-    private static function isDispatcher(Expr\MethodCall $call): bool
+    private static function isDispatcher(Expr $target): bool
     {
-        $receiver = $call->var;
+        $receiver = $target;
         $types = ['illuminate\\events\\dispatcher', 'illuminate\\contracts\\events\\dispatcher'];
         if ($receiver instanceof Expr\ArrayDimFetch) {
             if (! $receiver->dim instanceof Node\Scalar\String_ || $receiver->dim->value !== 'events') {
@@ -217,7 +242,7 @@ final readonly class ParameterInputFacts
             return false;
         }
 
-        $scope = $call->getAttribute(self::PARENT);
+        $scope = $receiver->getAttribute(self::PARENT);
         while ($scope instanceof Node && ! $scope instanceof Node\FunctionLike) {
             $scope = $scope->getAttribute(self::PARENT);
         }
@@ -242,13 +267,12 @@ final readonly class ParameterInputFacts
                 continue;
             }
 
-            if (! $parameter->type instanceof Node\Name || ! in_array($parameter->type->toLowerString(), $types, true)) {
+            if (! in_array(ClassFactsExtractor::namedType($parameter->type), $types, true)) {
                 return false;
             }
 
-            $write = (new NodeFinder)->findFirst($scope->getStmts() ?? [], static function (Node $node) use ($receiver, $name): bool {
-                return $node->getStartFilePos() < $receiver->getStartFilePos() && VariableMutation::isMutationOf($node, $name);
-            });
+            $write = (new NodeFinder)->findFirst($scope->getStmts() ?? [], static fn (Node $node): bool => $node->getStartFilePos() < $receiver->getStartFilePos()
+                && VariableMutation::isMutationOf($node, $name));
 
             return ! $write instanceof Node;
         }
@@ -278,34 +302,16 @@ final readonly class ParameterInputFacts
      */
     private static function isEventListener(Node\FunctionLike $callable): bool
     {
-        $argument = $callable->getAttribute(self::PARENT);
-        if (! $argument instanceof Node) {
+        $registration = self::registration($callable, 'on');
+        if ($registration === null || count($registration[1]) !== 2) {
             return false;
         }
 
-        $call = $argument->getAttribute(self::PARENT);
+        [$receiver, [$event, $handler]] = $registration;
 
-        if (! $call instanceof Expr\MethodCall || $call->name instanceof Expr || $call->name->toLowerString() !== 'on') {
-            return false;
-        }
-
-        if (count($call->args) !== 2 || ! CallableIdentity::isInvocation($call)) {
-            return false;
-        }
-
-        $args = array_values($call->getArgs());
-
-        return $args[1]->value === $callable && self::isPromptKeyEvent($call, $args[0]->value);
-    }
-
-    /**
-     * The Prompts dispatcher stores the callback and supplies its data on emit().
-     */
-    private static function isPromptKeyEvent(Expr\MethodCall $call, Node $event): bool
-    {
-        return $call->var instanceof Expr\Variable && $call->var->name === 'this'
-            && $event instanceof Node\Scalar\String_ && $event->value === 'key'
-            && str_starts_with(CallableIdentity::enclosingMethod($call) ?? '', 'Laravel\\Prompts\\');
+        return $handler->value === $callable && $receiver instanceof Expr\Variable && $receiver->name === 'this'
+            && $event->value instanceof Node\Scalar\String_ && $event->value->value === 'key'
+            && str_starts_with(CallableIdentity::enclosingMethod($receiver) ?? '', 'Laravel\\Prompts\\');
     }
 
     /**

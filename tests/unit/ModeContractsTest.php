@@ -369,6 +369,7 @@ final class ModeContractsTest extends TestCase
             namespace Laravel\Prompts;
             class Input {
                 public function listen($router, $options) {
+                    $this?->on('key', fn ($key) => match ($key) { 0 => save(), 1 => send() });
                     $router->on('key', fn ($target) => match ($target) { 0 => save(), 1 => send() });
                     $this->on('other', fn ($action) => match ($action) { 0 => save(), 1 => send() });
                     $this->on('key', fn ($route) => match ($route) { 0 => save(), 1 => send() }, $options);
