@@ -17,7 +17,7 @@ final class MaxDelegationDepthTest extends TestCase
             function __construct(private Step $next) {}
             function entry($x) { return $this->magic($x); }
             function magic($x) { return $this->{"next"}->{"send::other"}($x); }
-            function run($x) { return $this->{"next"}->{"SeNd"}($x); }
+            function run($x) { return $this->{"next"}->{"Send"}($x); }
         }
         class Step {
             function send($x) { return Terminal::{"run"}($x); }
