@@ -20,6 +20,7 @@ use PhpParser\NodeTraverser;
 use PhpParser\NodeVisitor\NameResolver;
 use PhpParser\ParserFactory;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\Console\Input\ArrayInput;
 use Symfony\Component\Console\Output\BufferedOutput;
@@ -247,6 +248,24 @@ final class ExplicitBehaviorCandidatesTest extends TestCase
         self::assertCount(1, $this->findings(new NoRepeatedCompoundConditions, $source));
         $source = str_replace('$alias = $ready; if ($alias)', '$alias = $ready; mutate(); if ($alias)', $source);
         self::assertSame([], $this->findings(new NoRepeatedCompoundConditions, $source));
+    }
+
+    #[TestWith(['do { $ready = false; } while ($ready);', 0])]
+    #[TestWith(['for ($ready = false; $ready;) {}', 0])]
+    #[TestWith(['for (; $ready = false, $ready;) {}', 0])]
+    #[TestWith(['do { /* wait */ } while ($ready);', 1])]
+    #[TestWith(['while ($ready) { break; }', 1])]
+    #[TestWith(['for (; $ready;) { break; }', 1])]
+    public function testLoopConditionSnapshots(string $loop, int $expected): void
+    {
+        $condition = '$this->active && ! $this->suspended';
+        $body = '$ready = '.$condition.'; '.$loop;
+        $source = str_replace('if ('.$condition.') {}', $body, $this->repeated());
+        $trait = str_replace('class Subscription', 'trait Decisions', $source).' class Subscription { use Decisions; }';
+
+        foreach ([$source, $trait] as $code) {
+            self::assertCount($expected, $this->findings(new NoRepeatedCompoundConditions, $code));
+        }
     }
 
     public function testStructuralIdentityAndMultipleGroups(): void

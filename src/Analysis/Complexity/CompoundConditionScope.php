@@ -84,13 +84,29 @@ final class CompoundConditionScope
             }
 
             foreach ($this->controlConditions($node) as $condition) {
-                yield ConditionSnapshot::normalize($condition, $aliases);
+                yield ConditionSnapshot::normalize($condition, $this->conditionAliases($node, $aliases));
             }
 
             $aliases = [];
             yield from $this->nestedConditions($node);
 
         }
+    }
+
+    /**
+     * A loop body or preparatory expression can replace an earlier snapshot before the first test.
+     *
+     * @param array<array-key, Expr> $aliases
+     *
+     * @return array<array-key, Expr>
+     */
+    private function conditionAliases(Node $node, array $aliases): array
+    {
+        return match (true) {
+            $node instanceof Stmt\Do_ && StatementLists::executable($node->stmts) !== [],
+            $node instanceof Stmt\For_ && ($node->init !== [] || count($node->cond) > 1) => [],
+            default                                                                      => $aliases,
+        };
     }
 
     /**

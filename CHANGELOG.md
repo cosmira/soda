@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Stop substituting stale local values into compound conditions after loop setup or a do-while body.
+
 - Preserve positional parameters used by nullsafe factory, task and collaborator calls.
 
 - Ignore tuple annotations quoted in PHPDoc prose when checking numeric array indexes.

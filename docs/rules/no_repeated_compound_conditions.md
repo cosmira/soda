@@ -12,6 +12,11 @@ A parent method can read its own private property on a child instance.
 A child method cannot use that same private property. Soda keeps these
 reads separate even when both methods use the same property name.
 
+Soda follows a local assignment into the immediately following condition.
+It stops when a loop body, initializer or earlier condition runs before the test.
+For example, in `$ready = $this->active && !$this->paused; do { $ready = poll(); } while ($ready);`,
+the loop tests the result of `poll()`.
+
 Extract a named predicate when the repeated conditions express the same decision; reevaluate it at each use and do not cache mutable state.
 
 ## Examples

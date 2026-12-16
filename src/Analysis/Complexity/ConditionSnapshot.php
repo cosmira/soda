@@ -13,6 +13,8 @@ final class ConditionSnapshot
 {
     /**
      * Substitute local snapshots without mutating the parsed syntax or changing source evidence.
+     *
+     * @param array<array-key, Expr> $aliases
      */
     public static function normalize(Expr $expression, array $aliases): Expr
     {

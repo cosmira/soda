@@ -14,6 +14,8 @@ final class CompoundConditionFingerprint
 {
     /**
      * Preserve structural and literal identity while ignoring formatting.
+     *
+     * @param array<string, true> $properties
      */
     public function encode(Expr $expression, array $properties): ?string
     {
@@ -34,6 +36,8 @@ final class CompoundConditionFingerprint
 
     /**
      * Require a direct read of a declared instance property.
+     *
+     * @param array<string, true> $properties
      */
     private function property(Expr\PropertyFetch $expression, array $properties): ?string
     {
@@ -73,6 +77,8 @@ final class CompoundConditionFingerprint
 
     /**
      * Allow logical negation and signed numeric literals only.
+     *
+     * @param array<string, true> $properties
      */
     private function unary(Expr\BooleanNot|Expr\UnaryMinus|Expr\UnaryPlus $expression, array $properties): ?string
     {
@@ -88,6 +94,8 @@ final class CompoundConditionFingerprint
 
     /**
      * Keep only boolean combinations and strict comparisons, preserving operand order.
+     *
+     * @param array<string, true> $properties
      */
     private function binary(Expr\BinaryOp $expression, array $properties): ?string
     {
