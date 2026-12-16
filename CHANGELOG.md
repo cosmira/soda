@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Reject invalid argument bindings and incompatible replacement lists in leading parameter normalization. Stop representation analysis on positional arguments after named arguments.
+
 ## 3.0.58 - 2026-12-16
 
 - Ignore TODO and FIXME inside Unicode identifiers and spaced PHP member access while reporting later markers on the same line.

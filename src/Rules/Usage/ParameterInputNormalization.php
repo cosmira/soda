@@ -16,15 +16,15 @@ use PhpParser\Node\Stmt;
 final readonly class ParameterInputNormalization
 {
     /**
-     * Accepted builtin arities; optional output arguments are deliberately excluded.
+     * Accepted builtin parameters; optional output arguments are deliberately excluded.
      */
     private const NORMALIZERS = [
-        'strtolower'  => [1, 1],
-        'strtoupper'  => [1, 1],
-        'trim'        => [1, 2],
-        'ltrim'       => [1, 2],
-        'rtrim'       => [1, 2],
-        'str_replace' => [3, 3],
+        'strtolower'  => ['string'],
+        'strtoupper'  => ['string'],
+        'trim'        => ['string', 'characters'],
+        'ltrim'       => ['string', 'characters'],
+        'rtrim'       => ['string', 'characters'],
+        'str_replace' => ['search', 'replace', 'subject'],
     ];
 
     /**
@@ -116,79 +116,88 @@ final readonly class ParameterInputNormalization
      */
     private function isNormalizationCall(Expr\FuncCall $call, string $parameter): bool
     {
-        if (! $call->name instanceof Node\Name) {
+        $names = $this->normalizerParameters($call);
+        if ($names === null) {
             return false;
         }
 
-        if ($this->isLocallyDeclared($call->name)) {
+        $args = $this->normalizationArguments($call, $names);
+        $input = $args['subject'] ?? $args['string'] ?? null;
+        if ($input === null || (! $this->isInput($input, $parameter) && ! $this->isNormalization($input, $parameter))) {
             return false;
         }
 
-        $name = $call->name->getAttribute('resolvedName', $call->name);
-        $limits = $name instanceof Node\Name ? (self::NORMALIZERS[strtolower($name->toString())] ?? null) : null;
-        if ($limits === null) {
-            return false;
+        if (array_key_exists('string', $args)) {
+            return ! array_key_exists('characters', $args) || $this->isScalarLiteral($args['characters']);
         }
 
-        [$minimum, $maximum] = $limits;
-        $arity = count($call->args);
-
-        $subject = $minimum - 1;
-
-        return $arity >= $minimum && $arity <= $maximum && $this->hasNormalizedInputArguments($call, $parameter, $subject);
+        return array_key_exists('search', $args) && array_key_exists('replace', $args)
+            && $this->isReplacement($args['search'], $args['replace']);
     }
 
     /**
      * An unqualified namespace call can resolve to a source function instead of PHP's builtin.
+     *
+     * @return list<string>|null
      */
-    private function isLocallyDeclared(Node\Name $name): bool
+    private function normalizerParameters(Expr\FuncCall $call): ?array
     {
-        $local = $name->getAttribute('namespacedName');
+        if (! $call->name instanceof Node\Name) {
+            return null;
+        }
 
-        return $local instanceof Node\Name && in_array(strtolower($local->toString()), $this->declaredFunctions, true);
+        $local = $call->name->getAttribute('namespacedName');
+        if ($local instanceof Node\Name && in_array($local->toLowerString(), $this->declaredFunctions, true)) {
+            return null;
+        }
+
+        $name = $call->name->getAttribute('resolvedName', $call->name);
+
+        return $name instanceof Node\Name ? self::NORMALIZERS[$name->toLowerString()] ?? null : null;
     }
 
     /**
-     * Require the original input and otherwise only literals or its nested normalization.
+     * A named argument cannot bind a slot already filled by position.
+     *
+     * @param list<string> $names
+     *
+     * @return array<string, Expr>
      */
-    private function hasNormalizedInputArguments(Expr\FuncCall $call, string $parameter, int $subject): bool
+    private function normalizationArguments(Expr\FuncCall $call, array $names): array
     {
-        $hasInput = false;
-        $subjectName = $subject === 2 ? 'subject' : 'string';
-        foreach (array_values($call->args) as $index => $argument) {
+        $args = [];
+        $positional = $names;
+        foreach ($call->args as $argument) {
             if (! $argument instanceof Node\Arg || $argument->unpack || $argument->byRef) {
-                return false;
+                return [];
             }
 
-            $value = $argument->value;
-            $namedSubject = $argument->name?->toString();
-            $isSubject = $namedSubject !== null ? $namedSubject === $subjectName : $index === $subject;
-            if ($isSubject) {
-                $hasInput = $this->isInput($value, $parameter) || $this->isNormalization($value, $parameter);
-
-                continue;
+            $name = $argument->name?->toString();
+            if ($name !== null) {
+                $positional = [];
             }
 
-            if (! $this->isNormalizationOption($argument, $subject)) {
-                return false;
+            $name ??= array_shift($positional);
+            if ($name === null || ! in_array($name, $names, true) || array_key_exists($name, $args)) {
+                return [];
             }
+
+            $args[$name] = $argument->value;
         }
 
-        return $hasInput;
+        return $args;
     }
 
     /**
-     * Only str_replace search and replacement options accept literal lists.
+     * PHP accepts a replacement list only when the search is also a list.
      */
-    private function isNormalizationOption(Node\Arg $argument, int $subject): bool
+    private function isReplacement(Expr $search, Expr $replace): bool
     {
-        $options = $subject === 2 ? ['search', 'replace'] : ['characters'];
-        $option = $argument->name?->toString();
-        if ($option !== null && ! in_array($option, $options, true)) {
-            return false;
+        if ($this->isScalarLiteral($search)) {
+            return $this->isScalarLiteral($replace);
         }
 
-        return $this->isScalarLiteral($argument->value) || ($subject === 2 && $this->isLiteralArray($argument->value));
+        return $this->isLiteralArray($search) && ($this->isScalarLiteral($replace) || $this->isLiteralArray($replace));
     }
 
     /**

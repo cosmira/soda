@@ -99,7 +99,15 @@ final class NoReassignedParametersTest extends TestCase
     {
         return [
             ['$input = str_replace(["a"], "b", $input);', 0],
-            ['$input = str_replace("a", ["b"], $input);', 0],
+            ['$input = str_replace("a", ["b"], $input);', 1],
+            ['$input = str_replace(subject: $input, replace: ["b"], search: "a");', 1],
+            ['$input = str_replace("a", search: "b", subject: $input);', 1],
+            ['$input = str_replace(["a"], subject: $input, replace: ["b"]);', 0],
+            ['$input = trim($input, string: $input);', 1],
+            ['$input = trim(string: $input, "a");', 1],
+            ['$input = trim(characters: "a", string: $input);', 0],
+            ['$input = trim("a", string: $input);', 1],
+            ['$input = trim(str_replace("a", ["b"], $input));', 1],
             ['$input = str_replace(["a", 1, 2.5], ["b", 3, 4.5], $input);', 0],
             ['$input = str_replace(["key" => "a"], [1 => "b"], $input);', 0],
             ['$input = str_replace([], [], $input);', 0],

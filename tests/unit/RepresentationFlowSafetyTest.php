@@ -169,6 +169,20 @@ final class RepresentationFlowSafetyTest extends TestCase
         }
     }
 
+    #[TestWith(['new Text(text: trim($input->value()), "a")'])]
+    #[TestWith(['new Text($input->value(text: "a", "b"))'])]
+    public function testPositionalArgumentAfterNamedArgumentStopsThePath(string $expression): void
+    {
+        $report = $this->report(['final class Text {
+            public function __construct(private string $text, string $suffix = "") {}
+            public function value(string $text = "", string $suffix = ""): string { return trim($this->text); }
+        }
+        function run(Text $input): Text { return '.$expression.'; }']);
+
+        self::assertSame([], $report['candidates']);
+        self::assertStringContainsString('Positional argument after a named argument', (string) json_encode($report['partial']));
+    }
+
     public function testUnresolvedConstructorOperationStopsFurtherInitialization(): void
     {
         $report = $this->report([

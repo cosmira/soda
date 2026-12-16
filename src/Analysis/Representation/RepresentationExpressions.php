@@ -158,6 +158,15 @@ trait RepresentationExpressions
             return $this->unknown('Expression work budget exhausted.', $this->point($frame, $node), self::LIMIT_STEPS);
         }
 
+        $named = false;
+        foreach ($node['args'] ?? [] as $argument) {
+            if ($named && $argument['name'] === null) {
+                return $this->unknown('Positional argument after a named argument.', $this->point($frame, $node));
+            }
+
+            $named = $argument['name'] !== null;
+        }
+
         return $this->evaluateExpression($node, $env, $frame);
     }
 

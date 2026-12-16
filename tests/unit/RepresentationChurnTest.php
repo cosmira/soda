@@ -60,6 +60,17 @@ final class RepresentationChurnTest extends TestCase
         }
     }
 
+    #[TestWith(['trim(string: $input->value(), "a")', 0])]
+    #[TestWith(['trim($input->value(), characters: "a")', 1])]
+    #[TestWith(['clean(text: $input->value(), "a")', 0])]
+    #[TestWith(['clean(chars: "a", text: $input->value())', 1])]
+    public function testArgumentOrder(string $call, int $count): void
+    {
+        $report = $this->sourceReport('function clean(string $text, string $chars): string { return trim($text, $chars); }
+            function run(Str $input): Str { return new Str('.$call.'); }');
+        self::assertCount($count, $report['candidates']);
+    }
+
     #[TestWith(['$input->{"VALUE"}()', 1])]
     #[TestWith(['$input->{$method}()', 0])]
     #[TestWith(['$input->{"value"}(...)', 0])]
