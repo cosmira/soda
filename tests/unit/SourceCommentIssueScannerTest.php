@@ -4,12 +4,47 @@ declare(strict_types=1);
 
 namespace Cosmira\Soda;
 
+use Cosmira\Soda\Analysis\CommentedCodeDetector;
+use Cosmira\Soda\Analysis\ParserException;
 use Cosmira\Soda\Analysis\SourceCommentIssueScanner;
+use Cosmira\Soda\Rules\Structure\NoCommentedOutCode;
+use Cosmira\Soda\Rules\Structure\NoTodoFixmeComments;
+use Cosmira\Soda\Tests\FiveRuleFixture;
 use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
 
 final class SourceCommentIssueScannerTest extends TestCase
 {
+    #[TestWith([NoTodoFixmeComments::class, 'TODO remove fallback'])]
+    #[TestWith([NoCommentedOutCode::class, '$job->retry();'])]
+    public function testFailedCommentScanReportsTheParserError(string $rule, string $comment): void
+    {
+        $previous = ini_set('pcre.backtrack_limit', '0');
+
+        try {
+            $issues = FiveRuleFixture::findings(new $rule, '<?php // '.$comment);
+        } finally {
+            ini_set('pcre.backtrack_limit', $previous);
+        }
+
+        self::assertSame(['parse_error'], array_column($issues, 'rule'));
+        self::assertStringContainsString('Backtrack limit exhausted', $issues[0]->message);
+    }
+
+    #[TestWith(['$job->retry();'])]
+    #[TestWith(['See `$job->retry();`'])]
+    public function testFailedCodeDetectionCannotReturnFalse(string $line): void
+    {
+        $this->expectException(ParserException::class);
+        $previous = ini_set('pcre.backtrack_limit', '0');
+
+        try {
+            CommentedCodeDetector::isCommentedCode($line);
+        } finally {
+            ini_set('pcre.backtrack_limit', $previous);
+        }
+    }
+
     public function testDetectsTodoAndFixmeComments(): void
     {
         $code = <<<'PHP'

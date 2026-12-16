@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+## 3.0.24 - 2026-12-16
+
+- Report a parse error when PCRE fails during comment analysis so failed
+  scans cannot silently discard maintenance markers or commented-out code.
+
 ## 3.0.23 - 2026-12-16
 
 - Skip substring search advice when a conditional namespace function in the

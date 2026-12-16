@@ -13,6 +13,9 @@ and markers with an issue number or a username. Inline examples in backticks,
 PHP variables such as `$todo` and member names or qualified names such as `Domain\Todo` are
 ignored. A marker after an example still counts.
 
+If a regular expression fails during comment analysis, Soda reports `parse_error`
+with the PCRE error message for that file.
+
 ## Examples
 
 ```php

@@ -14,6 +14,8 @@ final class SourceCommentIssueScanner
     /**
      * Report at most one marker and one code fragment per physical comment line.
      *
+     * @throws ParserException
+     *
      * @return array{
      *   todoFixme: list<array{line: int, kind: string, text: string}>,
      *   commentedCode: list<array{line: int, text: string}>
@@ -46,6 +48,8 @@ final class SourceCommentIssueScanner
     /**
      * Preserve physical offsets even when empty lines separate comment paragraphs.
      *
+     * @throws ParserException
+     *
      * @return iterable<int, string>
      */
     private static function commentLines(PhpToken $comment): iterable
@@ -63,25 +67,31 @@ final class SourceCommentIssueScanner
 
     /**
      * Inline examples, variables and qualified class names are not maintenance notes.
+     *
+     * @throws ParserException
      */
     private static function marker(string $text): ?string
     {
-        $prose = preg_replace('/`+[^`]*`+/', ' ', $text) ?? $text;
-        if (preg_match('/(?<![$\\\\]|->|::)\b(?:TODO|FIXME)\b(?!::|\\\\)/i', $prose, $matches) !== 1) {
-            return null;
+        $found = preg_match('/`+[^`]*`+(*SKIP)(*F)|(?<![$\\\\]|->|::)\b(?:TODO|FIXME)\b(?!::|\\\\)/i', $text, $matches);
+        if ($found === false) {
+            throw new ParserException('Cannot scan comments: '.preg_last_error_msg());
         }
 
-        return strtoupper($matches[0]);
+        return $found === 1 ? strtoupper($matches[0]) : null;
     }
 
     /**
      * Remove comment delimiters and surrounding whitespace before inspecting its text.
+     *
+     * @throws ParserException
      */
     private static function normalizeLine(string $line): string
     {
-        $clean = str_replace("\t", ' ', $line);
-        $clean = preg_replace('/^\s*(?:\/\*\*?|\/\/+|#|\*\/?|\*)\s?/', '', $clean) ?? $clean;
-        $clean = preg_replace('/\s*\*\/\s*$/', '', $clean) ?? $clean;
+        $clean = preg_replace(
+            ['~^\s*(?:/\*\*?|//+|#|\*/?)\s?~', '~\s*\*/\s*$~'],
+            '',
+            str_replace("\t", ' ', $line),
+        ) ?? throw new ParserException('Cannot scan comments: '.preg_last_error_msg());
         $clean = trim($clean);
 
         return strlen($clean) <= 2 && trim($clean, '*') === '' ? '' : $clean;

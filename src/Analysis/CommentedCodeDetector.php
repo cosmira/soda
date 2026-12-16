@@ -26,11 +26,13 @@ final class CommentedCodeDetector
     ];
 
     /**
-     * Determine whether commented code applies to the supplied input.
+     * Recognize disabled PHP statements while excluding inline examples.
+     *
+     * @throws ParserException
      */
     public static function isCommentedCode(string $commentLine): bool
     {
-        $line = trim(preg_replace('/`+[^`]*`+/', '', $commentLine) ?? $commentLine);
+        $line = trim(preg_replace('/`+[^`]*`+/', '', $commentLine) ?? throw new ParserException('Cannot scan comments: '.preg_last_error_msg()));
 
         if (self::isClearlyNotCode($line)) {
             return false;
@@ -52,6 +54,8 @@ final class CommentedCodeDetector
 
     /**
      * Determine whether explicit code pattern match applies to the supplied input.
+     *
+     * @throws ParserException
      */
     private static function isExplicitCodePatternMatch(string $line): bool
     {
@@ -66,6 +70,8 @@ final class CommentedCodeDetector
 
     /**
      * Combine syntax-like signals to estimate whether a comment contains disabled code.
+     *
+     * @throws ParserException
      */
     private static function signalScore(string $line): int
     {
@@ -83,6 +89,8 @@ final class CommentedCodeDetector
 
     /**
      * Parse the entire line; declaration words embedded in prose are insufficient.
+     *
+     * @throws ParserException
      */
     private static function isPhpSyntax(string $line): bool
     {
@@ -110,6 +118,8 @@ final class CommentedCodeDetector
 
     /**
      * Adding a semicolon or body can turn sample values, equations and headings into valid PHP.
+     *
+     * @throws ParserException
      */
     private static function isIllustration(string $line): bool
     {
@@ -152,9 +162,13 @@ final class CommentedCodeDetector
 
     /**
      * Determine whether pattern match applies to the supplied input.
+     *
+     * @throws ParserException
      */
     private static function isPatternMatch(string $pattern, string $line): bool
     {
-        return preg_match($pattern, $line) === 1;
+        $found = preg_match($pattern, $line);
+
+        return $found === false ? throw new ParserException('Cannot scan comments: '.preg_last_error_msg()) : $found === 1;
     }
 }

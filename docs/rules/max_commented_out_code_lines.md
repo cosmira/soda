@@ -14,6 +14,9 @@ Soda skips standalone examples such as `// $item = "the/dir"` and comparisons su
 
 Findings belong to the source file, with the original physical comment line and no callable or type owner. Their `value` is the one-based position among that file's findings; the threshold is zero. Removing a prose false positive can therefore renumber later findings without changing their source locations or messages.
 
+If a regular expression fails during comment analysis, Soda reports `parse_error`
+with the PCRE error message for that file.
+
 ## Examples
 
 ```php
