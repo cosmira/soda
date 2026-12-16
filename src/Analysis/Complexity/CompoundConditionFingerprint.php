@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Cosmira\Soda\Analysis\Complexity;
 
+use Cosmira\Soda\Analysis\Control\LiteralDispatch;
 use PhpParser\Node;
 use PhpParser\Node\Expr;
 
@@ -23,8 +24,8 @@ final class CompoundConditionFingerprint
             $expression instanceof Expr\PropertyFetch => $this->property($expression, $properties),
             $expression instanceof Node\Scalar\String_,
             $expression instanceof Node\Scalar\Int_,
+            $expression instanceof Expr\ConstFetch      => (new LiteralDispatch)->literal($expression),
             $expression instanceof Node\Scalar\Float_   => serialize([$expression->getType(), $expression->value]),
-            $expression instanceof Expr\ConstFetch      => $this->literal($expression),
             $expression instanceof Expr\ClassConstFetch => $this->classConstant($expression),
             $expression instanceof Expr\BooleanNot,
             $expression instanceof Expr\UnaryMinus,
@@ -49,18 +50,6 @@ final class CompoundConditionFingerprint
         $name = $expression->name->toString();
 
         return isset($properties[$name]) ? serialize(['property', $name]) : null;
-    }
-
-    /**
-     * Recognize language literals independently of namespace resolution.
-     */
-    private function literal(Expr\ConstFetch $expression): string
-    {
-        $name = strtolower($expression->name->toString());
-
-        return in_array($name, ['true', 'false', 'null'], true)
-            ? serialize(['literal', $name])
-            : serialize(['constant', $expression->name->toString()]);
     }
 
     /**

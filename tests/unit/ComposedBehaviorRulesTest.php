@@ -178,6 +178,20 @@ final class ComposedBehaviorRulesTest extends TestCase
         self::assertStringNotContainsString('copy', $findings[0]->message);
     }
 
+    public function testUnqualifiedConstantsKeepTheirNamespace(): void
+    {
+        $rule = new NoRepeatedCompoundConditions(2);
+        $first = 'function first() { if ($this->active && FLAG) {} }';
+        $second = 'function second() { if ($this->active && FLAG) {} }';
+        $owner = '<?php namespace App; const FLAG = false; class Owner { private bool $active; ';
+        self::assertSame([], $this->findings($rule, [$owner.$first.str_replace('FLAG', '\\FLAG', $second).'}']));
+
+        $trait = '<?php namespace Lib; const FLAG = true; trait Check { '.$first.' }';
+        $consumer = $owner.'use \\Lib\\Check; '.$second.'}';
+        self::assertSame([], $this->findings($rule, [$trait, $consumer]));
+        self::assertCount(1, $this->findings($rule, [str_replace('FLAG)', '\\FLAG)', $trait), str_replace('FLAG)', '\\FLAG)', $consumer)]));
+    }
+
     public function testRelativeConstantsRetainTheirLexicalOwner(): void
     {
         $parent = '<?php class BaseState { const LIMIT = 1; protected int $amount; protected bool $active; function first() { if ($this->amount === self::LIMIT && $this->active) {} } }';

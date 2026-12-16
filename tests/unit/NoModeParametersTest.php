@@ -301,6 +301,8 @@ PHP);
 
     public static function cases(): iterable
     {
+        yield 'same boolean in different case' => ['return match ($mode) { TRUE => create(), true => update() };', 0];
+        yield 'case-sensitive constants' => ['return match ($mode) { MODE => create(), Mode => update() };', 1];
         yield 'switch' => ['switch ($mode) { case "new": create(); break; case "old": update(); break; }', 1];
         yield 'match' => ['return match ($mode) { 0 => create(), 1 => update() };', 1];
         yield 'quoted match operations' => ['return match ($mode) { 0 => $store->{"создать"}(), 1 => $store->{"обновить"}() };', 1];

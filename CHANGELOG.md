@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+## 3.0.48 - 2026-12-16
+
+- Distinguish namespace-local constants from global constants in repeated conditions and mode parameters.
+
 ## 3.0.47 - 2026-12-16
 
 - Stop counting calls on closure locals as uses of methods on uncaptured outer parameters.

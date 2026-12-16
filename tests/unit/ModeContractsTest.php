@@ -15,6 +15,20 @@ final class ModeContractsTest extends TestCase
 {
     private array $files = [];
 
+    public function testLocalAndGlobalConstantsCanSelectDifferentOperations(): void
+    {
+        $this->source(<<<'PHP'
+            namespace { const MODE = 1; }
+            namespace App {
+                const MODE = 2;
+                function run($mode) { return match ($mode) { MODE => start(), \MODE => stop() }; }
+            }
+            PHP);
+
+        $hits = (new Runner)->check($this->files, [new NoModeParameters])->violations;
+        self::assertSame(['no_mode_parameters'], $hits->pluck('rule')->all());
+    }
+
     public function testOnlyPositionsFromTheInheritedSignatureAreFixed(): void
     {
         $this->source(<<<'PHP'

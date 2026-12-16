@@ -138,7 +138,11 @@ final class LiteralDispatch
         }
 
         if ($node instanceof Expr\ConstFetch) {
-            return $node->name->toLowerString() === 'null' ? 'null' : $node->name->toString();
+            $name = $node->name->toLowerString();
+
+            return in_array($name, ['true', 'false', 'null'], true)
+                ? $name
+                : serialize(['constant', $node->name->toString(), (string) $node->name->getAttribute('namespacedName')]);
         }
 
         return null;

@@ -8,6 +8,8 @@
 
 A caller reading `deliver($message, true)` has to open the method to learn what happens. Separate names such as `send($message)` and `enqueue($message)` make the choice visible at the call site.
 
+Inside a namespace, `FLAG` can refer to a local constant while `\FLAG` always refers to the global one. Soda keeps these lookups separate without evaluating either constant.
+
 Soda reports each parameter once and lists the lines where it selects distinct operations. It checks literal alternatives in `switch`, `match` and equality tests. A two-way `if/else` or ternary can use `==`, `===`, `!=` or `!==` with the literal on either side. For example, `$mode !== "new" ? update() : create()` selects two operations. In an `elseif` chain, only equality tests on the same variable establish separate alternatives.
 
 A `null` check alone often supplies a default for an optional input. For example, `null !== $tag ? $definition->getTag($tag) : $definition->getTags()` passes. A branch that performs several operations, such as binding and validating an input, still warrants review. A `match` with a `null` arm still counts when two other values select different operations.
