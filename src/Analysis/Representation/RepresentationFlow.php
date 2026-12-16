@@ -24,7 +24,7 @@ use Cosmira\Soda\Analysis\ProjectFacts;
  *   origin: string, representation: string, field: string, fields: array<string, string>,
  *   extraction: Point, path: list<Point>, processed: bool, concept: string, epoch: int
  * }
- * @phpstan-type Value array{type: string, descriptor: string, traces: list<Trace>, history: list<Point>, literal?: scalar|null, ...}
+ * @phpstan-type Value array{type: string, descriptor: string, traces: list<Trace>, history: list<Point>, ...}
  * @phpstan-type Argument array{name: ?string, value: Value, unpack: bool, byRef: bool}
  * @phpstan-type Instance array{class: string, fields: array<string, Value>, ...}
  *

@@ -72,11 +72,6 @@ trait RepresentationExpressions
     private const STATUS_TRUNCATED = 'truncated';
 
     /**
-     * Core profile kind of a container reversal.
-     */
-    private const PROFILE_REVERSE = 'reverse';
-
-    /**
      * Core profile kind of a container reindexing.
      */
     private const PROFILE_VALUES = 'values';
@@ -112,7 +107,7 @@ trait RepresentationExpressions
     {
         return match ($node['op']) {
             'variable'       => $this->binding($node, $env, $frame),
-            'literal'        => [...$this->value($node['type']), 'literal' => $node['value']],
+            'literal'        => $this->value($node['type']),
             'property'       => $this->property($node, $env, $frame),
             'call'           => $this->call($node, $env, $frame),
             'new'            => $this->construct($node, $env, $frame),
@@ -402,7 +397,7 @@ trait RepresentationExpressions
             'strlen'        => [...$text, 'kind' => 'changed:int'],
             'md5'           => [...$text, 'kind' => 'changed:string'], 'sha1' => [...$text, 'kind' => 'changed:string'],
             'hash'          => ['kind' => 'hash', 'min' => 2, 'max' => 2, 'names' => ['algo', 'data'], 'source' => 'data'],
-            'array_reverse' => [...$array, 'kind' => self::PROFILE_REVERSE, 'max' => 2, 'names' => ['array', 'preserve_keys']],
+            'array_reverse' => [...$array, 'max' => 2, 'names' => ['array', 'preserve_keys']],
             'array_values'  => [...$array, 'kind' => self::PROFILE_VALUES], 'array_filter' => $array,
         ];
 
@@ -448,7 +443,7 @@ trait RepresentationExpressions
      */
     private function profileValue(string $kind, array $source, array $bound, array $point): array
     {
-        $arrayOperation = in_array($kind, [self::TYPE_ARRAY, self::PROFILE_REVERSE, self::PROFILE_VALUES], true);
+        $arrayOperation = in_array($kind, [self::TYPE_ARRAY, self::PROFILE_VALUES], true);
         $expected = $arrayOperation ? self::TYPE_ARRAY : self::TYPE_STRING;
         if ($source['type'] !== $expected || ! $this->hasProfileInputs($bound)) {
             return $this->unknown('Core profile input representation is unresolved.', $point);
@@ -463,32 +458,11 @@ trait RepresentationExpressions
             $value['descriptor'] = $type;
         }
 
-        $value = $this->profileDescriptor($value, $kind, $bound);
-
-        return $this->processed($value, $point, $changed);
-    }
-
-    /**
-     * Preserve only proven array key contracts when applying container profiles.
-     *
-     * @param Value                $value
-     * @param array<string, Value> $bound
-     *
-     * @return Value
-     */
-    private function profileDescriptor(array $value, string $kind, array $bound): array
-    {
         if ($kind === self::PROFILE_VALUES) {
             $value['descriptor'] = preg_replace('/^array;keys=[^;]+/', 'array;keys=int', $value['descriptor']) ?? self::TYPE_UNKNOWN;
         }
 
-        $preserveKeys = $bound['preserve_keys'] ?? [];
-        $losesKeyContract = ($preserveKeys['literal'] ?? false) !== true;
-        if ($kind === self::PROFILE_REVERSE && $losesKeyContract) {
-            $value['descriptor'] = self::TYPE_UNKNOWN;
-        }
-
-        return $value;
+        return $this->processed($value, $point, $changed);
     }
 
     /**

@@ -70,7 +70,11 @@ final class RepresentationChurnTest extends TestCase
     #[TestWith(["['1' => 'Ada', 2 => 'Grace']", 1])]
     #[TestWith(["[['name' => 'Ada']]", 1])]
     #[TestWith(["['first' => ['name' => 'Ada']]", 0])]
-    public function testArrayValuesReindexesOnlyOuterKeys(string $items, int $expected): void
+    #[TestWith(["['first' => 'Ada', 5 => 'Lin']", 1, 'array_reverse'])]
+    #[TestWith(["['first' => 'Ada', 5 => 'Lin']", 1, 'array_reverse', ', preserve_keys: false'])]
+    #[TestWith(["['first' => 'Ada', 5 => 'Lin']", 0, 'array_values'])]
+    #[TestWith(["['Ada']", 0, 'array_reverse', ', preserve_keys: 1'])]
+    public function testArrayProfilesTrackOuterKeyTypes(string $items, int $expected, string $function = 'array_values', string $options = ''): void
     {
         $report = $this->sourceReport(sprintf(<<<'PHP'
             final readonly class Rows {
@@ -80,9 +84,9 @@ final class RepresentationChurnTest extends TestCase
             function run(): Rows {
                 $rows = new Rows(%s);
 
-                return new Rows(\array_values($rows->all()));
+                return new Rows(\%s($rows->all()%s));
             }
-            PHP, $items));
+            PHP, $items, $function, $options));
 
         self::assertCount($expected, $report['candidates']);
     }

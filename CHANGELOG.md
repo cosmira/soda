@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+## 3.0.7 - 2026-12-16
+
+- Keep known array key types through array_reverse() in the representation
+  churn research report, including calls that renumber integer keys.
+
 ## 3.0.6 - 2026-12-16
 
 - Prevent quality and research reports from overwriting discovered sources
