@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Track queries and commands at file scope, including changes to variables through `$GLOBALS`.
+
 ## 3.0.61 - 2026-12-16
 
 - Skip coalescing assignment suggestions for dynamic variable and static property names.

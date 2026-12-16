@@ -25,6 +25,20 @@ final class TellDontAskVisitorTest extends TestCase
         return $visitor->violations();
     }
 
+    #[TestWith(['$user->isActive() || $user->activate();', ['isActive']])]
+    #[TestWith(['namespace App; $ready = $user->isReady(); function f($user, $ready) { if ($ready) { $user->save(); } } if ($ready) { $user->save(); }', ['isReady']])]
+    #[TestWith(['if ($user->isReady()) { $user = $other; $user->save(); }', []])]
+    #[TestWith(['$ready = $user->isReady(); $user = $other; if ($ready) { $user->save(); }', []])]
+    #[TestWith(['if ($user->isReady()) { $GLOBALS["user"] = $other; $user->save(); }', []])]
+    #[TestWith(['if ($user->isReady()) { $GLOBALS[$key] = $other; $user->save(); }', []])]
+    #[TestWith(['if ($user->isReady()) { $GLOBALS["logger"] = $other; $user->save(); }', ['isReady']])]
+    public function testFileScopeReceiverBindings(string $body, array $expected): void
+    {
+        $hits = $this->parseAndCollect('<?php '.$body);
+        self::assertSame($expected, array_column($hits, 'question'));
+        self::assertSame(array_fill(0, count($expected), null), array_column($hits, 'method'));
+    }
+
     public function testNestedFunctionRestoresTheMethodAndItsAliases(): void
     {
         $hits = $this->parseAndCollect('<?php
@@ -523,6 +537,7 @@ PHP;
     #[TestWith(['for (; $flag, $user->isActive(); ) { $user->activate(); }'])]
     #[TestWith(['$user->isActive() ?: $user->activate();'])]
     #[TestWith(['if ($flag) {} elseif ($user->isActive()) {} else { $user->activate(); }'])]
+    #[TestWith(['if ($user->isActive()) { $GLOBALS["user"] = $other; $user->activate(); }'])]
     public function testConditionalCommandUsesTheGuardingQuery(string $body): void
     {
         $hits = $this->parseAndCollect('<?php function run($user, $flag) { '.$body.' }');

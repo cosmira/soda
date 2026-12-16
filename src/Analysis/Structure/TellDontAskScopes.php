@@ -75,7 +75,6 @@ trait TellDontAskScopes
             }
         }
 
-        $this->markReflectedProperties($owner->getStmts() ?? [], $writes);
         $this->markVariables($nodes, array_diff_key($internal, $writes));
     }
 
@@ -97,7 +96,7 @@ trait TellDontAskScopes
     /**
      * ReflectionClass::getProperties() yields ReflectionProperty instances.
      *
-     * @param array<Stmt>              $statements
+     * @param array<Node>              $statements
      * @param array<string, list<int>> $writes
      */
     private function markReflectedProperties(array $statements, array $writes): void
@@ -221,6 +220,12 @@ trait TellDontAskScopes
         $position = $node->getStartFilePos();
         $changes = $writes[$name] ?? [];
         $references = $escapes[$name] ?? [];
+        if (count($this->scopes) === 1 && $node instanceof Expr\Variable) {
+            $global = 'GLOBALS['.var_export($name, true).']';
+            array_push($changes, ...($writes[$global] ?? []), ...($writes['GLOBALS[]'] ?? []));
+            array_push($references, ...($escapes[$global] ?? []), ...($escapes['GLOBALS[]'] ?? []));
+        }
+
         $base = $this->indexedContainer($node);
         if ($base !== null) {
             $overlap = $base.($name === $base.'[]' ? '[*]' : '[]');

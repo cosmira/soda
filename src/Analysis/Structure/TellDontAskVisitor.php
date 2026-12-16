@@ -58,6 +58,18 @@ final class TellDontAskVisitor extends FactVisitor
     }
 
     /**
+     * File variables share a scope across statements, including namespace blocks.
+     */
+    #[\Override]
+    public function beforeTraverse(array $nodes): ?array
+    {
+        $this->scopes = [[]];
+        $this->bindReceiverKeys($nodes);
+
+        return null;
+    }
+
+    /**
      * Collect facts before traversing the children of this syntax node.
      */
     #[\Override]
@@ -164,7 +176,7 @@ final class TellDontAskVisitor extends FactVisitor
             return;
         }
 
-        $cannotRecordAlias = ! $node->var instanceof Expr\Variable || ! is_string($node->var->name) || $this->scopes === [];
+        $cannotRecordAlias = ! $node->var instanceof Expr\Variable || ! is_string($node->var->name);
         if ($cannotRecordAlias) {
             return;
         }
@@ -259,17 +271,15 @@ final class TellDontAskVisitor extends FactVisitor
     /**
      * Receiver keys retain lexical binding versions without keeping AST nodes in collected facts.
      *
-     * @param array<string,int> $parameters
+     * @param Node\FunctionLike|Node[] $owner
+     * @param array<string,int>        $parameters
      */
-    private function bindReceiverKeys(Node $owner, array $parameters = []): void
+    private function bindReceiverKeys(Node\FunctionLike|array $owner, array $parameters = []): void
     {
-        if (! $owner instanceof Node\FunctionLike) {
-            return;
-        }
-
-        $nodes = $this->bindingNodes($owner->getStmts() ?? []);
+        $statements = is_array($owner) ? $owner : ($owner->getStmts() ?? []);
+        $nodes = $this->bindingNodes($statements);
         $writes = [];
-        $escapes = $this->incomingReferenceBindings($owner);
+        $escapes = is_array($owner) ? [] : $this->incomingReferenceBindings($owner);
         $opaque = [];
         foreach ($nodes as $node) {
             $this->writtenReceiverBindings($node, $writes, $escapes, $opaque);
@@ -279,7 +289,11 @@ final class TellDontAskVisitor extends FactVisitor
             }
         }
 
-        $this->markInternalReceivers($owner, $nodes, $writes);
+        $this->markReflectedProperties($statements, $writes);
+        if ($owner instanceof Node\FunctionLike) {
+            $this->markInternalReceivers($owner, $nodes, $writes);
+        }
+
         foreach ($parameters as $name => $position) {
             $writes[$name][] = $position;
         }
