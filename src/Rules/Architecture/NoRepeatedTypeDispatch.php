@@ -52,27 +52,23 @@ final class NoRepeatedTypeDispatch extends Check
             foreach ($class->getMethods() as $method) {
                 foreach ((new TypeDispatchAnalysis)->decisions($method) as $decision) {
                     $key = serialize($decision);
-                    $group = $groups[$key] ?? ['types' => $decision['types'], 'methods' => []];
-                    $methods = $group['methods'];
-                    $methods[$method->name->toLowerString()] = ['name' => $method->name->toString(), 'line' => $method->getStartLine()];
-                    $group['methods'] = $methods;
-                    $groups[$key] = $group;
+                    $groups[$key][] = [
+                        'types'  => $decision['types'],
+                        'origin' => $method->name->toLowerString(),
+                        'name'   => $method->name->toString(),
+                        'line'   => $method->getStartLine(),
+                    ];
                 }
             }
 
-            foreach ($groups as $group) {
-                $methods = $group['methods'];
-                if (count($methods) < $this->minMethods) {
-                    continue;
-                }
-
+            foreach ($this->repetitions($groups) as [$types, $methods, $line]) {
                 yield new Violation(
                     rule: $this->id(), file: $file->path, value: count($methods), threshold: $this->minMethods - 1,
                     class: CallableIdentity::type($class),
-                    line: min(array_column($methods, 'line')),
+                    line: $line,
                     message: sprintf(
                         'Type/discriminator set %s is dispatched in methods %s. Centralize the type-specific operation instead of repeating the dispatch.',
-                        implode(', ', $group['types']), implode(', ', array_column($methods, 'name')),
+                        implode(', ', $types), implode(', ', $methods),
                     ),
                 );
             }
@@ -95,24 +91,43 @@ final class NoRepeatedTypeDispatch extends Check
             foreach ($type['methods'] as $method) {
                 foreach ($method['dispatches'] as $family) {
                     $key = serialize([$family, $this->selectorBinding($family['selector'], $method['scope'], $resolved)]);
-                    $group = $groups[$key] ?? ['family' => $family['types'], 'methods' => []];
-                    $methods = $group['methods'];
-                    $methods[$method['origin']] = $method['name'];
-                    $group['methods'] = $methods;
-                    $groups[$key] = $group;
+                    $groups[$key][] = [
+                        'types'  => $family['types'],
+                        'origin' => $method['origin'],
+                        'name'   => $method['name'],
+                        'line'   => $type['line'],
+                    ];
                 }
             }
 
-            foreach ($groups as $group) {
-                if (count($group['methods']) < $this->minMethods) {
-                    continue;
-                }
-
+            foreach ($this->repetitions($groups) as [$types, $methods, $line]) {
                 yield new Violation(
-                    rule: $this->id(), file: $type['file'], value: count($group['methods']), threshold: $this->minMethods - 1,
-                    class: $type['name'], line: $type['line'],
-                    message: 'Type/discriminator set '.implode(', ', $group['family']).' is repeated in composed methods '.implode(', ', $group['methods']).'. Centralize the type-specific operation.',
+                    rule: $this->id(), file: $type['file'], value: count($methods), threshold: $this->minMethods - 1,
+                    class: $type['name'], line: $line,
+                    message: 'Type/discriminator set '.implode(', ', $types).' is repeated in composed methods '.implode(', ', $methods).'. Centralize the type-specific operation.',
                 );
+            }
+        }
+    }
+
+    /**
+     * Trait aliases follow the original implementation in the resolved method table.
+     *
+     * @param array<string, non-empty-list<array{types: list<string>, origin: string, name: string, line: int}>> $groups
+     *
+     * @return iterable<array{list<string>, array<string, string>, int}>
+     */
+    private function repetitions(array $groups): iterable
+    {
+        foreach ($groups as $group) {
+            $methods = [];
+            foreach ($group as $row) {
+                $methods[$row['origin']] ??= $row['name'];
+            }
+
+            if (count($methods) >= $this->minMethods) {
+                ['types' => $types] = $group[0];
+                yield [$types, $methods, min(array_column($group, 'line'))];
             }
         }
     }
@@ -128,7 +143,7 @@ final class NoRepeatedTypeDispatch extends Check
             return $selector;
         }
 
-        $property = explode('->', $selector)[1];
+        $property = explode('->', substr($selector, strlen('$this->')), 2)[0];
         $lexical = $resolved[$scope] ?? [];
         $visibility = ($lexical['properties'] ?? [])[$property] ?? null;
 

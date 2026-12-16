@@ -169,11 +169,13 @@ final class ComposedBehaviorRulesTest extends TestCase
         $findings = $this->findings($rule, [
             '<?php abstract class BaseDispatch { function first($item) { return $item instanceof A || $item instanceof B; } }',
             '<?php trait Dispatch { function second($item) { return match($item::class) { A::class => 1, B::class => 2 }; } }',
-            '<?php class Handler extends BaseDispatch { use Dispatch; }',
+            '<?php class Handler extends BaseDispatch { use Dispatch { second as copy; } }',
         ]);
         self::assertCount(1, $findings);
         self::assertSame('Handler', $findings[0]->class);
         self::assertSame(2, $findings[0]->value);
+        self::assertStringContainsString('second', $findings[0]->message);
+        self::assertStringNotContainsString('copy', $findings[0]->message);
     }
 
     public function testRelativeConstantsRetainTheirLexicalOwner(): void

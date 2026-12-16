@@ -12,7 +12,7 @@ use PhpParser\Node\Stmt;
 /**
  * Extracts the tested type/discriminator families of one lexical method.
  *
- * @phpstan-type Groups array<string, array<string, true>>
+ * @phpstan-type Groups array<string, list<string>>
  * @phpstan-type Decision array{types: list<string>, selector: ?string}
  */
 final class TypeDispatchAnalysis
@@ -159,9 +159,7 @@ final class TypeDispatchAnalysis
         }
 
         $key = (str_starts_with($value, 'value:') ? self::SCALAR : 'type:').$receiver;
-        $values = $groups[$key] ?? [];
-        $values[$value] = true;
-        $groups[$key] = $values;
+        $groups[$key][] = $value;
     }
 
     /**
@@ -201,8 +199,8 @@ final class TypeDispatchAnalysis
                 continue;
             }
 
-            if (count($types) >= 2) {
-                $names = array_keys($types);
+            $names = array_unique($types);
+            if (count($names) >= 2) {
                 sort($names);
                 $sets[] = ['types' => $names, 'selector' => $scalar ? substr($receiver, strlen(self::SCALAR)) : null];
             }
