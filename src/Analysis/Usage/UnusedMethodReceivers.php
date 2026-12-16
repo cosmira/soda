@@ -13,6 +13,8 @@ trait UnusedMethodReceivers
 {
     /**
      * Resolve lexical forms and explicit type receivers without guessing variable types.
+     *
+     * @param array<string, string|null> $bindings
      */
     private static function receiver(Node $node, bool $hasThis, array $bindings): ?string
     {
@@ -36,6 +38,8 @@ trait UnusedMethodReceivers
 
     /**
      * Fluent results can preserve this or a known static factory type; keep uncertainty local.
+     *
+     * @param array<string, string|null> $bindings
      */
     private static function computedReceiver(Node $node, bool $hasThis, array $bindings): ?string
     {
@@ -43,16 +47,27 @@ trait UnusedMethodReceivers
             return self::receiver($node->class, $hasThis, $bindings);
         }
 
-        $receiver = match (true) {
-            $node instanceof Expr\MethodCall, $node instanceof Expr\NullsafeMethodCall => self::receiver($node->var, $hasThis, $bindings),
-            $node instanceof Expr\StaticCall                                           => self::receiver($node->class, $hasThis, $bindings),
-            default                                                                    => null,
-        };
+        $call = self::methodParts($node);
+        $receiver = $call === null ? null : self::receiver($call[0], $hasThis, $bindings);
         if ($receiver !== null) {
             return $receiver.'?';
         }
 
         return $node instanceof Node\Scalar\String_ ? strtolower(ltrim($node->value, '\\')) : self::factoryReceiver($node);
+    }
+
+    /**
+     * Direct calls and fluent receivers share the same target and method syntax.
+     *
+     * @return array{Node, Node}|null
+     */
+    private static function methodParts(Node $node): ?array
+    {
+        return match (true) {
+            $node instanceof Expr\MethodCall, $node instanceof Expr\NullsafeMethodCall => [$node->var, $node->name],
+            $node instanceof Expr\StaticCall                                           => [$node->class, $node->name],
+            default                                                                    => null,
+        };
     }
 
     /**

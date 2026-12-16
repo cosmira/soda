@@ -20,7 +20,8 @@ final class UnusedMethodCalls
     /**
      * Closures inherit scope; nested classes and named functions have their own scope.
      *
-     * @param Node[] $nodes
+     * @param Node[]                     $nodes
+     * @param array<string, string|null> $bindings
      *
      * @return list<MethodCall>
      */
@@ -53,24 +54,21 @@ final class UnusedMethodCalls
     /**
      * Direct and first-class calls share the same syntax; callback arrays preserve receivers.
      *
+     * @param array<string, string|null> $bindings
+     *
      * @return MethodCall|null
      */
     private static function call(Node $node, bool $hasThis, array $bindings): ?array
     {
-        $isInstance = $node instanceof Expr\MethodCall || $node instanceof Expr\NullsafeMethodCall;
-        if ($isInstance) {
-            return self::reference(self::receiver($node->var, $hasThis, $bindings), $node->name);
-        }
+        $call = self::methodParts($node);
+        if ($call !== null) {
+            [$target, $name] = $call;
 
-        if ($node instanceof Expr\StaticCall) {
-            return self::reference(self::receiver($node->class, $hasThis, $bindings), $node->name);
+            return self::reference(self::receiver($target, $hasThis, $bindings), $name);
         }
 
         if ($node instanceof Expr\Array_ && count($node->items) >= 2) {
-            $slots = self::callbackSlots($node);
-
-            return isset($slots[0], $slots[1])
-                ? self::reference(self::receiver($slots[0], $hasThis, $bindings), $slots[1]) : null;
+            return self::callback($node, $hasThis, $bindings);
         }
 
         return self::uncertainCall($node, $hasThis, $bindings);
@@ -79,31 +77,56 @@ final class UnusedMethodCalls
     /**
      * PHP appends after the highest integer key, even when key zero is still free.
      *
-     * @return array<int, Expr>
+     * @param array<string, string|null> $bindings
+     *
+     * @return MethodCall|null
      */
-    private static function callbackSlots(Expr\Array_ $array): array
+    private static function callback(Expr\Array_ $array, bool $hasThis, array $bindings): ?array
     {
         $slots = [];
         foreach ($array->items as $item) {
-            if ($item->unpack) {
-                return [];
-            }
-
             $key = $item->key;
-            if ($key === null) {
-                if (isset($slots[1])) {
-                    return [];
-                }
-
-                $slots[] = $item->value;
-            } elseif (($key instanceof Node\Scalar\Int_ || $key instanceof Node\Scalar\String_) && in_array($key->value, [0, 1, '0', '1'], true)) {
-                $slots[$key->value] = $item->value;
-            } else {
-                return [];
+            $offset = $key === null ? count($slots) : self::callbackOffset($key);
+            if ($item->unpack || $offset === null || ($key === null && array_key_exists(1, $slots))) {
+                return null;
             }
+
+            $slots[$offset] = $item->value;
         }
 
-        return $slots;
+        if (! array_key_exists(0, $slots) || ! array_key_exists(1, $slots) || self::isNonStringLiteral($slots[1])) {
+            return null;
+        }
+
+        return self::reference(self::receiver($slots[0], $hasThis, $bindings), $slots[1]);
+    }
+
+    /**
+     * Only keys that PHP stores as integer zero or one can form a callback.
+     */
+    private static function callbackOffset(Expr $key): ?int
+    {
+        $value = match (true) {
+            $key instanceof Node\Scalar\Int_, $key instanceof Node\Scalar\String_ => $key->value,
+            $key instanceof Node\Scalar\Float_                                    => (int) $key->value,
+            $key instanceof Expr\ConstFetch                                       => match ($key->name->toLowerString()) {
+                'true'  => 1,
+                'false' => 0,
+                default => null,
+            },
+            default => null,
+        };
+
+        return in_array($value, [0, 1, '0', '1'], true) ? (int) $value : null;
+    }
+
+    /**
+     * A computed string can select any method, but a non-string literal cannot.
+     */
+    private static function isNonStringLiteral(Expr $method): bool
+    {
+        return $method instanceof Node\Scalar\Int_ || $method instanceof Node\Scalar\Float_ || $method instanceof Expr\Array_
+            || ($method instanceof Expr\ConstFetch && in_array($method->name->toLowerString(), ['true', 'false', 'null'], true));
     }
 
     /**
@@ -130,6 +153,8 @@ final class UnusedMethodCalls
 
     /**
      * An escaping this alias and a literal callback preserve possible local usage.
+     *
+     * @param array<string, string|null> $bindings
      *
      * @return MethodCall|null
      */

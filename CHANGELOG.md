@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+## 3.0.8 - 2026-12-16
+
+- Recognize callbacks with boolean and floating-point array keys in the unused
+  method check. A non-string literal in the method slot no longer hides unused
+  methods.
+
 ## 3.0.7 - 2026-12-16
 
 - Keep known array key types through array_reverse() in the representation

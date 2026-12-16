@@ -198,8 +198,15 @@ final class ProjectMethodUsageTest extends TestCase
                 public static function run() { call_user_func(value: "Owner::dead", callback: "Owner::save"); }
             }',
         ], ['Owner::dead']];
+        foreach (['[false => $this, true => "save"]', '[1.0 => "save", 0.0 => $this]', '[$this, "old", true => "save"]'] as $callback) {
+            yield $callback => [['class Owner { private function save() {} private function old() {} function run() { return '.$callback.'; } }'], ['Owner::old']];
+        }
+        foreach (['1', '1.0', 'false', 'null', '[]'] as $data) {
+            yield 'non-string callback slot '.$data => [['class Owner { private function save() {} function run() { return [$this, '.$data.']; } }'], ['Owner::save']];
+        }
         yield 'reversed callback' => [['class Owner { private function save() {} public function run() { return [1 => "save", 0 => $this]; } }'], []];
         yield 'numeric string callback' => [['class Owner { private function save() {} public function run() { return ["0" => $this, "save"]; } }'], []];
+        yield 'extra data after the method' => [['class Owner { private function save() {} function run() { return [$this, "save", 2]; } }'], ['Owner::save']];
         yield 'implicit key after one' => [['class Owner { private function save() {} public function run() { return [1 => $this, "save"]; } }'], ['Owner::save']];
         yield 'named data' => [['class Owner { private function save() {} public function run() { return ["owner" => $this, "method" => "save"]; } }'], ['Owner::save']];
         yield 'overwritten receiver' => [['class Owner { private function save() {} public function run() { return [0 => $this, 0 => "save"]; } }'], ['Owner::save']];
