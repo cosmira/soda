@@ -17,46 +17,38 @@ final class OperationSequence
 {
     /**
      * Collect operation sequences in an arm; scalar data selection is allowed.
+     *
+     * @param Node[] $body
      */
     public function encode(array $body): ?string
     {
-        $operations = [];
-        foreach ($body as $node) {
-            if (! $node instanceof Node || $node instanceof Node\FunctionLike || $node instanceof Stmt\ClassLike) {
-                continue;
-            }
-
-            // Arguments alone cannot identify a dynamic call's target.
-            if ($node instanceof Expr\CallLike) {
-                $operation = CallableIdentity::isInvocation($node) ? $this->calledOperation($node) : null;
-                if ($operation !== null) {
-                    $operations[] = $operation;
-                }
-
-                continue;
-            }
-
-            array_push($operations, ...$this->nested($node));
-        }
+        $operations = array_filter(array_map($this->operation(...), $body), static fn (?string $operation): bool => $operation !== null);
 
         return $operations === [] ? null : implode('|', $operations);
     }
 
     /**
-     * Formatting a validation message is part of the failure. Its arguments can still do work.
+     * Arguments alone cannot identify a dynamic target. Only thrown constructors expose their arguments.
      */
-    private function isExceptionMessage(Node\Arg $argument): bool
+    private function operation(Node $node): ?string
     {
-        $call = $argument->value;
-        if (! $call instanceof Expr\FuncCall || ! $call->name instanceof Node\Name) {
-            return false;
-        }
+        return match (true) {
+            $node instanceof Node\FunctionLike, $node instanceof Stmt\ClassLike => null,
+            $node instanceof Expr\CallLike                                      => CallableIdentity::isInvocation($node) ? $this->calledOperation($node) : null,
+            $node instanceof Expr\Throw_ && $node->expr instanceof Expr\New_    => $this->encode($this->exceptionArguments($node->expr)),
+            default                                                             => $this->encode($this->children($node)),
+        };
+    }
 
-        $name = $call->name;
-        $constructor = $argument->getAttribute('parent');
-
-        return $name->isFullyQualified() && $name->toLowerString() === 'sprintf'
-            && $constructor instanceof Expr\New_ && $constructor->getAttribute('parent') instanceof Expr\Throw_;
+    /**
+     * Formatting a validation message is part of the failure. Its arguments can still do work.
+     *
+     * @phpstan-assert-if-true Expr\FuncCall $call
+     */
+    private function isExceptionMessage(Node $call): bool
+    {
+        return $call instanceof Expr\FuncCall && $call->name instanceof Node\Name
+            && $call->name->isFullyQualified() && $call->name->toLowerString() === 'sprintf' && CallableIdentity::isInvocation($call);
     }
 
     /**
@@ -64,64 +56,93 @@ final class OperationSequence
      */
     private function calledOperation(Expr\CallLike $expression): ?string
     {
-        if ($expression instanceof Expr\MethodCall || $expression instanceof Expr\NullsafeMethodCall) {
-            return $this->instanceMethod($expression);
-        }
-
-        if ($expression instanceof Expr\StaticCall && $expression->class instanceof Node\Name && $expression->name instanceof Node\Identifier) {
-            return 'static:'.strtolower($expression->class->toString().'::'.$expression->name->toString());
+        if ($expression instanceof Expr\MethodCall || $expression instanceof Expr\NullsafeMethodCall || $expression instanceof Expr\StaticCall) {
+            return $this->methodOperation($expression);
         }
 
         if ($expression instanceof Expr\FuncCall && $expression->name instanceof Node\Name) {
-            return 'function:'.strtolower($expression->name->toString());
+            return 'function:'.$expression->name->toLowerString();
         }
 
-        $isNamedConstruction = $expression instanceof Expr\New_ && $expression->class instanceof Node\Name;
-
-        return $isNamedConstruction ? 'new:'.strtolower($expression->class->toString()) : null;
+        return $expression instanceof Expr\New_ && $expression->class instanceof Node\Name
+            ? 'new:'.$expression->class->toLowerString() : null;
     }
 
     /**
-     * The same method name on two different receivers can identify different operations.
+     * Calls on different receivers can identify different operations.
      */
-    private function instanceMethod(Expr\MethodCall|Expr\NullsafeMethodCall $call): ?string
+    private function methodOperation(Expr\MethodCall|Expr\NullsafeMethodCall|Expr\StaticCall $call): ?string
     {
-        if (! $call->name instanceof Node\Identifier) {
+        $method = $this->methodName($call->name);
+        if ($method === null) {
             return null;
         }
 
-        $receiver = (new Standard)->prettyPrintExpr($call->var);
+        if ($call instanceof Expr\StaticCall) {
+            return $call->class instanceof Node\Name ? 'static:'.$call->class->toLowerString().'::'.$method : null;
+        }
 
-        return 'method:'.$receiver.'::'.strtolower($call->name->toString());
+        return 'method:'.(new Standard)->prettyPrintExpr($call->var).'::'.$method;
+    }
+
+    /**
+     * Strings outside the PHP identifier grammar can only target magic calls.
+     */
+    private function methodName(Node $name): ?string
+    {
+        if ($name instanceof Node\Identifier) {
+            return $name->toLowerString();
+        }
+
+        return $name instanceof Node\Scalar\String_ && preg_match('/^[a-zA-Z_\x80-\xff][a-zA-Z0-9_\x80-\xff]*$/D', $name->value)
+            ? strtolower($name->value) : null;
     }
 
     /**
      * Exception construction is a failure path; evaluated constructor arguments remain operations.
+     *
+     * @return list<Node>
      */
-    private function nested(Node $node): array
+    private function exceptionArguments(Expr\New_ $constructor): array
     {
-        if ($node instanceof Expr\Throw_ && $node->expr instanceof Expr\New_) {
-            return $this->nested($node->expr);
+        if (! CallableIdentity::isInvocation($constructor)) {
+            return [];
         }
 
-        if ($node instanceof Node\Arg && $this->isExceptionMessage($node)) {
-            return $this->nested($node->value);
+        $arguments = [];
+        foreach ($constructor->getArgs() as $argument) {
+            $value = $argument->value;
+            if ($this->isExceptionMessage($value)) {
+                array_push($arguments, ...$value->getArgs());
+
+                continue;
+            }
+
+            $arguments[] = $value;
         }
 
-        $operations = [];
+        return $arguments;
+    }
+
+    /**
+     * Preserve parser field order while excluding attributes and scalar data.
+     *
+     * @return list<Node>
+     */
+    private function children(Node $node): array
+    {
+        $children = [];
         foreach ($node->getSubNodeNames() as $field) {
             $child = get_object_vars($node)[$field];
-            $children = is_array($child) ? $child : [];
-            if ($child instanceof Node) {
-                $children = [$child];
-            }
+            foreach (is_array($child) ? $child : [$child] as $part) {
+                if (! $part instanceof Node) {
+                    continue;
+                }
 
-            $nested = $this->encode($children);
-            if ($nested !== null) {
-                $operations[] = $nested;
+                $children[] = $part;
             }
         }
 
-        return $operations;
+        return $children;
     }
 }

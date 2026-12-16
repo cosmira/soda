@@ -118,6 +118,14 @@ final class NoModeParametersTest extends TestCase
         yield 'overwritten flag' => ['$queued = available(); return $queued ? enqueue() : send();', 0];
         yield 'data' => ['return $queued ? "later" : "now";', 0];
         yield 'distinct operations on optional receiver' => ['return $queued ? $service?->enqueue() : $service?->send();', 1];
+        yield 'quoted method' => ['return $queued ? $service->{"enqueue"}() : $service->send();', 1];
+        yield 'quoted optional method' => ['return $queued ? $service?->{"enqueue"}() : $service?->{"send"}();', 1];
+        yield 'quoted static method' => ['return $queued ? Mail::{"enqueue"}() : Mail::send();', 1];
+        yield 'quoted same method' => ['return $queued ? $service?->{"SEND"}() : $service->send();', 0];
+        yield 'quoted same static method' => ['return $queued ? Mail::{"SEND"}() : Mail::send();', 0];
+        yield 'quoted callable reference' => ['return $queued ? Mail::{"enqueue"}(...) : Mail::send(...);', 0];
+        yield 'quoted computed method' => ['return $queued ? $service->{"send$address"}() : $service->enqueue();', 0];
+        yield 'quoted magic target' => ['return $queued ? $service->{"send-now"}() : $service->enqueue();', 0];
         yield 'only receiver check differs' => ['return $queued ? $service?->send() : $service->send();', 0];
         yield 'optional call with dynamic target' => ['return $queued ? $service?->$first() : $service?->$second();', 0];
         yield 'same call' => ['return $queued ? send("later") : send("now");', 0];
@@ -295,6 +303,8 @@ PHP);
     {
         yield 'switch' => ['switch ($mode) { case "new": create(); break; case "old": update(); break; }', 1];
         yield 'match' => ['return match ($mode) { 0 => create(), 1 => update() };', 1];
+        yield 'quoted match operations' => ['return match ($mode) { 0 => $store->{"создать"}(), 1 => $store->{"обновить"}() };', 1];
+        yield 'quoted exception argument' => ['return match ($mode) { 0 => create(), default => throw new RuntimeException($store->{"rollback"}()) };', 1];
         yield 'enum' => ['return match ($mode) { Mode::Create => create(), Mode::Update => update() };', 1];
         yield 'if chain' => ['if ($mode === "new") { create(); } elseif ($mode === "old") { update(); }', 1];
         yield 'optional tag name' => ['return null !== $mode ? $definition->getTag($mode) : $definition->getTags();', 0];

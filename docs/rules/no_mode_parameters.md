@@ -33,7 +33,7 @@ For a named function or method with a parameter declared as `bool`, Soda also ch
 
 A handler that returns from a `catch` cannot carry the old flag into later statements. If it continues, the operation that failed may have left the original flag in place. A `break` ends a loop or switch and keeps the value assigned before it.
 
-Two different method names on a nullable receiver still express a choice. For example, `$later ? $service?->enqueue() : $service?->send()` selects two actions when the service exists. Changing only `->` to `?->` does not identify a different action.
+Two different method names on a nullable receiver still express a choice. For example, `$later ? $service?->enqueue() : $service?->send()` selects two actions when the service exists. Changing only `->` to `?->` does not identify a different action. A literal method name such as `$service->{"send"}()` identifies the same action as `$service->send()`. Computed names are skipped.
 
 A guard with one exit, two calls to `send()` with different arguments and a choice between callable references all pass this check. Soda skips this direct flag check for closures and arrow functions because their caller may define the signature.
 

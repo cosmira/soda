@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Recognize literal method names in instance, nullsafe and static calls when detecting mode parameters.
+
 ## 3.0.43 - 2026-12-16
 
 - Distinguish native `extract()` calls from namespaced functions when checking retry loops.
