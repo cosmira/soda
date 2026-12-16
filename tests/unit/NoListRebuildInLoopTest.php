@@ -14,6 +14,7 @@ final class NoListRebuildInLoopTest extends TestCase
     #[TestWith(['foreach ($rows as $row) { %s }'])]
     #[TestWith(['for ($i = 0; $i < 10; ++$i) { %s }'])]
     #[TestWith(['while (ready()) { if ($ok) { %s } }'])]
+    #[TestWith(['foreach ($rows as $row) { %s continue; }'])]
     #[TestWith(['do { %s } while (ready());'])]
     public function testLocalList(string $loop): void
     {

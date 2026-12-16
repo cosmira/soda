@@ -49,7 +49,7 @@ final class NoListRebuildInLoop extends Check
             $previous = null;
             foreach (StatementLists::executable($body) as $statement) {
                 if ($previous instanceof Stmt\Expression && in_array($statement->getType(), ['Stmt_For', 'Stmt_Foreach', 'Stmt_While', 'Stmt_Do'], true)) {
-                    yield from $this->checkLoop($previous->expr, $statement, $file->path, $references);
+                    yield from $this->checkLoop($previous, $statement, $file->path, $references);
                 }
 
                 $previous = $statement;
@@ -64,7 +64,7 @@ final class NoListRebuildInLoop extends Check
      *
      * @return iterable<Violation>
      */
-    private function checkLoop(Expr $initial, Node $loop, string $path, array $references): iterable
+    private function checkLoop(Stmt\Expression $initial, Node $loop, string $path, array $references): iterable
     {
         $name = $this->listName($initial);
         if ($name === null || ($references[$name] ?? PHP_INT_MAX) < $initial->getStartFilePos()) {
@@ -72,7 +72,10 @@ final class NoListRebuildInLoop extends Check
         }
 
         /** @var Stmt\For_|Stmt\Foreach_|Stmt\While_|Stmt\Do_ $loop */
-        if (StatementLists::doesEndWithExit($loop->stmts) || $this->isFalseCondition($loop)) {
+        $body = StatementLists::executable($loop->stmts);
+        $last = end($body);
+        $continues = $last instanceof Stmt\Continue_ && ! $last->num instanceof Node;
+        if ($this->isFalseCondition($loop) || (! $continues && StatementLists::doesEndWithExit($body))) {
             return;
         }
 
@@ -91,8 +94,9 @@ final class NoListRebuildInLoop extends Check
     /**
      * Unpacking or explicit keys can change the next integer offset.
      */
-    private function listName(Expr $initial): ?string
+    private function listName(Stmt\Expression $statement): ?string
     {
+        $initial = $statement->expr;
         if (! $initial instanceof Expr\Assign || ! $initial->var instanceof Expr\Variable || ! $initial->expr instanceof Expr\Array_) {
             return null;
         }
