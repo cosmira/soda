@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-- Keep methods reachable through reference and null-coalescing assignments.
+- Track calls through local aliases, including reference and null-coalescing assignments. Report unrelated unused methods when all alias calls are explicit.
 
 ## 3.0.62 - 2026-12-16
 

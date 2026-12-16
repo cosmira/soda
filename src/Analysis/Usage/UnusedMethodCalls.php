@@ -29,18 +29,31 @@ final class UnusedMethodCalls
     {
         $bindings['this'] = $hasThis ? 'this' : null;
 
-        return self::calls($nodes, $bindings);
+        $receivers = [];
+        $methods = [];
+        $calls = self::calls($nodes, $bindings, $receivers, $methods);
+        foreach ($receivers as $name => $targets) {
+            foreach (array_unique($targets) as $receiver) {
+                foreach ($methods[$name] ?? [null] as $method) {
+                    $calls[] = ['receiver' => $receiver, 'method' => $method];
+                }
+            }
+        }
+
+        return $calls;
     }
 
     /**
      * Nested functions inherit only the bindings visible at their declaration.
      *
-     * @param Node[]                     $nodes
-     * @param array<string, string|null> $bindings
+     * @param Node[]                           $nodes
+     * @param array<string, string|null>       $bindings
+     * @param array<string, list<string>>      $receivers
+     * @param array<string, list<string|null>> $methods
      *
      * @return list<MethodCall>
      */
-    private static function calls(array $nodes, array $bindings): array
+    private static function calls(array $nodes, array $bindings, array &$receivers, array &$methods, ?Node $parent = null): array
     {
         $calls = [];
         foreach ($nodes as $node) {
@@ -50,12 +63,12 @@ final class UnusedMethodCalls
             }
 
             $nested = $node instanceof Node\FunctionLike ? self::scopeBindings($node, $bindings) : $bindings;
-            $call = self::call($node, $bindings);
+            $call = self::call($node, $bindings, $receivers, $parent);
             if ($call !== null) {
                 $calls[] = $call;
             }
 
-            array_push($calls, ...self::calls(self::children($node), $nested));
+            array_push($calls, ...self::calls(self::children($node, $methods), $nested, $receivers, $methods, $node));
         }
 
         return $calls;
@@ -64,12 +77,26 @@ final class UnusedMethodCalls
     /**
      * Direct and first-class calls share the same syntax; callback arrays preserve receivers.
      *
-     * @param array<string, string|null> $bindings
+     * @param array<string, string|null>  $bindings
+     * @param array<string, list<string>> $receivers
      *
      * @return MethodCall|null
      */
-    private static function call(Node $node, array $bindings): ?array
+    private static function call(Node $node, array $bindings, array &$receivers, ?Node $parent): ?array
     {
+        if (AssignmentSyntax::isAssignment($node) && in_array($node->getType(), ['Expr_Assign', 'Expr_AssignRef', 'Expr_AssignOp_Coalesce'], true)) {
+            $receiver = self::receiver($node->expr, $bindings);
+
+            $name = self::aliasName($node->var);
+            if ($name !== null && self::isLocalAlias($receiver, $parent)) {
+                $receivers[$name][] = $receiver;
+
+                return null;
+            }
+
+            return $receiver === null ? null : ['receiver' => rtrim($receiver, '?'), 'method' => null];
+        }
+
         $call = self::methodParts($node);
         if ($call !== null) {
             [$target, $method] = $call;
@@ -81,7 +108,7 @@ final class UnusedMethodCalls
             return self::callback($node, $bindings);
         }
 
-        return self::uncertainCall($node, $bindings);
+        return self::stringCallback($node);
     }
 
     /**
@@ -162,20 +189,12 @@ final class UnusedMethodCalls
     }
 
     /**
-     * An escaping this alias and a literal callback preserve possible local usage.
-     *
-     * @param array<string, string|null> $bindings
+     * Literal callbacks can name a class and method in one string.
      *
      * @return MethodCall|null
      */
-    private static function uncertainCall(Node $node, array $bindings): ?array
+    private static function stringCallback(Node $node): ?array
     {
-        if (AssignmentSyntax::isAssignment($node) && in_array($node->getType(), ['Expr_Assign', 'Expr_AssignRef', 'Expr_AssignOp_Coalesce'], true)) {
-            $receiver = self::receiver($node->expr, $bindings);
-
-            return $receiver === null ? null : ['receiver' => rtrim($receiver, '?'), 'method' => null];
-        }
-
         if (! $node instanceof Expr\FuncCall || ! $node->name instanceof Node\Name) {
             return null;
         }
@@ -215,17 +234,25 @@ final class UnusedMethodCalls
     /**
      * Traverse syntax children only; parent attributes must never retain or recurse the AST.
      *
+     * @param array<string, list<string|null>> $methods
+     *
      * @return list<Node>
      */
-    private static function children(Node $node): array
+    private static function children(Node $node, array &$methods): array
     {
         $children = [];
         $properties = get_object_vars($node);
         foreach ($node->getSubNodeNames() as $name) {
             $value = $properties[$name];
             foreach (is_array($value) ? $value : [$value] as $child) {
-                if ($child instanceof Node) {
-                    $children[] = $child;
+                if (! $child instanceof Node) {
+                    continue;
+                }
+
+                $children[] = $child;
+                $alias = self::aliasName($child);
+                if ($alias !== null && ($name !== 'var' || ! AssignmentSyntax::isAssignment($node))) {
+                    $methods[$alias][] = self::aliasMethod($child, $node);
                 }
             }
         }

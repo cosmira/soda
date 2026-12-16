@@ -12,6 +12,36 @@ use PhpParser\Node\Expr;
 trait UnusedMethodReceivers
 {
     /**
+     * Nested assignments can expose their result beyond the named alias.
+     *
+     * @phpstan-assert-if-true string $receiver
+     */
+    private static function isLocalAlias(?string $receiver, ?Node $parent): bool
+    {
+        return $receiver !== null && ! str_ends_with($receiver, '?') && $parent?->getType() === 'Stmt_Expression';
+    }
+
+    /**
+     * Only a direct receiver read identifies the method selected through an alias.
+     */
+    private static function aliasMethod(Node $variable, Node $parent): ?string
+    {
+        $call = self::methodParts($parent);
+
+        return $call !== null && $call[0] === $variable && $call[1]->name instanceof Node\Identifier
+            ? $call[1]->name->toLowerString()
+            : null;
+    }
+
+    /**
+     * Only a named local can be followed across statements.
+     */
+    private static function aliasName(Node $node): ?string
+    {
+        return $node instanceof Expr\Variable && is_string($node->name) ? $node->name : null;
+    }
+
+    /**
      * Resolve lexical forms and explicit type receivers without guessing variable types.
      *
      * @param array<string, string|null> $bindings
@@ -22,8 +52,9 @@ trait UnusedMethodReceivers
             return strtolower($node->toString());
         }
 
-        if ($node instanceof Expr\Variable && is_string($node->name)) {
-            return $bindings[$node->name] ?? null;
+        $name = self::aliasName($node);
+        if ($name !== null) {
+            return $bindings[$name] ?? null;
         }
 
         $isClassName = $node instanceof Expr\ClassConstFetch && $node->name instanceof Node\Identifier;

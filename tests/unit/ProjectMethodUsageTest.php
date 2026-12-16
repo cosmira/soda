@@ -206,6 +206,14 @@ final class ProjectMethodUsageTest extends TestCase
         yield 'fluent receiver keeps uncertainty local' => [
             ['class Owner { private function save() {} public function run() { $this->fluent()->save(); } }', 'class Other { private function save() {} }'], ['Other::save'],
         ];
+        foreach (['=', '=&', '??='] as $operator) {
+            yield 'direct alias calls '.$operator => [[
+                'class Owner { private function save() {} private function load() {} private function dead() {} function run(self $item) { $alias '.$operator.' $item; $alias->save(); $alias?->load(); } }',
+            ], ['Owner::dead']];
+        }
+        yield 'nested assignment exposes the receiver' => [['class Owner { private function save() {} function run() { consume($alias = $this); $alias->run(); } }'], []];
+        yield 'escaping alias stays uncertain' => [['class Owner { private function save() {} function run() { $alias = $this; $alias->run(); consume($alias); } }'], []];
+        yield 'dynamic alias call stays uncertain' => [['class Owner { private function save() {} function run($method) { $alias = $this; $alias->$method(); } }'], []];
         yield 'coalescing assignment can pass a receiver' => [['class Owner { private function save() {} function run(self $item) { $alias ??= $item; $alias->save(); } }'], []];
         yield 'concatenation cannot pass a receiver' => [['class Owner { private function save() {} function __toString() { return ""; } function run(self $item) { $text = ""; $text .= $item; } }'], ['Owner::save']];
         yield 'reference to typed receiver keeps call' => [['class Owner { private function save() {} function run(self $item) { $alias =& $item; $alias->save(); } }'], []];
