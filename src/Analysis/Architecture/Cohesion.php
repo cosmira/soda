@@ -317,22 +317,27 @@ final class Cohesion
         foreach ($methods as $name => $method) {
             array_push($unknown, ...$method['unknown']);
             foreach ($method['fields'] as $field) {
-                $fields[$field] = [...($fields[$field] ?? []), $name];
-                $isKnown = array_key_exists($field, $properties);
-                if (! $isKnown) {
+                if (array_key_exists($field, $fields)) {
+                    $members = &$fields[$field];
+                    $members[] = $name;
+
+                    continue;
+                }
+
+                $fields[$field] = [$name];
+                if (! array_key_exists($field, $properties)) {
                     $unknown[] = 'unresolved property '.$field;
                 }
             }
 
             foreach ($method['calls'] as $target) {
-                $isKnown = isset($methods[$target]);
-                if (! $isKnown) {
+                if (! array_key_exists($target, $methods)) {
                     $unknown[] = 'unresolved method '.$target;
 
                     continue;
                 }
 
-                $connected = $this->connect($connected, $name, $target);
+                $this->connect($connected, $name, $target);
             }
         }
 
@@ -349,33 +354,27 @@ final class Cohesion
      */
     private function sharedFieldEdges(array $fields, array $edges): array
     {
-        $connected = $edges;
         foreach ($fields as $members) {
+            $first = $members[0];
             foreach (array_slice($members, 1) as $member) {
-                $connected = $this->connect($connected, $members[0], $member);
+                $this->connect($edges, $first, $member);
             }
         }
 
-        return $connected;
+        return $edges;
     }
 
     /**
-     * Store undirected connectivity without edge objects or duplicate neighbors.
+     * Update both adjacency sets in place, including when a method calls itself.
      *
      * @param Edges $edges
-     *
-     * @return Edges
      */
-    private function connect(array $edges, string $left, string $right): array
+    private function connect(array &$edges, string $left, string $right): void
     {
-        $neighbors = $edges[$left];
-        $neighbors[$right] = true;
-        $edges[$left] = $neighbors;
-        $neighbors = $edges[$right];
-        $neighbors[$left] = true;
-        $edges[$right] = $neighbors;
-
-        return $edges;
+        $outgoing = &$edges[$left];
+        $incoming = &$edges[$right];
+        $outgoing[$right] = true;
+        $incoming[$left] = true;
     }
 
     /**
@@ -387,21 +386,21 @@ final class Cohesion
      */
     private function components(array $edges): array
     {
-        $remaining = array_fill_keys(array_keys($edges), true);
+        $remaining = $edges;
         $groups = [];
         while ($remaining !== []) {
             $pending = [array_key_first($remaining)];
             $group = [];
             while ($pending !== []) {
                 $method = array_pop($pending);
-                $isRemaining = isset($remaining[$method]);
-                if (! $isRemaining) {
+                $neighbors = $remaining[$method] ?? null;
+                if ($neighbors === null) {
                     continue;
                 }
 
                 unset($remaining[$method]);
                 $group[] = $method;
-                array_push($pending, ...array_keys($edges[$method]));
+                array_push($pending, ...array_keys($neighbors));
             }
 
             sort($group);
@@ -419,16 +418,17 @@ final class Cohesion
     private function sharedPairs(array $methods): int
     {
         $pairs = 0;
-        $previous = [];
-        foreach ($methods as $method) {
-            foreach ($previous as $fields) {
-                $shareState = array_intersect($method['fields'], $fields) !== [];
-                if ($shareState) {
-                    $pairs++;
-                }
+        $readers = [];
+        foreach ($methods as $name => $method) {
+            $peers = [];
+            foreach ($method['fields'] as $field) {
+                $readers[$field] ??= [];
+                $readers[$field] += [$name => true];
+                $peers = $peers === [] ? $readers[$field] : $peers + $readers[$field];
             }
 
-            $previous[] = $method['fields'];
+            // Every non-empty union includes the current method exactly once.
+            $pairs += max(0, count($peers) - 1);
         }
 
         return $pairs;

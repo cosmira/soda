@@ -155,6 +155,17 @@ PHP);
             'if ($flag) { class C {} } else { class C { function a() {} function b() {} } } class Child extends C {}',
             ['C' => [2, 0, 1, true], 'Child' => [0, 0, 0, true]],
         ];
+        yield 'a public pair counts once even when both fields overlap' => [
+            'class C {
+                private $x, $y;
+                function first() { return $this->x + $this->y; }
+                function second() { return $this->x + $this->y; }
+                private function helper() { return $this->x; }
+                function third() { return $this->y; }
+                function fourth() { $this->helper(); }
+            }',
+            ['C' => [1, 3, 6, false]],
+        ];
         yield 'two components are an integer, not jPeek fractional formula' => ['class C { private $x; private $y; function a() { return $this->x; } function b() { return $this->x; } function c() { return $this->y; } }', ['C' => [2, 1, 3, false]]];
         yield 'method bridge joins independent fields' => ['class C { private $x; private $y; function a() { return $this->x; } function b() { return $this->y; } function bridge() { $this->a(); $this->b(); } }', ['C' => [1, 0, 3, false]]];
         yield 'private bridge affects components but not public TCC denominator' => ['class C { private $x; private $y; function a() { return $this->x; } function b() { return $this->y; } private function bridge() { $this->a(); $this->b(); } }', ['C' => [1, 0, 1, false]]];

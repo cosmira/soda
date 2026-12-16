@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+## 3.0.37 - 2026-12-16
+
+- Speed up cohesion analysis by indexing methods by field and updating graph edges in place.
+
 ## 3.0.36 - 2026-12-16
 
 - Stop composing methods from ambiguous types, including conditional class and interface declarations.
