@@ -38,7 +38,7 @@ final class ClassNameLength extends Check
     {
         foreach ((new NodeFinder)->findInstanceOf($file->nodes, ClassLike::class) as $node) {
             if ($node->name instanceof Identifier) {
-                yield from $this->violationsForName($file->path, $node->name->toString(), $node->getStartLine());
+                yield from $this->violationsForName($file->path, $node->name->toString(), $node->getStartLine(), $this->min, $this->max);
             }
         }
     }

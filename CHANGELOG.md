@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+## 3.0.51 - 2026-12-16
+
+- Check class, method and namespace name lengths even when a name matches a built-in variable.
+
 ## 3.0.50 - 2026-12-16
 
 - Keep abstract class allocations out of confirmed representation paths while retaining static method calls.

@@ -12,27 +12,19 @@ use Cosmira\Soda\Reporting\Violation;
 trait ChecksNameLength
 {
     /**
-     * Superglobal names excluded from the length measurement.
+     * Attribute the finding to the rule that selected the name.
      */
-    private const SUPERGLOBALS = [
-        'GLOBALS', '_SERVER', '_GET', '_POST', '_FILES', '_COOKIE',
-        '_SESSION', '_REQUEST', '_ENV',
-    ];
+    abstract private function id(): string;
 
     /**
      * Compare the declared name directly with its inclusive bounds.
      *
      * @return iterable<Violation>
      */
-    private function violationsForName(string $file, string $name, int $line): iterable
+    private function violationsForName(string $file, string $name, int $line, int $min, int $max): iterable
     {
-        $isBuiltinName = $name === 'this' || in_array($name, self::SUPERGLOBALS, true);
-        if ($isBuiltinName) {
-            return;
-        }
-
         $length = strlen($name);
-        $withinBounds = $length >= $this->min && $length <= $this->max;
+        $withinBounds = $length >= $min && $length <= $max;
         if ($withinBounds) {
             return;
         }
@@ -41,7 +33,7 @@ trait ChecksNameLength
             rule: $this->id(),
             file: $file,
             value: $length,
-            threshold: $length < $this->min ? $this->min : $this->max,
+            threshold: $length < $min ? $min : $max,
             line: $line,
             message: sprintf('Name "%s" has length %d.', $name, $length),
         );

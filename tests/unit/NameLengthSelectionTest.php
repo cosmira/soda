@@ -52,6 +52,25 @@ final class NameLengthSelectionTest extends TestCase
         ], $visitor);
     }
 
+    public function testOnlyVariablesReceiveBuiltinNameExemptions(): void
+    {
+        $violations = $this->collect(
+            <<<'PHP'
+            namespace _SERVER;
+            class _GET {
+                function this() { return [$this, $_GET, $_SERVER]; }
+            }
+            PHP,
+            ['namespace_name_length', 'class_name_length', 'method_name_length', 'variable_name_length'],
+        );
+
+        self::assertSame([
+            ['namespace_name_length', 'Name "_SERVER" has length 7.', 1],
+            ['class_name_length', 'Name "_GET" has length 4.', 2],
+            ['method_name_length', 'Name "this" has length 4.', 3],
+        ], $violations);
+    }
+
     public function testCollectsNamespaceSegments(): void
     {
         $visitor = $this->collect(

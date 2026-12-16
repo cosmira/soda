@@ -39,7 +39,7 @@ final class MethodNameLength extends Check
         foreach ((new NodeFinder)->findInstanceOf($file->nodes, ClassMethod::class) as $node) {
             $isMigrationHook = LaravelMigrationConvention::isHook($node);
             if (! $isMigrationHook) {
-                yield from $this->violationsForName($file->path, $node->name->toString(), $node->getStartLine());
+                yield from $this->violationsForName($file->path, $node->name->toString(), $node->getStartLine(), $this->min, $this->max);
             }
         }
     }

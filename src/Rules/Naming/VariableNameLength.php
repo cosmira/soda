@@ -22,6 +22,14 @@ final class VariableNameLength extends Check
     use ChecksNameLength;
 
     /**
+     * Superglobal names excluded from the length measurement.
+     */
+    private const SUPERGLOBALS = [
+        'GLOBALS', '_SERVER', '_GET', '_POST', '_FILES', '_COOKIE',
+        '_SESSION', '_REQUEST', '_ENV',
+    ];
+
+    /**
      * Set inclusive byte-length bounds for declared names.
      *
      * @param int $min Minimum accepted identifier length.
@@ -40,7 +48,7 @@ final class VariableNameLength extends Check
         foreach ((new NodeFinder)->findInstanceOf($file->nodes, Variable::class) as $node) {
             $parent = $node->getAttribute('parent');
             $isDynamicName = $parent instanceof Variable && $parent->name === $node;
-            if (! is_string($node->name) || $isDynamicName) {
+            if (! is_string($node->name) || $isDynamicName || $node->name === 'this' || in_array($node->name, self::SUPERGLOBALS, true)) {
                 continue;
             }
 
@@ -55,7 +63,7 @@ final class VariableNameLength extends Check
             }
 
             $seen[$key] = true;
-            yield from $this->violationsForName($file->path, $node->name, $node->getStartLine());
+            yield from $this->violationsForName($file->path, $node->name, $node->getStartLine(), $this->min, $this->max);
         }
     }
 

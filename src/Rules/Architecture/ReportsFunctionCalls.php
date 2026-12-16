@@ -17,6 +17,11 @@ use PhpParser\NodeFinder;
 trait ReportsFunctionCalls
 {
     /**
+     * Attribute each call to the rule that selected the function.
+     */
+    abstract private function id(): string;
+
+    /**
      * Match resolved function names case-insensitively, including imported aliases.
      *
      * @param list<string> $functions

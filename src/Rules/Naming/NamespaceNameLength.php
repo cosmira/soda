@@ -42,7 +42,7 @@ final class NamespaceNameLength extends Check
             }
 
             foreach ($node->name->getParts() as $segment) {
-                yield from $this->violationsForName($file->path, $segment, $node->getStartLine());
+                yield from $this->violationsForName($file->path, $segment, $node->getStartLine(), $this->min, $this->max);
             }
         }
     }
