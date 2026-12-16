@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+## 3.0.33 - 2026-12-16
+
+- Recognize nullable tuple returns in either union order in PHP and PHPDoc.
+  Keep positional reads visible when a comment follows the calculation.
+
 ## 3.0.32 - 2026-12-16
 
 - Treat quoted property names like ordinary identifiers in return assignments

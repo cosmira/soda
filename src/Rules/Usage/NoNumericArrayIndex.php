@@ -195,11 +195,11 @@ final class NoNumericArrayIndex extends Check
         }
 
         $type = $producer->getReturnType();
-        if ($type?->getType() === 'NullableType') {
-            /** @var Node\NullableType $type */
-            $inner = $type->type;
-            $type = $inner;
+        if ($type instanceof Node && in_array($type->getType(), ['NullableType', 'UnionType'], true)) {
+            $members = array_filter($this->children($type), static fn (Node $part): bool => ! $part instanceof Node\Identifier || $part->toLowerString() !== 'null');
+            $type = count($members) === 1 ? reset($members) : null;
         }
+
         if (! $type instanceof Node\Identifier || $type->toLowerString() !== 'array') {
             return [];
         }
@@ -225,16 +225,15 @@ final class NoNumericArrayIndex extends Check
             return [];
         }
 
-        $found = preg_match('/@(?:phpstan-|psalm-)?return\s+array\{([^{}]+)\}(?:\s*\|\s*null)?(?=\s|\*\/|$)(?!\s*\|)/', $doc, $matches);
+        $matches = [];
+        $found = preg_match('/@(?:phpstan-|psalm-)?return\s+(?:null\s*\|\s*)?array\{([^{}]+)\}(?:\s*\|\s*null)?(?=\s|\*\/|$)(?!\s*\|)/', $doc, $matches);
         if ($found === false) {
             $this->failDocblock();
         }
 
-        if ($found === 0) {
-            return [];
-        }
+        $shape = $matches[1] ?? null;
 
-        return $this->positions($matches[1], '(?:\\\\)?[a-zA-Z_]\w*(?:\\\\[a-zA-Z_]\w*)*');
+        return $shape === null ? [] : $this->positions($shape, '(?:\\\\)?[a-zA-Z_]\w*(?:\\\\[a-zA-Z_]\w*)*');
     }
 
     /**
@@ -368,6 +367,7 @@ final class NoNumericArrayIndex extends Check
     private function tuples(FunctionLike $callable): array
     {
         $doc = $this->tupleDoc($callable);
+        $matches = [];
         if (preg_match_all('/@(?:phpstan-|psalm-)?param\s+([^@$]+?)\s+\$([a-zA-Z_\x80-\xff][\w\x80-\xff]*)(?=\s|\*\/|$)/', $doc, $matches, PREG_SET_ORDER) === false) {
             $this->failDocblock();
         }
@@ -379,16 +379,12 @@ final class NoNumericArrayIndex extends Check
 
         $result = [];
         foreach ($this->tupleParameters($callable) as $name) {
-            $found = preg_match('/^array\{([^{}]+)\}$/D', $types[$name] ?? '', $match);
-            if ($found === false) {
-                $this->failDocblock();
-            }
-
-            if ($found === 0) {
+            $type = $types[$name] ?? '';
+            if (! str_starts_with($type, 'array{') || ! str_ends_with($type, '}')) {
                 continue;
             }
 
-            $shape = $this->positions($match[1], '(?:string|int|float|bool|null)');
+            $shape = $this->positions(substr($type, 6, -1), '(?:string|int|float|bool|null)');
             if (count($shape) >= 2) {
                 $result[$name] = $shape;
             }
@@ -470,7 +466,7 @@ final class NoNumericArrayIndex extends Check
             }
 
             $scalar = in_array($node->getType(), [
-                self::RETURN_STATEMENT, 'Stmt_Echo', self::EXPRESSION_STATEMENT, 'Expr_BinaryOp_Concat',
+                self::RETURN_STATEMENT, 'Stmt_Echo', 'Stmt_Nop', self::EXPRESSION_STATEMENT, 'Expr_BinaryOp_Concat',
                 'Expr_BinaryOp_Plus', 'Expr_BinaryOp_Minus', 'Expr_BinaryOp_Mul',
                 'Expr_Cast_String', 'Scalar_String', 'Scalar_Int', 'Scalar_Float',
             ], true);

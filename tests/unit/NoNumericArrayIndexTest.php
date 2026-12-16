@@ -38,6 +38,8 @@ final class NoNumericArrayIndexTest extends TestCase
         $doc = '/** @param array{string, int} $row */ ';
         yield 'multiline parameter' => ["/**\r\n * @param array{\r\n *   int,\r\n *   string,\r\n * } \$row\r\n */".' function render(array $row) { return $row[0].$row[1]; }', 1];
         yield 'Unicode parameter' => ['/** @param array{string, int} $данные */ function render(array $данные) { return $данные[0].$данные[1]; }', 1];
+        yield 'trailing comment after reads' => [$doc.'function render(array $row) { echo $row[0], $row[1]; /* done */ }', 1];
+        yield 'trailing write after reads' => [$doc.'function render(array $row) { echo $row[0], $row[1]; $row[0] = 2; }', 0];
         yield 'implicit tuple' => [$doc.'function render(array $row) { return $row[0].$row[1]; }', 1];
         yield 'uppercase native array' => [$doc.'function render(ARRAY $row) { return $row[0].$row[1]; }', 1];
         yield 'trailing comma' => ['/** @param array{string, int,} $row */ function render(array $row) { return $row[0].$row[1]; }', 1];
@@ -83,6 +85,11 @@ final class NoNumericArrayIndexTest extends TestCase
 
         yield 'multiline return' => [self::localResult("array{\n * Pattern,\n * TextObject,\n * }|null", $read), 1];
         yield 'multiline union' => [self::localResult("array{Pattern, TextObject}\n * |Other", $read), 0];
+        yield 'native array first' => [str_replace('?array', 'array|null', self::localResult($tuple, $read)), 1];
+        yield 'native null first' => [str_replace('?array', 'null|array', self::localResult($tuple, $read)), 1];
+        yield 'native ambiguous result' => [str_replace('?array', 'array|Other|null', self::localResult($tuple, $read)), 0];
+        yield 'documented null first' => [self::localResult('null | array{Pattern, TextObject}', $read), 1];
+        yield 'documented extra alternative' => [self::localResult('null | array{Pattern, TextObject} | Other', $read), 0];
         yield 'nullable local tuple' => [self::localResult($tuple, $read), 1];
         yield 'null on the left' => [self::localResult($tuple, str_replace('$target === null', 'null === $target', $read)), 1];
         yield 'non-null branch first' => [self::localResult($tuple, 'return null !== $target ? $target[0]->text.$target[1]->revision : null;'), 1];

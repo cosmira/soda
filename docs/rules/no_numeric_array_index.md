@@ -47,7 +47,7 @@ function label(array $row): string
 
 For parameters, the rule requires two distinct fixed positions read in straight-line scalar code. Writes, references, dynamic indexes, conditional evaluation, and passing the tuple to another function suppress the report.
 
-The rule also checks a fresh local if the method starts by assigning it from a private method on `$this`. The private method must declare `array` or `?array` and document the tuple shape. The rule looks at the immediately following return or assignment, including property reads inside a nullable result check.
+The rule also checks a fresh local if the method starts by assigning it from a private method on `$this`. The private method must declare an array and document the tuple shape. Soda treats `?array`, `array|null` and `null|array` alike. The PHPDoc union can also put `null` on either side. The rule looks at the immediately following return or assignment, including property reads inside a nullable result check.
 
 ```php
 // ❌
