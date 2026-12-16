@@ -11,6 +11,7 @@ use Cosmira\Soda\Rules\Architecture\NoModeParameters;
 use Cosmira\Soda\Rules\Structure\MaxArguments;
 use Cosmira\Soda\Rules\Usage\NoDeprecatedClassConstants;
 use Cosmira\Soda\Rules\Usage\NoUnusedParameters;
+use Cosmira\Soda\Rules\Usage\NoUnusedPrivateState;
 use Cosmira\Soda\Support\ConfigException;
 use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
@@ -213,19 +214,35 @@ final class ExternalParameterContractsTest extends TestCase
         });
     }
 
-    public function testEveryCandidateIsParsedAndOnlyMatchingDeclarationsCount(): void
+    public function testTraitImportConflictIdentifiesTheDependency(): void
     {
         $this->withProject(function (string $root): void {
-            $this->write($root, 'vendor/vendor/api/missing/Scope.php', '<?php namespace Vendor\Api; interface Scope {}');
-            $this->write($root, 'vendor/vendor/api/src/Scope.php', '<?php namespace Other; interface Scope {}');
-            $path = $this->write($root, 'src/Job.php', '<?php interface Local extends Vendor\Api\Scope {}');
-            $result = (new Runner)->check([$path], [new NoEmptyLocalInterfaces]);
-            self::assertSame(['Local'], array_column($result->violations->all(), 'class'));
+            $this->write($root, 'vendor/vendor/api/src/Reads.php', '<?php namespace Vendor\Api; use A\One; use B\One; trait Reads {}');
+            $path = $this->write($root, 'src/Job.php', '<?php class Job { use Vendor\Api\Reads; private $id; }');
+
+            $this->expectException(ConfigException::class);
+            $this->expectExceptionMessage('Reads.php:');
+            (new Runner)->check([$path], [new NoUnusedPrivateState]);
+        });
+    }
+
+    #[TestWith([NoEmptyLocalInterfaces::class, 'interface Scope {}', 'interface Local extends Vendor\Api\Scope {}', ['Local']])]
+    #[TestWith([NoDeprecatedClassConstants::class, 'class Scope { /** @deprecated */ const OLD = 1; }', 'echo Vendor\Api\Scope::OLD;', [null]])]
+    #[TestWith([NoUnusedPrivateState::class, 'trait Scope { function read() { return $this->id; } }', 'class Job { use Vendor\Api\Scope; private $id; }', []])]
+    public function testEveryCandidateIsParsedAndOnlyMatchingDeclarationsCount(string $rule, string $declaration, string $source, array $expected): void
+    {
+        $this->withProject(function (string $root) use ($rule, $declaration, $source, $expected): void {
+            $this->write($root, 'vendor/vendor/api/missing/Scope.php', '<?php namespace Vendor\Api; '.$declaration);
+            $this->write($root, 'vendor/vendor/api/src/Scope.php', '<?php namespace Other; '.$declaration);
+            $path = $this->write($root, 'src/Job.php', '<?php '.$source);
+            $result = (new Runner)->check([$path], [new $rule]);
+
+            self::assertSame($expected, array_column($result->violations->all(), 'class'));
 
             $this->write($root, 'vendor/vendor/api/src/Scope.php', '<?php interface Broken {');
             $this->expectException(ConfigException::class);
             $this->expectExceptionMessage('src/Scope.php: Syntax error');
-            (new Runner)->check([$path], [new NoEmptyLocalInterfaces]);
+            (new Runner)->check([$path], [new $rule]);
         });
     }
 

@@ -41,10 +41,14 @@ final readonly class FactCollector
     public function collect(string $file, ?array $required = null): FileFacts
     {
         $source = $this->read($file);
-        $nodes = $this->parse($source, $file);
-        $lineMap = LogicalLineMap::fromSource($source);
 
-        $metrics = AstFacts::collect($nodes, $lineMap, $required, $source);
+        try {
+            $nodes = array_values($this->parser->parse($source) ?? throw new ParserException('Cannot parse '.$file));
+            $metrics = AstFacts::collect($nodes, LogicalLineMap::fromSource($source), $required, $source);
+        } catch (Error $error) {
+            throw new ParserException('Cannot parse '.$file.': '.$error->getMessage(), $error->getCode(), $error);
+        }
+
         $needs = static fn (string $analysis): bool => $required === null || in_array($analysis, $required, true);
         if ($needs('classBehavior')) {
             $metrics['staticAccessors'] = $this->staticAccessors($nodes);
@@ -161,27 +165,5 @@ final readonly class FactCollector
         $source = $local && (! is_file($file) || ! is_readable($file)) ? false : file_get_contents($file);
 
         return $source === false ? throw new ParserException('Cannot read '.$file) : $source;
-    }
-
-    /**
-     * Parse PHP while preserving the source path and original parser error.
-     *
-     * @throws ParserException
-     *
-     * @return list<Node>
-     */
-    private function parse(string $source, string $file): array
-    {
-        try {
-            $nodes = $this->parser->parse($source);
-        } catch (Error $error) {
-            throw new ParserException(
-                sprintf('Cannot parse %s: %s', $file, $error->getMessage()),
-                $error->getCode(),
-                $error,
-            );
-        }
-
-        return array_values($nodes ?? throw new ParserException('Cannot parse '.$file));
     }
 }

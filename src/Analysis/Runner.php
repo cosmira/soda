@@ -71,8 +71,8 @@ class Runner
     {
         try {
             $file = $this->collector->collect($path, $required);
-        } catch (ParserException|Error $error) {
-            return [$this->parseErrorViolation($path, $error)];
+        } catch (ParserException $parserException) {
+            return [$this->parseErrorViolation($path, $parserException)];
         }
 
         $violations = [];
@@ -98,9 +98,9 @@ class Runner
     /**
      * Build the diagnostic raised when a file cannot be parsed at all.
      */
-    private function parseErrorViolation(string $path, ParserException|Error $error): Violation
+    private function parseErrorViolation(string $path, ParserException $error): Violation
     {
-        $cause = $error instanceof Error ? $error : $error->getPrevious();
+        $cause = $error->getPrevious();
 
         return new Violation(
             rule: 'parse_error', file: $path, value: 1, threshold: 0,

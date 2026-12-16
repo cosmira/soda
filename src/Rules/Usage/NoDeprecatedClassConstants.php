@@ -12,7 +12,6 @@ use Cosmira\Soda\Contracts\Check;
 use Cosmira\Soda\Reporting\Rule;
 use Cosmira\Soda\Reporting\Violation;
 use Cosmira\Soda\Support\ConfigException;
-use PhpParser\Error;
 
 #[Rule(
     label: 'Deprecated class constants:',
@@ -87,21 +86,21 @@ final class NoDeprecatedClassConstants extends Check
      */
     private function externalConstants(string $class, ComposerTypeSources $sources, FactCollector $collector): array
     {
-        $paths = $sources->locate($class);
-        if (count($paths) !== 1) {
-            return [];
+        $key = strtolower($class);
+        $matches = [];
+        foreach ($sources->locate($class) as $path) {
+            try {
+                $facts = $collector->collect($path, ['classConstants']);
+            } catch (ParserException $parserException) {
+                throw new ConfigException($parserException->getMessage(), 0, $parserException);
+            }
+
+            $owners = $facts->metrics['constantOwners'] ?? [];
+            if (array_key_exists($key, $owners)) {
+                $matches[] = $owners[$key];
+            }
         }
 
-        try {
-            $facts = $collector->collect($paths[0], ['classConstants']);
-        } catch (ParserException $error) {
-            throw new ConfigException($error->getMessage(), 0, $error);
-        } catch (Error $error) {
-            throw new ConfigException('Cannot parse '.$paths[0].': '.$error->getMessage(), 0, $error);
-        }
-
-        $owners = $facts->metrics['constantOwners'] ?? [];
-
-        return $owners[strtolower($class)] ?? [];
+        return count($matches) === 1 ? $matches[0] : [];
     }
 }

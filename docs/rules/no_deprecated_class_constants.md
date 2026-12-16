@@ -38,8 +38,8 @@ of a sentence does not count.
 Soda recognizes LF, CRLF and CR line endings. A PHPDoc matching error reports
 `parse_error` for a project file and stops analysis for a dependency.
 
-For missing owners, Soda reads Composer metadata and parses a unique matching
-source without running its PHP code. PSR-4 mappings in `autoload` and `autoload-dev`
+For missing owners, Soda parses Composer candidates without running their PHP code.
+Only declarations matching the qualified name count. PSR-4 mappings in `autoload` and `autoload-dev`
 that lead to the same file count once. Two distinct matching files remain ambiguous.
 Soda respects the project's `config.vendor-dir` when locating installed packages.
 Malformed JSON or invalid PSR-4 mappings stop the analysis and identify the metadata file.

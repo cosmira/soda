@@ -125,21 +125,26 @@ final class NoUnusedPrivateState extends Check
      */
     private function traitFacts(FactCollector $collector, array $paths, string $key): ?array
     {
-        if (count($paths) !== 1) {
+        $matches = [];
+        foreach ($paths as $path) {
+            try {
+                $facts = $collector->collect($path, $this->requiredAnalyses())->metrics;
+            } catch (ParserException $parserException) {
+                throw new ConfigException($parserException->getMessage(), 0, $parserException);
+            }
+
+            $states = $facts['privateState'] ?? [];
+            if (array_key_exists($key, $states)) {
+                $matches[] = [$path, $facts, $states[$key]];
+            }
+        }
+
+        if (count($matches) !== 1) {
             return null;
         }
 
-        $path = $paths[0];
-
-        try {
-            $facts = $collector->collect($path, $this->requiredAnalyses())->metrics;
-        } catch (ParserException $parserException) {
-            throw new ConfigException($parserException->getMessage(), 0, $parserException);
-        }
-
-        $states = $facts['privateState'] ?? [];
-        $trait = $states[$key] ?? null;
-        if (! ($trait['trait'] ?? false)) {
+        [$path, $facts, $trait] = $matches[0];
+        if (! $trait['trait']) {
             return null;
         }
 

@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Resolve traits and deprecated constants by qualified name when Composer finds several files. Include the source path in import conflict diagnostics.
 - Treat conflicting external contracts as unresolved across Composer paths and within one file. Report parse failures even after an earlier match.
 - Detect deprecated class constants when the PHPDoc tag starts a line without a leading asterisk.
 

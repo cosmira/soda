@@ -90,6 +90,20 @@ PHP);
         }
     }
 
+    public function testImportConflictPreservesSourceAndLine(): void
+    {
+        $file = $this->tempFile("<?php\nuse A\\One;\nuse B\\One;");
+
+        try {
+            $issues = (new Runner)->check([$file], [new MaxArguments(3)])->violations;
+            self::assertSame(['parse_error'], $issues->pluck('rule')->all());
+            self::assertSame(3, $issues->first()->line);
+            self::assertStringContainsString('Cannot parse '.$file.':', $issues->first()->message);
+        } finally {
+            unlink($file);
+        }
+    }
+
     public function testDirectoryCannotPassAsAnEmptySourceFile(): void
     {
         $this->expectException(ParserException::class);
