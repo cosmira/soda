@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 3.0.62 - 2026-12-16
+
 - Track queries and commands at file scope, including changes to variables through `$GLOBALS`.
 
 ## 3.0.61 - 2026-12-16
