@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Ignore tuple annotations quoted in PHPDoc prose when checking numeric array indexes.
+
 ## 3.0.42 - 2026-12-16
 
 - Report the original trait method once when an alias repeats the same type dispatch.

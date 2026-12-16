@@ -103,9 +103,9 @@ final class NoNumericArrayIndex extends Check
      */
     private function tupleDoc(FunctionLike $callable): string
     {
-        $doc = $callable->getDocComment()?->getText() ?? '';
+        $doc = str_replace(["\r\n", "\r"], "\n", $callable->getDocComment()?->getText() ?? '');
 
-        return preg_replace('~(*ANYCRLF)^\h*\*(?!/)~m', '', $doc) ?? $this->failDocblock();
+        return preg_replace('~^\h*(?:/\*\*|\*(?!/))~m', '', $doc) ?? $this->failDocblock();
     }
 
     /**
@@ -216,7 +216,8 @@ final class NoNumericArrayIndex extends Check
      */
     private function returnShape(string $doc): array
     {
-        $count = preg_match_all('/@(?:phpstan-|psalm-)?return\s+/', $doc);
+        $tag = '@(?:phpstan-|psalm-)?return\s+';
+        $count = preg_match_all('/^\h*'.$tag.'/m', $doc);
         if ($count === false) {
             $this->failDocblock();
         }
@@ -226,7 +227,7 @@ final class NoNumericArrayIndex extends Check
         }
 
         $matches = [];
-        $found = preg_match('/@(?:phpstan-|psalm-)?return\s+(?:null\s*\|\s*)?array\{([^{}]+)\}(?:\s*\|\s*null)?(?=\s|\*\/|$)(?!\s*\|)/', $doc, $matches);
+        $found = preg_match('/^\h*'.$tag.'(?:null\s*\|\s*)?array\{([^{}]+)\}(?:\s*\|\s*null)?(?=\s|\*\/|$)(?!\s*(?:\||'.$tag.'))/m', $doc, $matches);
         if ($found === false) {
             $this->failDocblock();
         }
@@ -368,7 +369,8 @@ final class NoNumericArrayIndex extends Check
     {
         $doc = $this->tupleDoc($callable);
         $matches = [];
-        if (preg_match_all('/@(?:phpstan-|psalm-)?param\s+([^@$]+?)\s+\$([a-zA-Z_\x80-\xff][\w\x80-\xff]*)(?=\s|\*\/|$)/', $doc, $matches, PREG_SET_ORDER) === false) {
+        // \G accepts adjacent declarations, never a tag quoted later in the description.
+        if (preg_match_all('/(?:^|\G)\h*@(?:phpstan-|psalm-)?param\s+([^@$]+?)\s+\$([a-zA-Z_\x80-\xff][\w\x80-\xff]*)(?=\s|\*\/|$)/m', $doc, $matches, PREG_SET_ORDER) === false) {
             $this->failDocblock();
         }
 

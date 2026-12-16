@@ -36,6 +36,9 @@ final class NoNumericArrayIndexTest extends TestCase
     public static function cases(): iterable
     {
         $doc = '/** @param array{string, int} $row */ ';
+        yield 'parameter example in prose' => ['/** Example: @param array{string, int} $row */ function render(array $row) { return $row[0].$row[1]; }', 0];
+        yield 'parameter after prose' => ["/** Example: @param list<int> \$row\r * @param array{string, int} \$row\r */".' function render(array $row) { return $row[0].$row[1]; }', 1];
+        yield 'parameter description' => ['/** @param array{string, int} $row See @param list<int> $row in the old API. */ function render(array $row) { return $row[0].$row[1]; }', 1];
         yield 'multiline parameter' => ["/**\r\n * @param array{\r\n *   int,\r\n *   string,\r\n * } \$row\r\n */".' function render(array $row) { return $row[0].$row[1]; }', 1];
         yield 'Unicode parameter' => ['/** @param array{string, int} $данные */ function render(array $данные) { return $данные[0].$данные[1]; }', 1];
         yield 'trailing comment after reads' => [$doc.'function render(array $row) { echo $row[0], $row[1]; /* done */ }', 1];
@@ -83,6 +86,10 @@ final class NoNumericArrayIndexTest extends TestCase
         $tuple = 'array{Pattern, TextObject}|null';
         $read = 'return $target === null ? null : new Params(text: $target[0]->text, revision: $target[1]->revision);';
 
+        yield 'return example in prose' => [str_replace('@return', 'Example: @return', self::localResult($tuple, $read)), 0];
+        yield 'return in parameter description' => [str_replace('@return', '@param int $index Example: @return', self::localResult($tuple, $read)), 0];
+        yield 'return after prose' => [str_replace('@return', "Example: @return list<Pattern>\n * @return", self::localResult($tuple, $read)), 1];
+        yield 'return description' => [self::localResult($tuple.' See @return list<Pattern> in the old API.', $read), 1];
         yield 'multiline return' => [self::localResult("array{\n * Pattern,\n * TextObject,\n * }|null", $read), 1];
         yield 'multiline union' => [self::localResult("array{Pattern, TextObject}\n * |Other", $read), 0];
         yield 'native array first' => [str_replace('?array', 'array|null', self::localResult($tuple, $read)), 1];
