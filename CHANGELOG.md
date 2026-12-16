@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+## 3.0.36 - 2026-12-16
+
+- Stop composing methods from ambiguous types, including conditional class and interface declarations.
+  Keep each file’s own cohesion graph when names collide.
+
 ## 3.0.35 - 2026-12-16
 
 - Recognize quoted property and method names in delegation chains and pass-through classes.

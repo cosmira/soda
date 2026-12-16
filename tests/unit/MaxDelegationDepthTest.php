@@ -11,6 +11,15 @@ use PHPUnit\Framework\TestCase;
 
 final class MaxDelegationDepthTest extends TestCase
 {
+    public function testConditionalInterfaceMakesTheForwardingTargetAmbiguous(): void
+    {
+        self::assertSame([], $this->findings([
+            '<?php if ($legacy) { interface STEP { function send($x); } }',
+            '<?php if (!$legacy) { class Step { function send($x) { return Terminal::run($x); } } }',
+            '<?php class Workflow { function __construct(private Step $next) {} function run($x) { return $this->next->send($x); } }',
+        ], 1));
+    }
+
     public function testQuotedCallsPreserveDelegationDepth(): void
     {
         $findings = $this->findings(['<?php class Workflow {

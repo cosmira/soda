@@ -60,14 +60,11 @@ final class BehaviorComposition
     public function project(ProjectFacts $project): array
     {
         $types = [];
+        $names = [];
         foreach ($project->files as $file => $facts) {
-            foreach ($facts['classBehavior'] ?? [] as $name => $type) {
-                if (array_key_exists($name, $types)) {
-                    $types[$name] = ['ambiguous' => true] + $types[$name];
-
-                    continue;
-                }
-
+            $local = $facts['classBehavior'] ?? [];
+            array_push($names, ...($facts['typeDeclarations'] ?? array_keys($local)));
+            foreach ($local as $name => $type) {
                 $methods = $type['methods'];
                 foreach ($methods as &$method) {
                     $method['file'] = $file;
@@ -79,8 +76,10 @@ final class BehaviorComposition
             }
         }
 
+        $duplicates = array_filter(array_count_values($names), static fn (int $count): bool => $count > 1);
+
         /** @var ProjectTypes $resolved Trait selection preserves each method's original file and line. */
-        $resolved = $this->resolve($types);
+        $resolved = $this->resolve(array_diff_key($types, $duplicates));
 
         return $resolved;
     }

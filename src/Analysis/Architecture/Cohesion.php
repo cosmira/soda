@@ -169,9 +169,10 @@ final class Cohesion
      */
     public function resolve(array $files): array
     {
-        $types = (new BehaviorComposition)->resolve($this->declaredTypes($files));
+        [$declarations, $duplicates] = $this->declaredTypes($files);
+        $types = (new BehaviorComposition)->resolve(array_diff_key($declarations, $duplicates));
         foreach ($files as $path => &$resolvedFile) {
-            $resolvedFile = $this->resolveFile($path, $resolvedFile, $types);
+            $resolvedFile = $this->resolveFile($path, $resolvedFile, $types, $duplicates);
         }
 
         unset($resolvedFile);
@@ -184,42 +185,44 @@ final class Cohesion
      *
      * @param array<string, FileMetrics> $files
      *
-     * @return BehaviorTypes
+     * @return array{BehaviorTypes, array<string, int>}
      */
     private function declaredTypes(array $files): array
     {
         $types = [];
+        $names = [];
         foreach ($files as $path => $file) {
-            foreach ($file['cohesion'] ?? [] as $name => $type) {
+            $local = $file['cohesion'] ?? [];
+            array_push($names, ...($file['typeDeclarations'] ?? array_map(strtolower(...), array_keys($local))));
+            foreach ($local as $name => $type) {
                 $key = $this->typeKey($name, $path);
-                if (isset($types[$key])) {
-                    $type['unknown'] = [...$type['unknown'], 'duplicate declaration '.$name];
-                }
-
                 $type['propertyOrigins'] = array_fill_keys(array_keys($type['properties']), $key);
                 $types[$key] = $type;
             }
         }
 
-        return $types;
+        return [$types, array_filter(array_count_values($names), static fn (int $count): bool => $count > 1)];
     }
 
     /**
      * Attach declared and composed method relations to one file's cohesion facts.
      *
-     * @param FileMetrics   $file
-     * @param BehaviorTypes $types
+     * @param FileMetrics        $file
+     * @param BehaviorTypes      $types
+     * @param array<string, int> $duplicates
      *
      * @return FileMetrics
      */
-    private function resolveFile(string $path, array $file, array $types): array
+    private function resolveFile(string $path, array $file, array $types, array $duplicates): array
     {
         $views = [];
         $classes = $file['classes'];
         foreach ($file['cohesion'] ?? [] as $name => $type) {
             $key = $this->typeKey($name, $path);
             $declared = $this->connections($type);
-            $surface = $types[$key] ?? throw new \LogicException('Missing composed declaration '.$key);
+            $surface = array_key_exists($key, $duplicates)
+                ? ['unknown' => [...$type['unknown'], 'duplicate declaration '.$name]] + $type
+                : $types[$key] ?? throw new \LogicException('Missing composed declaration '.$key);
             if ($this->hasInheritedPrivateMembers($surface, $types)) {
                 $surface['unknown'] = [...$surface['unknown'], 'inherited private member identity requires scope resolution'];
             }

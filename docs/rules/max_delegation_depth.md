@@ -10,6 +10,9 @@ A forwarding method adds a name to the call path without adding an operation: it
 
 Soda follows local copies of parameters and returned results. An assignment to `$_SESSION` changes state outside the call and ends the chain.
 
+If two declarations share a type name, Soda cannot choose which implementation
+runs. It stops following calls at that type.
+
 Each cycle is reported once. If both `run()` and `resume()` lead into
 `first() → second() → first()`, the diagnostic counts the two methods in
 the loop and points to one of them.

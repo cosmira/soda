@@ -87,6 +87,8 @@ known inheritance are composed. PHP type/method names are case insensitive;
 property names retain case. These cases produce explicit unknown reasons:
 
 - Missing or cyclic types, or ambiguous trait methods.
+- Duplicate type names, including conditional declarations. Each file keeps
+  its own observed methods. Descendants inherit no methods from an ambiguous type.
 - Property redeclarations or compatibility, inherited private-member identity,
   and property hooks.
 - Dynamic, parent, or late-static calls, or missing local targets or fields.
