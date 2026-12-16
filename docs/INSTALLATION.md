@@ -19,7 +19,7 @@ integration.
 From your project root, run:
 
 ```bash
-composer require --dev cosmira/soda
+composer require --dev "cosmira/soda:^3.0"
 ```
 
 ## Run your first check

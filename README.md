@@ -9,7 +9,7 @@ and refactoring advice. Use it alongside your formatter and PHPStan or Psalm.
 Requires PHP 8.2 or later and Composer.
 
 ```bash
-composer require --dev cosmira/soda
+composer require --dev "cosmira/soda:^3.0"
 vendor/bin/soda quality src/
 ```
 
