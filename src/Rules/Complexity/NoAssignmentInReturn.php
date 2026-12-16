@@ -57,7 +57,7 @@ final class NoAssignmentInReturn extends Check
         $finder = new NodeFinder;
         $owners = [...$finder->findInstanceOf($file->nodes, Return_::class), ...$finder->findInstanceOf($file->nodes, ArrowFunction::class)];
         foreach ($owners as $owner) {
-            if ($owner->expr === null || ! AssignmentSyntax::hasAssignment($owner->expr) || $this->isAllowedReturn($owner)) {
+            if ($this->isAllowedReturn($owner)) {
                 continue;
             }
 
@@ -74,15 +74,16 @@ final class NoAssignmentInReturn extends Check
      */
     private function isAllowedReturn(Return_|ArrowFunction $owner): bool
     {
-        if ($this->isLazyInitialization($owner->expr)) {
+        $expression = $owner->expr;
+        if (! $expression instanceof Expr || ! AssignmentSyntax::hasAssignment($expression) || $this->isLazyInitialization($expression)) {
             return true;
         }
 
         if ($owner instanceof ArrowFunction) {
-            return $this->allowArrowStateUpdates && ReturnAssignmentSyntax::isOwnerStateExpression($owner->expr);
+            return $this->allowArrowStateUpdates && ReturnAssignmentSyntax::isOwnerStateExpression($expression);
         }
 
-        return $this->allowOwnerStateReturn && ReturnAssignmentSyntax::isOwnerWrite($owner->expr);
+        return $this->allowOwnerStateReturn && ReturnAssignmentSyntax::isOwnerWrite($expression);
     }
 
     /**

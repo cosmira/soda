@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+## 3.0.32 - 2026-12-16
+
+- Treat quoted property names like ordinary identifiers in return assignments
+  and check each nested array key only once.
+
 ## 3.0.31 - 2026-12-16
 
 - Ignore comments in otherwise empty constructors when checking fragmented

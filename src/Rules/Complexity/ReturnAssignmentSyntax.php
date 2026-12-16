@@ -32,7 +32,7 @@ final class ReturnAssignmentSyntax
     private static function isOwnerProperty(Expr $target): bool
     {
         if ($target instanceof Expr\ArrayDimFetch) {
-            return self::isStableTarget($target) && self::isOwnerProperty($target->var);
+            return self::isStableKey($target->dim) && self::isOwnerProperty($target->var);
         }
 
         $isOwnerStatic = $target instanceof Expr\StaticPropertyFetch && $target->class instanceof Name
@@ -115,10 +115,18 @@ final class ReturnAssignmentSyntax
         }
 
         if ($target instanceof Expr\PropertyFetch) {
-            return $target->name instanceof Identifier && $target->var instanceof Expr\Variable && $target->var->name === 'this';
+            return self::isFixedName($target->name) && $target->var instanceof Expr\Variable && $target->var->name === 'this';
         }
 
-        return $target instanceof Expr\StaticPropertyFetch && $target->class instanceof Name && $target->name instanceof Node\VarLikeIdentifier;
+        return $target instanceof Expr\StaticPropertyFetch && $target->class instanceof Name && self::isFixedName($target->name);
+    }
+
+    /**
+     * A quoted property name is fixed even when PHP requires braces around it.
+     */
+    private static function isFixedName(Node $name): bool
+    {
+        return $name instanceof Identifier || $name instanceof Node\Scalar\String_;
     }
 
     /**
@@ -136,7 +144,7 @@ final class ReturnAssignmentSyntax
         }
 
         if ($key instanceof Expr\PropertyFetch) {
-            return $key->name instanceof Identifier && self::isStableKey($key->var);
+            return self::isFixedName($key->name) && self::isStableKey($key->var);
         }
 
         return $key instanceof Expr\Variable && is_string($key->name);
