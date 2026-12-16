@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Distinguish native extract calls from namespaced functions when checking retry loops.
+
 - Speed up structural metrics for large files by indexing logical lines and updating declaration maps in place.
 
 - Stop substituting stale local values into compound conditions after loop setup or a do-while body.

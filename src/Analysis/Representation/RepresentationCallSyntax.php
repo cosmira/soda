@@ -9,6 +9,7 @@ use PhpParser\Node;
 use PhpParser\Node\Expr;
 use PhpParser\Node\Name;
 use PhpParser\Node\Stmt;
+use PhpParser\NodeFinder;
 
 /**
  * Records exact call syntax and declared object storage for RepresentationFacts.
@@ -94,6 +95,16 @@ trait RepresentationCallSyntax
 
         return ['op' => self::CALL, 'receiver' => null, 'class' => null, 'name' => strtolower($name->toString()),
             'kind'   => 'function', 'args' => self::arguments($node->getArgs(), $class, $remaining), 'line' => $node->getStartLine()];
+    }
+
+    /**
+     * Only the native function can overwrite the caller's local variables.
+     */
+    private static function hasNativeExtraction(Node $attempt): bool
+    {
+        return (new NodeFinder)->findFirst($attempt, static fn (Node $node): bool => $node instanceof Expr\FuncCall
+            && $node->name instanceof Name && $node->name->toLowerString() === 'extract'
+            && CallableIdentity::isInvocation($node)) instanceof Node;
     }
 
     /**

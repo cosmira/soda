@@ -293,6 +293,14 @@ final class NoCatchAllExceptionsTest extends TestCase
         yield 'selector retry: return expression byref capture' => ['function target($selectors){foreach((array)$selectors as$selector){try{return invoke(function()use(&$error){});}catch(\\Exception$error){}}throw$error;}', 1];
         yield 'selector retry: return expression eval' => ['function target($selectors){foreach((array)$selectors as$selector){try{return eval("probe();");}catch(\\Exception$error){}}throw$error;}', 1];
         yield 'selector retry: return expression include' => ['function target($selectors){foreach((array)$selectors as$selector){try{return include "foreign.php";}catch(\\Exception$error){}}throw$error;}', 1];
+        $attempt = 'function target($selectors){foreach((array)$selectors as $selector){try{return probe(extract($selector));}catch(\\Exception $error){}}throw $error;}';
+        yield 'selector retry: conditional override' => ['if (enabled()) { function extract($item){return $item;} } '.$attempt, 1];
+        yield 'selector retry: catch variable used as input' => ['function target($error){foreach((array)$error as $selector){try{return probe($selector);}catch(\\Exception $error){}}throw $error;}', 1];
+        yield 'selector retry: qualified library function' => [str_replace('extract(', '\\Library\\extract(', $attempt), 0];
+        yield 'selector retry: imported library function' => ['use function Library\\extract; '.$attempt, 0];
+        yield 'selector retry: local function' => ['function extract($item){return $item;} '.$attempt, 0];
+        yield 'selector retry: explicit native function' => [str_replace('extract(', '\\ExTrAcT(', $attempt), 1];
+        yield 'selector retry: imported native function' => ['use function extract as unpackFields; '.str_replace('extract(', 'unpackFields(', $attempt), 1];
         yield 'selector retry: return expression extract' => ['function target($selectors,$values){foreach((array)$selectors as$selector){try{return extract($values);}catch(\\Exception$error){}}throw$error;}', 1];
         yield 'selector retry: catch writes binding' => ['function target($selectors){foreach((array)$selectors as$selector){try{return probe($selector);}catch(\\Exception$error){$error=null;}}throw$error;}', 1];
         yield 'selector retry: another catch continues' => ['function target($selectors){foreach((array)$selectors as$selector){try{return probe($selector);}catch(\\RuntimeException$other){}catch(\\Exception$error){}}throw$error;}', 1];

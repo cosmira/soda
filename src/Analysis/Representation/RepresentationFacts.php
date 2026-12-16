@@ -148,7 +148,12 @@ final class RepresentationFacts
     private static function retryCatch(Stmt\TryCatch $try): ?int
     {
         $loop = $try->getAttribute(self::PARENT_ATTRIBUTE);
-        if (! $loop instanceof Stmt\Foreach_ || ! self::hasRetryLoop($try, $loop)) {
+        if (! $loop instanceof Stmt\Foreach_) {
+            return null;
+        }
+
+        $attempt = self::retryAttempt($try, $loop);
+        if (! $attempt instanceof Return_) {
             return null;
         }
 
@@ -165,27 +170,27 @@ final class RepresentationFacts
 
         $failure = self::retryThrow($loop, $scope, $name);
 
-        return $failure instanceof Node && self::hasRetryValues($try, $loop, $failure, $name)
+        return $failure instanceof Node && self::hasRetryValues($attempt, $loop, $failure, $name)
             ? $catch->getStartFilePos() : null;
     }
 
     /**
      * The loop must only attempt a value-returning operation and advance after one empty handler.
      */
-    private static function hasRetryLoop(Stmt\TryCatch $try, Stmt\Foreach_ $loop): bool
+    private static function retryAttempt(Stmt\TryCatch $try, Stmt\Foreach_ $loop): ?Return_
     {
         if ($try->finally instanceof Node || count($try->catches) !== 1 || StatementLists::executable($loop->stmts) !== [$try]) {
-            return false;
+            return null;
         }
 
         if ($loop->byRef || $loop->keyVar instanceof Node) {
-            return false;
+            return null;
         }
 
         $body = StatementLists::executable($try->stmts);
         $attempt = $body[0] ?? null;
 
-        return count($body) === 1 && $attempt instanceof Return_ && $attempt->expr instanceof Node;
+        return count($body) === 1 && $attempt instanceof Return_ && $attempt->expr instanceof Node ? $attempt : null;
     }
 
     /**
@@ -211,36 +216,33 @@ final class RepresentationFacts
     /**
      * Bounded scalar syntax preserves the selector and final error bindings without retaining ASTs.
      */
-    private static function hasRetryValues(Stmt\TryCatch $try, Stmt\Foreach_ $loop, Throw_ $failure, string $name): bool
+    private static function hasRetryValues(Return_ $attempt, Stmt\Foreach_ $loop, Throw_ $failure, string $name): bool
     {
         $remaining = self::MAX_FACTS;
         $iterable = self::expression($loop->expr, null, $remaining);
         $input = $iterable['value'] ?? [];
+        if ($iterable['op'] !== 'cast' || $iterable['type'] !== 'array' || ($input['op'] ?? null) !== self::VALUE_VARIABLE) {
+            return false;
+        }
+
         $selector = self::expression($loop->valueVar, null, $remaining);
+        if ($selector['op'] !== self::VALUE_VARIABLE || $selector['name'] === $name) {
+            return false;
+        }
+
         $error = self::expression($failure->expr, null, $remaining);
-        $value = self::statement(StatementLists::executable($try->stmts)[0], null, $remaining);
-        if (($iterable['op'] ?? null) !== 'cast' || $iterable['type'] !== 'array' || ($input['op'] ?? null) !== self::VALUE_VARIABLE) {
-            return false;
-        }
+        $value = self::statement($attempt, null, $remaining);
 
-        if (($selector['op'] ?? null) !== self::VALUE_VARIABLE || $selector['name'] === $name) {
-            return false;
-        }
-
-        return ($error['op'] ?? null) === self::VALUE_VARIABLE && $error['name'] === $name
-            && $remaining >= 0 && ! self::hasRetryBindingGap([$iterable, $value], $name);
+        return $error['op'] === self::VALUE_VARIABLE && $error['name'] === $name && $remaining >= 0
+            && ! self::hasRetryBindingGap([$iterable, $value], $name) && ! self::hasNativeExtraction($attempt);
     }
 
     /**
-     * Symbol-table operations or exposure of the catch local leave the final binding unproved.
+     * Unknown expressions or exposure of the catch local leave the final binding unproved.
      */
     private static function hasRetryBindingGap(array $values, string $name): bool
     {
         if (in_array($values['op'] ?? null, ['unknown', self::STATEMENT_BARRIER], true) || (($values['op'] ?? null) === self::VALUE_VARIABLE && $values['name'] === $name)) {
-            return true;
-        }
-
-        if (($values['kind'] ?? null) === 'function' && basename(str_replace('\\', '/', $values['name'])) === 'extract') {
             return true;
         }
 
@@ -255,6 +257,8 @@ final class RepresentationFacts
 
     /**
      * Only the next statement in the same execution list can consume this catch's fallback.
+     *
+     * @param Node[] $nodes
      */
     private static function followingReturn(Stmt\TryCatch $try, array $nodes): ?Return_
     {
@@ -284,6 +288,8 @@ final class RepresentationFacts
 
     /**
      * Root files and nested statement lists share the same adjacent-return boundary.
+     *
+     * @param array<array-key, mixed> $siblings
      */
     private static function nextReturn(Stmt\TryCatch $try, array $siblings): ?Return_
     {
@@ -321,7 +327,7 @@ final class RepresentationFacts
         $remaining = self::MAX_FACTS;
         $assignment = self::statement($body[0], null, $remaining);
         $target = $assignment['target'] ?? [];
-        if (($assignment['op'] ?? null) !== 'assign' || ($target['op'] ?? null) !== self::VALUE_VARIABLE) {
+        if ($assignment['op'] !== 'assign' || ($target['op'] ?? null) !== self::VALUE_VARIABLE) {
             return false;
         }
 

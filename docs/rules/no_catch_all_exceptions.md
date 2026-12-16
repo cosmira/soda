@@ -39,7 +39,9 @@ result from a single try. Trailing comments after the attempt or handler do not 
 immediately following statement must throw that same catch local after exhaustion.
 References, intervening work, additional handlers, an enclosing finally and
 exposure of the catch local leave this bounded path unproved. Closure bodies
-remain outside this retry proof.
+remain outside this retry proof. A native `extract()` call can overwrite the catch
+variable. A resolved function such as `Library\extract()` cannot change the
+caller’s local variables this way.
 
 A catch may also define its fallback in one ordinary local assignment and use
 that unchanged local in the next executable return statement. A commented
