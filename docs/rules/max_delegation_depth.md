@@ -22,6 +22,9 @@ An inherited method still reads its declaring class's private field. A child
 field with the same name has its own type. Redeclaring a public field can
 preserve an inherited getter, so Soda still stops at that read.
 
+Soda treats `$this->{"repo"}->{"save"}()` like `$this->repo->save()`.
+A computed method or property name ends the trace.
+
 ## Examples
 
 ```php

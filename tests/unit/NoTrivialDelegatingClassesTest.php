@@ -45,6 +45,15 @@ final class NoTrivialDelegatingClassesTest extends TestCase
         }
     }
 
+    public function testQuotedMembersStillForwardToTheSameDependency(): void
+    {
+        $this->assertRulePipeline(
+            'no_trivial_delegating_classes',
+            'class Saver { function __construct(private Repo $repo) {} function save() { $this->{"repo"}->{$this->action}(); } }',
+            'class Saver { function __construct(private Repo $repo) {} function save() { $this->{"repo"}->{"save"}(); } }',
+        );
+    }
+
     public function testTrailingCommentsDoNotAddDelegateWork(): void
     {
         $this->assertRulePipeline(
@@ -86,7 +95,7 @@ final class NoTrivialDelegatingClassesTest extends TestCase
 
     public function testForwardingUsesArgumentOrderWithoutChangingTheOriginalCall(): void
     {
-        $class = $this->firstStatement('class Store { function save($input) { $copy = $input; return $this->next->save(data: $copy); } }');
+        $class = $this->firstStatement('class Store { function save($input) { $copy = $input; return $this->{"next"}->{"save"}(data: $copy); } }');
         $method = $class->getMethod('save');
         $method->params = [3 => $method->params[0]];
         $original = $method->stmts[1]->expr;
@@ -95,6 +104,8 @@ final class NoTrivialDelegatingClassesTest extends TestCase
         $call = (new ForwardedCall)->of($method);
         self::assertSame('input', $call->args[0]->value->name);
         self::assertSame('data', $call->args[0]->name->toString());
+        self::assertSame('next', $original->var->name->value);
+        self::assertSame('save', $original->name->value);
         self::assertSame('copy', $original->args[7]->value->name);
     }
 

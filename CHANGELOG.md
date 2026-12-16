@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+## 3.0.35 - 2026-12-16
+
+- Recognize quoted property and method names in delegation chains and pass-through classes.
+
 ## 3.0.34 - 2026-12-16
 
 - Traverse module and constructor dependencies iteratively so deep graphs no longer exhaust the PHP call stack.

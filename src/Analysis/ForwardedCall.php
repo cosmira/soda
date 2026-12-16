@@ -41,8 +41,25 @@ final class ForwardedCall
 
         $call = clone $expression;
         $call->args = $arguments;
+        $call->name = $this->identifier($call->name);
+        if ($call instanceof Expr\MethodCall && $call->var instanceof Expr\PropertyFetch) {
+            $call->var = clone $call->var;
+            $call->var->name = $this->identifier($call->var->name);
+        }
 
         return $call;
+    }
+
+    /**
+     * Only literal names that can appear in a declaration identify a fixed member.
+     */
+    private function identifier(Node\Identifier|Expr $name): Node\Identifier|Expr
+    {
+        if ($name instanceof Node\Scalar\String_ && preg_match('/^[a-zA-Z_\x80-\xff][a-zA-Z0-9_\x80-\xff]*$/D', $name->value)) {
+            return new Node\Identifier($name->value, $name->getAttributes());
+        }
+
+        return $name;
     }
 
     /**

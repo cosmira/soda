@@ -14,6 +14,9 @@ Soda recognizes direct wiring such as `$this->next = $repository` when `$reposit
 
 A method that stores a parameter or a result in `$_SESSION` has an observable side effect. Only local copies with a known source qualify as simple forwarding.
 
+Soda treats `$this->{"repo"}->{"save"}()` like `$this->repo->save()`.
+A computed method or property name ends the trace.
+
 ## Examples
 
 ```php

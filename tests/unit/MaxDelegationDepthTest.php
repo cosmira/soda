@@ -11,6 +11,21 @@ use PHPUnit\Framework\TestCase;
 
 final class MaxDelegationDepthTest extends TestCase
 {
+    public function testQuotedCallsPreserveDelegationDepth(): void
+    {
+        $findings = $this->findings(['<?php class Workflow {
+            function __construct(private Step $next) {}
+            function entry($x) { return $this->magic($x); }
+            function magic($x) { return $this->{"next"}->{"send::other"}($x); }
+            function run($x) { return $this->{"next"}->{"SeNd"}($x); }
+        }
+        class Step {
+            function send($x) { return Terminal::{"run"}($x); }
+        }'], 1);
+
+        self::assertSame(['run'], array_column($findings, 'method'));
+    }
+
     public function testCrossFileForwardingChainAndThreshold(): void
     {
         $sources = [
