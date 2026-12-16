@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace Cosmira\Soda\Analysis\Design;
 
-use Cosmira\Soda\Analysis\CallableIdentity;
 use PhpParser\Node;
 use PhpParser\Node\Expr;
 use PhpParser\Node\Stmt;
@@ -17,12 +16,13 @@ use PhpParser\Node\Stmt;
 trait MethodVariants
 {
     /**
-     * Creating a callable cannot inspect or overwrite local variables.
+     * Both operators expose a receiver. The syntax key keeps them distinct.
+     *
+     * @phpstan-assert-if-true Expr\MethodCall|Expr\NullsafeMethodCall $node
      */
-    private function doesExposeLocalNames(Expr\FuncCall $call): bool
+    private function isInstanceCall(Node $node): bool
     {
-        return CallableIdentity::isInvocation($call)
-            && (! $call->name instanceof Node\Name || in_array($call->name->toLowerString(), ['compact', 'extract', 'get_defined_vars'], true));
+        return $node instanceof Expr\MethodCall || $node instanceof Expr\NullsafeMethodCall;
     }
 
     /**
@@ -49,7 +49,7 @@ trait MethodVariants
                 }
             }
 
-            if (! $node instanceof Expr\MethodCall) {
+            if (! $this->isInstanceCall($node)) {
                 continue;
             }
 
@@ -77,7 +77,7 @@ trait MethodVariants
      *
      * @param array<string, list<Expr>> $sources
      */
-    private function receiverSource(Expr\MethodCall $call, array $sources): ?Node\Identifier
+    private function receiverSource(Expr\MethodCall|Expr\NullsafeMethodCall $call, array $sources): ?Node\Identifier
     {
         $name = $this->localName($call->var);
         if ($name === null) {
@@ -85,10 +85,10 @@ trait MethodVariants
         }
 
         $values = $sources[$name] ?? [];
-        for ($index = count($values) - 1; $index >= 0; $index--) {
+        for ($index = count($values) - 1; array_key_exists($index, $values); $index--) {
             $source = $values[$index];
             if ($source->getEndFilePos() < $call->getStartFilePos()) {
-                return $source instanceof Expr\MethodCall && $source->name instanceof Node\Identifier ? $source->name : null;
+                return $this->isInstanceCall($source) && $source->name instanceof Node\Identifier ? $source->name : null;
             }
         }
 
@@ -100,13 +100,13 @@ trait MethodVariants
      *
      * @return array<int, string>
      */
-    private function fieldNames(Expr\MethodCall $call): array
+    private function fieldNames(Expr\MethodCall|Expr\NullsafeMethodCall $call): array
     {
         $names = [];
         $arguments = array_values($call->args);
         foreach ($arguments as $index => $argument) {
             $value = $argument instanceof Node\Arg ? $argument->value : null;
-            if (! $value instanceof Expr\PropertyFetch || ! $value->name instanceof Node\Identifier) {
+            if ((! $value instanceof Expr\PropertyFetch && ! $value instanceof Expr\NullsafePropertyFetch) || ! $value->name instanceof Node\Identifier) {
                 continue;
             }
 

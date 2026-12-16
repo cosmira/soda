@@ -139,6 +139,8 @@ Soda allows differences in these positions:
 - Properties passed to method calls, including a matching string key immediately before the property.
 - A method that supplies a local variable later used as the receiver of another method call.
 
+These renames also work with `?->`. Changing `->` to `?->` prevents a match.
+
 In `$items = $items->get()`, the call reads the previous value of `$items`.
 Only the method that produced that earlier value can vary on this evidence.
 For example, `$account = $account->isActive()` followed by a boolean check

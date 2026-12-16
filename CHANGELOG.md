@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Detect duplicate methods that rename fields or relations in nullsafe calls while preserving differences in control flow.
+
 ## 3.0.39 - 2026-12-16
 
 - Distinguish same-line methods in traits, enums and anonymous classes when reporting repeated decisions, state updates and configuration sequences.

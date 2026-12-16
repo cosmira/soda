@@ -199,7 +199,26 @@ final class DuplicateMethodsTest extends TestCase
         self::assertTrue((new Runner)->check($files, [new DuplicateMethods(similarity: 1)])->isPassing());
     }
 
-    public function testReassignmentReadsThePreviousRelationBeforeReplacingIt(): void
+    public function testNullsafeFieldsRemainAdaptableWithoutChangingTheOperator(): void
+    {
+        $source = str_replace(['$item->where', '$this->user_id'], ['$item?->where', '$item?->user_id'], self::LOOKUP);
+        $files = $this->files([
+            'Users'    => $source,
+            'Teams'    => str_replace('user_id', 'team_id', $source),
+            'Required' => str_replace('?->', '->', $source),
+        ]);
+
+        $hits = (new Runner)->check($files, [new DuplicateMethods])->violations;
+        self::assertCount(1, $hits);
+        self::assertSame(1, $hits->first()->value);
+        self::assertStringContainsString('user_id → team_id', $hits->first()->message);
+    }
+
+    #[TestWith(['->', '->'])]
+    #[TestWith(['?->', '->'])]
+    #[TestWith(['->', '?->'])]
+    #[TestWith(['?->', '?->'])]
+    public function testReassignmentReadsThePreviousRelationBeforeReplacingIt(string $relation, string $receiver): void
     {
         $source = <<<'PHP'
             function publish($owner) {
@@ -210,6 +229,7 @@ final class DuplicateMethodsTest extends TestCase
                 }
             }
             PHP;
+        $source = str_replace(['->articles', '->get'], [$relation.'articles', $receiver.'get'], $source);
         $files = $this->files(['Articles' => $source, 'Books' => str_replace('articles', 'books', $source)]);
 
         self::assertCount(1, (new Runner)->check($files, [new DuplicateMethods])->violations);
