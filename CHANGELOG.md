@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+## 3.0.6 - 2026-12-16
+
+- Prevent quality and research reports from overwriting discovered sources
+  excluded on the command line or under vendor directories.
+
 ## 3.0.5 - 2026-12-16
 
 - Count each external PHP type once regardless of case. Module boundaries and

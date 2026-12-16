@@ -146,9 +146,10 @@ final class QualityCommand extends Command
 
         $suffix = $this->option('suffix');
         $suffixes = is_string($suffix) && $suffix !== '' ? ['.php', $suffix] : ['.php'];
-        $files = $this->sourceFiles($directories, $suffixes, $paths);
+        $sources = $this->sourceFiles($directories, $suffixes);
+        $files = $this->withoutExcludedFiles($sources, $directories, $paths, $suffixes);
         $config ??= (new ConfigLoader)->resolve($files, $configPath);
-        $this->protectInputs($reports, $files);
+        $this->protectInputs($reports, $sources);
         if ($config->excludedPaths() !== []) {
             $files = $this->withoutExcludedFiles($files, $directories, $config->excludedPaths(), $suffixes);
         }
@@ -213,17 +214,16 @@ final class QualityCommand extends Command
     }
 
     /**
-     * CLI exclusions and vendor apply before searching the remaining files for soda.php.
+     * Excluded sources still need protection from report writes.
      *
      * @param list<non-empty-string> $directories
      * @param list<non-empty-string> $suffixes
-     * @param list<non-empty-string> $paths
      *
      * @throws ConfigException
      *
      * @return list<non-empty-string>
      */
-    private function sourceFiles(array $directories, array $suffixes, array $paths): array
+    private function sourceFiles(array $directories, array $suffixes): array
     {
         $finder = new Facade;
         $files = [];
@@ -236,7 +236,7 @@ final class QualityCommand extends Command
         $files = array_unique($files);
         sort($files);
 
-        return $this->withoutExcludedFiles($files, $directories, $paths, $suffixes);
+        return $files;
     }
 
     /**

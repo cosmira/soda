@@ -312,12 +312,15 @@ final class QualityCommandTest extends TestCase
     #[TestWith(['--report-file', 'suffix'])]
     #[TestWith(['--research-json', 'symlink'])]
     #[TestWith(['--report-file', 'hardlink'])]
+    #[TestWith(['--report-file', 'excluded'])]
+    #[TestWith(['--research-json', 'vendor'])]
     public function testReportsCannotReplaceInputs(string $option, string $kind): void
     {
         $project = $this->minimalConfiguredProject('soda-report-input');
         $dir = $project['dir'];
-        mkdir($dir.'/src');
-        $source = $dir.'/src/Example.'.($kind === 'suffix' ? 'inc' : 'php');
+        $folder = $dir.($kind === 'vendor' ? '/vendor' : '/src');
+        mkdir($folder);
+        $source = $folder.'/Example.'.($kind === 'suffix' ? 'inc' : 'php');
         $alias = $dir.'/report.json';
         $original = '<?php final class Example {}';
         file_put_contents($source, $original);
@@ -336,7 +339,8 @@ final class QualityCommandTest extends TestCase
             $artisan->add($container->make(QualityCommand::class));
             $input = new ArrayInput([
                 'command'       => 'quality',
-                'path'          => [$dir.'/src'],
+                'path'          => [in_array($kind, ['excluded', 'vendor'], true) ? $dir : $folder],
+                '--exclude'     => $kind === 'excluded' ? ['src'] : [],
                 '--suffix'      => '.inc',
                 '--report-type' => 'json',
                 $option         => match ($kind) {
@@ -356,7 +360,7 @@ final class QualityCommandTest extends TestCase
                 unlink($alias);
             }
             unlink($source);
-            rmdir($dir.'/src');
+            rmdir($folder);
             $this->cleanupMinimalConfiguredProject($project);
         }
     }
