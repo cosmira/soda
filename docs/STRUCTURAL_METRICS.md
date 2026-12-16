@@ -471,7 +471,7 @@ Enforce directed namespace boundaries: namespaces declared as source may not dep
 
 ### no_list_rebuild_in_loop
 
-This optional rule detects loops that copy a growing list to append one value. See [examples and limits](rules/no_list_rebuild_in_loop.md).
+This optional rule detects loops that copy a growing list to append one value or a batch of values. See [examples and limits](rules/no_list_rebuild_in_loop.md).
 
 ### no_renamed_parameters
 

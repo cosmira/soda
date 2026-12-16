@@ -1,6 +1,6 @@
 # no_list_rebuild_in_loop
 
-📝 Reports loops that rebuild a growing local list to append one value.
+📝 Reports loops that rebuild a growing local list to append values.
 
 💼🚫 This rule is not enabled by default. Add it to your `soda.php` config to enable it.
 
@@ -30,10 +30,22 @@ foreach ($orders as $order) {
 
 Soda looks for a local variable initialized with an unkeyed array literal
 immediately before a `foreach`, `for`, `while` or `do` loop. Each matching
-statement must spread that variable first and add one unkeyed value.
+statement must spread that variable first and add one unkeyed value or a list
+returned by a method on `$this`. For a batch, Soda requires a final class,
+a native `array` return type and a single `@return list<…>` contract at the
+end of the method's PHPDoc.
+
+```php
+// ❌ Copies previous entries for each group.
+$ids = [...$ids, ...$this->idsFor($group)];
+
+// ✅ Append all entries when idsFor returns a list.
+array_push($ids, ...$this->idsFor($group));
+```
+
 Soda skips other uses of the variable in the loop, including changes in the
 loop header. It also skips keyed arrays, references in array literals and
-additional spreads.
+batches with unknown keys.
 
 For example, `[...$ids, ...$batch]` can preserve string keys from `$batch`.
 Check those keys before changing how a batch is added. Spreading an array

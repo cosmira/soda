@@ -4,9 +4,9 @@ declare(strict_types=1);
 
 namespace Cosmira\Soda\Rules\Usage;
 
-use Cosmira\Soda\Analysis\CallableIdentity;
 use Cosmira\Soda\Analysis\FileFacts;
 use Cosmira\Soda\Analysis\ParserException;
+use Cosmira\Soda\Analysis\Usage\LocalArrayReturns;
 use Cosmira\Soda\Contracts\Check;
 use Cosmira\Soda\Reporting\Rule;
 use Cosmira\Soda\Reporting\Violation;
@@ -23,6 +23,8 @@ use PhpParser\Node\Stmt\Class_;
 )]
 final class NoNumericArrayIndex extends Check
 {
+    use LocalArrayReturns;
+
     /**
      * A standalone expression can supply the initial assignment.
      */
@@ -143,7 +145,7 @@ final class NoNumericArrayIndex extends Check
             return;
         }
 
-        $positions = $this->returnedPositions($class, $this->calledMethodOnThis($assignment->expr));
+        $positions = $this->returnedPositions($class, self::calledMethodOnThis($assignment->expr));
         $expression = $this->localReadExpression($next, $name);
         if (count($positions) < 2 || ! $expression instanceof Node) {
             return;
@@ -235,21 +237,6 @@ final class NoNumericArrayIndex extends Check
         $shape = $matches[1] ?? null;
 
         return $shape === null ? [] : $this->positions($shape, '(?:\\\\)?[a-zA-Z_]\w*(?:\\\\[a-zA-Z_]\w*)*');
-    }
-
-    /**
-     * Resolve calls whose receiver and method are known within the declaring class.
-     */
-    private function calledMethodOnThis(Node $expression): ?string
-    {
-        if (! $expression instanceof Expr\MethodCall || ! $expression->name instanceof Node\Identifier
-            || ! CallableIdentity::isInvocation($expression)) {
-            return null;
-        }
-
-        $receiver = $expression->var;
-
-        return $receiver instanceof Expr\Variable && $receiver->name === 'this' ? $expression->name->toString() : null;
     }
 
     /**

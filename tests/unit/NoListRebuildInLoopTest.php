@@ -56,6 +56,59 @@ final class NoListRebuildInLoopTest extends TestCase
         self::assertCount($count, FiveRuleFixture::findings(new NoListRebuildInLoop, '<?php '.$code));
     }
 
+    #[TestWith(['final', 'list<array{id: int, names: list<string>}>', 1])]
+    #[TestWith(['', 'list<int>', 0])]
+    #[TestWith(['final', 'array<string, int>', 0])]
+    #[TestWith(['final', 'list<int>|array<string, int>', 0])]
+    #[TestWith(['final', "list<int>\n * |array<string, int>", 0])]
+    #[TestWith(['final', 'list<int> @phpstan-return array<string, int>', 0])]
+    #[TestWith(['final', 'list<int>', 0, '$other->collect($row)'])]
+    #[TestWith(['final', 'list<int>', 0, '$this->collect(...)'])]
+    #[TestWith(['final', 'list<int>', 0, '$this->missing($row)'])]
+    public function testBatchContract(string $modifier, string $type, int $count, string $call = '$this->collect($row)'): void
+    {
+        $source = <<<'PHP'
+            <?php
+            %s class Collector {
+                /** @return %s */
+                public function collect(array $rows): array {
+                    $items = [];
+                    foreach ($rows as $row) {
+                        $items = [...$items, ...%s];
+                        continue;
+                    }
+                    return $items;
+                }
+            }
+            PHP;
+        $hits = FiveRuleFixture::findings(new NoListRebuildInLoop, sprintf($source, $modifier, $type, $call));
+        self::assertCount($count, $hits);
+    }
+
+    public function testNestedBatches(): void
+    {
+        $source = <<<'PHP'
+            <?php
+            final class Collector {
+                /**
+                 * @return list<int>
+                 */
+                public function ids(array $rows): array {
+                    $ids = [];
+                    foreach ($rows as $row) {
+                        $ids = [...$ids, ...$this->ids($row)];
+                        foreach ($row as $child) {
+                            $ids = [...$ids, ...$this->ids($child)];
+                        }
+                    }
+                    return $ids;
+                }
+            }
+            PHP;
+        $hits = FiveRuleFixture::findings(new NoListRebuildInLoop, $source);
+        self::assertSame([9, 11], array_column($hits, 'line'));
+    }
+
     public function testOptional(): void
     {
         self::assertArrayNotHasKey('no_list_rebuild_in_loop', RuleCatalog::standardDefinitions());

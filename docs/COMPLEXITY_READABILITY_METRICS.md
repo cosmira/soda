@@ -35,7 +35,7 @@ Reports comparisons of an already boolean expression with `true` or `false`. Rea
 
 ### no_list_rebuild_in_loop
 
-This optional rule detects loops that copy a growing list to append one value. See [examples and limits](rules/no_list_rebuild_in_loop.md).
+This optional rule detects loops that copy a growing list to append one value or a batch of values. See [examples and limits](rules/no_list_rebuild_in_loop.md).
 
 ### no_non_iterating_loops
 

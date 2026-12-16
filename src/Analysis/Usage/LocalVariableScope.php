@@ -114,6 +114,17 @@ trait LocalVariableScope
     }
 
     /**
+     * Creating a callable does not write variables into the current scope.
+     *
+     * @phpstan-assert-if-true Expr\FuncCall $node
+     */
+    private static function isExtract(Node $node): bool
+    {
+        return $node instanceof Expr\FuncCall && ! $node->name instanceof Expr
+            && $node->name->toLowerString() === 'extract' && CallableIdentity::isInvocation($node);
+    }
+
+    /**
      * Included code and extract flags can introduce references without a variable node.
      */
     private static function canImportReferences(Node $node): bool
@@ -122,8 +133,7 @@ trait LocalVariableScope
             return true;
         }
 
-        if (! $node instanceof Expr\FuncCall || $node->name instanceof Expr
-            || $node->name->toLowerString() !== 'extract' || ! CallableIdentity::isInvocation($node)) {
+        if (! self::isExtract($node)) {
             return false;
         }
 

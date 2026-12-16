@@ -6,6 +6,8 @@ namespace Cosmira\Soda\Rules\Complexity;
 
 use Cosmira\Soda\Analysis\Complexity\StatementLists;
 use Cosmira\Soda\Analysis\FileFacts;
+use Cosmira\Soda\Analysis\Usage\LocalArrayReturns;
+use Cosmira\Soda\Analysis\Usage\LocalVariableScope;
 use Cosmira\Soda\Contracts\Check;
 use Cosmira\Soda\Reporting\Rule;
 use Cosmira\Soda\Reporting\Violation;
@@ -15,14 +17,17 @@ use PhpParser\Node\Stmt;
 use PhpParser\NodeFinder;
 
 /**
- * Reports a growing list copied on each iteration to append one item.
+ * Reports a growing list copied on each iteration to append entries.
  */
 #[Rule(
     label: 'Lists rebuilt in loops:',
-    advice: 'Append one value with [] instead of copying the accumulated list.',
+    advice: 'Use [] for a single value or array_push for a batch of list entries.',
 )]
 final class NoListRebuildInLoop extends Check
 {
+    use LocalArrayReturns;
+    use LocalVariableScope;
+
     /**
      * Identify repeated list copies in reports.
      */
@@ -87,7 +92,7 @@ final class NoListRebuildInLoop extends Check
 
         foreach ($copies as $copy) {
             yield new Violation($this->id(), $path, 1, 0, line: $copy->getStartLine(),
-                message: sprintf('Append with $%s[] to avoid copying the growing list on every iteration.', $name));
+                message: sprintf('Append to $%s with [] for one value or array_push for a list instead of copying previous entries.', $name));
         }
     }
 
@@ -97,7 +102,7 @@ final class NoListRebuildInLoop extends Check
     private function listName(Stmt\Expression $statement): ?string
     {
         $initial = $statement->expr;
-        if (! $initial instanceof Expr\Assign || ! $initial->var instanceof Expr\Variable || ! $initial->expr instanceof Expr\Array_) {
+        if (! $initial instanceof Expr\Assign || ! $initial->expr instanceof Expr\Array_) {
             return null;
         }
 
@@ -107,11 +112,11 @@ final class NoListRebuildInLoop extends Check
             }
         }
 
-        return is_string($initial->var->name) ? $initial->var->name : null;
+        return self::localName($initial->var);
     }
 
     /**
-     * A keyed element or a second spread is not a single append.
+     * Only a direct reassignment can be replaced by an append.
      */
     private function isCopy(Node $statement, string $name): bool
     {
@@ -120,13 +125,13 @@ final class NoListRebuildInLoop extends Check
             return false;
         }
 
-        return $copy->expr instanceof Expr\Array_ && $this->isSingleAppend($copy->expr, $name);
+        return $copy->expr instanceof Expr\Array_ && $this->isAppend($copy->expr, $name);
     }
 
     /**
      * The spread must consume the entire old list before the new element.
      */
-    private function isSingleAppend(Expr\Array_ $array, string $name): bool
+    private function isAppend(Expr\Array_ $array, string $name): bool
     {
         if (count($array->items) !== 2) {
             return false;
@@ -135,7 +140,7 @@ final class NoListRebuildInLoop extends Check
         [$first, $last] = array_values($array->items);
 
         return $first->unpack && $first->value instanceof Expr\Variable && $first->value->name === $name
-            && $last->key === null && ! $last->unpack && ! $last->byRef;
+            && $last->key === null && ! $last->byRef && (! $last->unpack || self::isListCall($last->value));
     }
 
     /**
@@ -186,11 +191,7 @@ final class NoListRebuildInLoop extends Check
                 return ! is_string($node->name) || $node->name === $name || $node->name === 'GLOBALS';
             }
 
-            if ($node instanceof Expr\FuncCall && $node->name instanceof Node\Name) {
-                return $node->name->toLowerString() === 'extract';
-            }
-
-            return in_array($node->getType(), ['Expr_Eval', 'Expr_Include', 'Stmt_Goto'], true);
+            return self::isExtract($node) || in_array($node->getType(), ['Expr_Eval', 'Expr_Include', 'Stmt_Goto'], true);
         });
 
         return count($uses) !== 2 * $copies;
