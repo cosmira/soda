@@ -90,7 +90,7 @@ final class QualityCommand extends Command
             $metadata = new RuleMetadata(RuleCatalog::definitions());
             $report = $this->writeReports($result, $metadata, $file, $research, $sources);
         } catch (ConfigException $configException) {
-            $this->error($configException->getMessage());
+            $this->error(OutputFormatter::escape($configException->getMessage()));
 
             return self::FAILURE;
         }

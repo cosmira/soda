@@ -64,6 +64,8 @@ final class FactCatalogTest extends TestCase
             self::assertStringContainsString($field['source'], $text);
             self::assertStringContainsString($field['description'], $text);
         }
+        self::assertSame(1, $application->run(new ArrayInput(['command' => 'list:metrics', 'scope' => '<info>file</info>']), $output));
+        self::assertStringContainsString('Unknown metric scope "<info>file</info>"', $output->fetch());
         self::assertSame(1, $application->run(new ArrayInput(['command' => 'list:metrics', 'scope' => 'missing']), $output));
         self::assertStringContainsString('Available scopes: file, class, method.', $output->fetch());
         self::assertSame(1, $application->run(new ArrayInput(['command' => 'list:metrics', 'scope' => ['class']]), $output));

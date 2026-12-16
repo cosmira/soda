@@ -252,6 +252,8 @@ final class QualityCommandTest extends TestCase
     #[TestWith([['--report-type' => 'json', '--report-file' => 'alias.json', '--research-json' => 'quality.json'], '--report-file', true])]
     #[TestWith([['--report-type' => 'json', '--report-file' => 'quality.json', '--research-json' => 'alias.json'], '--research-json', true])]
     #[TestWith([['--exclude' => ["*\0.php"]], '--exclude'])]
+    #[TestWith([['--config' => '<error>config</error>.php'], '<error>config</error>.php'])]
+    #[TestWith([['--report-type' => 'json', '--report-file' => '<info>missing</info>/report.json'], '<info>missing</info>/report.json'])]
     #[TestWith([['--config' => ''], '--config'])]
     #[TestWith([['--config' => null], '--config'])]
     #[TestWith([['--report-file' => 'quality.json'], '--report-type'])]

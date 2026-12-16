@@ -6,6 +6,7 @@ namespace Cosmira\Soda\Commands;
 
 use Cosmira\Soda\Support\FactCatalog;
 use Illuminate\Console\Command;
+use Symfony\Component\Console\Formatter\OutputFormatter;
 
 final class ListMetricsCommand extends Command
 {
@@ -28,7 +29,7 @@ final class ListMetricsCommand extends Command
         $facts = FactCatalog::all();
         if ($scope !== null && ! in_array($scope, array_keys($facts), true)) {
             $scope = is_string($scope) ? $scope : get_debug_type($scope);
-            $this->error('Unknown metric scope "'.$scope.'". Available scopes: '.implode(', ', array_keys($facts)).'.');
+            $this->error('Unknown metric scope "'.OutputFormatter::escape($scope).'". Available scopes: '.implode(', ', array_keys($facts)).'.');
 
             return self::FAILURE;
         }

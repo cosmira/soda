@@ -10,6 +10,7 @@ use Cosmira\Soda\Support\ConfigException;
 use function getcwd;
 
 use Illuminate\Console\Command;
+use Symfony\Component\Console\Formatter\OutputFormatter;
 
 final class InitCommand extends Command
 {
@@ -31,7 +32,7 @@ final class InitCommand extends Command
         try {
             $this->createConfiguration();
         } catch (ConfigException $configException) {
-            $this->error($configException->getMessage());
+            $this->error(OutputFormatter::escape($configException->getMessage()));
 
             return self::FAILURE;
         }
