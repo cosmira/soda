@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+## 3.0.18 - 2026-12-16
+
+- Recognize local interfaces used in promoted property PHPDoc and in generic
+  arguments of matching parent, implementation and trait declarations.
+
 ## 3.0.17 - 2026-12-16
 
 - Parse constructor parameter tags once for promoted properties and recognize

@@ -8,6 +8,12 @@
 
 An `implements` clause alone does not establish a type consumer. A class can implement an interface that no other code references, leaving a decorative contract to maintain. The rule reports local interface declarations with no reachable type consumer. Consumers include parameter types, return types, properties, registration calls, and PHPDoc type references. List externally consumed interfaces through the `contracts` constructor argument. An exported package contract need not be deleted because its consumers live outside the analyzed source.
 
+A `@var` on a promoted constructor property counts just like one on a property
+declared in the class body. In `@implements Collection<Entry>`, the type
+argument `Entry` counts when the class implements `Collection`. The same
+matching applies to `@extends` and trait `@use`. The annotation alone does
+not make `Collection` a consumed interface.
+
 A `@mixin` on a class or trait also declares a type consumer through
 [documented delegation](https://phpstan.org/writing-php-code/phpdocs-basics#mixins).
 Return and parameter types in a class or trait's

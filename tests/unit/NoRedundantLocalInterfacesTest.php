@@ -148,6 +148,18 @@ final class NoRedundantLocalInterfacesTest extends TestCase
 
     public static function importedConsumers(): iterable
     {
+        yield 'promoted property' => ['namespace App; use Contracts\Subject as Entry; class Box { function __construct(/** @var list<Entry> */ public array $items) {} }', 0];
+        yield 'ordinary parameter cannot declare a property' => ['namespace App; use Contracts\Subject as Entry; class Box { function __construct(/** @var Entry */ $item) {} }', 1];
+        yield 'generic implementation' => ['namespace App; use Contracts\Subject as Entry; /** @implements Collection<list<Entry>> */ class Box implements Collection {}', 0];
+        yield 'generic parent alias' => ['namespace App; use Contracts\Subject as Entry; use Lib\Collection as Items; /** @phpstan-extends Items<Entry> */ class Box extends Items {}', 0];
+        yield 'generic trait' => ['namespace App; use Contracts\Subject as Entry; class Box { /** @use Items<Entry> */ use Items; }', 0];
+        yield 'generic implementation alone' => ['namespace App; use Contracts\Subject as Entry; /** @implements Entry<string> */ class Box implements Entry { function run() {} }', 1];
+        yield 'unrelated implementation' => ['namespace App; use Contracts\Subject as Entry; /** @implements Missing<Entry> */ class Box implements Other {}', 1];
+        yield 'unfinished inheritance type' => ['namespace App; use Contracts\Subject as Entry; /** @extends Collection<Entry */ class Box extends Collection {}', 1];
+        yield 'invalid union of parents' => ['namespace App; use Contracts\Subject as Entry; /** @extends Collection<int>|Other<Entry> */ class Box extends Collection {}', 1];
+        yield 'union inside argument' => ['namespace App; use Contracts\Subject as Entry; /** @extends Collection<Entry|Other> */ class Box extends Collection {}', 0];
+        yield 'generic trait with shadowed alias' => ['namespace App; use Contracts\Subject as Entry; /** @template Entry */ class Box { /** @use Items<Entry> */ use Items; }', 1];
+        yield 'generic description' => ['namespace App; use Contracts\Subject as Entry; /** @extends Collection<string> Entry */ class Box extends Collection {}', 1];
         yield 'LSP registry property' => ['namespace App; use Contracts\\Subject; class Registry { /** @var array<int, class-string<Subject>> */ public array $entries = []; }', 0];
         yield 'PHPStan return' => ['namespace App; use Contracts\\Subject as Entry; /** @phpstan-return list<Entry> */ function entries() {}', 0];
         yield 'Psalm parameter' => ['namespace App; use Contracts\\Subject as Entry; /** @psalm-param array{item: Entry} $data */ function consume($data) {}', 0];

@@ -149,6 +149,14 @@ final class LocalInterfaceRulesTest extends TestCase
         self::assertCount(1, $this->findings(new NoRedundantLocalInterfaces, [$contract, '<?php /** @template T Documents \\App\\Abilities */ trait Tokens {}']));
     }
 
+    public function testGenericParentArgumentsFollowTheChildInterface(): void
+    {
+        $source = '<?php interface Entry { function read(); }
+            /** @extends Collection<Entry> */ interface Entries extends Collection {}';
+        self::assertCount(2, $this->findings(new NoRedundantLocalInterfaces, [$source]));
+        self::assertSame([], $this->findings(new NoRedundantLocalInterfaces, [$source.' function consume(Entries $items) {}']));
+    }
+
     #[TestWith([20, 1])]
     #[TestWith([1600, 100])]
     public function testRegexExhaustionCannotDiscardAnInterfaceReference(int $limit, int $depth): void

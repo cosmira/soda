@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace Cosmira\Soda\Analysis;
 
-use PhpParser\NameContext;
 use PhpParser\Node;
 use PhpParser\Node\Stmt;
 use PhpParser\NodeFinder;
@@ -26,6 +25,11 @@ use PhpToken;
 final class InterfaceFacts
 {
     /**
+     * Namespace and import statements change name resolution without consuming a type.
+     */
+    private const NAME_CONTEXT = ['Stmt_Use', 'Stmt_GroupUse', 'Stmt_Namespace'];
+
+    /**
      * Parsed declarations retain their lexical parent before facts are flattened.
      */
     private const PARENT_ATTRIBUTE = 'parent';
@@ -38,35 +42,35 @@ final class InterfaceFacts
     /**
      * A complete type prefix ends before a description, never inside an unfinished type.
      */
-    private const TYPE_PATTERN = <<<'REGEX'
+    private const TYPE_GRAMMAR = <<<'REGEX'
     ~
         (?(DEFINE)
             (?<identifier> [a-z_\x80-\xff][\w\x80-\xff]* )
             (?<name> \\? [a-z_\x80-\xff][\w\x80-\xff-]* (?: \\ (?&identifier) )* )
             (?<literal> \'(?:[^\'\\]|\\.)*\' | "(?:[^"\\]|\\.)*" | -?[0-9]+ )
             (?<type> \?? (?&atom) (?: \s* [|&] \s* \?? (?&atom) )* )
+            (?<generic> < \s* (?&type) (?: \s*,\s* (?&type) )* \s* > )
             (?<arguments> (?&type) (?: \s+ &? (?:\.\.\.)? \$(?&identifier) )? )
             (?<entry> (?: (?: (?&name) | (?&literal) ) \?? \s* : \s* )? (?&type) )
             (?<object>
                 (?! (?:int|integer|string|bool|boolean|float|double|number|numeric|scalar|resource|mixed|array|iterable|list|null|true|false|void|never)(?![\w\x80-\xff]) )
                 \\? (?&identifier) (?: \\ (?&identifier) )*
-                (?: < \s* (?&type) (?: \s*,\s* (?&type) )* \s* > )?
+                (?&generic)?
                 (?: \s* [|&] \s* (?&object) )?
             )
             (?<atom>
                 (?: (?:class-string|interface-string|trait-string|enum-string) < \s* (?&object) \s* >
                     | int < \s* (?:min|-?[0-9]+) \s*,\s* (?:max|-?[0-9]+) \s* >
                     | (?! (?:class-string|interface-string|trait-string|enum-string|int)\s* < ) (?&name)
-                    (?: < \s* (?&type) (?: \s*,\s* (?&type) )* \s* > )?
+                    (?&generic)?
                     (?: \{ \s* (?: (?&entry) (?: \s*,\s* (?&entry) )* \s*,? )? \s* \} )?
                     (?: \( \s* (?: (?&arguments) (?: \s*,\s* (?&arguments) )* )? \s* \)
                         (?: \s* : \s* (?&type) )? )?
                     | (?&literal) | \( \s* (?&type) \s* \)
                 ) (?: \[\] )*
             )
+            (?<end> (?= \s | $ ) (?! \s* (?: [|<\[({] | & (?! \s* (?:\.\.\.\s*)? \$ ) ) ) )
         )
-        ^ (?&type) (?= \s | $ ) (?! \s* (?: [|<\[({] | & (?! \s* (?:\.\.\.\s*)? \$ ) ) )
-    ~ix
     REGEX;
 
     /**
@@ -173,16 +177,15 @@ final class InterfaceFacts
         $resolver = new NameResolver;
         $resolver->beforeTraverse($nodes);
 
-        $declarations = (new NodeFinder)->find($nodes, static fn (Node $node): bool => $node instanceof Stmt\Namespace_
-            || $node instanceof Stmt\Use_ || $node instanceof Stmt\GroupUse || is_object($node->getDocComment()));
+        $declarations = (new NodeFinder)->find($nodes, static fn (Node $node): bool => in_array($node->getType(), self::NAME_CONTEXT, true) || is_object($node->getDocComment()));
         foreach ($declarations as $node) {
-            if ($node instanceof Stmt\Namespace_ || $node instanceof Stmt\Use_ || $node instanceof Stmt\GroupUse) {
+            if (in_array($node->getType(), self::NAME_CONTEXT, true)) {
                 $resolver->enterNode($node);
 
                 continue;
             }
 
-            $documented = self::documentedTypes($node, $resolver->getNameContext());
+            $documented = self::documentedTypes($node, $resolver);
             $owner = self::interfaceOwner($node);
             if ($owner === null) {
                 $free += $documented;
@@ -207,7 +210,7 @@ final class InterfaceFacts
         }
 
         return ! in_array($parent?->getType(), [
-            'Expr_FuncCall', 'Expr_ConstFetch', 'UseItem', 'Stmt_Use', 'Stmt_GroupUse', 'Stmt_Namespace',
+            'Expr_FuncCall', 'Expr_ConstFetch', 'UseItem', ...self::NAME_CONTEXT,
         ], true);
     }
 
@@ -235,25 +238,17 @@ final class InterfaceFacts
      *
      * @return array<string, true>
      */
-    private static function documentedTypes(Node $node, NameContext $context): array
+    private static function documentedTypes(Node $node, NameResolver $resolver): array
     {
         $comment = $node->getDocComment();
         if (! is_object($comment)) {
             return [];
         }
 
-        if (preg_match_all('/^[ \t]*@([a-z][a-z0-9_-]*)(?=[ \t\r\n]|$)[ \t]*([\s\S]*?)(?=^[ \t]*@[a-z][a-z0-9_-]*(?=[ \t\r\n]|$)|\z)/mi', self::annotationText($comment->getText()), $annotations, PREG_SET_ORDER) === false) {
-            self::failDocblock();
-        }
-
         $references = [];
         $bindings = self::typeBindings($node);
-        foreach ($annotations as [, $tag, $payload]) {
-            if (! self::isDeclarationTag($node, $tag)) {
-                continue;
-            }
-
-            $type = self::typeExpression($tag, $payload);
+        foreach (self::annotations($comment->getText()) as $tag => $payload) {
+            $type = self::typeExpression($tag, $payload, $node, $resolver);
             $type = preg_replace('/(?<![\w\x80-\xff])int<\s*(?:min|-?[0-9]+)\s*,\s*(?:max|-?[0-9]+)\s*>/i', '', $type) ?? self::failDocblock();
             $type = preg_replace('/\'(?:[^\'\\\\]|\\\\.)*\'|"(?:[^"\\\\]|\\\\.)*"/s', '', $type) ?? self::failDocblock();
             if (preg_match_all('/(?<![\w\x80-\xff$\\\\-])\\\\?[A-Za-z_\x80-\xff][\w\x80-\xff-]*(?:\\\\'.self::IDENTIFIER.')*(?![\w\x80-\xff\\\\-]|\??\s*:)/', $type, $classes) === false) {
@@ -261,7 +256,7 @@ final class InterfaceFacts
             }
 
             foreach ($classes[0] as $class) {
-                $resolved = self::documentedName($class, $context, $bindings);
+                $resolved = self::documentedName($class, $resolver, $bindings);
                 if ($resolved !== null) {
                     $references[$resolved] = true;
                 }
@@ -269,6 +264,28 @@ final class InterfaceFacts
         }
 
         return $references;
+    }
+
+    /**
+     * Keep repeated tags and multiline payloads in source order, excluding the description.
+     *
+     * @throws ParserException
+     *
+     * @return iterable<string, string>
+     */
+    private static function annotations(string $comment): iterable
+    {
+        $annotations = preg_split('/^[ \t]*@(?=[a-z][a-z0-9_-]*(?:\s|$))/mi', self::annotationText($comment));
+        if ($annotations === false) {
+            self::failDocblock();
+        }
+
+        array_shift($annotations);
+        foreach ($annotations as $annotation) {
+            $length = strcspn($annotation, " \t\r\n");
+            $tag = substr($annotation, 0, $length);
+            yield $tag => substr($annotation, $length);
+        }
     }
 
     /**
@@ -305,7 +322,7 @@ final class InterfaceFacts
         return preg_replace([
             '~^/\*\*|\*/$~',
             '/^[ \t]*\*[ \t]?/m',
-            '/^[ \t]*@(?:phpstan|psalm)-(?=param|return|var|method|property|template|mixin)/m',
+            '/^[ \t]*@(?:phpstan|psalm)-(?=param|return|var|method|property|template|mixin|extends|implements|use)/m',
         ], ['', '', '@'], trim(str_replace(["\r\n", "\r"], "\n", $comment))) ?? self::failDocblock();
     }
 
@@ -314,8 +331,16 @@ final class InterfaceFacts
      *
      * @throws ParserException
      */
-    private static function typeExpression(string $tag, string $text): string
+    private static function typeExpression(string $tag, string $text, Node $node, NameResolver $resolver): string
     {
+        if (in_array($tag, ['extends', 'implements', 'use'], true)) {
+            return self::genericArguments($node, $tag, $text, $resolver);
+        }
+
+        if (! self::isDeclarationTag($node, $tag)) {
+            return '';
+        }
+
         if ($tag === 'method') {
             return self::methodTypes(trim($text));
         }
@@ -334,7 +359,7 @@ final class InterfaceFacts
      */
     private static function typePrefix(string $text): string
     {
-        return self::prefix(self::TYPE_PATTERN, trim($text));
+        return self::prefix(self::TYPE_GRAMMAR.' ^ (?&type) (?&end) ~ix', trim($text));
     }
 
     /**
@@ -436,11 +461,11 @@ final class InterfaceFacts
     {
         $tags = $owner instanceof Stmt\ClassLike ? 'template(?:-covariant|-contravariant)?|(?:phpstan|psalm)-type' : 'template(?:-covariant|-contravariant)?';
         $comment = self::annotationText($owner->getDocComment()?->getText() ?? '');
-        if (preg_match_all('/^[ \t]*@(?:'.$tags.')\s+('.self::IDENTIFIER.')/m', $comment, $bindings) === false) {
+        if (preg_match_all('/^[ \t]*@(?:'.$tags.')\s+('.self::IDENTIFIER.')/m', $comment, $bindings, PREG_SET_ORDER) === false) {
             self::failDocblock();
         }
 
-        $names = array_fill_keys($bindings[1], true);
+        $names = array_fill_keys(array_column($bindings, 1), true);
         if (! $owner instanceof Stmt\ClassLike) {
             return $names;
         }
@@ -457,11 +482,50 @@ final class InterfaceFacts
     }
 
     /**
+     * Only arguments of an actual parent, implementation or trait use consume types.
+     *
+     * @throws ParserException
+     */
+    private static function genericArguments(Node $node, string $tag, string $text, NameResolver $resolver): string
+    {
+        $type = self::prefix(self::TYPE_GRAMMAR.' ^ (?&name) (?&generic) (?&end) ~ix', trim($text));
+        $root = strstr($type, '<', true);
+        if ($root === false) {
+            return '';
+        }
+
+        $name = self::documentedName($root, $resolver, []);
+        foreach (self::genericTargets($node)[$tag] ?? [] as $target) {
+            if ($target->toLowerString() === $name) {
+                return substr($type, strlen($root) + 1, -1);
+            }
+        }
+
+        return '';
+    }
+
+    /**
+     * Class parents are singular, while interfaces can extend multiple contracts.
+     *
+     * @return array<string, Node\Name[]>
+     */
+    private static function genericTargets(Node $node): array
+    {
+        return match (true) {
+            $node instanceof Stmt\Class_     => ['extends' => array_filter([$node->extends]), 'implements' => $node->implements],
+            $node instanceof Stmt\Interface_ => ['extends' => $node->extends],
+            $node instanceof Stmt\Enum_      => ['implements' => $node->implements],
+            $node instanceof Stmt\TraitUse   => ['use' => $node->traits],
+            default                          => [],
+        };
+    }
+
+    /**
      * Resolve whole class names without interpreting template variables as imported classes.
      *
      * @param array<string, true> $templates
      */
-    private static function documentedName(string $class, NameContext $context, array $templates): ?string
+    private static function documentedName(string $class, NameResolver $resolver, array $templates): ?string
     {
         if (array_key_exists($class, $templates) || str_contains($class, '-')) {
             return null;
@@ -478,6 +542,7 @@ final class InterfaceFacts
             return strtolower(ltrim($class, '\\'));
         }
 
+        $context = $resolver->getNameContext();
         if (str_starts_with(strtolower($class), 'namespace\\')) {
             return strtolower(ltrim(($context->getNamespace()?->toString() ?? '').'\\'.substr($class, 10), '\\'));
         }
@@ -493,7 +558,7 @@ final class InterfaceFacts
     private static function isDeclarationTag(Node $node, string $tag): bool
     {
         return match ($tag) {
-            'var'                                                             => $node instanceof Stmt\Property,
+            'var'                                                             => $node instanceof Stmt\Property || ($node instanceof Node\Param && $node->isPromoted()),
             'param', 'return'                                                 => $node instanceof Node\FunctionLike,
             'mixin', 'method', 'property', 'property-read', 'property-write'  => $node instanceof Stmt\ClassLike,
             'template', 'template-covariant', 'template-contravariant'        => $node instanceof Stmt\ClassLike || $node instanceof Node\FunctionLike,
