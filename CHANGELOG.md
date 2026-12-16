@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Resolve local functions consistently in direct and project checks for unused parameters.
 - Keep checking stream hook parameters when a local function shadows the PHP registration call.
 - Recognize ten more PHP stream hooks and the `stream_register_wrapper` alias when checking parameter contracts.
 - Calculate cognitive complexity for long boolean chains without repeatedly copying lists of operators and operands.

@@ -37,6 +37,24 @@ final class NoUnusedParametersTest extends TestCase
         self::assertStringContainsString('shifts later positional arguments', $findings[2]->message);
     }
 
+    #[TestWith(['compact("unused")'])]
+    #[TestWith(['get_defined_vars()'])]
+    #[TestWith(['func_get_arg(0)'])]
+    #[TestWith(['func_get_args()'])]
+    public function testOnlyNativeCallsCanReadTheCallerScope(string $call): void
+    {
+        $source = '<?php namespace App { function run($unused) { return %s; } }
+            namespace App {
+                function compact(...$names) { return $names; }
+                function get_defined_vars() { return []; }
+                function func_get_arg($index) { return $index; }
+                function func_get_args() { return []; }
+            }';
+
+        self::assertCount(1, $this->findings(sprintf($source, $call)));
+        self::assertSame([], $this->findings(sprintf($source, '\\'.$call)));
+    }
+
     public function testMethodWithoutParentLinksRetainsItsLocalName(): void
     {
         $nodes = $this->parseSnippet('class Job { public function run($unused) {} }');

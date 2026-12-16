@@ -4,13 +4,13 @@ declare(strict_types=1);
 
 namespace Cosmira\Soda\Rules\Usage;
 
+use Cosmira\Soda\Analysis\AstFacts;
 use Cosmira\Soda\Analysis\CallableIdentity;
 use Cosmira\Soda\Analysis\Composition\BehaviorComposition;
-use Cosmira\Soda\Analysis\Composition\ClassBehaviorFacts;
 use Cosmira\Soda\Analysis\Dependencies\ExternalParameterContracts;
 use Cosmira\Soda\Analysis\FileFacts;
-use Cosmira\Soda\Analysis\Frameworks\LaravelMiddlewareContracts;
 use Cosmira\Soda\Analysis\InheritedParameterContracts;
+use Cosmira\Soda\Analysis\LogicalLineMap;
 use Cosmira\Soda\Analysis\ParserException;
 use Cosmira\Soda\Analysis\ProjectFacts;
 use Cosmira\Soda\Analysis\Usage\ParameterInputFacts;
@@ -18,8 +18,6 @@ use Cosmira\Soda\Contracts\Check;
 use Cosmira\Soda\Reporting\Rule;
 use Cosmira\Soda\Reporting\Violation;
 use Cosmira\Soda\Support\ConfigException;
-use PhpParser\Node\Stmt\Function_;
-use PhpParser\NodeFinder;
 
 /**
  * Reports unused inputs while preserving positions required by known parent contracts.
@@ -37,7 +35,7 @@ use PhpParser\NodeFinder;
  * @phpstan-import-type ParameterTypes from InheritedParameterContracts
  * @phpstan-import-type ParameterInput from ParameterInputFacts
  *
- * @phpstan-type Functions array<string, MethodFacts|true>
+ * @phpstan-type Functions array<string, MethodFacts>
  * @phpstan-type TaskTargets array<string, MethodSignature>
  */
 #[Rule(
@@ -80,15 +78,10 @@ final class NoUnusedParameters extends Check
             return;
         }
 
-        $types = $this->fileContracts($file->path, InheritedParameterContracts::collect($file->nodes));
-        $inherited = new InheritedParameterContracts($types);
-        $surfaces = (new BehaviorComposition)->resolve(ClassBehaviorFacts::collect($file->nodes));
-        $declared = (new NodeFinder)->findInstanceOf($file->nodes, Function_::class);
-        $functions = array_fill_keys(array_map(static fn (Function_ $function): string => strtolower(($function->namespacedName ?? $function->name)->toString()), $declared), true);
-        yield from $this->findings(
-            $file->path, ParameterInputFacts::collect($file->nodes), $inherited,
-            LaravelMiddlewareContracts::collect($file->nodes), $this->composedSignatures($types, $surfaces, $inherited, $functions),
-        );
+        $project = new ProjectFacts;
+        $project->files[$file->path] = AstFacts::collect($file->nodes, LogicalLineMap::fromSource($file->source), $this->requiredAnalyses());
+
+        yield from $this->checkContracts($project, $this->localContracts($project));
     }
 
     /**
@@ -98,11 +91,22 @@ final class NoUnusedParameters extends Check
      */
     public function checkProject(ProjectFacts $project): iterable
     {
+        $types = ExternalParameterContracts::resolve($this->localContracts($project), array_keys($project->files));
+
+        yield from $this->checkContracts($project, $types);
+    }
+
+    /**
+     * Duplicate declarations cannot establish a unique inherited signature.
+     *
+     * @return ParameterTypes
+     */
+    private function localContracts(ProjectFacts $project): array
+    {
         $types = [];
-        $middleware = [];
-        $functions = [];
         foreach ($project->files as $path => $facts) {
-            foreach ($this->fileContracts($path, $facts['parameterContracts'] ?? []) as $name => $type) {
+            foreach ($facts['parameterContracts'] ?? [] as $class => $type) {
+                $name = CallableIdentity::contractKey($path, $class);
                 if (array_key_exists($name, $types)) {
                     $type = $types[$name];
                     $type['ambiguous'] = true;
@@ -110,35 +114,33 @@ final class NoUnusedParameters extends Check
 
                 $types[$name] = $type;
             }
+        }
 
+        return $types;
+    }
+
+    /**
+     * Both entry points apply the same resolved declarations to every input.
+     *
+     * @param ParameterTypes $types
+     *
+     * @return iterable<Violation>
+     */
+    private function checkContracts(ProjectFacts $project, array $types): iterable
+    {
+        $middleware = [];
+        $functions = [];
+        foreach ($project->files as $facts) {
             $middleware += $facts['registeredMiddleware'] ?? [];
             $functions += array_change_key_case($facts['methods']);
         }
 
-        $types = ExternalParameterContracts::resolve($types, array_keys($project->files));
         $inherited = new InheritedParameterContracts($types);
         $surfaces = (new BehaviorComposition)->project($project);
         $signatures = $this->composedSignatures($types, $surfaces, $inherited, $functions);
         foreach ($project->files as $path => $facts) {
             yield from $this->findings($path, $facts['parameterInputs'] ?? [], $inherited, $middleware, $signatures);
         }
-    }
-
-    /**
-     * Anonymous source offsets are unique only within their own file.
-     *
-     * @param ParameterTypes $types
-     *
-     * @return ParameterTypes
-     */
-    private function fileContracts(string $path, array $types): array
-    {
-        $qualified = [];
-        foreach ($types as $name => $type) {
-            $qualified[CallableIdentity::contractKey($path, $name)] = $type;
-        }
-
-        return $qualified;
     }
 
     /**
