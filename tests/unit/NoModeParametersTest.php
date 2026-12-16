@@ -98,6 +98,8 @@ final class NoModeParametersTest extends TestCase
         }
 
         yield 'two operations' => ['if ($queued) { enqueue(); } else { send(); }', 1];
+        yield 'repeated negation keeps a flag' => ['$later = !!$queued; return $later ? enqueue() : send();', 1];
+        yield 'repeated negation converts text to data' => ['$known = !!$address; return $known ? enqueue() : send();', 0];
         yield 'negated flag' => ['if (! $queued) { return send(); } else { return enqueue(); }', 1];
         yield 'return expression' => ['return $queued ? enqueue() : send();', 1];
         yield 'alias' => ['$later = $queued; return $later ? enqueue() : send();', 1];

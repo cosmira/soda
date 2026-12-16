@@ -14,6 +14,16 @@ use PhpParser\Node\Stmt;
 trait CognitiveControlFlow
 {
     /**
+     * Resume traversal at the nesting level selected by the enclosing branch.
+     */
+    abstract private function scan(Node $node, int $depth): void;
+
+    /**
+     * Attribute each increment to the callable currently being measured.
+     */
+    abstract private function record(Node $node, int $increment, string $reason): void;
+
+    /**
      * Discount coalescing and shorthand ternaries; switch/match count once, not per arm.
      */
     private function structuralIncrement(Node $node, int $depth): int

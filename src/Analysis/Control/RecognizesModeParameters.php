@@ -56,38 +56,32 @@ trait RecognizesModeParameters
     }
 
     /**
-     * Negation preserves the choice for a declared flag but collapses other inputs to truthiness.
+     * Resolve the selector against the bindings reaching this branch.
      *
      * @param Origins $origins
      *
      * @return array<int, string>
      */
-    private function aliasOrigins(Expr $expression, array $origins): array
-    {
-        if ($expression instanceof Expr\BooleanNot) {
-            return array_intersect($this->aliasOrigins($expression->expr, $origins), $this->booleanInputs);
-        }
-
-        return $this->origins($expression, $origins);
-    }
+    abstract private function origins(Expr $expression, array $origins): array;
 
     /**
-     * Keep each parameter's dispatch sites together, including direct aliases.
+     * Negation preserves the choice for a declared flag but collapses other inputs to truthiness.
      *
-     * @param Origins $origins
+     * @param Origins      $origins
+     * @param list<string> $flags
+     *
+     * @return array<int, string>
      */
-    private function record(Node $node, array $origins): void
+    private function aliasOrigins(Expr $expression, array $origins, array $flags): array
     {
-        $dispatch = (new LiteralDispatch)->of($node);
-        $parameters = $dispatch === null
-            ? $this->booleanModes($node, $origins)
-            : $this->literalModes($dispatch, $origins);
-
-        foreach ($parameters as $parameter) {
-            $lines = $this->findings[$parameter] ?? [];
-            $lines[] = $node->getStartLine();
-            $this->findings[$parameter] = $lines;
+        $source = $expression;
+        while ($source instanceof Expr\BooleanNot) {
+            $source = $source->expr;
         }
+
+        $inputs = $this->origins($source, $origins);
+
+        return $source === $expression ? $inputs : array_intersect($inputs, $flags);
     }
 
     /**
@@ -148,13 +142,14 @@ trait RecognizesModeParameters
     /**
      * A direct flag can select between calls without spelling out true or false.
      *
-     * @param Origins $origins
+     * @param Origins      $origins
+     * @param list<string> $flags
      *
      * @return array<int, string>
      */
-    private function booleanModes(Node $node, array $origins): array
+    private function booleanModes(Node $node, array $origins, array $flags): array
     {
-        if ($this->parameterizedTest || $this->booleanInputs === []) {
+        if ($flags === []) {
             return [];
         }
 
@@ -162,14 +157,14 @@ trait RecognizesModeParameters
             return [];
         }
 
-        $flags = array_intersect($this->aliasOrigins($node->cond, $origins), $this->booleanInputs);
-        if ($flags === []) {
+        $selected = array_intersect($this->aliasOrigins($node->cond, $origins, $flags), $flags);
+        if ($selected === []) {
             return [];
         }
 
         [$left, $right] = $this->alternatives($node);
 
-        return $left !== null && $right !== null && $left !== $right ? $flags : [];
+        return $left !== null && $right !== null && $left !== $right ? $selected : [];
     }
 
     /**

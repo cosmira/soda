@@ -112,6 +112,25 @@ final class ParameterControlAnalysis
     }
 
     /**
+     * Keep each parameter's dispatch sites together, including direct aliases.
+     *
+     * @param Origins $origins
+     */
+    private function record(Node $node, array $origins): void
+    {
+        $dispatch = (new LiteralDispatch)->of($node);
+        $parameters = $dispatch === null
+            ? $this->booleanModes($node, $origins, $this->parameterizedTest ? [] : $this->booleanInputs)
+            : $this->literalModes($dispatch, $origins);
+
+        foreach ($parameters as $parameter) {
+            $lines = $this->findings[$parameter] ?? [];
+            $lines[] = $node->getStartLine();
+            $this->findings[$parameter] = $lines;
+        }
+    }
+
+    /**
      * Join aliases from conditional child paths without claiming a definite branch outcome.
      *
      * @param Origins $origins
@@ -192,7 +211,7 @@ final class ParameterControlAnalysis
             return null;
         }
 
-        $current[$assignment->var->name] = $this->aliasOrigins($assignment->expr, $current);
+        $current[$assignment->var->name] = $this->aliasOrigins($assignment->expr, $current, $this->booleanInputs);
 
         return $current;
     }
