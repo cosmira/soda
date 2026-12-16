@@ -21,6 +21,16 @@ final class CallableNestingTest extends TestCase
         return $visitor->nestingByMethod();
     }
 
+    public function testOnlyImplementedMethodsHaveNestingMetrics(): void
+    {
+        $result = $this->parseAndCollect('<?php
+            interface Task { public function run(); }
+            abstract class Job { abstract public function execute(); }
+            class EmptyTask implements Task { public function run() {} }');
+
+        self::assertSame(['EmptyTask::run'], array_keys($result));
+    }
+
     public function testNoNestingReturnsZero(): void
     {
         $code = <<<'PHP'

@@ -61,6 +61,36 @@ final class TellDontAskVisitorTest extends TestCase
         self::assertCount($count, $hits);
     }
 
+    #[TestWith(['?\\ReflectionProperty'])]
+    #[TestWith(['\\ReflectionProperty|null'])]
+    #[TestWith(['null|\\ReflectionProperty'])]
+    public function testNullableNativeReceiversRetainTheirTypeUntilReplaced(string $type): void
+    {
+        $hits = $this->parseAndCollect('<?php
+            function run('.$type.' $native, '.$type.' $replaced, Field|\ReflectionProperty $mixed) {
+                if ($native?->getAttributes()) { $native->setValue(null, 1); }
+                $replaced = new Field();
+                if ($replaced->getAttributes()) { $replaced->setValue(null, 1); }
+                if ($mixed->getAttributes()) { $mixed->setValue(null, 1); }
+            }');
+        self::assertSame(['$replaced', '$mixed'], array_column($hits, 'receiver'));
+    }
+
+    #[TestWith(['(new \ReflectionClass($field))->{"getProperties"}()', 0])]
+    #[TestWith(['(new \ReflectionObject($field))->{"GETPROPERTIES"}()', 0])]
+    #[TestWith(['(new Schema($field))->{"getProperties"}()', 1])]
+    #[TestWith(['(new \ReflectionClass($field))->$method()', 1])]
+    public function testOnlyKnownReflectionListsExemptPropertyReceivers(string $source, int $count): void
+    {
+        $hits = $this->parseAndCollect('<?php
+            function run($field, $method) {
+                foreach ('.$source.' as $property) {
+                    if ($property->getAttributes()) { $property->setValue(null, 1); }
+                }
+            }');
+        self::assertCount($count, $hits);
+    }
+
     public function testInternalReceiversDoNotOwnApplicationPolicy(): void
     {
         $hits = $this->parseAndCollect('<?php

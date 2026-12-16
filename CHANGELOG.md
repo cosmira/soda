@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+## 3.0.21 - 2026-12-16
+
+- Avoid ask-then-tell false positives for nullable native parameters and
+  reflection properties returned by quoted getProperties calls.
+
 ## 3.0.20 - 2026-12-16
 
 - Recognize quoted property and method names in ask-then-tell checks. Track

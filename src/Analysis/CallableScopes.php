@@ -4,11 +4,11 @@ declare(strict_types=1);
 
 namespace Cosmira\Soda\Analysis;
 
+use Cosmira\Soda\Analysis\Usage\ParameterWriteTargets;
 use PhpParser\Node;
 use PhpParser\Node\Stmt\ClassLike;
 use PhpParser\Node\Stmt\ClassMethod;
 use PhpParser\Node\Stmt\Function_;
-use PhpParser\Node\Stmt\Interface_;
 
 /** Tracks callable ownership, including suppressed anonymous scopes. */
 trait CallableScopes
@@ -72,11 +72,11 @@ trait CallableScopes
             return ($node->namespacedName ?? null)?->toString();
         }
 
-        $owner = $node->getAttribute('parent');
-        if ($node->isAbstract() || $owner instanceof Interface_) {
+        if ($node->stmts === null) {
             return null;
         }
 
+        $owner = $node->getAttribute('parent');
         $class = $owner instanceof ClassLike ? ($owner->namespacedName ?? null)?->toString() : null;
 
         return $class === null ? null : $class.'::'.$node->name->toString();
@@ -163,12 +163,11 @@ trait CallableScopes
     /**
      * Destructuring writes each leaf, never the offset expressions that selected it.
      *
-     * @param list<Node> $targets
-     *
      * @return iterable<Node>
      */
-    private function bindingTargets(array $targets): iterable
+    private function bindingTargets(Node $node): iterable
     {
+        $targets = ParameterWriteTargets::from($node);
         while ($targets !== []) {
             $target = array_pop($targets);
             if ($target instanceof Node\Expr\List_ || $target instanceof Node\Expr\Array_) {

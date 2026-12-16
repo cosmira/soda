@@ -8,7 +8,7 @@ use function array_key_last;
 
 use Cosmira\Soda\Analysis\CallableIdentity;
 use Cosmira\Soda\Analysis\CallableScopes;
-use Cosmira\Soda\Analysis\Usage\ParameterWriteTargets;
+use Cosmira\Soda\Analysis\ClassFactsExtractor;
 use PhpParser\Node;
 use PhpParser\Node\Expr;
 use PhpParser\Node\Stmt;
@@ -21,16 +21,21 @@ trait TellDontAskScopes
     use CallableScopes;
 
     /**
+     * Reflection list detection uses the same member names as queries and commands.
+     */
+    private readonly TellDontAskReceiverFingerprint $fingerprint;
+
+    /**
      * Nested variable-to-query alias maps used when resolving conditions.
      *
-     * @psalm-var list<array<string, list<array{receiver: string, receiverKey: string, method: string}>>>
+     * @var list<array<string, list<array{receiver: string, receiverKey: string, method: string, result?: string}>>>
      */
     private array $scopes = [];
 
     /**
      * Associate a variable with query results in the active alias scope.
      *
-     * @param list<array{receiver: string, receiverKey: string, method: string}> $questions
+     * @param list<array{receiver: string, receiverKey: string, method: string, result?: string}> $questions
      */
     private function record(string $variable, array $questions): void
     {
@@ -55,14 +60,17 @@ trait TellDontAskScopes
 
     /**
      * A native parameter type only identifies the receiver until its binding changes.
+     *
+     * @param list<Node>               $nodes
+     * @param array<string, list<int>> $writes
      */
     private function markInternalReceivers(Node\FunctionLike $owner, array $nodes, array $writes): void
     {
         $internal = [];
         foreach ($owner->getParams() as $parameter) {
             $name = $parameter->var instanceof Expr\Variable ? $parameter->var->name : null;
-            $type = $parameter->type;
-            if (is_string($name) && $type instanceof Node\Name && class_exists($type->toString(), false) && (new \ReflectionClass($type->toString()))->isInternal()) {
+            $type = ClassFactsExtractor::namedType($parameter->type);
+            if (is_string($name) && $type !== null && class_exists($type, false) && (new \ReflectionClass($type))->isInternal()) {
                 $internal[$name] = true;
             }
         }
@@ -73,6 +81,9 @@ trait TellDontAskScopes
 
     /**
      * Only the exact receiver expression inherits the native type.
+     *
+     * @param list<Node>          $nodes
+     * @param array<string, true> $names
      */
     private function markVariables(array $nodes, array $names): void
     {
@@ -85,6 +96,9 @@ trait TellDontAskScopes
 
     /**
      * ReflectionClass::getProperties() yields ReflectionProperty instances.
+     *
+     * @param array<Stmt>              $statements
+     * @param array<string, list<int>> $writes
      */
     private function markReflectedProperties(array $statements, array $writes): void
     {
@@ -121,10 +135,10 @@ trait TellDontAskScopes
      */
     private function isReflectionCall(Expr $source): bool
     {
-        return $source instanceof Expr\MethodCall && ! $source->name instanceof Expr
-            && $source->name->toLowerString() === 'getproperties'
-            && $source->var instanceof Expr\New_ && $source->var->class instanceof Node\Name
-            && in_array($source->var->class->toLowerString(), ['reflectionclass', 'reflectionobject'], true);
+        return $source instanceof Expr\MethodCall && CallableIdentity::isInvocation($source)
+            && $source->var instanceof Expr\New_
+            && in_array(ClassFactsExtractor::namedType($source->var->class), ['reflectionclass', 'reflectionobject'], true)
+            && strtolower($this->fingerprint->callName($source) ?? '') === 'getproperties';
     }
 
     /**
@@ -136,7 +150,7 @@ trait TellDontAskScopes
      */
     private function writtenReceiverBindings(Node $node, array &$writes, array &$escapes, array &$opaque): void
     {
-        foreach ($this->bindingTargets(ParameterWriteTargets::from($node)) as $target) {
+        foreach ($this->bindingTargets($node) as $target) {
             $position = $node instanceof Expr ? $node->getEndFilePos() : $target->getEndFilePos();
             if ($target instanceof Expr\Variable && ! is_string($target->name)) {
                 $opaque[] = $position;
@@ -178,7 +192,7 @@ trait TellDontAskScopes
             return true;
         }
 
-        return $node instanceof Expr\FuncCall && CallableIdentity::isInvocation($node) && (! $node->name instanceof Node\Name || $node->name->toLowerString() === 'extract');
+        return $node instanceof Expr\FuncCall && CallableIdentity::isInvocation($node) && ($node->name instanceof Expr || $node->name->toLowerString() === 'extract');
     }
 
     /**

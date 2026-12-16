@@ -53,9 +53,9 @@ final class TellDontAskVisitor extends FactVisitor
      */
     public function __construct()
     {
-        $fingerprint = new TellDontAskReceiverFingerprint;
-        $this->questionProbe = new TellDontAskQuestionProbe($fingerprint);
-        $this->commandCollector = new TellDontAskCommandCollector($fingerprint);
+        $this->fingerprint = new TellDontAskReceiverFingerprint;
+        $this->questionProbe = new TellDontAskQuestionProbe($this->fingerprint);
+        $this->commandCollector = new TellDontAskCommandCollector($this->fingerprint);
     }
 
     /**
