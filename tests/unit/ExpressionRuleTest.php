@@ -121,6 +121,13 @@ PHP);
         new ExpressionProbe('bad_rule', 'method where typo > 2');
     }
 
+    public function testRuleIdAndByteColumnSurviveMixedLineEndings(): void
+    {
+        $this->expectException(ConfigException::class);
+        $this->expectExceptionMessage("Rule 'bad_rule': Rule at line 3, byte column 18: Unknown file field 'typo'");
+        new ExpressionProbe('bad_rule', "file\r\nwhere\rpath == \"é\" and typo > 2");
+    }
+
     public function testEnumMethodsHaveTheirOwnFactsAndQualifiedNames(): void
     {
         file_put_contents($this->file, <<<'PHP'

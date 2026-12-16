@@ -71,7 +71,9 @@ php soda list:metrics method
 
 `resources/facts.php` is the compiler's schema and the command's source of
 truth. It also identifies required analyses. Unknown scopes, fields and invalid
-operand types produce configuration errors. Source method names are navigation
+operand types produce configuration errors. Diagnostic positions count lines and
+byte columns from one. LF, CRLF and CR each start a new line.
+Source method names are navigation
 metadata; Soda does not dispatch collectors by these strings.
 
 PHP syntax is parsed by `nikic/php-parser`. phplrt parses the expressions over

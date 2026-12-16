@@ -52,6 +52,9 @@ final class RuleExpressionTest extends TestCase
     }
 
     #[TestWith(["method where\n  loc > @", 'line 2, byte column 9'])]
+    #[TestWith(["method where\r  loc > @", 'line 2, byte column 9'])]
+    #[TestWith(["method where\r\n  loc > @", 'line 2, byte column 9'])]
+    #[TestWith(["method where\r\n\r  loc > @", 'line 3, byte column 9'])]
     #[TestWith(['method where loc >', 'line 1, byte column 19'])]
     public function testSyntaxErrorPreservesTheCauseAndLocation(string $source, string $location): void
     {

@@ -6,7 +6,7 @@ namespace Cosmira\Soda\Support;
 
 use Closure;
 use LogicException;
-use Phplrt\Contracts\Parser\Exception\RuntimeExceptionInterface;
+use Phplrt\Contracts\Parser\Exception\ParserExceptionInterface;
 use Phplrt\Contracts\Parser\ParserInterface;
 use Phplrt\Lexer\Token\Token;
 use Phplrt\Parser\Exception\ParserRuntimeException;
@@ -71,7 +71,7 @@ final class RuleExpression
         try {
             /** @var stdClass&object{scope: string, expression: stdClass} $rule */
             $rule = self::$parser->parse(new StringSource($source));
-        } catch (RuntimeExceptionInterface $error) {
+        } catch (ParserExceptionInterface $error) {
             if ($error instanceof ParserRuntimeException && $error->token instanceof Token) {
                 throw $this->error($error->getMessage(), $error->token->offset, $error);
             }
@@ -229,10 +229,10 @@ final class RuleExpression
      */
     private function error(string $message, int $offset, ?ParserRuntimeException $previous = null): ConfigException
     {
-        $prefix = substr($this->source, 0, $offset);
+        $prefix = str_replace(["\r\n", "\r"], "\n", substr($this->source, 0, $offset));
         $line = substr_count($prefix, "\n") + 1;
         $newline = strrpos($prefix, "\n");
-        $column = $offset - ($newline === false ? -1 : $newline);
+        $column = strlen($prefix) - ($newline === false ? -1 : $newline);
 
         return new ConfigException(sprintf('Rule at line %d, byte column %d: %s', $line, $column, $message), previous: $previous);
     }
