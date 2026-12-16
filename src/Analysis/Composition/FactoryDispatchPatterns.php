@@ -66,13 +66,13 @@ trait FactoryDispatchPatterns
     /**
      * Closed literal inputs cannot donate positions to every matching sibling name.
      */
-    private static function selectorPattern(Expr $expression, Stmt\ClassMethod $method): ?string
+    private static function selectorPattern(Expr $expression, ?Stmt\ClassMethod $method): ?string
     {
         if ($expression instanceof String_) {
-            return self::pattern($expression);
+            return preg_quote($expression->value, '/');
         }
 
-        if ($expression instanceof Expr\Assign || self::doesBlockSelectorInput($expression, $method, [])) {
+        if ($method instanceof Stmt\ClassMethod && self::doesBlockSelectorInput($expression, $method, [])) {
             return null;
         }
 
@@ -87,7 +87,7 @@ trait FactoryDispatchPatterns
             return self::interpolatedPattern($expression, $method);
         }
 
-        return self::isOpenSelector($expression) ? '.*' : null;
+        return ! $method instanceof Stmt\ClassMethod || self::isOpenSelector($expression) ? '.*' : null;
     }
 
     /**
@@ -158,7 +158,7 @@ trait FactoryDispatchPatterns
     /**
      * Each native interpolation segment keeps its bound or rejects a closed selector.
      */
-    private static function interpolatedPattern(InterpolatedString $expression, Stmt\ClassMethod $method): ?string
+    private static function interpolatedPattern(InterpolatedString $expression, ?Stmt\ClassMethod $method): ?string
     {
         $pattern = '';
         foreach ($expression->parts as $part) {
@@ -171,22 +171,6 @@ trait FactoryDispatchPatterns
         }
 
         return $pattern;
-    }
-
-    /**
-     * Literal concatenation segments constrain the dynamically selected method name.
-     */
-    private static function pattern(Expr $expression): string
-    {
-        if ($expression instanceof String_) {
-            return preg_quote($expression->value, '/');
-        }
-
-        if ($expression instanceof Expr\BinaryOp\Concat) {
-            return self::pattern($expression->left).self::pattern($expression->right);
-        }
-
-        return '.*';
     }
 
     /**

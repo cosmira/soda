@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+## 3.0.26 - 2026-12-16
+
+- Preserve overridable factory hooks called through an assigned interpolated
+  method name such as `"create{$driver}Driver"`.
+
 ## 3.0.25 - 2026-12-16
 
 - Report PCRE failures when checking standalone comment directives and strict

@@ -66,9 +66,8 @@ trait FactoryParameterDispatch
                 }
 
                 $assignment = array_shift($matches);
-                $pattern = self::pattern($assignment->expr);
-                $hasLiteral = str_replace('.*', '', $pattern) !== '';
-                if ($hasLiteral) {
+                $pattern = self::selectorPattern($assignment->expr, null);
+                if ($pattern !== null && str_replace('.*', '', $pattern) !== '') {
                     $patterns[] = '/^'.$pattern.self::PATTERN_END;
                 }
             }
