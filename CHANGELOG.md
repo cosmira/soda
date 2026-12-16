@@ -2,14 +2,12 @@
 
 ## Unreleased
 
-- Distinguish native extract calls from namespaced functions when checking retry loops.
+## 3.0.43 - 2026-12-16
 
+- Distinguish native `extract()` calls from namespaced functions when checking retry loops.
 - Speed up structural metrics for large files by indexing logical lines and updating declaration maps in place.
-
 - Stop substituting stale local values into compound conditions after loop setup or a do-while body.
-
 - Preserve positional parameters used by nullsafe factory, task and collaborator calls.
-
 - Ignore tuple annotations quoted in PHPDoc prose when checking numeric array indexes.
 
 ## 3.0.42 - 2026-12-16
