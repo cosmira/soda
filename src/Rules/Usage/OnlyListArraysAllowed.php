@@ -5,12 +5,12 @@ declare(strict_types=1);
 namespace Cosmira\Soda\Rules\Usage;
 
 use Cosmira\Soda\Analysis\FileFacts;
+use Cosmira\Soda\Analysis\ParserException;
 use Cosmira\Soda\Contracts\Check;
 use Cosmira\Soda\Reporting\Rule;
 use Cosmira\Soda\Reporting\Violation;
 use Cosmira\Soda\Support\FnmatchPathExclusion;
 use PhpParser\NodeTraverser;
-use PhpParser\NodeVisitor\ParentConnectingVisitor;
 
 /**
  * Discourages “structured array” usage. Default {@see ListOnlyArrayStrictness::Pragmatic}: chained `[$a][$b]` only.
@@ -100,7 +100,15 @@ final class OnlyListArraysAllowed extends Check
         }
 
         $visitor = new ListOnlyArrayCollectingVisitor($this->strictness);
-        (new NodeTraverser(new ParentConnectingVisitor(), $visitor))->traverse($file->nodes);
+
+        try {
+            (new NodeTraverser($visitor))->traverse($file->nodes);
+        } catch (ParserException $parserException) {
+            yield new Violation(rule: 'parse_error', file: $file->path, value: 1, threshold: 0, message: $parserException->getMessage());
+
+            return;
+        }
+
         $message = $this->strictness === ListOnlyArrayStrictness::Strict
             ? self::MESSAGE_STRICT
             : self::MESSAGE_PRAGMATIC;

@@ -6,6 +6,7 @@ namespace Cosmira\Soda;
 
 use Cosmira\Soda\Rules\Documentation\NoVacuousDocblocks;
 use Cosmira\Soda\Tests\CheckFixture;
+use Cosmira\Soda\Tests\FiveRuleFixture;
 use PHPUnit\Framework\TestCase;
 
 final class NoVacuousDocblocksTest extends TestCase
@@ -28,6 +29,19 @@ final class NoVacuousDocblocksTest extends TestCase
         $this->assertStringNotContainsString('$maximumAttempts', $reported);
         $this->assertStringNotContainsString('render()', $reported);
         $this->assertStringNotContainsString('$mounted', $reported);
+    }
+
+    public function testOnlyLettersAddMeaningAcrossPunctuationAndScripts(): void
+    {
+        $source = <<<'PHP'
+<?php
+class Job {
+    /** 123... */ public int $limit;
+    /** Count — 123. */ public int $count;
+    /** Delay — до повтора. */ public int $delay;
+}
+PHP;
+        self::assertSame([3, 4], array_column(FiveRuleFixture::findings($this->rule(), $source), 'line'));
     }
 
     public function testExtraFillerVocabularyJoinsTheBuiltInOne(): void

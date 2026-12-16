@@ -13,6 +13,9 @@ An ordinary block containing only a directive, such as `/* @section */` or
 markers to remain separate comments. PHPDoc tags such as `/** @internal */`
 still belong with the declaration's description and other tags.
 
+If matching a standalone directive fails, Soda reports `parse_error`
+with the PCRE error message for that file.
+
 ## Examples
 
 ```php

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Cosmira\Soda\Rules\Usage;
 
+use Cosmira\Soda\Analysis\ParserException;
 use PhpParser\Comment\Doc;
 use PhpParser\Node;
 use PhpParser\Node\Expr;
@@ -35,7 +36,9 @@ final class ListOnlyArrayCollectingVisitor extends NodeVisitorAbstract
     ) {}
 
     /**
-     * Visit the syntax node and return the appropriate traversal instruction.
+     * Inspect documented array shapes only under the strict policy.
+     *
+     * @throws ParserException
      */
     public function enterNode(Node $node): null
     {
@@ -79,12 +82,23 @@ final class ListOnlyArrayCollectingVisitor extends NodeVisitorAbstract
     }
 
     /**
-     * Capture doc block shape while visiting the syntax tree.
+     * A failed match cannot establish that the declaration has no array shape.
+     *
+     * @throws ParserException
      */
     private function captureDocBlockShape(Node $node): void
     {
         $doc = $node->getDocComment();
-        if ($doc instanceof Doc && preg_match('/array\s*\{/i', $doc->getText()) === 1) {
+        if (! $doc instanceof Doc) {
+            return;
+        }
+
+        $shape = preg_match('/array\s*\{/i', $doc->getText());
+        if ($shape === false) {
+            throw new ParserException('Cannot parse PHPDoc: '.preg_last_error_msg());
+        }
+
+        if ($shape === 1) {
             $this->remember($node->getStartLine());
         }
     }

@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+## 3.0.25 - 2026-12-16
+
+- Report PCRE failures when checking standalone comment directives and strict
+  PHPDoc array shapes. Keep failed matches out of rule diagnostics.
+- Stop scanning PHPDoc words after finding the first meaningful word.
+
 ## 3.0.24 - 2026-12-16
 
 - Report a parse error when PCRE fails during comment analysis so failed

@@ -179,8 +179,7 @@ final class NoVacuousDocblocks extends Check
             return;
         }
 
-        $hasContent = $this->contentWords($this->prose($comment), $this->nameWords($name)) !== [];
-        if ($hasContent) {
+        if ($this->hasContentWords($this->prose($comment), $this->nameWords($name))) {
             return;
         }
 
@@ -219,24 +218,22 @@ final class NoVacuousDocblocks extends Check
     }
 
     /**
-     * Return words that survive after removing the identifier and filler vocabulary.
+     * One word beyond the identifier and filler vocabulary is enough.
      *
      * @param list<string> $nameWords
      *
      * @throws ParserException
-     *
-     * @return list<string>
      */
-    private function contentWords(string $prose, array $nameWords): array
+    private function hasContentWords(string $prose, array $nameWords): bool
     {
         $filler = array_merge(self::FILLER, $this->extraFiller);
         $ignored = array_merge($filler, $nameWords);
-        if (preg_match_all('/\p{L}+/u', $prose, $matches) === false) {
+        $words = preg_split('/\P{L}+/u', $prose, -1, PREG_SPLIT_NO_EMPTY);
+        if ($words === false) {
             throw new ParserException('Cannot parse PHPDoc: '.preg_last_error_msg());
         }
 
-        $content = [];
-        foreach ($matches[0] as $word) {
+        foreach ($words as $word) {
             $word = mb_strtolower($word);
             $singular = rtrim($word, 's');
 
@@ -244,10 +241,10 @@ final class NoVacuousDocblocks extends Check
                 continue;
             }
 
-            $content[] = $word;
+            return true;
         }
 
-        return $content;
+        return false;
     }
 
     /**

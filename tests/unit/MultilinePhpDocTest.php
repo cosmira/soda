@@ -5,13 +5,17 @@ declare(strict_types=1);
 namespace Cosmira\Soda\Tests;
 
 use Cosmira\Soda\Analysis\Runner;
+use Cosmira\Soda\Contracts\Check;
 use Cosmira\Soda\Rules\Documentation\MultilineConstantPhpDoc;
 use Cosmira\Soda\Rules\Documentation\MultilineMethodPhpDoc;
 use Cosmira\Soda\Rules\Documentation\MultilinePropertyPhpDoc;
+use Cosmira\Soda\Rules\Documentation\NoConsecutiveBlockComments;
 use Cosmira\Soda\Rules\Documentation\NoVacuousDocblocks;
+use Cosmira\Soda\Rules\Usage\ListOnlyArrayStrictness;
 use Cosmira\Soda\Rules\Usage\NoDeprecatedClassConstants;
 use Cosmira\Soda\Rules\Usage\NoNumericArrayIndex;
 use Cosmira\Soda\Rules\Usage\NoTemporaryReturnVariable;
+use Cosmira\Soda\Rules\Usage\OnlyListArraysAllowed;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
@@ -66,6 +70,25 @@ final class MultilinePhpDocTest extends TestCase
 
         self::assertSame(['parse_error'], array_column($issues, 'rule'));
         self::assertStringContainsString('Cannot parse PHPDoc', $issues[0]->message);
+    }
+
+    #[TestWith([new NoConsecutiveBlockComments, '/* @formatter */ /** Description. */'])]
+    #[TestWith([new OnlyListArraysAllowed(strictness: ListOnlyArrayStrictness::Strict), '/** @return array{id:int} */ function row() {}'])]
+    public function testFailedCommentMatchCannotDecidePolicy(Check $rule, string $body): void
+    {
+        $runner = new Runner;
+        $file = $this->writeFixture('<?php '.$body);
+        $previous = ini_set('pcre.backtrack_limit', '0');
+
+        try {
+            $issues = $runner->check([$file], [$rule])->violations->all();
+        } finally {
+            ini_set('pcre.backtrack_limit', $previous);
+            unlink($file);
+        }
+
+        self::assertSame(['parse_error'], array_column($issues, 'rule'));
+        self::assertStringContainsString('Backtrack limit exhausted', $issues[0]->message);
     }
 
     public function testUnselectedMembersAreNotParsed(): void

@@ -43,6 +43,12 @@ final class NoConsecutiveBlockComments extends Check
             }
 
             $block = $this->isBlockComment($lexeme);
+            if ($block === null) {
+                yield new Violation(rule: 'parse_error', file: $file->path, value: 1, threshold: 0, line: $lexeme->line, message: 'Cannot parse comment directive: '.preg_last_error_msg());
+
+                return;
+            }
+
             if ($previousBlock && $block) {
                 yield new Violation(
                     rule: $this->id(), file: $file->path, value: 1, threshold: 0, line: $lexeme->line,
@@ -57,10 +63,14 @@ final class NoConsecutiveBlockComments extends Check
     /**
      * Standalone tool directives must remain separate tokens; PHPDoc tags still belong together.
      */
-    private function isBlockComment(PhpToken $lexeme): bool
+    private function isBlockComment(PhpToken $lexeme): ?bool
     {
-        return $lexeme->id === T_DOC_COMMENT || ($lexeme->id === T_COMMENT
-            && str_starts_with($lexeme->text, '/*')
-            && preg_match('~^/\*\s*@[a-zA-Z][\w-]*\s*\*/$~D', $lexeme->text) !== 1);
+        if ($lexeme->id !== T_COMMENT || ! str_starts_with($lexeme->text, '/*')) {
+            return $lexeme->id === T_DOC_COMMENT;
+        }
+
+        $directive = preg_match('~^/\*\s*@[a-zA-Z][\w-]*\s*\*/$~D', $lexeme->text);
+
+        return $directive === false ? null : $directive === 0;
     }
 }

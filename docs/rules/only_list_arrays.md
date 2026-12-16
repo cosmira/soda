@@ -13,6 +13,9 @@ Two strictness levels are available:
 - `Pragmatic` (default) — reports chained array access only (`$x[$a][$b]`, `$cfg['a']['b']`). A grouped append such as `$groups[$key][] = $item` is allowed. Single-level `$row['id']` and `array{...}` PHPDoc shapes are allowed.
 - `Strict` — also reports grouped appends, single string-literal keys at any depth and `array{...}` shapes in docblocks.
 
+If matching a PHPDoc array shape in strict mode fails, Soda reports `parse_error`
+with the PCRE error message for that file.
+
 ## Examples
 
 ```php
