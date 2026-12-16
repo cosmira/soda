@@ -127,22 +127,18 @@ final class OperationSequence
     /**
      * Preserve parser field order while excluding attributes and scalar data.
      *
-     * @return list<Node>
+     * @return Node[]
      */
     private function children(Node $node): array
     {
+        $properties = get_object_vars($node);
         $children = [];
         foreach ($node->getSubNodeNames() as $field) {
-            $child = get_object_vars($node)[$field];
-            foreach (is_array($child) ? $child : [$child] as $part) {
-                if (! $part instanceof Node) {
-                    continue;
-                }
-
-                $children[] = $part;
-            }
+            $value = $properties[$field];
+            $parts = is_array($value) ? array_values($value) : [$value];
+            array_push($children, ...$parts);
         }
 
-        return $children;
+        return array_filter($children, static fn (mixed $child): bool => $child instanceof Node);
     }
 }

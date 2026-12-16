@@ -142,6 +142,8 @@ final class NamingVisitor extends FactVisitor
 
     /**
      * Direct declarations supply method ownership even when a nested anonymous scope is being visited.
+     *
+     * @return array<string, array{name: string, start: int, private: bool, abstract: bool}>
      */
     private function methodDeclarations(Class_|Trait_|Interface_ $node): array
     {

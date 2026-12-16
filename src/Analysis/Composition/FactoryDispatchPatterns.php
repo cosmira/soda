@@ -104,6 +104,8 @@ trait FactoryDispatchPatterns
 
     /**
      * Finite or unsupported local selections cannot donate positions to matching sibling names.
+     *
+     * @param array<string, true> $seen
      */
     private static function doesBlockSelectorInput(Node $variable, Stmt\ClassMethod $method, array $seen): bool
     {
@@ -135,6 +137,8 @@ trait FactoryDispatchPatterns
 
     /**
      * Native segments retain finite selections and unsupported operators through local aliases.
+     *
+     * @param array<string, true> $seen
      */
     private static function doesBlockNativeSelector(Node $expression, Stmt\ClassMethod $method, array $seen): bool
     {

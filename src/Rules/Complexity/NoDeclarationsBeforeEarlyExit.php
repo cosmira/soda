@@ -113,6 +113,8 @@ final class NoDeclarationsBeforeEarlyExit extends Check
 
     /**
      * A snapshot must stay before writes to the variables used to calculate it.
+     *
+     * @param list<Node> $between
      */
     private function doesInputChange(Node $declaration, array $between, NodeFinder $finder): bool
     {

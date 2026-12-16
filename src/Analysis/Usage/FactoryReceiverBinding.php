@@ -229,6 +229,8 @@ trait FactoryReceiverBinding
 
     /**
      * Duplicate values or local reference/value aliases do not prove distinct required argument slots.
+     *
+     * @param array<array-key, string|null> $arguments
      */
     private static function hasDistinctTaskArguments(array $arguments, Stmt\ClassMethod $method): bool
     {
