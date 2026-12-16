@@ -39,15 +39,24 @@ final readonly class NativeStreamContract
      */
     public static function signatures(array $nodes): array
     {
-        $signatures = [];
         $finder = new NodeFinder;
-        $calls = $finder->findInstanceOf($nodes, Expr\FuncCall::class);
+        $calls = array_filter($finder->findInstanceOf($nodes, Expr\FuncCall::class), self::isRegistration(...));
+        if ($calls === []) {
+            return [];
+        }
+
+        $functions = $finder->findInstanceOf($nodes, Stmt\Function_::class);
+        $locals = array_fill_keys(array_map(static fn (Stmt\Function_ $function): string => strtolower(CallableIdentity::name($function)), $functions), true);
+        $calls = array_filter($calls, static fn (Expr\FuncCall $call): bool => ! self::isShadowed($call, $locals));
+        $signatures = [];
         foreach ($finder->findInstanceOf($nodes, Stmt\Class_::class) as $owner) {
             foreach ($calls as $call) {
-                if (self::isRegistration($call, $owner)) {
-                    $signatures += self::hooks($owner);
-                    break;
+                if (! self::isRegisteredOwner($call, $owner)) {
+                    continue;
                 }
+
+                $signatures += self::hooks($owner);
+                break;
             }
         }
 
@@ -88,15 +97,32 @@ final readonly class NativeStreamContract
     }
 
     /**
-     * Require a real registration expression naming the declaring class itself.
+     * Only calls to PHP's registration functions can establish a wrapper contract.
      */
-    private static function isRegistration(Expr\FuncCall $call, Stmt\Class_ $owner): bool
+    private static function isRegistration(Expr\FuncCall $call): bool
     {
-        $isRegistrationCall = $call->name instanceof Node\Name && in_array($call->name->toLowerString(), ['stream_wrapper_register', 'stream_register_wrapper'], true);
-        if (! $isRegistrationCall || ! CallableIdentity::isInvocation($call)) {
-            return false;
-        }
+        return $call->name instanceof Node\Name
+            && in_array($call->name->toLowerString(), ['stream_wrapper_register', 'stream_register_wrapper'], true)
+            && CallableIdentity::isInvocation($call);
+    }
 
+    /**
+     * Direct file checks may have only PHP-Parser's namespace fallback annotation.
+     *
+     * @param array<string, true> $locals
+     */
+    private static function isShadowed(Expr\FuncCall $call, array $locals): bool
+    {
+        $local = $call->name->getAttribute('namespacedName');
+
+        return $local instanceof Node\Name && array_key_exists($local->toLowerString(), $locals);
+    }
+
+    /**
+     * Require a registration expression naming the declaring class itself.
+     */
+    private static function isRegisteredOwner(Expr\FuncCall $call, Stmt\Class_ $owner): bool
+    {
         $value = self::classArgument($call);
         if ($value instanceof Node\Scalar\MagicConst\Class_) {
             return self::declaringClass($call) === $owner;

@@ -24,7 +24,7 @@ Soda recognizes `stream_wrapper_register('demo', Stream::class)` and its alias `
 | 2 | `dir_opendir`, `rename`, `rmdir`, `stream_seek`, `url_stat` |
 | 1 | `stream_cast`, `stream_lock`, `stream_read`, `stream_truncate`, `stream_write`, `unlink` |
 
-Soda still checks extra parameters. A matching method name alone grants no exception.
+Soda still checks extra parameters. A matching method name alone grants no exception. If the file declares a namespaced function with the same name as the registration function, use a fully qualified call such as `\stream_wrapper_register('demo', Stream::class)` to select the PHP function.
 
 ## Examples
 

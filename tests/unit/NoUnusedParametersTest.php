@@ -749,6 +749,19 @@ PHP);
         self::assertCount(substr_count($parameters, '$') + 1, $this->findings($source));
     }
 
+    #[TestWith(['stream_wrapper_register'])]
+    #[TestWith(['stream_register_wrapper'])]
+    public function testLocalFunctionCannotRegisterAStream(string $register): void
+    {
+        $source = '<?php namespace App; class Stream { public function stream_read($count) {} }';
+        $local = 'function '.$register.'(...$args) { return $args; }';
+        $call = $register.'("demo", Stream::class);';
+
+        self::assertCount(1, $this->findings($source.$call.$local));
+        self::assertSame([], $this->findings($source.'\\'.$call.$local));
+        self::assertSame([], $this->findings($source.$call));
+    }
+
     public function testRegisteredNativeStreamHooksPreserveOnlyNativePositions(): void
     {
         $hooks = 'public function stream_open($path, $mode, $options, &$opened) {} public function stream_set_option($option, $one, $two) {} public function url_stat($path, $flags) {}';

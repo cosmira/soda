@@ -74,6 +74,17 @@ PHP;
         self::assertCount(1, $this->findings($source.'stream_wrapper_register(...$arguments);'));
     }
 
+    public function testConditionalRegistrationFunctionCannotProveANativeContract(): void
+    {
+        $source = '<?php namespace App;
+            if (enabled()) { function stream_wrapper_register(...$args) { return $args; } }
+            class Stream { public function stream_open($path, $mode, $options, &$opened) {} } ';
+        $call = 'stream_wrapper_register("demo", Stream::class);';
+
+        self::assertCount(1, $this->findings($source.$call));
+        self::assertSame([], $this->findings($source.'\\'.$call));
+    }
+
     public function testOnlyPublicInstanceHooksReceiveNativeArguments(): void
     {
         $nodes = $this->parseSnippet(<<<'PHP'
