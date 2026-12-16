@@ -195,6 +195,11 @@ final class NoUnusedParametersTest extends TestCase
     #[TestWith(['null|Dispatcher', '$bus?->listen', 0])]
     #[TestWith(['?Application', '$bus["events"]?->listen', 0])]
     #[TestWith(['Dispatcher|Other', '$bus?->listen', 1])]
+    #[TestWith(['Dispatcher', 'defer(function () { $bus = otherBus(); }); $bus->listen', 0])]
+    #[TestWith(['Dispatcher', 'defer(function () use ($bus) { $bus = otherBus(); }); $bus->listen', 0])]
+    #[TestWith(['Dispatcher', 'defer(fn () => $bus = otherBus()); $bus->listen', 0])]
+    #[TestWith(['Dispatcher', 'defer(function () use (&$bus) { $bus = otherBus(); }); $bus->listen', 1])]
+    #[TestWith(['Application', 'defer(function () { $bus["events"] = otherBus(); }); $bus["events"]->listen', 0])]
     #[TestWith(['?Dispatcher', 'inspect($bus); $bus = otherBus(); $bus?->listen', 1])]
     public function testNullableEventDispatcher(string $type, string $registration, int $count): void
     {

@@ -113,7 +113,7 @@ final class ForwardedCall
                 return null;
             }
 
-            $name = self::argumentName($argument);
+            $name = self::localName($argument);
             if ($name === null || ($origins[$name] ?? null) !== $expected) {
                 return null;
             }

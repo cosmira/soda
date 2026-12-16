@@ -418,6 +418,22 @@ final class ModeContractsTest extends TestCase
         self::assertStringContainsString('$action', $modes[1]->message);
     }
 
+    public function testInvalidArgumentOrderCannotEstablishAPromptContract(): void
+    {
+        $this->source(<<<'PHP'
+            namespace Laravel\Prompts;
+            class Input {
+                public function listen() {
+                    $this->on(event: 'key', fn ($key) => match ($key) { 0 => save(), 1 => send() });
+                }
+            }
+            PHP);
+
+        $modes = (new Runner)->check($this->files, [new NoModeParameters])->violations;
+        self::assertCount(1, $modes);
+        self::assertStringContainsString('$key', $modes[0]->message);
+    }
+
     public function testQuotedPromptListenerPreservesOnlyTheKey(): void
     {
         $this->source(<<<'PHP'

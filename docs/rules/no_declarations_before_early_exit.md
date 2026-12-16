@@ -8,7 +8,7 @@
 
 A variable declared before `return`, `throw`, `break`, or `continue` pays its cost on every path, including the early-exit path that never reads it. Moving the declaration below the guard keeps the exceptional path trivial and the variable scope tight. The rule reports statement-level assignments to plain local variables whose name is unread between the declaration and the guard and unread inside the guard itself, but read somewhere after it.
 
-The guard must exit every branch: an `if` without `else` counts when its body ends with an exit, and an `if` with `else` or `elseif` counts when every branch does. Reads inside the guard condition or body keep the declaration in place, because the early-exit path genuinely needs the value. Closure captures count as reads. Loops take part through `continue` and `break` guards in their bodies.
+The guard must exit every branch: an `if` without `else` counts when its body ends with an exit, and an `if` with `else` or `elseif` counts when every branch does. Reads inside the guard condition or body keep the declaration in place, because the early-exit path genuinely needs the value. Closure captures count as reads. A nested parameter with the same name is a separate binding. A capture by reference can change an input before the guard, so Soda keeps the original declaration in place. Loops take part through `continue` and `break` guards in their bodies.
 
 Function and method calls stay in place because their effects may be required on
 the exiting path. This includes JSON processing, whose error status is observable.

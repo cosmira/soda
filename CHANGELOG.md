@@ -2,8 +2,8 @@
 
 ## Unreleased
 
+- Distinguish nested variables from outer bindings in event registrations and declarations before early exits. Reject positional arguments after named arguments in listener registrations.
 - Report the correct line and byte column in rule expressions with CR or mixed line endings. Preserve parser failures as the cause of configuration errors.
-
 - Reject invalid argument bindings and incompatible replacement lists in leading parameter normalization. Stop representation analysis on positional arguments after named arguments.
 
 ## 3.0.58 - 2026-12-16

@@ -10,7 +10,11 @@ An unused input is dead weight left by a changed implementation, or an undocumen
 
 In `send($channel, $message)`, removing an unused `$channel` makes the first positional argument become the message. Soda flags this risk even when the next parameter is variadic.
 
-Laravel infers the event from the first class type in `Event::listen(fn (Received $event) => flush())`. Soda preserves the first non-variadic parameter of a single listener closure when its type names an event class. This includes `?Received` and `Received|Sent`. Soda also recognizes a dispatcher parameter and the `$app['events']` binding on a Laravel application parameter. Nullable types such as `?Dispatcher` and `Dispatcher|null` work with both `->listen()` and `?->listen()`. A literal method name such as `$bus->{"listen"}(fn (Received $event) => flush())` follows the same contract. The single closure can be positional or named `events:`. When the event is passed separately, registration does not depend on the closure signature. It also preserves positions required by a local override and empty overridable instance hooks on abstract classes. For hooks used only by external subclasses of a concrete class, list the method in `contracts`.
+Laravel infers the event from the first class type in `Event::listen(fn (Received $event) => flush())`. Soda preserves the first non-variadic parameter of a single listener closure when its type names an event class. This includes `?Received` and `Received|Sent`. Soda also recognizes a dispatcher parameter and the `$app['events']` binding on a Laravel application parameter. Nullable types such as `?Dispatcher` and `Dispatcher|null` work with both `->listen()` and `?->listen()`. A literal method name such as `$bus->{"listen"}(fn (Received $event) => flush())` follows the same contract. The single closure can be positional or named `events:`.
+
+Writing to a local copy of the dispatcher inside a closure leaves the outer registration intact. Capturing it by reference can change which dispatcher receives the listener. When the event is passed separately, registration does not depend on the closure signature.
+
+Soda also preserves positions required by a local override and empty overridable instance hooks on abstract classes. For hooks used only by external subclasses of a concrete class, list the method in `contracts`.
 
 A variadic parameter covers all positional arguments from its declaration onward.
 In `run($first, ...$rest)`, `func_get_arg(2)` reads an argument from `$rest`.

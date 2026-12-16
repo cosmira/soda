@@ -6,7 +6,7 @@ namespace Cosmira\Soda\Rules\Complexity;
 
 use Cosmira\Soda\Analysis\Complexity\StatementLists;
 use Cosmira\Soda\Analysis\FileFacts;
-use Cosmira\Soda\Analysis\Usage\VariableMutation;
+use Cosmira\Soda\Analysis\Usage\LocalVariableScope;
 use Cosmira\Soda\Contracts\Check;
 use Cosmira\Soda\Reporting\Rule;
 use Cosmira\Soda\Reporting\Violation;
@@ -27,6 +27,8 @@ use PhpParser\NodeFinder;
 )]
 final class NoDeclarationsBeforeEarlyExit extends Check
 {
+    use LocalVariableScope;
+
     /**
      * Return the stable rule identifier.
      */
@@ -57,7 +59,7 @@ final class NoDeclarationsBeforeEarlyExit extends Check
             }
 
             foreach ([array_values($statements), ...$lists->within($scope)] as $list) {
-                yield from $this->declarationsBehindGuards($list, $file, $finder);
+                yield from $this->declarationsBehindGuards($list, $file);
             }
         }
     }
@@ -69,7 +71,7 @@ final class NoDeclarationsBeforeEarlyExit extends Check
      *
      * @return iterable<Violation>
      */
-    private function declarationsBehindGuards(array $statements, FileFacts $facts, NodeFinder $finder): iterable
+    private function declarationsBehindGuards(array $statements, FileFacts $facts): iterable
     {
         $guards = $this->guards($statements);
         foreach ($statements as $index => $statement) {
@@ -84,12 +86,12 @@ final class NoDeclarationsBeforeEarlyExit extends Check
                 }
 
                 $between = array_slice($statements, $index + 1, $guard - $index - 1);
-                if ($this->isUsed([...$between, $branch], $variable, $finder)
-                    || $this->doesInputChange($statement, [...$between, $branch->cond], $finder)) {
+                if (in_array($variable, $this->localVariables([...$between, $branch]), true)
+                    || self::hasLocalWrite([...$between, $branch->cond], $this->localVariables([$statement]))) {
                     break;
                 }
 
-                $usedAfterGuard = $this->isUsed(array_slice($statements, $guard + 1), $variable, $finder);
+                $usedAfterGuard = in_array($variable, $this->localVariables(array_slice($statements, $guard + 1)), true);
                 if (! $usedAfterGuard) {
                     break;
                 }
@@ -109,23 +111,6 @@ final class NoDeclarationsBeforeEarlyExit extends Check
                 break;
             }
         }
-    }
-
-    /**
-     * A snapshot must stay before writes to the variables used to calculate it.
-     *
-     * @param list<Node> $between
-     */
-    private function doesInputChange(Node $declaration, array $between, NodeFinder $finder): bool
-    {
-        foreach ($finder->findInstanceOf([$declaration], Variable::class) as $input) {
-            $name = $input->name;
-            if (is_string($name) && $finder->findFirst($between, static fn (Node $node): bool => VariableMutation::isMutationOf($node, $name)) instanceof Node) {
-                return true;
-            }
-        }
-
-        return false;
     }
 
     /**
@@ -219,13 +204,22 @@ final class NoDeclarationsBeforeEarlyExit extends Check
     }
 
     /**
-     * Search statement subtrees for reads of the named variable.
+     * Nested functions expose only captured variables to the enclosing scope.
      *
-     * @param list<Stmt> $statements
+     * @param Node[] $statements
+     *
+     * @return list<string>
      */
-    private function isUsed(array $statements, string $variable, NodeFinder $finder): bool
+    private function localVariables(array $statements): array
     {
-        return $finder->findFirst($statements, static fn (Node $node): bool => $node instanceof Variable
-            && $node->name === $variable) instanceof Node;
+        $names = [];
+        foreach (self::localNodes($statements) as $node) {
+            $variable = self::capturedVariable($node) ?? $node;
+            if ($variable instanceof Variable && is_string($variable->name)) {
+                $names[] = $variable->name;
+            }
+        }
+
+        return $names;
     }
 }

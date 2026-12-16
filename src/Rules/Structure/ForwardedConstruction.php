@@ -145,7 +145,7 @@ trait ForwardedConstruction
 
         $arguments = [];
         foreach ($creation->args as $argument) {
-            $name = $argument instanceof Node\Arg ? self::argumentName($argument) : null;
+            $name = $argument instanceof Node\Arg ? self::localName($argument) : null;
             if ($name === null || ! array_key_exists($name, $origins)) {
                 return false;
             }

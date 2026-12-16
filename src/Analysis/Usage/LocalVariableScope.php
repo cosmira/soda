@@ -52,6 +52,33 @@ trait LocalVariableScope
     }
 
     /**
+     * Nested assignments affect the caller only through shared bindings.
+     *
+     * @param Node[]       $nodes
+     * @param list<string> $names
+     */
+    private static function hasLocalWrite(array $nodes, array $names, int $before = PHP_INT_MAX): bool
+    {
+        foreach (self::localNodes($nodes) as $node) {
+            if ($node->getStartFilePos() >= $before) {
+                continue;
+            }
+
+            if (self::hasReference([$node], $names)) {
+                return true;
+            }
+
+            foreach ($names as $name) {
+                if (VariableMutation::isMutationOf($node, $name)) {
+                    return true;
+                }
+            }
+        }
+
+        return false;
+    }
+
+    /**
      * Arrow parameters shadow outer names even inside nested captures.
      *
      * @return list<Node\ClosureUse>
@@ -95,7 +122,7 @@ trait LocalVariableScope
             return true;
         }
 
-        if (! $node instanceof Expr\FuncCall || ! $node->name instanceof Node\Name
+        if (! $node instanceof Expr\FuncCall || $node->name instanceof Expr
             || $node->name->toLowerString() !== 'extract' || ! CallableIdentity::isInvocation($node)) {
             return false;
         }
@@ -158,10 +185,15 @@ trait LocalVariableScope
     }
 
     /**
-     * A superglobal assignment can be observed after the call returns.
+     * Only direct local variables and ordinary arguments preserve a single binding.
      */
-    private static function localName(Expr $variable): ?string
+    private static function localName(Expr|Node\Arg $node): ?string
     {
+        if ($node instanceof Node\Arg && ($node->unpack || $node->byRef)) {
+            return null;
+        }
+
+        $variable = $node instanceof Node\Arg ? $node->value : $node;
         if (! $variable instanceof Expr\Variable || ! is_string($variable->name)) {
             return null;
         }
@@ -195,18 +227,5 @@ trait LocalVariableScope
         }
 
         return $origins;
-    }
-
-    /**
-     * Accept an unchanged variable argument, including explicit named binding.
-     */
-    private static function argumentName(Node\Arg $argument): ?string
-    {
-        $hasBinding = $argument->unpack || $argument->byRef;
-        if ($hasBinding) {
-            return null;
-        }
-
-        return self::localName($argument->value);
     }
 }

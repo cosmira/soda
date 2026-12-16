@@ -26,6 +26,8 @@ use PhpParser\NodeFinder;
  */
 final readonly class ParameterInputFacts
 {
+    use LocalVariableScope;
+
     /**
      * Lexical owner supplied by the parser.
      */
@@ -203,7 +205,7 @@ final readonly class ParameterInputFacts
     private static function registration(Node\FunctionLike $listener, string $method): ?array
     {
         $argument = $listener->getAttribute(self::PARENT);
-        $call = $argument?->getAttribute(self::PARENT);
+        $call = $argument instanceof Node ? $argument->getAttribute(self::PARENT) : null;
         $type = $call?->getType();
         if (! in_array($type, ['Expr_MethodCall', 'Expr_NullsafeMethodCall', 'Expr_StaticCall'], true)) {
             return null;
@@ -220,7 +222,7 @@ final readonly class ParameterInputFacts
             return null;
         }
 
-        if (! $call instanceof Expr\CallLike || ! CallableIdentity::isInvocation($call)) {
+        if (! $call instanceof Expr\CallLike) {
             return null;
         }
 
@@ -234,10 +236,14 @@ final readonly class ParameterInputFacts
      */
     private static function listenerArguments(Expr\CallLike $call): array
     {
+        if (! CallableIdentity::isInvocation($call)) {
+            return [];
+        }
+
         $args = [];
         foreach (array_values($call->getArgs()) as $index => $arg) {
             $key = $arg->name?->toString() ?? $index;
-            if ($arg->unpack || array_key_exists($key, $args)) {
+            if ($arg->unpack || array_key_exists($key, $args) || (is_int($key) && ! array_is_list($args))) {
                 return [];
             }
 
@@ -296,10 +302,7 @@ final readonly class ParameterInputFacts
                 return false;
             }
 
-            $write = (new NodeFinder)->findFirst($scope->getStmts() ?? [], static fn (Node $node): bool => $node->getStartFilePos() < $receiver->getStartFilePos()
-                && VariableMutation::isMutationOf($node, $name));
-
-            return ! $write instanceof Node;
+            return ! self::hasLocalWrite($scope->getStmts() ?? [], [$name], $receiver->getStartFilePos());
         }
 
         return false;

@@ -99,6 +99,14 @@ final class NoDeclarationsBeforeEarlyExitTest extends TestCase
         yield 'value is read before the guard' => ['function run(bool $ready): void { $result = 42; audit($result); if (!$ready) { return; } useIt($result); }', 0];
         yield 'value is read inside the guarded branch' => ['function run(bool $ready): void { $result = 42; if (!$ready) { logIt($result); return; } useIt($result); }', 0];
         yield 'value is not used after the guard' => ['function run(bool $ready): void { $result = 42; if (!$ready) { return; } useOther(); }', 0];
+        yield 'nested local write' => ['function run($input, $ready) { $copy = $input; defer(function () { $input = 1; }); if (!$ready) { return; } save($copy); }', 1];
+        yield 'captured snapshot write' => ['function run($input, $ready) { $copy = $input; defer(function () use ($input) { $input = 1; }); if (!$ready) { return; } save($copy); }', 1];
+        yield 'reference capture write' => ['function run($input, $ready) { $copy = $input; defer(function () use (&$input) { $input = 1; }); if (!$ready) { return; } save($copy); }', 0];
+        yield 'shadowed arrow write' => ['function run($input, $ready) { $copy = $input; defer(fn ($input) => $input++); if (!$ready) { return; } save($copy); }', 1];
+        yield 'nested parameter is not a later read' => ['function run($ready) { $copy = 1; if (!$ready) { return; } defer(fn ($copy) => save($copy)); }', 0];
+        yield 'nested parameter is not an earlier read' => ['function run($ready) { $copy = 1; defer(fn ($copy) => save($copy)); if (!$ready) { return; } save($copy); }', 1];
+        yield 'arrow capture is a later read' => ['function run($ready) { $copy = 1; if (!$ready) { return; } defer(fn () => save($copy)); }', 1];
+        yield 'explicit capture is a later read' => ['function run($ready) { $copy = 1; if (!$ready) { return; } defer(function () use ($copy) { save($copy); }); }', 1];
         yield 'closure capture counts as a use' => ['function run(bool $ready): void { $result = 42; register(function () use ($result) { save($result); }); if (!$ready) { return; } flush(); }', 0];
         yield 'assigned closure is a skipped declaration' => ['function run(bool $ready): void { $result = 42; $task = function () use ($result) { save($result); }; if (!$ready) { return; } $task(); }', 1];
         yield 'branching guard keeps the path open' => ['function run(bool $ready): void { $result = 42; if (!$ready) { return; } else { audit(); } useIt($result); }', 0];

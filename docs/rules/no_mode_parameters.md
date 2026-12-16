@@ -55,6 +55,8 @@ public function testDelivery(bool $queued): void
 
 Only the direct boolean flag check is skipped. Explicit dispatch on literal values still counts. For example, a test that polls one operation for completion and checks a cookie for another may deserve two scenarios. Soda still checks helper methods and nested functions independently. It does not skip a whole directory or infer a provider from a docblock.
 
+A Laravel Prompts key listener can use positional or named arguments. A positional argument after a named one cannot establish the key listener contract.
+
 ## Examples
 
 ```php
