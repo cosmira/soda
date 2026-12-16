@@ -58,40 +58,36 @@ trait CognitiveControlFlow
      */
     private function scanBoolean(Node $node, int $depth): void
     {
-        $parts = $this->booleanParts($node);
+        $pending = [];
+        $leaves = [];
         $previous = null;
-        foreach ($parts['operators'] as $operator) {
-            $kind = $this->operator($operator);
+        $cursor = $node;
+        while (true) {
+            $kind = $this->operator($cursor);
+            if ($cursor instanceof Expr\BinaryOp && $kind !== null) {
+                $pending[] = [$cursor, $kind];
+                $cursor = $cursor->left;
+
+                continue;
+            }
+
+            $leaves[] = $cursor;
+            if ($pending === []) {
+                break;
+            }
+
+            [$operator, $kind] = array_pop($pending);
             if ($kind !== $previous) {
                 $this->record($operator, 1, 'boolean '.$kind.' sequence');
                 $previous = $kind;
             }
+
+            $cursor = $operator->right;
         }
 
-        foreach ($parts['leaves'] as $leaf) {
+        foreach ($leaves as $leaf) {
             $this->scan($leaf, $depth);
         }
-    }
-
-    /**
-     * Flatten only boolean binaries; negation and other expressions form new runs.
-     *
-     * @return array{operators: list<Node>, leaves: list<Node>}
-     */
-    private function booleanParts(Node $node): array
-    {
-        $isBinary = $node instanceof Expr\BinaryOp && $this->operator($node) !== null;
-        if (! $isBinary) {
-            return ['operators' => [], 'leaves' => [$node]];
-        }
-
-        $left = $this->booleanParts($node->left);
-        $right = $this->booleanParts($node->right);
-
-        return [
-            'operators' => [...$left['operators'], $node, ...$right['operators']],
-            'leaves'    => [...$left['leaves'], ...$right['leaves']],
-        ];
     }
 
     /**

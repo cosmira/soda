@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Calculate cognitive complexity for long boolean chains without repeatedly copying lists of operators and operands.
+
 ## 3.0.44 - 2026-12-16
 
 - Accept a catch fallback passed to a named constructor argument in an immediate return.

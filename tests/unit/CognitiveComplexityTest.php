@@ -10,6 +10,7 @@ use Cosmira\Soda\Rules\Complexity\MaxCognitiveComplexity;
 use Cosmira\Soda\Support\RuleExpression;
 use InvalidArgumentException;
 use PhpParser\Node\ArgPlaceholder;
+use PhpParser\ParserFactory;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
@@ -40,6 +41,20 @@ final class CognitiveComplexityTest extends TestCase
                 unlink($path);
             }
         }
+    }
+
+    public function testBooleanRunsKeepTheirSourceOrderBeforeNestedExpressions(): void
+    {
+        $source = '<?php function run($x) { return $x'.str_repeat(' && $x', 500).'
+            or ($x xor $x)
+            || !($x && $x); }';
+        $nodes = (new ParserFactory)->createForNewestSupportedVersion()->parse($source);
+        $rows = (new CognitiveComplexity)->collect($nodes);
+        $points = $rows['run']['cognitive_contributions'];
+
+        self::assertSame(['boolean and sequence', 'boolean or sequence', 'boolean xor sequence',
+            'boolean or sequence', 'boolean and sequence'], array_column($points, 'reason'));
+        self::assertSame([1, 1, 2, 2, 3], array_column($points, 'line'));
     }
 
     public static function cases(): iterable
