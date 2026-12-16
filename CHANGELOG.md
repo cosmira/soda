@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+## 3.0.53 - 2026-12-16
+
+- Keep explicit constructor calls and unproven argument binding on classes without constructors out of confirmed representation paths.
+
 ## 3.0.52 - 2026-12-16
 
 - Preserve conditional interface declarations, report each unused location and avoid empty-contract advice for ambiguous parents.

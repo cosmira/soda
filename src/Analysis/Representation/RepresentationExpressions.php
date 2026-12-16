@@ -347,6 +347,10 @@ trait RepresentationExpressions
             return $this->core($node, $args, $frame);
         }
 
+        if ($node['name'] === '__construct') {
+            return $this->unknown('Explicit constructor calls can change existing objects.', $this->point($frame, $node));
+        }
+
         return $this->methodCall($node, $args, $receiver, $frame);
     }
 
@@ -410,9 +414,8 @@ trait RepresentationExpressions
     private function construct(array $node, array &$env, array $frame): array
     {
         $args = $this->arguments($node['args'], $env, $frame);
-        $types = $this->types;
         $class = $node['class'];
-        $type = $class === null ? null : ($types[$class] ?? null);
+        $type = $this->types[$class ?? ''] ?? null;
         if ($class === null || $type === null || ! $type['eligible']) {
             return $this->unknown('Constructor or representation declaration is unknown.', $this->point($frame, $node));
         }
@@ -421,11 +424,14 @@ trait RepresentationExpressions
             return $this->unknown('Cannot instantiate abstract class '.$type['name'].'.', $this->point($frame, $node));
         }
 
-        $object = $this->instance($class, $frame['id'].':new');
         $id = $type['constructor'];
+        if ($id === null && array_filter($args, static fn (array $arg): bool => $arg['name'] !== null || $arg['unpack']) !== []) {
+            return $this->unknown('Cannot bind named or unpacked arguments without a constructor.', $this->point($frame, $node));
+        }
+
+        $object = $this->instance($class, $frame['id'].':new');
         if ($id !== null) {
-            $callables = $this->callables;
-            $callable = $callables[$id] ?? throw new \LogicException('Missing constructor facts for '.$id);
+            $callable = $this->callables[$id] ?? throw new \LogicException('Missing constructor facts for '.$id);
             $object = $this->invoke($callable, $args, $object, $frame, $node);
         }
 

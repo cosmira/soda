@@ -134,6 +134,41 @@ final class RepresentationFlowSafetyTest extends TestCase
         self::assertCount($expected, $report['candidates']);
     }
 
+    #[TestWith(['$input->__construct("Ada")->value()'])]
+    #[TestWith(['$input->__CONSTRUCT("Ada")->value()'])]
+    public function testExplicitConstructorCallsDoNotAllocateObjects(string $expression): void
+    {
+        $report = $this->report(['final class Text {
+            public function __construct(private string $text) {}
+            public function value(): string { return $this->text; }
+        }
+        function run(Text $input): Text { return new Text(trim('.$expression.')); }']);
+
+        self::assertSame([], $report['candidates']);
+        self::assertStringContainsString('Explicit constructor calls', (string) json_encode($report['partial']));
+    }
+
+    #[TestWith(['name: "Ada"', 0])]
+    #[TestWith(['...["name" => "Ada"]', 0])]
+    #[TestWith(['"Ada"', 1])]
+    public function testAllocationWithoutConstructorAcceptsPositionalArguments(string $arguments, int $expected): void
+    {
+        $report = $this->report(['final class Marker {}
+        final class Text {
+            public function __construct(private string $text) {}
+            public function value(): string { return $this->text; }
+        }
+        function run(Text $input): Text {
+            new Marker('.$arguments.');
+            return new Text(trim($input->value()));
+        }']);
+
+        self::assertCount($expected, $report['candidates']);
+        if ($expected === 0) {
+            self::assertStringContainsString('without a constructor', (string) json_encode($report['partial']));
+        }
+    }
+
     public function testUnresolvedConstructorOperationStopsFurtherInitialization(): void
     {
         $report = $this->report([
