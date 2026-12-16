@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+## 3.0.16 - 2026-12-16
+
+- Prevent quality and research reports from overwriting PHP files loaded
+  during analysis or formatting. Both destinations are checked before writing.
+- Reject invalid metric scopes passed through the console API without a type error.
+
 ## 3.0.15 - 2026-12-16
 
 - Exclude helpers shared with PHP 8.4 property hooks from call-order checks.

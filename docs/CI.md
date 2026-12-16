@@ -75,7 +75,8 @@ and research reports. Soda checks the destinations before loading the project
 configuration. Before analysis, Soda also rejects reports that would overwrite
 a discovered source file or a loaded PHP file, including the project configuration.
 This protection also covers sources excluded by `--exclude`, `soda.php`, or the
-automatic `vendor` exclusion.
+automatic `vendor` exclusion. Before writing either report, Soda checks again
+for PHP files loaded by rules or report formatters.
 If it cannot encode or fully write a requested report, the command
 exits with status 1 even when no rule found a violation.
 

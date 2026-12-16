@@ -365,6 +365,52 @@ final class QualityCommandTest extends TestCase
         }
     }
 
+    #[TestWith(['--report-file'])]
+    #[TestWith(['--research-json'])]
+    public function testReportsProtectFilesLoadedByChecks(string $option): void
+    {
+        $project = $this->minimalConfiguredProject('soda-check-input');
+        $data = $project['dir'].'/data.inc';
+        $other = $project['dir'].'/other.json';
+        file_put_contents($data, '<?php return 42;');
+        file_put_contents($project['soda'], <<<'PHP'
+<?php
+return \Cosmira\Soda\Config\Soda::configure()->with([new class extends \Cosmira\Soda\Contracts\Check {
+    public function id(): string { return 'custom'; }
+    public function checkProject(\Cosmira\Soda\Analysis\ProjectFacts $project): iterable {
+        require __DIR__.'/data.inc';
+        return [];
+    }
+}]);
+PHP);
+
+        try {
+            $container = new Application();
+            $artisan = new ConsoleApplication($container, new Dispatcher($container), '8.0');
+            $artisan->setAutoExit(false);
+            $artisan->add($container->make(QualityCommand::class));
+            $input = new ArrayInput([
+                'command'         => 'quality',
+                'path'            => [$project['dir']],
+                '--report-type'   => 'json',
+                '--report-file'   => $option === '--report-file' ? $data : $other,
+                '--research-json' => $option === '--research-json' ? $data : $other,
+            ]);
+            $output = new BufferedOutput();
+
+            self::assertSame(1, $artisan->run($input, $output));
+            self::assertStringContainsString('Cannot overwrite input', $output->fetch());
+            self::assertSame('<?php return 42;', file_get_contents($data));
+            self::assertFileDoesNotExist($other);
+        } finally {
+            unlink($data);
+            if (is_file($other)) {
+                unlink($other);
+            }
+            $this->cleanupMinimalConfiguredProject($project);
+        }
+    }
+
     public function testHardLinkedReportsCannotOverwriteEachOther(): void
     {
         $project = $this->minimalConfiguredProject('soda-linked-reports');

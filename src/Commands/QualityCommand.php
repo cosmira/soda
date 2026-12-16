@@ -177,9 +177,9 @@ final class QualityCommand extends Command
             $inputs = [...$files, ...get_included_files()];
             throw_if(in_array($report, $inputs, true), ConfigException::class, 'Cannot overwrite input: '.$report);
             $target = stat($report);
-            throw_if($target === false, ConfigException::class, 'Cannot inspect report: '.$report);
+            $links = $target === false ? throw new ConfigException('Cannot inspect report: '.$report) : $target['nlink'];
 
-            if ($target['nlink'] <= 1 && ! is_link($report)) {
+            if ($links <= 1 && ! is_link($report)) {
                 continue;
             }
 
@@ -365,6 +365,8 @@ final class QualityCommand extends Command
             $outputs[$research] = $this->json((new ResearchJsonReportFormatter)->format($result));
         }
 
+        // Checks and formatters can load additional PHP files after discovery.
+        $this->protectInputs(array_keys($outputs), []);
         foreach ($outputs as $path => $content) {
             throw_if(file_put_contents($path, $content) !== strlen($content), ConfigException::class, 'Failed to write report to '.$path);
         }

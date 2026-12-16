@@ -66,6 +66,8 @@ final class FactCatalogTest extends TestCase
         }
         self::assertSame(1, $application->run(new ArrayInput(['command' => 'list:metrics', 'scope' => 'missing']), $output));
         self::assertStringContainsString('Available scopes: file, class, method.', $output->fetch());
+        self::assertSame(1, $application->run(new ArrayInput(['command' => 'list:metrics', 'scope' => ['class']]), $output));
+        self::assertStringContainsString('Available scopes: file, class, method.', $output->fetch());
     }
 
     public function testExpressionCompilesOncePerInstanceAndKeepsMeasuredValues(): void

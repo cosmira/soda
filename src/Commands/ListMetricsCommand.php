@@ -26,8 +26,8 @@ final class ListMetricsCommand extends Command
     {
         $scope = $this->argument('scope');
         $facts = FactCatalog::all();
-        $isUnknown = $scope !== null && ! isset($facts[$scope]);
-        if ($isUnknown) {
+        if ($scope !== null && ! in_array($scope, array_keys($facts), true)) {
+            $scope = is_string($scope) ? $scope : get_debug_type($scope);
             $this->error('Unknown metric scope "'.$scope.'". Available scopes: '.implode(', ', array_keys($facts)).'.');
 
             return self::FAILURE;
