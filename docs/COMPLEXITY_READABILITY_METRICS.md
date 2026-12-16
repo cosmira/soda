@@ -33,6 +33,10 @@ Reports `if` branches that only return opposite boolean literals. Read [examples
 
 Reports comparisons of an already boolean expression with `true` or `false`. Read [examples, options, and analysis boundaries](rules/no_redundant_boolean_comparisons.md).
 
+### no_list_rebuild_in_loop
+
+This optional rule detects loops that copy a growing list to append one value. See [examples and limits](rules/no_list_rebuild_in_loop.md).
+
 ### no_non_iterating_loops
 
 Loops that always exit on the first pass. See [examples and limits](rules/no_non_iterating_loops.md).

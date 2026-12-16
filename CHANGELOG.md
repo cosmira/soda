@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Add the optional `no_list_rebuild_in_loop` rule for repeated copies of local lists.
 - Avoid repeatedly copying growing lists while collecting commands, method calls and analysis traces.
 
 ## 3.0.63 - 2026-12-17

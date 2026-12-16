@@ -28,7 +28,7 @@ final class RuleCatalogTest extends TestCase
         self::assertSame([
             'max_effective_methods_per_class', 'max_effective_class_length',
         ], array_values($missing));
-        foreach (['no_deprecated_class_constants', 'no_renamed_parameters', 'duplicate_methods'] as $extra) {
+        foreach (['no_deprecated_class_constants', 'no_renamed_parameters', 'no_list_rebuild_in_loop', 'duplicate_methods'] as $extra) {
             self::assertContains($extra, $ids);
         }
     }

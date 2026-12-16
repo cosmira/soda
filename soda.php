@@ -8,6 +8,7 @@ use Cosmira\Soda\Config\Soda;
 use Cosmira\Soda\Rules\Architecture\ModuleBoundaries;
 use Cosmira\Soda\Rules\Architecture\NoDependencyCycles;
 use Cosmira\Soda\Rules\Complexity\MaxCyclomaticComplexity;
+use Cosmira\Soda\Rules\Complexity\NoListRebuildInLoop;
 use Cosmira\Soda\Rules\Design\DuplicateMethods;
 use Cosmira\Soda\Rules\Documentation\MultilineConstantPhpDoc;
 use Cosmira\Soda\Rules\Documentation\MultilineMethodPhpDoc;
@@ -53,6 +54,7 @@ foreach ([
     $properties,
     new NoDeprecatedClassConstants(),
     new NoRenamedParameters(),
+    new NoListRebuildInLoop(),
     new ModuleBoundaries('Cosmira\\Soda\\Rules', exports: []),
     new NoDependencyCycles([
         'Cosmira\Soda\Analysis',

@@ -109,6 +109,7 @@ for `RuleCatalog::checks()`. Its sections are `structural`, `complexity`, and
 | [no_repeated_string_literals](no_repeated_string_literals.md) | Repeated expression string literals | yes | yes |
 | [no_return_in_finally](no_return_in_finally.md) | Returns inside finally | yes | yes |
 | [no_unneeded_ternary](no_unneeded_ternary.md) | Unneeded boolean ternaries | yes | yes |
+| [no_list_rebuild_in_loop](no_list_rebuild_in_loop.md) | Repeated list copies in loops | no | yes |
 | [no_non_iterating_loops](no_non_iterating_loops.md) | Loops that always exit on the first pass | yes | yes |
 | [no_redundant_nullsafe](no_redundant_nullsafe.md) | Redundant nullsafe property reads before `??` | yes | yes |
 | [no_useless_concat](no_useless_concat.md) | Adjacent literals and simple sprintf suffixes | yes | yes |
