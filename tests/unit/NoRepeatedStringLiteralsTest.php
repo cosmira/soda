@@ -90,6 +90,16 @@ PHP;
         self::assertStringContainsString('"ready"', $finding->message);
     }
 
+    public function testBinaryStringsRetainDistinctBytesInReports(): void
+    {
+        $source = '<?php class Frame { function send() { write("frame\xff", "frame\xff", "frame\xff", "frame\xfe", "frame\xfe", "frame\xfe"); } }';
+        $findings = FiveRuleFixture::findings(new NoRepeatedStringLiterals, $source);
+
+        self::assertCount(2, $findings);
+        self::assertStringContainsString('0x6672616d65ff', $findings[0]->message);
+        self::assertStringContainsString('0x6672616d65fe', $findings[1]->message);
+    }
+
     public function testArrayKeysAreExcludedUntilExplicitlyIncluded(): void
     {
         $source = '<?php class Worker { function run() { send(["status" => 1, "status" => 2, "status" => 3]); } }';

@@ -74,11 +74,12 @@ final class NoRepeatedStringLiterals extends Check
                     continue;
                 }
 
+                $literal = json_encode($group['value']);
                 yield new Violation(
                     rule: $this->id(), file: $file->path, value: $count, threshold: $this->minOccurrences - 1,
                     class: ($class->namespacedName ?? $class->name)?->toString() ?? '{anonymous-class@'.$class->getStartLine().'}',
                     line: $lines[$this->minOccurrences - 1],
-                    message: 'Repeated string '.json_encode($group['value'], JSON_INVALID_UTF8_SUBSTITUTE).' at lines '.implode(', ', $lines)
+                    message: 'Repeated string '.($literal === false ? '0x'.bin2hex($group['value']) : $literal).' at lines '.implode(', ', $lines)
                         .'. Name a shared protocol value when it has one meaning; configure intentional repetitions explicitly.',
                 );
             }

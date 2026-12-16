@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+## 3.0.10 - 2026-12-16
+
+- Display repeated strings that contain invalid UTF-8 as hexadecimal bytes
+  so different binary values produce distinct diagnostics.
+
 ## 3.0.9 - 2026-12-16
 
 - Preserve inferred Laravel event parameters with nullable dispatchers and
