@@ -32,17 +32,26 @@ trait CollectsDesignFacts
      * in this file take precedence even when the call precedes the declaration.
      *
      * @param list<Node>          $nodes
-     * @param array<string, true> $functions
+     * @param array<string, bool> $functions
      */
     private static function resolveLocalCalls(array $nodes, array $functions): void
     {
         foreach ((new NodeFinder)->findInstanceOf($nodes, Node\Expr\FuncCall::class) as $call) {
             /** @var Node\Name|null $local */
             $local = $call->name->getAttribute('namespacedName');
-            if ($local !== null && array_key_exists($local->toLowerString(), $functions)) {
-                $local->setAttribute('parent', $call);
-                $call->name = $local;
+            $unconditional = $local === null ? null : ($functions[$local->toLowerString()] ?? null);
+            if ($local === null || $unconditional === null) {
+                continue;
             }
+
+            if (! $unconditional) {
+                $call->setAttribute('sodaConditionalFunction', true);
+
+                continue;
+            }
+
+            $local->setAttribute('parent', $call);
+            $call->name = $local;
         }
     }
 

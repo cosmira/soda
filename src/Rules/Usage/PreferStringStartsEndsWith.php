@@ -49,12 +49,7 @@ final class PreferStringStartsEndsWith extends Check
                 continue;
             }
 
-            [$call, $literal] = $this->substrSide($comparison, $file);
-            if (! $call instanceof FuncCall || ! $literal instanceof String_) {
-                continue;
-            }
-
-            $replacement = $this->replacement($call, $literal);
+            $replacement = $this->comparisonReplacement($comparison);
             if ($replacement === null) {
                 continue;
             }
@@ -73,44 +68,28 @@ final class PreferStringStartsEndsWith extends Check
 
     /**
      * Accept one side holding a substr call and the other a string literal.
-     *
-     * @return array{FuncCall|null, String_|null}
      */
-    private function substrSide(BinaryOp $comparison, FileFacts $facts): array
+    private function comparisonReplacement(BinaryOp $comparison): ?string
     {
-        foreach ([$comparison->left, $comparison->right] as $side) {
-            $other = $comparison->left === $side ? $comparison->right : $comparison->left;
-            if (! $side instanceof FuncCall || ! $other instanceof String_ || ! CallableIdentity::isInvocation($side)) {
-                continue;
-            }
-
-            if (! $this->isNativeSubstr($side, $facts)) {
-                continue;
-            }
-
-            if (is_numeric($other->value) && in_array($comparison->getOperatorSigil(), ['==', '!='], true)) {
-                continue;
-            }
-
-            return [$side, $other];
+        $call = $comparison->left;
+        $literal = $comparison->right;
+        if ($call instanceof String_) {
+            [$call, $literal] = [$literal, $call];
         }
 
-        return [null, null];
-    }
-
-    /**
-     * A same-file namespace function takes precedence over PHP's fallback.
-     */
-    private function isNativeSubstr(FuncCall $call, FileFacts $facts): bool
-    {
-        if (! $call->name instanceof Name || $call->name->toLowerString() !== 'substr') {
-            return false;
+        if (! $call instanceof FuncCall || ! $literal instanceof String_ || ! CallableIdentity::isInvocation($call)) {
+            return null;
         }
 
-        /** @var Name|null $local */
-        $local = $call->name->getAttribute('namespacedName');
+        if (! $call->name instanceof Name || $call->name->toLowerString() !== 'substr' || $call->hasAttribute('sodaConditionalFunction')) {
+            return null;
+        }
 
-        return ! $local instanceof Name || ! array_key_exists($local->toLowerString(), array_change_key_case($facts->metrics['methods']));
+        if (is_numeric($literal->value) && in_array($comparison->getOperatorSigil(), ['==', '!='], true)) {
+            return null;
+        }
+
+        return $this->replacement($call, $literal);
     }
 
     /**
@@ -119,12 +98,12 @@ final class PreferStringStartsEndsWith extends Check
     private function replacement(FuncCall $call, String_ $literal): ?string
     {
         $args = array_values($call->getArgs());
-        if (! $this->hasPositionalSlice($args)) {
+        $offset = $args[1]->value ?? null;
+        if ($offset === null || ! $this->hasPositionalSlice($args)) {
             return null;
         }
 
         $width = strlen($literal->value);
-        $offset = $args[1]->value;
         $length = $args[2]->value ?? null;
         if ($length !== null && (! $length instanceof LNumber || $length->value !== $width)) {
             return null;
@@ -144,7 +123,7 @@ final class PreferStringStartsEndsWith extends Check
      */
     private function hasPositionalSlice(array $args): bool
     {
-        if (count($args) < 2 || count($args) > 3) {
+        if (count($args) > 3) {
             return false;
         }
 

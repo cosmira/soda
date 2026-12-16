@@ -34,7 +34,7 @@ final class NoUselessConcat extends Check
                 continue;
             }
 
-            $message = $this->message($concat, $file);
+            $message = $this->message($concat);
             if ($message === null) {
                 continue;
             }
@@ -50,7 +50,7 @@ final class NoUselessConcat extends Check
     /**
      * A percent sign in a suffix is data and must stay outside the format string.
      */
-    private function message(Concat $concat, FileFacts $file): ?string
+    private function message(Concat $concat): ?string
     {
         if ($concat->left instanceof String_ && $concat->right instanceof String_) {
             return 'Combine these string literals into one literal, preserving their bytes and escaping.';
@@ -61,7 +61,7 @@ final class NoUselessConcat extends Check
             return null;
         }
 
-        return $this->canAppendSprintfSuffix($call, $file)
+        return $this->canAppendSprintfSuffix($call)
             ? 'For native sprintf, pass the suffix as a final %s argument. Preserve evaluation order.'
             : null;
     }
@@ -82,19 +82,13 @@ final class NoUselessConcat extends Check
     /**
      * A same-file namespace function takes precedence over the native fallback.
      */
-    private function canAppendSprintfSuffix(Expr\FuncCall $call, FileFacts $file): bool
+    private function canAppendSprintfSuffix(Expr\FuncCall $call): bool
     {
         if (! $call->name instanceof Node\Name || $call->name->toLowerString() !== 'sprintf') {
             return false;
         }
 
-        /** @var Node\Name|null $local */
-        $local = $call->name->getAttribute('namespacedName');
-        if ($local instanceof Node\Name && array_key_exists($local->toLowerString(), array_change_key_case($file->metrics['methods']))) {
-            return false;
-        }
-
-        return $this->hasSimpleFormat($call);
+        return ! $call->hasAttribute('sodaConditionalFunction') && $this->hasSimpleFormat($call);
     }
 
     /**

@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+## 3.0.23 - 2026-12-16
+
+- Skip substring search advice when a conditional namespace function in the
+  same file may override strpos or mb_strpos. Resolve these overrides once
+  per file for search, prefix, suffix and formatting checks.
+
 ## 3.0.22 - 2026-12-16
 
 - Ignore commented empty statements between a broad catch and its fallback

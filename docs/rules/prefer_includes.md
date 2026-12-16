@@ -14,6 +14,10 @@ The same risk applies to `mb_strpos($text, $seed) == false`. Use a strict compar
 
 Soda checks searches with an omitted offset or a literal zero. It skips other offsets and unpacked arguments because they can change the search range.
 
+If the same file declares a namespace function named `strpos` or `mb_strpos`,
+Soda skips unqualified calls even when the declaration is conditional.
+Explicit global calls and imports of the native functions are still checked.
+
 ## Examples
 
 ```php

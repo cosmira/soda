@@ -22,9 +22,12 @@ use Cosmira\Soda\Rules\Architecture\NoRuntimeTypeAliases;
 use Cosmira\Soda\Rules\Architecture\NoServiceLocatorCalls;
 use Cosmira\Soda\Rules\Architecture\NoSubprocessExecution;
 use Cosmira\Soda\Rules\Architecture\NoSymbolTableMutation;
+use Cosmira\Soda\Rules\Complexity\NoUselessConcat;
 use Cosmira\Soda\Rules\Structure\MaxArguments;
 use Cosmira\Soda\Rules\Structure\NoAskThenTellPatterns;
 use Cosmira\Soda\Rules\Usage\NoUnusedParameters;
+use Cosmira\Soda\Rules\Usage\PreferIncludes;
+use Cosmira\Soda\Rules\Usage\PreferStringStartsEndsWith;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
@@ -60,6 +63,22 @@ final class CallableContractRegressionTest extends TestCase
         }';
 
         self::assertSame([3, 5, 10], array_column($this->findings([$source], new $rule), 'line'));
+    }
+
+    #[TestWith([PreferIncludes::class, 'strpos', '($text, "a") !== false'])]
+    #[TestWith([PreferIncludes::class, 'mb_strpos', '($text, "a") == false'])]
+    #[TestWith([PreferStringStartsEndsWith::class, 'substr', '($text, 0, 1) === "a"'])]
+    #[TestWith([NoUselessConcat::class, 'sprintf', '("%s", $text) . "!"'])]
+    public function testStringRewritesRequireNativeSemantics(string $rule, string $name, string $suffix): void
+    {
+        $source = '<?php namespace App;
+            use function '.$name.' as original;
+            if ($custom) { function '.strtoupper($name).'(...$args) { return true; } }
+            echo '.$name.$suffix.';
+            echo \\'.$name.$suffix.';
+            echo original'.$suffix.';';
+
+        self::assertSame([5, 6], array_column($this->findings([$source], new $rule), 'line'));
     }
 
     public function testLocalCallKeepsItsSourceSpanAndParent(): void

@@ -37,6 +37,7 @@ final class PreferStringStartsEndsWithTest extends TestCase
         yield 'loose numeric comparison' => ['substr($text, 0, 2) == "01"', 0];
         yield 'named arguments reordered' => ['substr(offset: 2, string: 0, length: 1) === "0"', 0];
         yield 'unpacked arguments' => ['substr(...$args) === "ok"', 0];
+        yield 'missing offset' => ['substr($text) === "sku"', 0];
         yield 'full string comparison' => ['substr($text, 0) === "sku"', 0];
         yield 'length does not match the literal' => ['substr($text, 0, 4) === "sku"', 0];
         yield 'suffix longer than the offset' => ['substr($text, -2, 4) === ".php"', 0];

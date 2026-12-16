@@ -98,7 +98,7 @@ use PhpParser\Node;
  *   interfaceUsage?: InterfaceUsage|array{},
  *   methodUsage?: list<Declaration>,
  *   cohesion?: BehaviorTypes,
- *   namespaceFunctions?: array<string, true>,
+ *   namespaceFunctions?: array<string, bool>,
  *   typeDeclarations?: list<string>, file_loc: int, classes_count: int, cognitiveExtras?: array<string, CognitiveRow>,
  *   classes: array<string, ClassFacts>, methods: array<string, MethodFacts>,
  *   namespaces: array<string, int>, interfaceParents: array<string, list<string>>,

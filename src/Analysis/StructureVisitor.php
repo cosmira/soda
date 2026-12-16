@@ -54,9 +54,9 @@ final class StructureVisitor extends FactVisitor
     private array $typeDeclarations = [];
 
     /**
-     * Unconditional functions shadow global fallbacks even before their declaration.
+     * Whether each namespace function is declared unconditionally.
      *
-     * @var array<string, true>
+     * @var array<string, bool>
      */
     private array $namespaceFunctions = [];
 
@@ -278,8 +278,10 @@ final class StructureVisitor extends FactVisitor
 
         /** @var Node|null $parent */
         $parent = $node->getAttribute(self::PARENT);
-        if ($parent instanceof Node && $parent->getType() === 'Stmt_Namespace' && str_contains($name, '\\')) {
-            $this->namespaceFunctions[strtolower($name)] = true;
+        if (str_contains($name, '\\')) {
+            $key = strtolower($name);
+            $this->namespaceFunctions[$key] = ($this->namespaceFunctions[$key] ?? false)
+                || ($parent instanceof Node && $parent->getType() === 'Stmt_Namespace');
         }
 
         $loc = $this->linesBetween($node->getStartLine(), $node->getEndLine());

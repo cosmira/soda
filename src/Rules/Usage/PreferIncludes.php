@@ -77,7 +77,8 @@ final class PreferIncludes extends Check
 
         $name = $call->name->toLowerString();
 
-        return in_array($name, ['strpos', 'mb_strpos'], true) && $this->hasZeroOffset($call) ? $name : null;
+        return in_array($name, ['strpos', 'mb_strpos'], true)
+            && ! $call->hasAttribute('sodaConditionalFunction') && $this->hasZeroOffset($call) ? $name : null;
     }
 
     /**
