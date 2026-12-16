@@ -29,8 +29,23 @@ final class UnusedMethodCalls
     {
         $bindings['this'] = $hasThis ? 'this' : null;
 
-        $receivers = [];
         $methods = [];
+
+        return self::scopedCalls($nodes, $bindings, $methods);
+    }
+
+    /**
+     * Resolve assignments against reads in the same lexical scope.
+     *
+     * @param Node[]                           $nodes
+     * @param array<string, string|null>       $bindings
+     * @param array<string, list<string|null>> $methods
+     *
+     * @return list<MethodCall>
+     */
+    private static function scopedCalls(array $nodes, array $bindings, array &$methods): array
+    {
+        $receivers = [];
         $calls = self::calls($nodes, $bindings, $receivers, $methods);
         foreach ($receivers as $name => $targets) {
             foreach (array_unique($targets) as $receiver) {
@@ -57,18 +72,27 @@ final class UnusedMethodCalls
     {
         $calls = [];
         foreach ($nodes as $node) {
-            $isSeparate = $node instanceof Stmt\ClassLike || $node->getType() === 'Stmt_Function';
+            $isSeparate = $node instanceof Stmt\ClassLike || in_array($node->getType(), ['Stmt_Function', 'ClosureUse'], true);
             if ($isSeparate) {
                 continue;
             }
 
-            $nested = $node instanceof Node\FunctionLike ? self::scopeBindings($node, $bindings) : $bindings;
+            if ($node instanceof Node\FunctionLike) {
+                $reads = [];
+                $nested = self::scopeBindings($node, $bindings, $reads);
+                $children = self::children($node, $reads);
+                array_push($calls, ...self::scopedCalls($children, $nested, $reads));
+                self::mergeCapturedReads($node, $nested, $reads, $methods);
+
+                continue;
+            }
+
             $call = self::call($node, $bindings, $receivers, $parent);
             if ($call !== null) {
                 $calls[] = $call;
             }
 
-            array_push($calls, ...self::calls(self::children($node, $methods), $nested, $receivers, $methods, $node));
+            array_push($calls, ...self::calls(self::children($node, $methods), $bindings, $receivers, $methods, $node));
         }
 
         return $calls;

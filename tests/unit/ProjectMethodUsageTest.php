@@ -211,6 +211,19 @@ final class ProjectMethodUsageTest extends TestCase
                 'class Owner { private function save() {} private function load() {} private function dead() {} function run(self $item) { $alias '.$operator.' $item; $alias->save(); $alias?->load(); } }',
             ], ['Owner::dead']];
         }
+        foreach (['function ($alias) { $alias->dead(); }', 'fn ($alias) => $alias->dead()', 'function () { $alias = new Other; $alias->dead(); }'] as $shadow) {
+            yield 'local alias shadow '.$shadow => [[
+                'class Owner { private function save() {} private function dead() {} function run() { $alias = $this; $alias->save(); return '.$shadow.'; } }',
+            ], ['Owner::dead']];
+        }
+        foreach (['function () use ($alias) { $alias->load(); }', 'fn () => $alias->load()'] as $capture) {
+            yield 'local alias capture '.$capture => [[
+                'class Owner { private function save() {} private function load() {} private function dead() {} function run() { $alias = $this; $alias->save(); return '.$capture.'; } }',
+            ], ['Owner::dead']];
+        }
+        yield 'reference capture can export a new receiver' => [[
+            'class Owner { private function save() {} private function load() {} function run() { $f = function () use (&$alias) { $alias = $this; $alias->load(); }; $f(); $alias->save(); } }',
+        ], []];
         yield 'nested assignment exposes the receiver' => [['class Owner { private function save() {} function run() { consume($alias = $this); $alias->run(); } }'], []];
         yield 'escaping alias stays uncertain' => [['class Owner { private function save() {} function run() { $alias = $this; $alias->run(); consume($alias); } }'], []];
         yield 'dynamic alias call stays uncertain' => [['class Owner { private function save() {} function run($method) { $alias = $this; $alias->$method(); } }'], []];

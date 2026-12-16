@@ -100,13 +100,29 @@ trait UnusedMethodReceivers
     }
 
     /**
+     * Parameters shadow outer names even when the closure captures other receivers.
+     *
+     * @param array<string, string|null>       $bindings
+     * @param array<string, list<string|null>> $reads
+     * @param array<string, list<string|null>> $outer
+     */
+    private static function mergeCapturedReads(Node\FunctionLike $node, array $bindings, array $reads, array &$outer): void
+    {
+        $visible = $node instanceof Expr\Closure ? array_intersect_key($reads, $bindings) : $reads;
+        foreach (array_diff_key($visible, self::parameters($node->getParams())) as $name => $methods) {
+            $outer[$name] = [...($outer[$name] ?? []), ...$methods];
+        }
+    }
+
+    /**
      * Only explicit captures cross a regular closure boundary.
      *
-     * @param array<string, string|null> $outer
+     * @param array<string, string|null>       $outer
+     * @param array<string, list<string|null>> $reads
      *
      * @return array<string, string|null>
      */
-    private static function scopeBindings(Node\FunctionLike $node, array $outer): array
+    private static function scopeBindings(Node\FunctionLike $node, array $outer, array &$reads): array
     {
         $bindings = self::parameters($node->getParams());
         $static = property_exists($node, 'static') && $node->static === true;
@@ -117,8 +133,13 @@ trait UnusedMethodReceivers
 
         foreach ($node->uses as $use) {
             $name = $use->var->name;
-            if (is_string($name)) {
-                $bindings[$name] = $outer[$name] ?? null;
+            if (! is_string($name)) {
+                continue;
+            }
+
+            $bindings[$name] = $outer[$name] ?? null;
+            if ($use->byRef) {
+                $reads[$name][] = null;
             }
         }
 
