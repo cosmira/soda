@@ -6,10 +6,10 @@ namespace Cosmira\Soda;
 
 use Cosmira\Soda\Analysis\CommentedCodeDetector;
 use Cosmira\Soda\Analysis\ParserException;
+use Cosmira\Soda\Analysis\Runner;
 use Cosmira\Soda\Analysis\SourceCommentIssueScanner;
 use Cosmira\Soda\Rules\Structure\NoCommentedOutCode;
 use Cosmira\Soda\Rules\Structure\NoTodoFixmeComments;
-use Cosmira\Soda\Tests\FiveRuleFixture;
 use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
 
@@ -19,16 +19,20 @@ final class SourceCommentIssueScannerTest extends TestCase
     #[TestWith([NoCommentedOutCode::class, '$job->retry();'])]
     public function testFailedCommentScanReportsTheParserError(string $rule, string $comment): void
     {
+        $runner = new Runner;
+        $path = tempnam(sys_get_temp_dir(), 'soda-comments-');
+        file_put_contents($path, '<?php // '.$comment);
         $previous = ini_set('pcre.backtrack_limit', '0');
 
         try {
-            $issues = FiveRuleFixture::findings(new $rule, '<?php // '.$comment);
+            $issues = $runner->check([$path], [new $rule])->violations->all();
         } finally {
             ini_set('pcre.backtrack_limit', $previous);
+            unlink($path);
         }
 
         self::assertSame(['parse_error'], array_column($issues, 'rule'));
-        self::assertStringContainsString('Backtrack limit exhausted', $issues[0]->message);
+        self::assertStringContainsString('Cannot scan comments: Backtrack limit exhausted', $issues[0]->message);
     }
 
     #[TestWith(['$job->retry();'])]
