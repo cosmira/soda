@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+## 3.0.34 - 2026-12-16
+
+- Traverse module and constructor dependencies iteratively so deep graphs no longer exhaust the PHP call stack.
+
 ## 3.0.33 - 2026-12-16
 
 - Recognize nullable tuple returns in either union order in PHP and PHPDoc.

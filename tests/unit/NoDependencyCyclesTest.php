@@ -111,6 +111,22 @@ final class NoDependencyCyclesTest extends TestCase
         self::assertSame(['a', 'a'], StronglyConnectedComponents::cyclePath(['a' => ['a']], ['a']));
     }
 
+    public function testDeepDependencyChainClosesWithoutUsingThePhpCallStack(): void
+    {
+        $graph = [];
+        for ($i = 0; $i < 20000; $i++) {
+            $graph['m'.$i] = ['m'.($i + 1)];
+        }
+
+        $graph['m20000'] = ['m1'];
+        $components = (new StronglyConnectedComponents)->collect($graph);
+
+        self::assertCount(2, $components);
+        self::assertCount(20000, $components[0]);
+        self::assertCount(20001, StronglyConnectedComponents::cyclePath($graph, $components[0]));
+        self::assertSame(['m0'], $components[1]);
+    }
+
     public function testComponentFinderHandlesLongCycleAndResetsBetweenProjects(): void
     {
         $finder = new StronglyConnectedComponents;
