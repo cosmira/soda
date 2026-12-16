@@ -6,10 +6,11 @@ namespace Cosmira\Soda\Analysis\Composition;
 
 use Cosmira\Soda\Analysis\Complexity\CompoundConditionFingerprint;
 use Cosmira\Soda\Analysis\Complexity\CompoundConditionScope;
+use Cosmira\Soda\Analysis\Complexity\StatementLists;
 use Cosmira\Soda\Analysis\Control\TypeDispatchAnalysis;
 use Cosmira\Soda\Analysis\ForwardedCall;
 use Cosmira\Soda\Analysis\Structure\Delegation\TrivialDelegatingMethodProbe;
-use PhpParser\Node;
+use Cosmira\Soda\Analysis\Usage\ParameterRead;
 use PhpParser\Node\Expr;
 use PhpParser\Node\Stmt;
 use PhpParser\NodeFinder;
@@ -65,25 +66,27 @@ final class MethodBehaviorFacts
             return null;
         }
 
-        $field = '*';
-        foreach ($method->stmts ?? [] as $statement) {
-            if ($statement->getType() === 'Stmt_Nop') {
-                continue;
-            }
-
-            if ($field !== '*' || ! $statement instanceof Stmt\Expression) {
-                return null;
-            }
-
-            $assignment = $statement->expr;
-            if (! $assignment instanceof Expr\Assign || ! $assignment->expr instanceof Expr\Variable) {
-                return null;
-            }
-
-            $field = self::directProperty($assignment->var);
+        $statements = StatementLists::executable($method->stmts ?? []);
+        if ($statements === []) {
+            return '*';
         }
 
-        return $field;
+        if (count($statements) !== 1 || ! $statements[0] instanceof Stmt\Expression) {
+            return null;
+        }
+
+        $assignment = $statements[0]->expr;
+        if (! $assignment instanceof Expr\Assign) {
+            return null;
+        }
+
+        foreach ($method->params as $parameter) {
+            if (ParameterRead::isVariable($assignment->expr, $parameter)) {
+                return self::directProperty($assignment->var);
+            }
+        }
+
+        return null;
     }
 
     /**
@@ -92,7 +95,7 @@ final class MethodBehaviorFacts
     private static function directProperty(Expr $property): ?string
     {
         $isDirect = $property instanceof Expr\PropertyFetch && $property->var instanceof Expr\Variable;
-        if (! $isDirect || $property->var->name !== 'this' || ! $property->name instanceof Node\Identifier) {
+        if (! $isDirect || $property->var->name !== 'this' || $property->name instanceof Expr) {
             return null;
         }
 
@@ -111,8 +114,9 @@ final class MethodBehaviorFacts
         foreach ((new CompoundConditionScope)->conditions($method->stmts ?? []) as $condition) {
             $properties = [];
             foreach ((new NodeFinder)->findInstanceOf($condition, Expr\PropertyFetch::class) as $property) {
-                if ($property->var instanceof Expr\Variable && $property->var->name === 'this' && $property->name instanceof Node\Identifier) {
-                    $properties[$property->name->toString()] = true;
+                $name = self::directProperty($property);
+                if ($name !== null) {
+                    $properties[$name] = true;
                 }
             }
 
@@ -134,7 +138,7 @@ final class MethodBehaviorFacts
     {
         $owners = [];
         foreach ((new NodeFinder)->findInstanceOf($condition, Expr\ClassConstFetch::class) as $constant) {
-            if (! $constant->class instanceof Node\Name) {
+            if ($constant->class instanceof Expr) {
                 continue;
             }
 

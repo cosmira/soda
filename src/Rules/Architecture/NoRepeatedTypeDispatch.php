@@ -16,6 +16,8 @@ use PhpParser\NodeFinder;
 
 /**
  * Repeated resolution of the same type family belongs behind one operation boundary.
+ *
+ * @phpstan-import-type ProjectTypes from BehaviorComposition
  */
 #[Rule(
     label: 'Repeated type dispatch:',
@@ -91,7 +93,7 @@ final class NoRepeatedTypeDispatch extends Check
             $groups = [];
             foreach ($type['methods'] as $method) {
                 foreach ($method['dispatches'] as $family) {
-                    $key = serialize([$family, $this->selectorBinding($family['selector'], $method, $resolved)]);
+                    $key = serialize([$family, $this->selectorBinding($family['selector'], $method['scope'], $resolved)]);
                     $group = $groups[$key] ?? ['family' => $family['types'], 'methods' => []];
                     $methods = $group['methods'];
                     $methods[$method['origin']] = $method['name'];
@@ -116,16 +118,17 @@ final class NoRepeatedTypeDispatch extends Check
 
     /**
      * A parent's private selector and a child's same-named property occupy different slots.
+     *
+     * @param ProjectTypes $resolved
      */
-    private function selectorBinding(?string $selector, array $method, array $resolved): ?string
+    private function selectorBinding(?string $selector, ?string $scope, array $resolved): ?string
     {
-        if (! str_starts_with($selector ?? '', '$this->')) {
+        if ($scope === null || $selector === null || ! str_starts_with($selector, '$this->')) {
             return $selector;
         }
 
-        $scope = $method['scope'];
-        $lexical = $resolved[$scope] ?? [];
         $property = explode('->', $selector)[1];
+        $lexical = $resolved[$scope] ?? [];
         $visibility = ($lexical['properties'] ?? [])[$property] ?? null;
 
         return $visibility === 'private' ? $scope.'::'.$selector : $selector;

@@ -9,6 +9,7 @@ use Cosmira\Soda\Analysis\ForwardedCall;
 use Cosmira\Soda\Rules\Structure\Delegation\TrivialDelegatingClassAnalyzer;
 use Cosmira\Soda\Rules\Structure\Delegation\TrivialDelegatingClassFinding;
 use Cosmira\Soda\Rules\Structure\NoTrivialDelegatingClasses;
+use Cosmira\Soda\Tests\FiveRuleFixture;
 use Cosmira\Soda\Tests\ParsesPhpSnippets;
 use PhpParser\Node;
 use PhpParser\ParserFactory;
@@ -19,6 +20,30 @@ use PHPUnit\Framework\TestCase;
 final class NoTrivialDelegatingClassesTest extends TestCase
 {
     use ParsesPhpSnippets;
+
+    #[TestWith(['$repository', ['Plain', 'Combined', 'Derived']])]
+    #[TestWith(['$$key', []])]
+    #[TestWith(['$_SESSION', []])]
+    #[TestWith(['$this', []])]
+    #[TestWith(['$undefined', []])]
+    public function testOnlyConstructorInputsProveSimpleWiring(string $value, array $expected): void
+    {
+        $body = 'private $next;
+            function __construct($key, $repository) { $this->next = '.$value.'; }
+            function saveOrder() { return $this->next->saveOrder(); }';
+        $findings = FiveRuleFixture::findings(new NoTrivialDelegatingClasses, '<?php
+            class Plain { '.$body.' }
+            trait Forward { '.$body.' }
+            class Combined { use Forward; }
+            class Derived extends Plain {}
+        ');
+
+        self::assertSame($expected, array_column($findings, 'class'));
+        foreach ($findings as $finding) {
+            self::assertSame('saveOrder', $finding->method);
+            self::assertStringContainsString('saveOrder', $finding->message);
+        }
+    }
 
     public function testTrailingCommentsDoNotAddDelegateWork(): void
     {

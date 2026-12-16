@@ -12,6 +12,7 @@ use Cosmira\Soda\Analysis\TraitAdaptations;
  *
  * @phpstan-import-type Adaptation from TraitAdaptations
  * @phpstan-import-type Condition from MethodBehaviorFacts
+ * @phpstan-import-type Decision from \Cosmira\Soda\Analysis\Control\TypeDispatchAnalysis
  *
  * @phpstan-type TraitGroup array{traits: list<string>, adaptations: list<Adaptation>}
  * @phpstan-type Method array{
@@ -30,10 +31,11 @@ use Cosmira\Soda\Analysis\TraitAdaptations;
  * @phpstan-type BehaviorTypes array<string, Declaration>
  * @phpstan-type ProjectMethod array{
  *   name: string, origin: string, abstract: bool, visibility: string, scope: ?string,
- *   file: string, line: int, target: ?string, conditions: list<Condition>, ...
+ *   file: string, line: int, target: ?string, conditions: list<Condition>,
+ *   delegate: ?string, constructor: ?string, dispatches: list<Decision>, sharedReturn: bool, ...
  * }
  * @phpstan-type ProjectDeclaration array{
- *   name: string, file: string, line: int, ambiguous?: false, kind: 'class'|'trait', parent: ?string, uses: list<TraitGroup>,
+ *   name: string, file: string, line: int, ambiguous?: false, abstract: bool, kind: 'class'|'trait', parent: ?string, uses: list<TraitGroup>,
  *   methods: array<string, ProjectMethod>, properties: array<string, string>, unknown: list<string>,
  *   propertyOrigins: array<string, string>, blockedReads: array<string, bool>, propertyTypes: array<string, string>,
  *   contracts: list<string>, untypedProperties: array<string, bool>, readonly: bool,

@@ -5,12 +5,14 @@ declare(strict_types=1);
 namespace Cosmira\Soda\Rules\Structure\Delegation;
 
 use Cosmira\Soda\Analysis\Complexity\StatementLists;
+use Cosmira\Soda\Analysis\Usage\ParameterRead;
 use PhpParser\Node\Expr\Assign;
 use PhpParser\Node\Expr\PropertyFetch;
 use PhpParser\Node\Expr\Variable;
 use PhpParser\Node\Identifier;
 use PhpParser\Node\Name;
 use PhpParser\Node\Stmt\Class_;
+use PhpParser\Node\Stmt\ClassMethod;
 use PhpParser\Node\Stmt\Expression;
 
 /**
@@ -44,15 +46,33 @@ final class TrivialDelegatingClassPolicy
      */
     public function doesConstructorOnlyWireDelegate(Class_ $class, string $delegate): bool
     {
-        $statements = StatementLists::executable($class->getMethod('__construct')->stmts ?? []);
+        $constructor = $class->getMethod('__construct');
+        if (! $constructor instanceof ClassMethod) {
+            return true;
+        }
+
+        $statements = StatementLists::executable($constructor->stmts ?? []);
 
         if ($statements === []) {
             return true;
         }
 
-        return count($statements) === 1
-            && $statements[0] instanceof Expression
-            && $this->isDelegateAssignment($statements[0]->expr, $delegate);
+        if (count($statements) !== 1 || ! $statements[0] instanceof Expression) {
+            return false;
+        }
+
+        $assignment = $statements[0]->expr;
+        if (! $assignment instanceof Assign || $this->propertyName($assignment->var) !== $delegate) {
+            return false;
+        }
+
+        foreach ($constructor->params as $parameter) {
+            if (ParameterRead::isVariable($assignment->expr, $parameter)) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     /**
@@ -78,17 +98,6 @@ final class TrivialDelegatingClassPolicy
         }
 
         return array_keys($properties);
-    }
-
-    /**
-     * Determine whether delegate assignment applies to the supplied input.
-     */
-    private function isDelegateAssignment(mixed $expression, string $delegate): bool
-    {
-        return $expression instanceof Assign
-            && $this->propertyName($expression->var) === $delegate
-            && $expression->expr instanceof Variable
-            && is_string($expression->expr->name);
     }
 
     /**

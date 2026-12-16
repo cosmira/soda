@@ -10,6 +10,8 @@ A class that forwards unchanged arguments to one collaborator adds a name to the
 
 When several declarations share a parent or trait name, Soda cannot prove which implementation the wrapper uses. It skips that composition.
 
+Soda recognizes direct wiring such as `$this->next = $repository` when `$repository` is a constructor parameter. A dynamic variable such as `$$key` selects a dependency at runtime, so the class does more than forward calls. This applies to plain classes, inherited constructors and traits.
+
 A method that stores a parameter or a result in `$_SESSION` has an observable side effect. Only local copies with a known source qualify as simple forwarding.
 
 ## Examples

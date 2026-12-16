@@ -15,6 +15,8 @@ use Cosmira\Soda\Rules\Structure\Delegation\TrivialDelegatingClassAnalyzer;
 /**
  * Reports behavior-free classes that only pass their operations through to one dependency.
  *
+ * @phpstan-import-type ProjectDeclaration from BehaviorComposition
+ *
  * @example soda.php: `new NoTrivialDelegatingClasses()`
  */
 #[Rule(
@@ -53,23 +55,25 @@ final class NoTrivialDelegatingClasses extends Check
 
             $methods = $type['methods'];
             unset($methods['__construct']);
-            $first = reset($methods);
+            $names = array_column($methods, 'name');
             yield new Violation(
-                rule: $this->id(), file: $type['file'], value: 1, threshold: 0, method: count($methods) === 1 ? $first['name'] : null,
+                rule: $this->id(), file: $type['file'], value: 1, threshold: 0, method: count($names) === 1 ? $names[0] : null,
                 class: $type['name'], line: $type['line'],
-                message: $type['name'].' only forwards unchanged arguments through its composed operations: '.implode(', ', array_keys($methods)).'. Remove the transparent wrapper; traits and inheritance do not add a responsibility.',
+                message: $type['name'].' only forwards unchanged arguments through its composed operations: '.implode(', ', $names).'. Remove the transparent wrapper; traits and inheritance do not add a responsibility.',
             );
         }
     }
 
     /**
      * Require a concrete composed class whose complete surface contributes only forwarding.
+     *
+     * @param ProjectDeclaration $type
      */
     private function isTransparentComposition(array $type): bool
     {
         $isComposed = $type['parent'] !== null || $type['uses'] !== [];
         $isConcrete = $type['kind'] === 'class' && ! $type['abstract'];
-        if (! $isComposed || ! $isConcrete || $type['unknown'] !== [] || $this->isContract($type)) {
+        if (! $isComposed || ! $isConcrete || $type['unknown'] !== [] || $this->isContract($type['name'], $type['contracts'])) {
             return false;
         }
 
@@ -97,8 +101,8 @@ final class NoTrivialDelegatingClasses extends Check
 
         foreach ($findings as $finding) {
             $declarations = $file->metrics['classBehavior'] ?? [];
-            $type = $declarations[strtolower($finding->class)] ?? ['name' => $finding->class];
-            if ($this->isContract($type)) {
+            $type = $declarations[strtolower($finding->class)] ?? [];
+            if ($this->isContract($finding->class, $type['contracts'] ?? [])) {
                 continue;
             }
 
@@ -109,7 +113,7 @@ final class NoTrivialDelegatingClasses extends Check
                 file: $file->path,
                 value: 1,
                 threshold: 0,
-                method: $isSingleMethod ? current($finding->methods) : null,
+                method: $isSingleMethod ? $finding->methods[0] : null,
                 class: $finding->class,
                 line: $finding->line,
                 message: sprintf(
@@ -126,10 +130,12 @@ final class NoTrivialDelegatingClasses extends Check
 
     /**
      * Source markers alone never exempt a class; a matching configured contract is required.
+     *
+     * @param list<string> $contracts
      */
-    private function isContract(array $type): bool
+    private function isContract(string $name, array $contracts): bool
     {
-        $identities = [strtolower($type['name']), ...($type['contracts'] ?? [])];
+        $identities = [strtolower($name), ...$contracts];
 
         return array_intersect($identities, array_map(strtolower(...), $this->contracts)) !== [];
     }

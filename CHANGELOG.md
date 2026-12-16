@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+## 3.0.12 - 2026-12-16
+
+- Only treat constructor assignments from declared parameters as simple
+  wiring in the trivial delegation check. Preserve the spelling of composed
+  method names in diagnostics.
+
 ## 3.0.11 - 2026-12-16
 
 - Match boolean method prefixes and generic type suffixes at word boundaries.
