@@ -8,6 +8,7 @@ use Cosmira\Soda\Analysis\FileFacts;
 use Cosmira\Soda\Contracts\Check;
 use Cosmira\Soda\Reporting\Rule;
 use Cosmira\Soda\Reporting\Violation;
+use InvalidArgumentException;
 
 /**
  * Rejects type names ending in generic role suffixes instead of naming what the type does.
@@ -48,9 +49,11 @@ final class NoDumpsterSuffixes extends Check
     public function __construct(
         array $extraSuffixes = [],
     ) {
+        throw_if(in_array('', $extraSuffixes, true), InvalidArgumentException::class, 'extraSuffixes cannot contain an empty string.');
+
         $this->suffixes = array_map(
             strtolower(...),
-            array_merge(self::SUFFIXES, $extraSuffixes),
+            array_merge(self::SUFFIXES, array_values($extraSuffixes)),
         );
     }
 
@@ -107,7 +110,12 @@ final class NoDumpsterSuffixes extends Check
         $normalizedName = strtolower($name);
 
         foreach ($this->suffixes as $suffix) {
-            if (str_ends_with($normalizedName, $suffix)) {
+            if (! str_ends_with($normalizedName, $suffix)) {
+                continue;
+            }
+
+            $start = strlen($name) - strlen($suffix);
+            if ($start === 0 || preg_match('/[A-Za-z][a-z]/', substr($name, $start - 1, 2)) === 0) {
                 return $suffix;
             }
         }

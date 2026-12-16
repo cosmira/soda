@@ -8,6 +8,8 @@
 
 `Manager`, `Helper`, `Util` and friends name a job category, not a thing. Every such type hides a real noun behind a word that says nothing: an `OrderHelper` is a `Pricer`, an `Exporter`, a `Validator` — the name should say which. Category names also grow into dumping grounds: everything that does not fit elsewhere ends up in the `Helper`. The rule checks class, trait and interface names against the rejected suffixes and reports each match at the declaration line.
 
+Suffixes match at word boundaries. For example, adding `File` reports `OrderFile` and `Order_file` while allowing `Profile`. An empty suffix raises `InvalidArgumentException` during configuration.
+
 ## Examples
 
 ```php

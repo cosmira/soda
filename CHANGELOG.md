@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+## 3.0.11 - 2026-12-16
+
+- Match boolean method prefixes and generic type suffixes at word boundaries.
+  For example, `download()` no longer passes as a `do` predicate and `Profile`
+  no longer matches a configured `File` suffix. Both rules reject empty
+  entries in their prefix or suffix options.
+
 ## 3.0.10 - 2026-12-16
 
 - Display repeated strings that contain invalid UTF-8 as hexadecimal bytes

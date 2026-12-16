@@ -6,10 +6,32 @@ namespace Cosmira\Soda;
 
 use Cosmira\Soda\Rules\Naming\NoDumpsterSuffixes;
 use Cosmira\Soda\Tests\CheckFixture;
+use Cosmira\Soda\Tests\FiveRuleFixture;
+use InvalidArgumentException;
 use PHPUnit\Framework\TestCase;
 
 final class NoDumpsterSuffixesTest extends TestCase
 {
+    public function testSuffixesStartAtWordBoundaries(): void
+    {
+        $findings = FiveRuleFixture::findings(new NoDumpsterSuffixes(extraSuffixes: ['custom' => 'file']), '<?php
+            namespace App;
+            class Profile {}
+            class File {}
+            class XMLFile {}
+            class Order_file {}
+            class OrderHelper {}
+        ');
+
+        self::assertSame(['App\File', 'App\XMLFile', 'App\Order_file', 'App\OrderHelper'], array_column($findings, 'class'));
+    }
+
+    public function testEmptySuffixCannotRejectEveryType(): void
+    {
+        $this->expectException(InvalidArgumentException::class);
+        new NoDumpsterSuffixes(extraSuffixes: ['Evidence', '']);
+    }
+
     public function testReportsTypesNamedAfterTheirJobCategory(): void
     {
         $violations = CheckFixture::run([new NoDumpsterSuffixes], [$this->fixture() => []]);

@@ -8,6 +8,7 @@ use Cosmira\Soda\Analysis\ProjectFacts;
 use Cosmira\Soda\Contracts\Check;
 use Cosmira\Soda\Reporting\Rule;
 use Cosmira\Soda\Reporting\Violation;
+use InvalidArgumentException;
 
 #[Rule(
     label: 'Boolean method prefixes:',
@@ -55,6 +56,8 @@ final class BooleanMethodPrefix extends Check
         array $ignore = [],
         array $prefix = [],
     ) {
+        throw_if(in_array('', $prefix, true), InvalidArgumentException::class, 'prefix cannot contain an empty string.');
+
         $this->ignore = array_merge(self::DEFAULT_IGNORE, array_values($ignore));
         $this->prefix = array_merge(self::DEFAULT_PREFIX, array_values($prefix));
     }

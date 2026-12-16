@@ -84,26 +84,9 @@ final class ListOnlyArrayCollectingVisitor extends NodeVisitorAbstract
     private function captureDocBlockShape(Node $node): void
     {
         $doc = $node->getDocComment();
-        $isDoc = $doc instanceof Doc;
-        if (! $isDoc) {
-            return;
+        if ($doc instanceof Doc && preg_match('/array\s*\{/i', $doc->getText()) === 1) {
+            $this->remember($node->getStartLine());
         }
-
-        $hasArrayShape = $this->docContainsArrayShape($doc->getText());
-
-        if (! $hasArrayShape) {
-            return;
-        }
-
-        $this->remember($node->getStartLine());
-    }
-
-    /**
-     * Check whether the documentation declares an associative array shape.
-     */
-    private function docContainsArrayShape(string $text): bool
-    {
-        return preg_match('/array\s*\{/i', $text) === 1;
     }
 
     /**

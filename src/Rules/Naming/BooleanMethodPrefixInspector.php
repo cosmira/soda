@@ -91,7 +91,7 @@ final readonly class BooleanMethodPrefixInspector
     private function hasAllowedPrefix(string $methodName): bool
     {
         foreach ($this->allowedPrefixes as $prefix) {
-            if (str_starts_with($methodName, $prefix)) {
+            if (str_starts_with($methodName, $prefix) && preg_match('/[A-Za-z][a-z]/', substr($methodName, strlen($prefix) - 1, 2)) === 0) {
                 return true;
             }
         }

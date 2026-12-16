@@ -14,6 +14,8 @@ PHP matches inherited type and method names without regard to case. A parent’s
 private method belongs only to that parent, so its name does not exempt a method
 in the child.
 
+A prefix must end at a word boundary. For example, `do` matches `doWork()` and `do_work()`. It does not excuse `download()`. An empty prefix raises `InvalidArgumentException` during configuration.
+
 ## Examples
 
 ```php

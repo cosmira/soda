@@ -8,11 +8,35 @@ use Cosmira\Soda\Analysis\Runner;
 use Cosmira\Soda\Reporting\QualityResult;
 use Cosmira\Soda\Rules\Naming\BooleanMethodPrefix;
 use Cosmira\Soda\Tests\CheckFixture;
+use Cosmira\Soda\Tests\FiveRuleFixture;
+use InvalidArgumentException;
 use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
 
 final class BooleanMethodPrefixTest extends TestCase
 {
+    public function testPredicatePrefixesEndAtWordBoundaries(): void
+    {
+        $findings = FiveRuleFixture::findings(new BooleanMethodPrefix(prefix: ['may', 'must_']), '<?php class Flags {
+            function download(): bool { return true; }
+            function cancel(): bool { return true; }
+            function maybe(): bool { return true; }
+            function must_run(): bool { return true; }
+            function mayRun(): bool { return true; }
+            function is2FAEnabled(): bool { return true; }
+            function has_key(): bool { return true; }
+            function can(): bool { return true; }
+        }');
+
+        self::assertSame(['Flags::download', 'Flags::cancel', 'Flags::maybe'], array_column($findings, 'method'));
+    }
+
+    public function testEmptyPrefixCannotDisableTheRule(): void
+    {
+        $this->expectException(InvalidArgumentException::class);
+        new BooleanMethodPrefix(prefix: ['may', '']);
+    }
+
     #[TestWith(['interface Ready { function ACTIVE(): bool; }', 'implements Ready', []])]
     #[TestWith(['interface Ready { function active(): bool; }', 'implements READY', []])]
     #[TestWith(['class Base { protected function ACTIVE(): bool { return true; } }', 'extends Base', []])]
