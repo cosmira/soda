@@ -66,6 +66,15 @@ PHP;
         self::assertSame(['A::OLD is deprecated. Use LIVE.'], array_column($issues, 'message'));
     }
 
+    #[TestWith(["/**\n  @deprecated Use LIVE.\n */", 'A::OLD is deprecated. Use LIVE.'])]
+    #[TestWith(["/**\n@deprecated\n*/", 'A::OLD is deprecated.'])]
+    public function testTagWithoutLeadingAsterisk(string $doc, string $message): void
+    {
+        $issues = FiveRuleFixture::findings(new NoDeprecatedClassConstants, '<?php class A { '.$doc.' const OLD = 1; } echo A::OLD;');
+
+        self::assertSame([$message], array_column($issues, 'message'));
+    }
+
     public function testProjectResolutionDoesNotRequireAutoloading(): void
     {
         $path = tempnam(sys_get_temp_dir(), 'soda-decl');
@@ -160,6 +169,9 @@ PHP);
                 unlink($directory.'/other/Price.php');
                 rmdir($directory.'/other');
             }
+
+            file_put_contents($dependency, "<?php namespace Vendor; class Price { /**\n@deprecated\n*/ const OLD = 1; }");
+            self::assertCount(1, (new Runner)->check([$source], [$rule])->violations);
 
             self::assertFalse(RuleCatalog::definitions()[$rule->id()]['standard']);
             file_put_contents($dependency, '<?php class Invalid {');

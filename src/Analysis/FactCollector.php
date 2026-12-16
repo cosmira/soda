@@ -141,7 +141,7 @@ final readonly class FactCollector
      */
     private function deprecationNote(string $doc, string $file): ?string
     {
-        $found = preg_match('~(*ANYCRLF)^\h*(?:/\*\*|\*)\h*@deprecated(?=\s|\*/)\h*(.*?)(?:\*/|$)~m', $doc, $match);
+        $found = preg_match('~(*ANYCRLF)^\h*(?:(?:/\*\*|\*)\h*)?@deprecated(?=\s|\*/)\h*(.*?)(?:\*/|$)~m', $doc, $match);
 
         if ($found === 1) {
             return trim($match[1]);

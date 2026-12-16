@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Detect deprecated class constants when the PHPDoc tag starts a line without a leading asterisk.
+
 ## 3.0.59 - 2026-12-16
 
 - Distinguish nested variables from outer bindings in event registrations and declarations before early exits. Reject positional arguments after named arguments in listener registrations.
