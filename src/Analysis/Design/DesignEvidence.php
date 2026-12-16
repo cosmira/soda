@@ -43,26 +43,27 @@ final class DesignEvidence
     {
         $evidence = new self;
         $types = [];
-        foreach ((new NodeFinder)->findInstanceOf($nodes, Stmt\Class_::class) as $class) {
-            if ($class->name === null) {
-                continue;
-            }
-
-            $name = CallableIdentity::type($class);
-            $types[strtolower($name)] ??= $evidence->type($class, $name);
-        }
-
         $decisions = [];
         $updates = [];
         $sequences = [];
         $invocations = [];
-        foreach ((new NodeFinder)->find($nodes, static fn (Node $node): bool => $node instanceof Stmt\ClassMethod || $node instanceof Stmt\Function_) as $callable) {
-            $identity = CallableIdentity::name($callable);
-            [$questions, $changes] = $evidence->foreignState($callable, $identity);
+        $declarations = (new NodeFinder)->find($nodes, static fn (Node $node): bool => $node instanceof Stmt\Class_ || $node instanceof Node\FunctionLike);
+        foreach ($declarations as $declaration) {
+            if ($declaration instanceof Stmt\Class_ && $declaration->name instanceof Node\Identifier) {
+                $name = CallableIdentity::type($declaration);
+                $types[strtolower($name)] ??= $evidence->type($declaration, $name);
+            }
+
+            if (! $declaration instanceof Stmt\ClassMethod && ! $declaration instanceof Stmt\Function_) {
+                continue;
+            }
+
+            $identity = CallableIdentity::name($declaration);
+            [$questions, $changes] = $evidence->foreignState($declaration, $identity);
             array_push($decisions, ...$questions);
             array_push($updates, ...$changes);
-            array_push($sequences, ...$evidence->sequences($callable, $identity));
-            array_push($invocations, ...$evidence->invocations($callable));
+            array_push($sequences, ...$evidence->sequences($declaration, $identity));
+            array_push($invocations, ...$evidence->invocations($declaration));
         }
 
         return ['types' => $types, 'decisions' => $decisions, 'updates' => $updates, 'sequences' => $sequences, 'invocations' => $invocations];
@@ -109,7 +110,7 @@ final class DesignEvidence
     /**
      * Attach file provenance while building an unambiguous project type index.
      *
-     * @param array<string, array{ownerDesign?: OwnerFacts, typeDeclarations?: list<string>, ...}> $files
+     * @param array<string, array{ownerDesign?: OwnerFacts|array{}, typeDeclarations?: list<string>, ...}> $files
      *
      * @return array<string, OwnerType&array{file: string, ...}>
      */
@@ -118,10 +119,11 @@ final class DesignEvidence
         $types = [];
         $names = [];
         foreach ($files as $file => $metrics) {
-            $design = $metrics['ownerDesign'] ?? [];
             array_push($names, ...($metrics['typeDeclarations'] ?? []));
+            $design = $metrics['ownerDesign'] ?? [];
             foreach ($design['types'] ?? [] as $key => $type) {
-                $types[$key] = [...$type, 'file' => $file];
+                $type['file'] = $file;
+                $types[$key] = $type;
             }
         }
 

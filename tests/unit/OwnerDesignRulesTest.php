@@ -31,6 +31,23 @@ use PHPUnit\Framework\TestCase;
 
 final class OwnerDesignRulesTest extends TestCase
 {
+    public function testOnlyNamedRoutinesContributeInvocationsInSourceOrder(): void
+    {
+        $nodes = (new ParserFactory)->createForNewestSupportedVersion()->parse('<?php
+            function first(Checker $c, Post $p) { $c->before($p); }
+            class Service {
+                function run(Checker $c, Post $p) {
+                    $c->during($p);
+                    defer(function (Checker $c, Post $p) { $c->nested($p); });
+                }
+            }
+            function last(Checker $c, Post $p) { $c->after($p); }');
+        self::assertNotNull($nodes);
+        $facts = DesignEvidence::collect($nodes);
+        self::assertSame(['before', 'during', 'after'], array_column($facts['invocations'], 'method'));
+        self::assertSame(['service'], array_keys($facts['types']));
+    }
+
     public function testArgumentOrderSurvivesSparseParserKeys(): void
     {
         $nodes = (new ParserFactory)->createForNewestSupportedVersion()->parse('<?php

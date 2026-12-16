@@ -92,7 +92,7 @@ use PhpParser\Node;
  *   modeSelections?: list<ModeSelection>, modeDeclarations?: array<string, array>,
  *   argumentContracts?: array<string, int>,
  *   methodFingerprints?: list<array{key: string, names: list<string>, size: int, usesOwner: bool, class: string, method: string, line: int}>,
- *   ownerDesign?: OwnerFacts,
+ *   ownerDesign?: OwnerFacts|array{},
  *   classBehavior?: BehaviorTypes, factoryConstruction?: FactoryFacts,
  *   privateState?: array<string, PrivateState>,
  *   interfaceUsage?: InterfaceUsage|array{},
