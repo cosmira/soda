@@ -130,10 +130,8 @@ trait CallableScopes
             return $node->name;
         }
 
-        if ($node instanceof Node\Expr\PropertyFetch && $node->name instanceof Node\Identifier) {
-            $base = $this->receiverSlot($node->var);
-
-            return $base === null ? null : $base.'->'.$node->name->toString();
+        if ($node instanceof Node\Expr\PropertyFetch) {
+            return $this->propertySlot($node);
         }
 
         if (! $node instanceof Node\Expr\ArrayDimFetch) {
@@ -145,6 +143,21 @@ trait CallableScopes
         $literal = $key instanceof Node\Scalar\String_ || $key instanceof Node\Scalar\Int_;
 
         return $base === null ? null : $base.'['.($literal ? var_export((string) $key->value, true) : '').']';
+    }
+
+    /**
+     * Quoting keeps a literal property like "a->b" distinct from two successive reads.
+     */
+    private function propertySlot(Node\Expr\PropertyFetch $node): ?string
+    {
+        $name = match (true) {
+            $node->name instanceof Node\Identifier     => $node->name->toString(),
+            $node->name instanceof Node\Scalar\String_ => $node->name->value,
+            default                                    => null,
+        };
+        $base = $this->receiverSlot($node->var);
+
+        return $base === null || $name === null ? null : $base.'->'.var_export($name, true);
     }
 
     /**

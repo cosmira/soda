@@ -119,6 +119,10 @@ final class TellDontAskReceiverFingerprint
      */
     private function memberName(Node $name): ?string
     {
+        if ($name instanceof Node\Scalar\String_ && preg_match('/^[a-zA-Z_\x80-\xff][a-zA-Z0-9_\x80-\xff]*$/D', $name->value)) {
+            return $name->value;
+        }
+
         return $name instanceof Node\Identifier ? $name->toString() : null;
     }
 

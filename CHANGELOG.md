@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+## 3.0.20 - 2026-12-16
+
+- Recognize quoted property and method names in ask-then-tell checks. Track
+  replacements and reference arguments across both ways of spelling a property.
+
 ## 3.0.19 - 2026-12-16
 
 - Ignore commented empty statements when comparing duplicate methods and
