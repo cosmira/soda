@@ -730,6 +730,25 @@ PHP);
         self::assertCount(2, $this->findings('<?php consume(fn ($unused, $overwritten) => $overwritten = 1);'));
     }
 
+    #[TestWith(['dir_opendir', '$path, $options'])]
+    #[TestWith(['mkdir', '$path, $mode, $options'])]
+    #[TestWith(['rename', '$from, $to'])]
+    #[TestWith(['rmdir', '$path, $options'])]
+    #[TestWith(['stream_cast', '$type'])]
+    #[TestWith(['stream_lock', '$operation'])]
+    #[TestWith(['stream_read', '$count'])]
+    #[TestWith(['stream_truncate', '$size'])]
+    #[TestWith(['stream_write', '$data'])]
+    #[TestWith(['unlink', '$path'])]
+    public function testStreamHookChecksOnlyAdditionalParameters(string $hook, string $parameters): void
+    {
+        $source = '<?php class Stream { public function '.$hook.'('.$parameters.', $extra = null) {} }';
+        $findings = $this->findings($source.' stream_wrapper_register("demo", Stream::class);');
+        self::assertCount(1, $findings);
+        self::assertStringContainsString('$extra', $findings[0]->message);
+        self::assertCount(substr_count($parameters, '$') + 1, $this->findings($source));
+    }
+
     public function testRegisteredNativeStreamHooksPreserveOnlyNativePositions(): void
     {
         $hooks = 'public function stream_open($path, $mode, $options, &$opened) {} public function stream_set_option($option, $one, $two) {} public function url_stat($path, $flags) {}';

@@ -404,6 +404,23 @@ final class ModeContractsTest extends TestCase
         self::assertStringContainsString('$action', $modes[1]->message);
     }
 
+    public function testStreamLockOperationIsFixedByTheProtocol(): void
+    {
+        $this->source(<<<'PHP'
+            class Stream {
+                public function stream_lock($operation, bool $log = false) {
+                    $log ? record() : discard();
+                    return match ($operation) { LOCK_EX => writer(), LOCK_SH => reader() };
+                }
+            }
+            stream_register_wrapper('demo', Stream::class);
+            PHP);
+
+        $modes = (new Runner)->check($this->files, [new NoModeParameters])->violations;
+        self::assertCount(1, $modes);
+        self::assertStringContainsString('$log', $modes[0]->message);
+    }
+
     public function testStreamSeekIsBoundOnlyToTheRegisteredWrapper(): void
     {
         $this->source(<<<'PHP'

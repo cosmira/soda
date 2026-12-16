@@ -23,8 +23,11 @@ final readonly class NativeStreamContract
      * PHP passes these arguments even when the implementation comes from a trait.
      */
     private const HOOKS = [
-        'stream_open' => 4, 'stream_set_option' => 3, 'stream_metadata' => 3,
-        'url_stat'    => 2, 'stream_seek' => 2,
+        'stream_open'     => 4, 'stream_set_option' => 3, 'stream_metadata' => 3,
+        'mkdir'           => 3, 'url_stat' => 2, 'stream_seek' => 2,
+        'dir_opendir'     => 2, 'rename' => 2, 'rmdir' => 2,
+        'stream_cast'     => 1, 'stream_lock' => 1, 'stream_read' => 1,
+        'stream_truncate' => 1, 'stream_write' => 1, 'unlink' => 1,
     ];
 
     /**
@@ -89,7 +92,7 @@ final readonly class NativeStreamContract
      */
     private static function isRegistration(Expr\FuncCall $call, Stmt\Class_ $owner): bool
     {
-        $isRegistrationCall = $call->name instanceof Node\Name && strtolower($call->name->toString()) === 'stream_wrapper_register';
+        $isRegistrationCall = $call->name instanceof Node\Name && in_array($call->name->toLowerString(), ['stream_wrapper_register', 'stream_register_wrapper'], true);
         if (! $isRegistrationCall || ! CallableIdentity::isInvocation($call)) {
             return false;
         }

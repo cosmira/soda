@@ -66,6 +66,7 @@ PHP;
     {
         $source = '<?php class Stream { public function stream_open($path, $mode, $options, &$opened) {} } ';
         self::assertSame([], $this->findings($source.'stream_wrapper_register(class: Stream::class, protocol: "test");'));
+        self::assertSame([], $this->findings($source.'stream_register_wrapper("demo", Stream::class);'));
         self::assertCount(1, $this->findings($source.'stream_wrapper_register(class: Other::class, protocol: Stream::class);'));
         self::assertCount(1, $this->findings($source.'stream_wrapper_register("test", Stream::NAME);'));
         self::assertCount(1, $this->findings($source.'stream_wrapper_register(...);'));

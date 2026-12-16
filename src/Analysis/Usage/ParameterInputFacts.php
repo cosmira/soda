@@ -93,7 +93,8 @@ final readonly class ParameterInputFacts
             }
 
             [$class, $method, $identity, $contractClass] = self::identity($callable);
-            $arity = max(self::MAGIC[strtolower($method ?? '')] ?? 0, $streams[strtolower($contractClass.'::'.$method)] ?? 0);
+            $stream = $contractClass !== null && $method !== null ? $streams[strtolower($contractClass.'::'.$method)] ?? 0 : 0;
+            $arity = max(self::MAGIC[strtolower($method ?? '')] ?? 0, $stream);
             if (self::isEmptyHook($callable)) {
                 continue;
             }

@@ -163,8 +163,7 @@ final class NoUnusedParameters extends Check
             $arity = max($arity, $terminate ? 2 : 0);
             $isExternal = isset($contracts[strtolower($identity)]);
             $isPolymorphic = $inherited->isUsedByOverride($owner, $candidate['method'], $candidate['position']);
-            $signature = strtolower($owner.'::'.$candidate['method']);
-            $isUnresolved = isset($unresolved[$signature]);
+            $isUnresolved = $candidate['method'] !== null && isset($unresolved[strtolower($owner.'::'.$candidate['method'])]);
             if ($isExternal || $candidate['position'] < $arity || $isPolymorphic || $isUnresolved) {
                 continue;
             }

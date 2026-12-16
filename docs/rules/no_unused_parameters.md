@@ -23,7 +23,7 @@ both positions are required. Soda applies this to overrides and shared task call
 An override that reads a later position also uses the corresponding variadic input on its parent.
 Conversely, an override that reads `...$args` uses every parent position it captures.
 
-Positions required by an implemented interface or parent method are preserved. Callback positions before the last used slot, promoted constructor properties, and explicitly configured external contracts are also preserved. This includes stream and array-callback signatures. A parameter overwritten before its first read counts as unused because the incoming value never reaches a read.
+Positions required by an implemented interface or parent method are preserved. Callback positions before the last used slot, promoted constructor properties, and explicitly configured external contracts are also preserved. This includes [registered stream hooks](max_arguments.md) and array-callback signatures. A parameter overwritten before its first read counts as unused because the incoming value never reaches a read.
 
 If Soda locates a dependency source through Composer but cannot read or parse it,
 analysis stops with the file path and the reason. Missing declarations remain unresolved.

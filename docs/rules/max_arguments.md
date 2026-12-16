@@ -15,7 +15,16 @@ If a subclass implements an interface using that method, Soda protects the
 positions required by the interface. A fourth, optional input still exceeds a
 limit of three when the interface declares only three parameters.
 
-Soda recognizes `stream_wrapper_register('demo', Stream::class)` in the same file, including imported aliases. Inside the wrapper, `self::class` and `__CLASS__` also work. The registration fixes four positions for `stream_open`, three for `stream_set_option` and `stream_metadata`, and two for `stream_seek` and `url_stat`. An extra parameter belongs to the implementation. A matching method name alone grants no exception.
+Soda recognizes `stream_wrapper_register('demo', Stream::class)` and its alias `stream_register_wrapper` in the same file, including imported aliases. Inside the wrapper, `self::class` and `__CLASS__` also work. Only public instance methods of the registered class receive the [PHP stream wrapper arguments](https://www.php.net/manual/en/class.streamwrapper.php).
+
+| Positions supplied by PHP | Methods |
+| --- | --- |
+| 4 | `stream_open` |
+| 3 | `mkdir`, `stream_metadata`, `stream_set_option` |
+| 2 | `dir_opendir`, `rename`, `rmdir`, `stream_seek`, `url_stat` |
+| 1 | `stream_cast`, `stream_lock`, `stream_read`, `stream_truncate`, `stream_write`, `unlink` |
+
+Soda still checks extra parameters. A matching method name alone grants no exception.
 
 ## Examples
 
