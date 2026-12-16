@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 3.0.42 - 2026-12-16
+
 - Report the original trait method once when an alias repeats the same type dispatch.
 - Respect named arguments in Laravel event registrations and keep checking additional parameters of Prompts key listeners.
 - Keep the declared factory return type when a PHPDoc description mentions `@return`.
