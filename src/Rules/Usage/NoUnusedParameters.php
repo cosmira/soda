@@ -18,6 +18,8 @@ use Cosmira\Soda\Contracts\Check;
 use Cosmira\Soda\Reporting\Rule;
 use Cosmira\Soda\Reporting\Violation;
 use Cosmira\Soda\Support\ConfigException;
+use PhpParser\NodeTraverser;
+use PhpParser\NodeVisitor\CloningVisitor;
 
 /**
  * Reports unused inputs while preserving positions required by known parent contracts.
@@ -78,8 +80,9 @@ final class NoUnusedParameters extends Check
             return;
         }
 
+        $nodes = (new NodeTraverser(new CloningVisitor))->traverse($file->nodes);
         $project = new ProjectFacts;
-        $project->files[$file->path] = AstFacts::collect($file->nodes, LogicalLineMap::fromSource($file->source), $this->requiredAnalyses());
+        $project->files[$file->path] = AstFacts::collect(array_values($nodes), LogicalLineMap::fromSource($file->source), $this->requiredAnalyses());
 
         yield from $this->checkContracts($project, $this->localContracts($project));
     }

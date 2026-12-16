@@ -55,6 +55,19 @@ final class NoUnusedParametersTest extends TestCase
         self::assertSame([], $this->findings(sprintf($source, '\\'.$call)));
     }
 
+    public function testDirectCheckLeavesTheCallNameForOtherRules(): void
+    {
+        $source = '<?php namespace App; function run($unused) { return compact("unused"); } function compact(...$names) { return $names; }';
+        $nodes = (new ParserFactory)->createForNewestSupportedVersion()->parse($source);
+        $nodes = (new NodeTraverser(new NameResolver, new ParentConnectingVisitor))->traverse($nodes);
+        $file = new FileFacts('/project/input.php', $source, $nodes, []);
+        $call = $nodes[0]->stmts[0]->stmts[0]->expr;
+        $name = $call->name;
+
+        self::assertCount(1, iterator_to_array((new NoUnusedParameters)->checkFile($file)));
+        self::assertSame($name, $call->name);
+    }
+
     public function testMethodWithoutParentLinksRetainsItsLocalName(): void
     {
         $nodes = $this->parseSnippet('class Job { public function run($unused) {} }');
