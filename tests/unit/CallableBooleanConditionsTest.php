@@ -75,6 +75,24 @@ PHP;
         $this->assertSame(2, $result['App\Foo::bar'][0]['count']);
     }
 
+    public function testOnlyLastForExpressionControlsIteration(): void
+    {
+        $result = $this->parseAndCollect(<<<'PHP'
+            <?php
+            function run($a, $b, $c) {
+                for (; $a,
+                    $a && $b && $c; ) {}
+                for (; $a && $b && $c, $a; ) {}
+                for (;;) {}
+            }
+            PHP);
+
+        self::assertSame([
+            ['line' => 4, 'count' => 3],
+            ['line' => 5, 'count' => 1],
+        ], $result['run']);
+    }
+
     public function testWhileCondition(): void
     {
         $code = <<<'PHP'

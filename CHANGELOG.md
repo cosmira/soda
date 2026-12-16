@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Check only the final expression of a comma-separated `for` test when counting boolean operands, checking grouping and finding assignments.
+- Detect repeated list copies before a trailing `continue`.
+
 ## 3.0.64 - 2026-12-17
 
 - Add the optional `no_list_rebuild_in_loop` rule for repeated copies of local lists.

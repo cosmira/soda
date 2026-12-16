@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Cosmira\Soda\Analysis\Complexity;
 
+use Cosmira\Soda\Analysis\ConditionExtractor;
 use PhpParser\Node;
 use PhpParser\Node\Expr;
 use PhpParser\Node\Stmt;
@@ -83,7 +84,8 @@ final class CompoundConditionScope
                 continue;
             }
 
-            foreach ($this->controlConditions($node) as $condition) {
+            $condition = ConditionExtractor::extract($node);
+            if ($condition instanceof Expr) {
                 yield ConditionSnapshot::normalize($condition, $this->conditionAliases($node, $aliases));
             }
 
@@ -107,26 +109,6 @@ final class CompoundConditionScope
             $node instanceof Stmt\For_ && ($node->init !== [] || count($node->cond) > 1) => [],
             default                                                                      => $aliases,
         };
-    }
-
-    /**
-     * Select expressions controlling branches and loops, not loop preparation.
-     *
-     * @return iterable<Expr>
-     */
-    private function controlConditions(Node $node): iterable
-    {
-        if ($node instanceof Stmt\If_ || $node instanceof Stmt\ElseIf_ || $node instanceof Expr\Ternary) {
-            yield $node->cond;
-        }
-
-        if ($node instanceof Stmt\While_ || $node instanceof Stmt\Do_) {
-            yield $node->cond;
-        }
-
-        if ($node instanceof Stmt\For_) {
-            yield from array_slice($node->cond, -1);
-        }
     }
 
     /**

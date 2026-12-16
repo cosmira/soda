@@ -4,18 +4,14 @@ declare(strict_types=1);
 
 namespace Cosmira\Soda\Rules\Complexity;
 
+use Cosmira\Soda\Analysis\ConditionExtractor;
 use Cosmira\Soda\Analysis\FileFacts;
 use Cosmira\Soda\Analysis\Usage\AssignmentSyntax;
 use Cosmira\Soda\Contracts\Check;
 use Cosmira\Soda\Reporting\Rule;
 use Cosmira\Soda\Reporting\Violation;
 use PhpParser\Node;
-use PhpParser\Node\Expr\Ternary;
-use PhpParser\Node\Stmt\Do_;
-use PhpParser\Node\Stmt\ElseIf_;
-use PhpParser\Node\Stmt\For_;
-use PhpParser\Node\Stmt\If_;
-use PhpParser\Node\Stmt\While_;
+use PhpParser\NodeFinder;
 
 /**
  * Forbids assignments inside control-flow conditions.
@@ -66,17 +62,10 @@ final class NoAssignmentInCondition extends Check
     private function assignmentLines(array $nodes): array
     {
         $lines = [];
-        $pending = array_map(static fn (Node $node): array => [$node, false], $nodes);
-        while ($pending !== []) {
-            [$node, $inside] = array_pop($pending);
-            $line = $node->getStartLine();
-            if ($inside && $line > 0 && AssignmentSyntax::isAssignment($node)) {
+        foreach ((new NodeFinder)->find($nodes, AssignmentSyntax::isAssignment(...)) as $assignment) {
+            $line = $assignment->getStartLine();
+            if ($line > 0 && $this->isInCondition($assignment)) {
                 $lines[$line] = true;
-            }
-
-            $inherited = $inside && ! $node instanceof Node\FunctionLike && ! $node instanceof Node\Stmt\ClassLike;
-            foreach ($this->children($node) as $name => $child) {
-                $pending[] = [$child, $inherited || ($name === 'cond' && $this->isConditionOwner($node))];
             }
         }
 
@@ -86,29 +75,21 @@ final class NoAssignmentInCondition extends Check
     }
 
     /**
-     * Keep the field name so only the condition of a loop starts a test.
-     *
-     * @return iterable<string, Node>
+     * A nested callable has its own conditions even when declared inside a test.
      */
-    private function children(Node $node): iterable
+    private function isInCondition(Node $assignment): bool
     {
-        $properties = get_object_vars($node);
-        foreach ($node->getSubNodeNames() as $name) {
-            $value = $properties[$name];
-            foreach (is_array($value) ? $value : [$value] as $child) {
-                if ($child instanceof Node) {
-                    yield $name => $child;
-                }
+        $node = $assignment;
+        $parent = $node->getAttribute('parent');
+        while ($parent instanceof Node && ! $parent instanceof Node\FunctionLike && ! $parent instanceof Node\Stmt\ClassLike) {
+            if (ConditionExtractor::extract($parent) === $node) {
+                return true;
             }
-        }
-    }
 
-    /**
-     * Switch and match selectors do not test a condition for truth.
-     */
-    private function isConditionOwner(Node $node): bool
-    {
-        return $node instanceof If_ || $node instanceof ElseIf_ || $node instanceof While_
-            || $node instanceof Do_ || $node instanceof For_ || $node instanceof Ternary;
+            $node = $parent;
+            $parent = $node->getAttribute('parent');
+        }
+
+        return false;
     }
 }

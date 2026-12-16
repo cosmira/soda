@@ -38,16 +38,10 @@ final class ConditionRecorder
 
         $cond = ConditionExtractor::extract($node);
         if ($cond instanceof Expr) {
-            $count = $this->operandCount($cond);
-            if ($count > 0) {
-                $key = $method;
-                $list = $this->conditionsByMethod[$key] ?? [];
-                $list[] = [
-                    'line'  => $cond->getStartLine(),
-                    'count' => $count,
-                ];
-                $this->conditionsByMethod[$key] = $list;
-            }
+            $this->conditionsByMethod[$method][] = [
+                'line'  => $cond->getStartLine(),
+                'count' => $this->operandCount($cond),
+            ];
         }
     }
 

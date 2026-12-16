@@ -8,6 +8,8 @@
 
 A condition that chains many boolean operands hides several distinct decisions behind one expression. Readers must mentally evaluate every combination to know when the branch runs, and each new flag added to the chain makes that harder. The rule reports each condition whose boolean operand count exceeds the limit and advises giving a repeated or complex decision a name — usually a local value or a private predicate — instead of growing the chain.
 
+In a `for` loop with several expressions in the test, only the last one decides whether the loop continues. Soda checks that expression.
+
 ## Examples
 
 ```php

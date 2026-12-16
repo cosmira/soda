@@ -89,6 +89,7 @@ do {} while ($a && $b || $c);
 for (; $ready, $a && $b || $c; ) {}
 $result = ($a && $b || $c) ? 'yes' : 'no';
 if (check(function () { if ($a && $b || $c) {} })) {}
+for (; $a && $b || $c, $ready; ) {}
 PHP);
         self::assertSame([2, 3, 4, 5, 6, 7], array_column($file->metrics['complexControlConditions'], 'line'));
         self::assertCount(6, [...(new NoComplexControlConditions)->checkFile($file)]);

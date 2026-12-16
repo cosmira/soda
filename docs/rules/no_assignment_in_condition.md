@@ -8,6 +8,8 @@
 
 An assignment inside a condition hides a state change inside a question. Readers can mistake `=` for `==`; evaluating the condition also mutates the program. The rule reports assignments, including compound and reference assignments, in `if`, `elseif`, `while`, `do-while`, `for` conditions, and ternary conditions. Assign first, then make the condition a pure question. Assignments in a `for` statement's initialization and loop expressions are accepted. Assignments inside nested callable bodies also remain outside this rule.
 
+In a `for` loop with several expressions in the test, only the last one decides whether the loop continues. Soda checks that expression.
+
 ## Examples
 
 ```php

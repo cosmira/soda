@@ -4,8 +4,6 @@ declare(strict_types=1);
 
 namespace Cosmira\Soda\Analysis;
 
-use function collect;
-
 use PhpParser\Node;
 use PhpParser\Node\Expr;
 use PhpParser\Node\Stmt\Do_;
@@ -20,7 +18,7 @@ use PhpParser\Node\Stmt\While_;
 final class ConditionExtractor
 {
     /**
-     * Collect the facts represented by the supplied syntax.
+     * Only the last expression in a for test determines whether the loop continues.
      */
     public static function extract(Node $node): ?Expr
     {
@@ -28,7 +26,7 @@ final class ConditionExtractor
             $node instanceof If_, $node instanceof ElseIf_,
             $node instanceof While_, $node instanceof Do_,
             $node instanceof Expr\Ternary => $node->cond,
-            $node instanceof For_         => collect($node->cond)->first(),
+            $node instanceof For_         => $node->cond === [] ? null : $node->cond[array_key_last($node->cond)],
             default                       => null,
         };
     }

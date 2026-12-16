@@ -64,11 +64,9 @@ final class ComplexControlConditionVisitor extends FactVisitor
     #[\Override]
     protected function doEnterNode(Node $node): void
     {
-        $conditions = $node instanceof Node\Stmt\For_ ? $node->cond : [ConditionExtractor::extract($node)];
-        foreach ($conditions as $condition) {
-            if ($condition instanceof Expr && $this->hasUngroupedLogic($condition)) {
-                $this->occurrences[] = ['line' => $condition->getStartLine(), 'reason' => 'mixed_logic'];
-            }
+        $condition = ConditionExtractor::extract($node);
+        if ($condition instanceof Expr && $this->hasUngroupedLogic($condition)) {
+            $this->occurrences[] = ['line' => $condition->getStartLine(), 'reason' => 'mixed_logic'];
         }
     }
 

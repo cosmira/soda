@@ -17,6 +17,8 @@ Callback bodies are visited independently. A lone XOR and homogeneous chains are
 accepted. When source positions are unavailable, absence of grouping cannot be
 proven and the rule stays silent.
 
+In a `for` loop with several expressions in the test, only the last one decides whether the loop continues. Soda checks that expression.
+
 ## Examples
 
 ```php

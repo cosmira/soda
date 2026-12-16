@@ -58,11 +58,13 @@ PHP);
 if ($copy =& $source) {}
 for ($item =& $first; ($next =& $source) !== null; $item =& $last) {}
 if (accept(function () { $local =& $other; })) {}
+for (; $item = nextValue(), $item !== null; ) {}
+for (; nextValue(), $item = nextValue(); ) {}
 PHP);
 
         try {
             $violations = CheckFixture::forRule(new NoAssignmentInCondition, $this->context([$file => $this->minimalMetrics()]));
-            self::assertSame([2, 3], array_column($violations->all(), 'line'));
+            self::assertSame([2, 3, 6], array_column($violations->all(), 'line'));
         } finally {
             unlink($file);
         }

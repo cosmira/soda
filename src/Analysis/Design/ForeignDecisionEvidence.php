@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Cosmira\Soda\Analysis\Design;
 
+use Cosmira\Soda\Analysis\ConditionExtractor;
 use PhpParser\Node;
 use PhpParser\Node\Expr;
 use PhpParser\Node\Stmt;
@@ -38,8 +39,8 @@ trait ForeignDecisionEvidence
      */
     private function foreignDecision(Node $node, array $bindings, string $identity): ?array
     {
-        $expression = $this->decisionExpression($node);
-        if ($expression === null) {
+        $expression = $node instanceof Stmt\Return_ ? $node->expr : ConditionExtractor::extract($node);
+        if (! $expression instanceof Expr) {
             return null;
         }
 
@@ -51,25 +52,6 @@ trait ForeignDecisionEvidence
         }
 
         return ['name' => $identity, 'line' => $expression->getStartLine(), 'type' => reset($receivers), 'key' => hash('sha256', serialize($key)), 'accesses' => $accesses];
-    }
-
-    /**
-     * Inspect decision positions and predicate results rather than arbitrary calculations.
-     */
-    private function decisionExpression(Node $node): ?Expr
-    {
-        if ($node instanceof Stmt\For_) {
-            return $node->cond === [] ? null : $node->cond[array_key_last($node->cond)];
-        }
-
-        $parts = get_object_vars($node);
-        $condition = in_array($node->getType(), ['Stmt_If', 'Stmt_ElseIf', 'Stmt_While', 'Stmt_Do', 'Expr_Ternary'], true);
-        $expression = $condition ? $parts['cond'] : null;
-        if ($node->getType() === 'Stmt_Return') {
-            $expression = $parts['expr'];
-        }
-
-        return $expression instanceof Expr ? $expression : null;
     }
 
     /**
