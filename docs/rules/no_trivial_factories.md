@@ -10,6 +10,8 @@ A factory that only forwards arguments adds another name for an existing
 constructor. Consider direct construction when the method adds no creation logic
 or published extension contract. Preserve argument names and type contracts.
 
+A call such as `static::{"PRODUCT"}()` preserves the same override point as `static::product()`.
+
 ## Examples
 
 ```php

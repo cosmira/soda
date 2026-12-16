@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace Cosmira\Soda\Analysis\Usage;
 
 use Cosmira\Soda\Analysis\ParserException;
-use PhpParser\NameContext;
 use PhpParser\Node;
 use PhpParser\Node\Expr;
 use PhpParser\Node\Name;
@@ -22,11 +21,23 @@ use PhpParser\NodeVisitor\NameResolver;
 trait FactorySignatures
 {
     /**
+     * Preserve property case until the caller knows it has a method.
+     */
+    private static function literalMember(Node $name): ?string
+    {
+        return match (true) {
+            $name instanceof Node\Identifier     => $name->toString(),
+            $name instanceof Node\Scalar\String_ => $name->value,
+            default                              => null,
+        };
+    }
+
+    /**
      * Replay only preceding imports from the declaration's own namespace block.
      *
      * @param Node[] $nodes
      */
-    private static function nameContext(Node $node, array $nodes): NameContext
+    private static function resolveReturnName(Node $node, array $nodes, Name $name): string
     {
         $resolver = new NameResolver;
         $resolver->beforeTraverse($nodes);
@@ -53,7 +64,13 @@ trait FactorySignatures
             }
         }
 
-        return $resolver->getNameContext();
+        $context = $resolver->getNameContext();
+        $type = $name->toString();
+        if (str_starts_with($type, 'namespace\\')) {
+            return ltrim(strtolower($context->getNamespace()?->toString() ?? '').'\\'.substr($type, 10), '\\');
+        }
+
+        return $context->getResolvedClassName($name)->toLowerString();
     }
 
     /**
@@ -92,16 +109,12 @@ trait FactorySignatures
             return null;
         }
 
-        if (str_starts_with($type, 'namespace\\')) {
-            return ltrim(strtolower(self::nameContext($class, $nodes)->getNamespace()?->toString() ?? '').'\\'.substr($type, 10), '\\');
-        }
-
         $name = new Name(ltrim($type, '\\'));
         if ($name->isSpecialClassName()) {
             return null;
         }
 
-        return str_starts_with($type, '\\') ? $name->toLowerString() : self::nameContext($class, $nodes)->getResolvedClassName($name)->toLowerString();
+        return str_starts_with($type, '\\') ? $name->toLowerString() : self::resolveReturnName($class, $nodes, $name);
     }
 
     /**
@@ -178,9 +191,9 @@ trait FactorySignatures
             return null;
         }
 
-        $name = $call->name instanceof Node\Scalar\String_ ? $call->name->value : $call->name;
+        $name = self::literalMember($call->name);
 
-        return ! $name instanceof Expr && strcasecmp((string) $name, '__construct') === 0 ? $call : null;
+        return $name !== null && strcasecmp($name, '__construct') === 0 ? $call : null;
     }
 
     /**

@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+## 3.0.56 - 2026-12-16
+
+- Recognize quoted method and property names when checking factory overrides and unused parameters.
+
 ## 3.0.55 - 2026-12-16
 
 - Preserve observable writes through shared variable bindings and detect unnecessary return variables across commented empty statements.

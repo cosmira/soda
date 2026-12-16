@@ -340,16 +340,16 @@ trait FactoryParameterDispatch
     private static function calledHook(Node $call, Stmt\ClassLike $class, ClassMethod $method): ?string
     {
         $fields = get_object_vars($call);
-        $name = $fields['name'] ?? null;
+        $name = ($fields['name'] ?? null) instanceof Node ? self::literalMember($fields['name']) : null;
         $receiver = $fields['var'] ?? null;
         $owner = $fields['class'] ?? null;
         $isThis = $receiver instanceof Expr\Variable && $receiver->name === self::THIS_VARIABLE && ! $method->isStatic();
         $isLateBound = self::isReplaceableClassCall($owner, $class);
-        if (! $name instanceof Identifier || ! self::isOwnedBy($call, $method) || ! self::canVaryByReceiver($class, $name->toString(), $isLateBound)) {
+        if ($name === null || ! self::isOwnedBy($call, $method) || ! self::canVaryByReceiver($class, $name, $isLateBound)) {
             return null;
         }
 
-        return $isThis || $isLateBound ? $name->toLowerString() : null;
+        return $isThis || $isLateBound ? strtolower($name) : null;
     }
 
     /**
@@ -382,11 +382,8 @@ trait FactoryParameterDispatch
     private static function localFactoryName(Expr\MethodCall|Expr\NullsafeMethodCall $call): ?string
     {
         $isThis = $call->var instanceof Expr\Variable && $call->var->name === self::THIS_VARIABLE;
-        if (! $call->name instanceof Identifier || ! self::hasPositionalArguments($call) || ! $isThis) {
-            return null;
-        }
 
-        return $call->name->toString();
+        return $isThis && self::hasPositionalArguments($call) ? self::literalMember($call->name) : null;
     }
 
     /**
@@ -521,7 +518,7 @@ trait FactoryParameterDispatch
             return null;
         }
 
-        return $property->name instanceof Identifier ? $property->name->toString() : null;
+        return self::literalMember($property->name);
     }
 
     /**
@@ -649,14 +646,14 @@ trait FactoryParameterDispatch
             return self::parameterSource($value, $method);
         }
 
-        if (! self::isInstanceCall($value) || ! $value->var instanceof Expr\Variable || ! $value->name instanceof Identifier || $value->args !== []) {
+        if (! self::isInstanceCall($value) || ! $value->var instanceof Expr\Variable || $value->args !== []) {
             return null;
         }
 
-        $getter = $value->name->toLowerString();
+        $getter = self::literalMember($value->name);
         $source = self::parameterSource($value->var, $method);
 
-        return $source === null ? null : $source + ['getter' => $getter];
+        return $source === null || $getter === null ? null : $source + ['getter' => strtolower($getter)];
     }
 
     /**
@@ -705,12 +702,13 @@ trait FactoryParameterDispatch
      */
     private static function boundMethodName(Expr\MethodCall|Expr\NullsafeMethodCall $call, Assign $assignment, ClassMethod $method): ?string
     {
-        if (! $call->name instanceof Identifier || $call->getStartFilePos() <= $assignment->getEndFilePos()) {
+        $name = self::literalMember($call->name);
+        if ($name === null || $call->getStartFilePos() <= $assignment->getEndFilePos()) {
             return null;
         }
 
         $same = $call->var instanceof Expr\Variable && $assignment->var instanceof Expr\Variable && $call->var->name === $assignment->var->name;
 
-        return self::isOwnedBy($call, $method) && $same && self::hasPositionalArguments($call) ? $call->name->toLowerString() : null;
+        return self::isOwnedBy($call, $method) && $same && self::hasPositionalArguments($call) ? strtolower($name) : null;
     }
 }

@@ -129,6 +129,8 @@ Only tags at the start of a PHPDoc line count. Mentioning `@return` in the descr
 Multiple return tags, unions and intersections do not identify a single receiver family.
 If the regular expression engine fails while reading an external factory contract, analysis stops and reports the dependency path and the error.
 
+When tracing factory calls, Soda treats `$this->{"MAKE"}()` like `$this->make()`. Property names remain case-sensitive.
+
 ## Examples
 
 ```php
