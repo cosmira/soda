@@ -20,7 +20,7 @@ use PhpParser\NodeFinder;
  *
  * @phpstan-type Signature array{arity: int, private: bool, constructorContract: bool, abstract?: bool, origin?: string, ...}
  * @phpstan-type MethodSignature Signature&array{name: string, parameters: array<int, array{name: string, line: int}>, required: int, variadicPosition: ?int, forwardsParent: bool, positional: bool, reads: list<int>, ...}
- * @phpstan-type TraitImport array{method: string, traits: array<int, string>, modifier?: ?int, renamed?: bool, excluded?: array<string, true>}
+ * @phpstan-type TraitImport array{method: string, traits: array<int, string>, modifier?: ?int, excluded?: array<string, true>}
  * @phpstan-type TaskLoop array{names: list<string>, property: ?string, arity: int}
  * @phpstan-type TaskCall array{names: list<string>, property: ?string, arity: int, caller: string}
  * @phpstan-type Dispatch array{method: string, arity: int, guards: list<string>, caller: string, property: ?string}
@@ -552,7 +552,7 @@ final readonly class InheritedParameterContracts
         $excluded = ($type['traitExclusions'] ?? [])[$method] ?? [];
         $imports = [];
         foreach (($type['traitAliases'] ?? [])[$method] ?? [] as $alias) {
-            if (! $alias['renamed']) {
+            if ($alias['method'] === $method) {
                 $traits = array_diff($traits, $alias['traits']);
                 $alias['excluded'] = $excluded;
             }

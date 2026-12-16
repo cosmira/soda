@@ -214,7 +214,6 @@ trait FactorySignatures
                 $sources = $adaptation->trait instanceof Node ? [$adaptation->trait] : array_values($use->traits);
                 $aliases[$name][] = [
                     'method'   => $adaptation->method->toLowerString(),
-                    'renamed'  => $name !== $adaptation->method->toLowerString(),
                     'modifier' => $adaptation->newModifier,
                     'traits'   => array_map(static fn (Name $trait): string => $trait->toLowerString(), $sources),
                 ];
