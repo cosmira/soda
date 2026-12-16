@@ -25,7 +25,7 @@ A stream may have to implement `seek($offset, $whence)`. Its callers expect the 
 
 Soda compares positions, so renaming an inherited parameter cannot turn it into a new flag. It follows known parent classes, interfaces and trait aliases across the analyzed files. It also reads declarations it can locate through installed Composer metadata. Missing declarations cannot prove a contract. PHP fixes the inputs to magic methods such as `__call` and to [registered stream hooks](max_arguments.md).
 
-In Laravel Prompts, `$this->on('key', fn ($key) => ...)` stores a listener. The event dispatcher supplies the key later. Soda recognizes both `->on()` and `?->on()` with these two arguments in methods under `Laravel\Prompts`. Named arguments work in either order, as in `on(callback: fn ($key) => handle($key), event: 'key')`. Soda still checks additional callback parameters. A router can use the same method name to call a handler with an explicit choice, so Soda still checks ordinary `on()` calls.
+In Laravel Prompts, `$this->on('key', fn ($key) => ...)` stores a listener. The event dispatcher supplies the key later. Soda recognizes both `->on()` and `?->on()` with these two arguments in methods under `Laravel\Prompts`. A literal method name such as `$this->{"on"}('key', fn ($key) => handle($key))` also works. Named arguments work in either order, as in `on(callback: fn ($key) => handle($key), event: 'key')`. Soda still checks additional callback parameters. A router can use the same method name to call a handler with an explicit choice, so Soda still checks ordinary `on()` calls.
 
 ### Boolean flags
 

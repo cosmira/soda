@@ -209,7 +209,8 @@ final readonly class ParameterInputFacts
             return null;
         }
 
-        if ($call->name instanceof Expr || $call->name->toLowerString() !== $method) {
+        $name = $call->name instanceof Node\Scalar\String_ ? $call->name->value : $call->name;
+        if ($name instanceof Expr || strcasecmp((string) $name, $method) !== 0) {
             return null;
         }
 

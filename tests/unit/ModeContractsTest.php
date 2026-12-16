@@ -404,6 +404,23 @@ final class ModeContractsTest extends TestCase
         self::assertStringContainsString('$action', $modes[1]->message);
     }
 
+    public function testQuotedPromptListenerPreservesOnlyTheKey(): void
+    {
+        $this->source(<<<'PHP'
+            namespace Laravel\Prompts;
+            class Prompt {
+                public function listen() {
+                    $this?->{"ON"}('key', fn ($key) => match ($key) { 0 => save(), 1 => send() });
+                    $this->{"on"}('other', fn ($action) => match ($action) { 0 => save(), 1 => send() });
+                }
+            }
+            PHP);
+
+        $modes = (new Runner)->check($this->files, [new NoModeParameters])->violations;
+        self::assertCount(1, $modes);
+        self::assertStringContainsString('$action', $modes[0]->message);
+    }
+
     public function testStreamLockOperationIsFixedByTheProtocol(): void
     {
         $this->source(<<<'PHP'

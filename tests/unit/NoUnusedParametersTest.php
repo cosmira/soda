@@ -155,6 +155,7 @@ final class NoUnusedParametersTest extends TestCase
         $findings = $this->findings('<?php
             use Illuminate\Support\Facades\Event;
             Event::listen(events: fn (Received $event) => flush());
+            Event::{"LISTEN"}(events: fn (Received $typed) => flush());
             Event::listen(listener: fn (Received $explicit) => flush());
         ');
 
@@ -185,6 +186,10 @@ final class NoUnusedParametersTest extends TestCase
         self::assertStringContainsString('$rebound', $findings[3]->message);
     }
 
+    #[TestWith(['?Dispatcher', '$bus?->{"LISTEN"}', 0])]
+    #[TestWith(['Dispatcher', '$bus->{"listen"}', 0])]
+    #[TestWith(['Dispatcher', '$bus->{"listen$kind"}', 1])]
+    #[TestWith(['Dispatcher', '$bus->{"other"}', 1])]
     #[TestWith(['?Dispatcher', '$bus?->listen', 0])]
     #[TestWith(['Dispatcher|null', '$bus->listen', 0])]
     #[TestWith(['null|Dispatcher', '$bus?->listen', 0])]
