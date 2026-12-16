@@ -44,7 +44,7 @@ final class TellDontAskBranchMatcher
                 continue;
             }
 
-            if ($question['method'] === $command['method']) {
+            if (strcasecmp($question['method'], $command['method']) === 0) {
                 continue;
             }
 

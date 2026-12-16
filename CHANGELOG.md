@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Detect conditional commands in disjunctions, elseif branches and pre-test loops. Ignore case-only method differences and the test in shorthand ternaries.
+
 ## 3.0.60 - 2026-12-16
 
 - Resolve traits and deprecated constants by qualified name when Composer finds several files. Include the source path in import conflict diagnostics.

@@ -85,14 +85,12 @@ final readonly class TellDontAskCommandCollector
 
         if ($expr instanceof Ternary) {
             return [
-                ...$this->fromExpr($expr->if ?? $expr->cond),
+                ...($expr->if instanceof Expr ? $this->fromExpr($expr->if) : []),
                 ...$this->fromExpr($expr->else),
             ];
         }
 
-        $isConjunction = $expr instanceof BinaryOp\BooleanAnd || $expr instanceof BinaryOp\LogicalAnd;
-
-        if ($isConjunction) {
+        if ($expr instanceof BinaryOp && in_array($expr->getOperatorSigil(), ['&&', '||', 'and', 'or'], true)) {
             return $this->fromExpr($expr->right);
         }
 

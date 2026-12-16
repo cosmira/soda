@@ -13,8 +13,7 @@ use function is_string;
 use PhpParser\Node;
 use PhpParser\Node\Expr;
 use PhpParser\Node\Expr\Assign;
-use PhpParser\Node\Expr\BinaryOp\BooleanAnd;
-use PhpParser\Node\Expr\BinaryOp\LogicalAnd;
+use PhpParser\Node\Expr\BinaryOp;
 use PhpParser\Node\Expr\Ternary;
 use PhpParser\Node\Stmt\ClassMethod;
 use PhpParser\Node\Stmt\Function_;
@@ -69,16 +68,13 @@ final class TellDontAskVisitor extends FactVisitor
         }
 
         match ($node->getType()) {
-            'Expr_Closure',
-            'Expr_ArrowFunction'       => $this->pushAliasScope($node),
-            'Stmt_ClassMethod',
-            'Stmt_Function'            => $this->startMethod($node),
-            'Expr_Assign'              => $this->recordAlias($node),
-            'Stmt_If'                  => $this->collectFromIf($node),
-            'Expr_Ternary'             => $this->collectFromTernaryNode($node),
-            'Expr_BinaryOp_BooleanAnd',
-            'Expr_BinaryOp_LogicalAnd' => $this->collectFromShortCircuitAnd($node),
-            default                    => null,
+            'Expr_Closure', 'Expr_ArrowFunction' => $this->pushAliasScope($node),
+            'Stmt_ClassMethod', 'Stmt_Function'  => $this->startMethod($node),
+            'Expr_Assign'                        => $this->recordAlias($node),
+            'Stmt_If'                            => $this->collectFromIf($node),
+            'Stmt_While', 'Stmt_For'             => $this->collectFromLoop($node),
+            'Stmt_Expression'                    => $this->collectFromExpression($node),
+            default                              => null,
         };
     }
 
@@ -179,27 +175,21 @@ final class TellDontAskVisitor extends FactVisitor
     }
 
     /**
-     * Collect from if from the current syntax context.
+     * Each condition guards its own branch and all remaining alternatives.
      */
     private function collectFromIf(Node $node): void
     {
         /** @var If_ $node */
-        $falseCommands = [];
-
-        foreach ($node->elseifs as $elseif) {
-            $falseCommands = [...$falseCommands, ...$this->commandCollector->fromStatements($elseif->stmts)];
+        $branches = [$node, ...$node->elseifs];
+        $commands = [];
+        foreach ($branches as $branch) {
+            $commands[] = $this->commandCollector->fromStatements($branch->stmts);
         }
 
-        if ($node->else !== null) {
-            $falseCommands = [...$falseCommands, ...$this->commandCollector->fromStatements($node->else->stmts)];
+        $commands[] = $this->commandCollector->fromStatements($node->else->stmts ?? []);
+        foreach ($branches as $index => $branch) {
+            $this->collectFromConditional($branch->cond, $branch->getStartLine(), ...array_slice($commands, $index));
         }
-
-        $this->collectFromConditional(
-            $node->cond,
-            $node->getStartLine(),
-            $this->commandCollector->fromStatements($node->stmts),
-            $falseCommands,
-        );
     }
 
     /**
@@ -234,40 +224,36 @@ final class TellDontAskVisitor extends FactVisitor
     }
 
     /**
-     * Collect from ternary node from the current syntax context.
+     * Only a standalone expression discards the result of its command.
      */
-    private function collectFromTernaryNode(Node $node): void
+    private function collectFromExpression(Node $node): void
     {
-        $isConsumedValue = $node->getAttribute('parent')?->getType() !== 'Stmt_Expression';
-        if ($isConsumedValue) {
+        /** @var Node\Stmt\Expression $node */
+        $expr = $node->expr;
+        if ($expr->getType() === 'Expr_Ternary') {
+            /** @var Ternary $expr */
+            $this->collectFromConditional($expr->cond, $expr->getStartLine(), $this->commandCollector->fromExpr($expr));
+
             return;
         }
 
-        /** @var Ternary $node */
-        $this->collectFromConditional(
-            $node->cond,
-            $node->getStartLine(),
-            $this->commandCollector->fromExpr($node->if ?? $node->cond),
-            $this->commandCollector->fromExpr($node->else),
-        );
+        if (in_array($expr->getType(), ['Expr_BinaryOp_BooleanAnd', 'Expr_BinaryOp_LogicalAnd', 'Expr_BinaryOp_BooleanOr', 'Expr_BinaryOp_LogicalOr'], true)) {
+            /** @var BinaryOp $expr */
+            $this->collectFromConditional($expr->left, $expr->getStartLine(), $this->commandCollector->fromExpr($expr));
+        }
     }
 
     /**
-     * Collect from short circuit and from the current syntax context.
+     * Only the last for-condition controls entry into the body.
      */
-    private function collectFromShortCircuitAnd(Node $node): void
+    private function collectFromLoop(Node $loop): void
     {
-        $isNestedExpression = $node->getAttribute('parent')?->getType() !== 'Stmt_Expression';
-        /** @var BooleanAnd|LogicalAnd $node */
-        if ($isNestedExpression) {
-            return;
+        /** @var Node\Stmt\While_|Node\Stmt\For_ $loop */
+        $conditions = $loop->cond;
+        $condition = is_array($conditions) ? end($conditions) : $conditions;
+        if ($condition instanceof Expr) {
+            $this->collectFromConditional($condition, $loop->getStartLine(), $this->commandCollector->fromStatements($loop->stmts));
         }
-
-        $this->collectFromConditional(
-            $node->left,
-            $node->getStartLine(),
-            $this->commandCollector->fromExpr($node->right),
-        );
     }
 
     /**

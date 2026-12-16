@@ -6,7 +6,13 @@
 
 ## Why
 
-Asking an object for a fact and then deciding what to do moves the object's policy into its caller. Every new caller repeats the decision, and the object cannot protect its own invariants. The rule reports a query on a receiver followed by a command on that same receiver. It covers `if`, ternary, short-circuit, and loop expressions. Tell the object what outcome you want instead of querying its state and deciding for it.
+Asking an object for a fact and then deciding what to do moves the object's policy into its caller. Every new caller repeats the decision, and the object cannot protect its own invariants. The rule reports a query on a receiver followed by a command on that same receiver. Tell the object what outcome you want instead of querying its state and deciding for it.
+
+Soda checks `if`, `elseif`, `while` and the final condition in a `for` loop.
+It also checks standalone ternaries and short-circuit expressions (`&&`, `and`, `||`, `or`).
+In `$user->isActive() || $user->activate()`, the query controls whether the command runs.
+Returning the expression or assigning its result uses the value, so Soda skips it.
+A `do` loop runs its body before testing the condition.
 
 Soda skips parameters typed as loaded internal classes when the binding stays unchanged. It also recognizes properties from `(new ReflectionClass($object))->getProperties()` in a top-level loop, directly or through the preceding assignment. It does not infer arbitrary collection element types.
 

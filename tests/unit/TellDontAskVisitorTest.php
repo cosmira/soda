@@ -515,6 +515,34 @@ PHP;
         }
     }
 
+    #[TestWith(['$user->isActive() || $user->activate();'])]
+    #[TestWith(['$user->isActive() or $user->activate();'])]
+    #[TestWith(['if ($user->isActive()) { $flag || $user->activate(); }'])]
+    #[TestWith(['if ($flag) {} elseif ($user->isActive()) { $user->activate(); }'])]
+    #[TestWith(['while ($user->isActive()) { $user->activate(); }'])]
+    #[TestWith(['for (; $flag, $user->isActive(); ) { $user->activate(); }'])]
+    #[TestWith(['$user->isActive() ?: $user->activate();'])]
+    #[TestWith(['if ($flag) {} elseif ($user->isActive()) {} else { $user->activate(); }'])]
+    public function testConditionalCommandUsesTheGuardingQuery(string $body): void
+    {
+        $hits = $this->parseAndCollect('<?php function run($user, $flag) { '.$body.' }');
+        self::assertSame(['isActive'], array_column($hits, 'question'));
+        self::assertSame(['activate'], array_column($hits, 'command'));
+    }
+
+    #[TestWith(['return $user->isActive() || $user->activate();'])]
+    #[TestWith(['$user->isActive() xor $user->activate();'])]
+    #[TestWith(['for (; $user->isActive(), $flag; ) { $user->activate(); }'])]
+    #[TestWith(['do { $user->activate(); } while ($user->isActive());'])]
+    #[TestWith(['if ($user->isActive()) { $user->ISACTIVE(); }'])]
+    #[TestWith(['if ($user->isActive()) { $user->hasName() ?: fallback(); }'])]
+    #[TestWith(['for (;;) { $user->activate(); break; }'])]
+    #[TestWith(['if ($flag) { $user->activate(); } elseif ($user->isActive()) {}'])]
+    public function testNoDistinctConditionalCommand(string $body): void
+    {
+        self::assertSame([], $this->parseAndCollect('<?php function run($user, $flag) { '.$body.' }'));
+    }
+
     public function testConsumedConditionalValuesDoNotProveCommands(): void
     {
         foreach ([
