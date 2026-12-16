@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Cosmira\Soda\Rules\Architecture;
 
+use Cosmira\Soda\Analysis\CallableIdentity;
 use Cosmira\Soda\Analysis\Composition\BehaviorComposition;
 use Cosmira\Soda\Analysis\Control\TypeDispatchAnalysis;
 use Cosmira\Soda\Analysis\FileFacts;
@@ -67,7 +68,7 @@ final class NoRepeatedTypeDispatch extends Check
 
                 yield new Violation(
                     rule: $this->id(), file: $file->path, value: count($methods), threshold: $this->minMethods - 1,
-                    class: ($class->namespacedName ?? $class->name)->toString(),
+                    class: CallableIdentity::type($class),
                     line: min(array_column($methods, 'line')),
                     message: sprintf(
                         'Type/discriminator set %s is dispatched in methods %s. Centralize the type-specific operation instead of repeating the dispatch.',

@@ -22,6 +22,9 @@ write, `extract()`, `eval` or an included file can replace local variables,
 so Soda skips this analysis for that callable. Nested closures have their
 own scope.
 
+Methods with the same name in different traits, enums or anonymous classes
+count as separate consumers, even when declared on the same line.
+
 ## Examples
 
 ```php

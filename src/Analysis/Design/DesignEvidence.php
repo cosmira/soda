@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Cosmira\Soda\Analysis\Design;
 
+use Cosmira\Soda\Analysis\CallableIdentity;
 use PhpParser\Node;
 use PhpParser\Node\Stmt;
 use PhpParser\NodeFinder;
@@ -50,7 +51,7 @@ final class DesignEvidence
                 continue;
             }
 
-            $name = ($class->namespacedName ?? $class->name)->toString();
+            $name = CallableIdentity::type($class);
             $types[strtolower($name)] ??= $evidence->type($class, $name);
         }
 
@@ -59,7 +60,7 @@ final class DesignEvidence
         $sequences = [];
         $invocations = [];
         foreach ((new NodeFinder)->find($nodes, static fn (Node $node): bool => $node instanceof Stmt\ClassMethod || $node instanceof Stmt\Function_) as $callable) {
-            $identity = $evidence->identity($callable);
+            $identity = CallableIdentity::name($callable);
             [$questions, $changes] = $evidence->foreignState($callable, $identity);
             array_push($decisions, ...$questions);
             array_push($updates, ...$changes);
@@ -106,21 +107,6 @@ final class DesignEvidence
         }
 
         return [$decisions, $updates];
-    }
-
-    /**
-     * Preserve lexical ownership so repeated calls in one method count only once.
-     */
-    private function identity(Stmt\ClassMethod|Stmt\Function_ $callable): string
-    {
-        $parent = $callable->getAttribute('parent');
-        if ($parent instanceof Stmt\Class_ && ! $parent->isAnonymous()) {
-            $name = isset($parent->namespacedName) ? $parent->namespacedName->toString() : $parent->name->toString();
-
-            return $name.'::'.$callable->name->toString();
-        }
-
-        return isset($callable->namespacedName) ? $callable->namespacedName->toString() : $callable->name->toString().'@'.$callable->getStartLine();
     }
 
     /**

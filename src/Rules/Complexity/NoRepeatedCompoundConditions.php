@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Cosmira\Soda\Rules\Complexity;
 
+use Cosmira\Soda\Analysis\CallableIdentity;
 use Cosmira\Soda\Analysis\Complexity\CompoundConditionFingerprint;
 use Cosmira\Soda\Analysis\Complexity\CompoundConditionScope;
 use Cosmira\Soda\Analysis\Composition\BehaviorComposition;
@@ -54,7 +55,7 @@ final class NoRepeatedCompoundConditions extends Check
                 continue;
             }
 
-            $name = ($class->namespacedName ?? $class->name)->toString();
+            $name = CallableIdentity::type($class);
             foreach ($this->groups($class, $scope->properties($class), $scope) as $methods) {
                 if (count($methods) >= $this->minMethods) {
                     yield $this->violation($file->path, $name, $methods);

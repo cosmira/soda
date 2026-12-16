@@ -45,6 +45,10 @@ final class CallableIdentity
         if ($node instanceof Stmt\ClassMethod) {
             $owner = $node->getAttribute(self::PARENT_ATTRIBUTE);
 
+            if (! $owner instanceof Stmt\ClassLike) {
+                return sprintf('%s@%d:%d', $node->name->toString(), $node->getStartLine(), $node->getStartFilePos());
+            }
+
             return self::type($owner).'::'.$node->name->toString();
         }
 

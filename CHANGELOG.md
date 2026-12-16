@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+## 3.0.39 - 2026-12-16
+
+- Distinguish same-line methods in traits, enums and anonymous classes when reporting repeated decisions, state updates and configuration sequences.
+
 ## 3.0.38 - 2026-12-16
 
 - Include the declaring class in cognitive complexity findings. Built-in integer thresholds now reject fractional measurements instead of truncating them.

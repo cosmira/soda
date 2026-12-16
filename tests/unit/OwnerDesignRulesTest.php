@@ -155,6 +155,38 @@ PHP]));
         yield 'abstract class' => ['abstract class Post'];
     }
 
+    public function testDetachedMethodsRetainTheirOwnSourcePositions(): void
+    {
+        $method = 'function run(Wallet $wallet, int $amount) { $wallet->setBalance($wallet->balance() - $amount); }';
+        $code = '<?php class First { '.$method.' } class Second { '.$method.' }';
+        $nodes = (new ParserFactory)->createForNewestSupportedVersion()->parse($code);
+        $updates = DesignEvidence::collect($nodes)['updates'];
+
+        self::assertSame(['run@1:'.strpos($code, $method), 'run@1:'.strrpos($code, $method)], array_column($updates, 'name'));
+    }
+
+    public function testSameLineConsumersKeepTheirDeclaringType(): void
+    {
+        $method = 'function run(\Domain\Post $post) { return $post->isPublished() && !$post->deleted; }';
+        $code = '<?php namespace App; trait First { '.$method.' } trait Second { '.$method.' } enum State { '.$method.' }';
+        $issues = $this->findings(new RepeatedForeignStateDecision, [$this->owner(), $code]);
+
+        self::assertSame([3], array_column($issues, 'value'));
+        foreach (['App\First::run', 'App\Second::run', 'App\State::run'] as $name) {
+            self::assertStringContainsString($name.' at ', $issues[0]->message);
+        }
+    }
+
+    public function testAnonymousConfigurationConsumersOnOneLineStayDistinct(): void
+    {
+        $method = 'function run(string $period) { $r = new \Domain\Report; $r->setPeriod($period); $r->setFormat("csv"); $r->download(); }';
+        $code = '<?php '.str_repeat('new class { '.$method.' }; ', 3);
+        $issues = $this->findings(new RepeatedConfigurationSequence, [$this->report(), $code]);
+
+        self::assertSame([3], array_column($issues, 'value'));
+        self::assertSame(3, substr_count($issues[0]->message, '{anonymous}@1:'));
+    }
+
     public function testRepeatedForeignQuestionCountsDistinctConsumersAndAliases(): void
     {
         $sources = [$this->owner()];

@@ -219,7 +219,7 @@ final class ClassFactsExtractor
             return null;
         }
 
-        $owner = ($node->namespacedName ?? $node->name)->toString();
+        $owner = CallableIdentity::type($node);
         $dependencies = [];
         foreach ($constructor->params as $parameter) {
             $dependency = self::constructionParameter($parameter, $owner);
@@ -272,18 +272,8 @@ final class ClassFactsExtractor
      */
     private static function extractNamespace(Class_|Trait_ $node): array
     {
-        $isPresent = isset($node->namespacedName);
-        if (! $isPresent) {
-            return ['', 0];
-        }
-
-        $full = $node->namespacedName->toString();
+        $full = CallableIdentity::type($node);
         $parts = explode('\\', $full);
-        $hasNoNamespace = count($parts) <= 1;
-        if ($hasNoNamespace) {
-            return ['', 0];
-        }
-
         array_pop($parts);
 
         return [implode('\\', $parts), count($parts)];

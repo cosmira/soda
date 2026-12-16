@@ -26,6 +26,16 @@ final class RepeatedForeignStateUpdateTest extends TestCase
         self::assertCount(1, $rows);
     }
 
+    public function testUpdatesInSeparateSameLineTraitsKeepTheirNames(): void
+    {
+        $method = 'function debit(\Domain\Wallet $wallet, int $amount) { $wallet->setBalance($wallet->balance() - $amount); }';
+        $code = '<?php trait First { '.$method.' } trait Second { '.$method.' } trait Third { '.$method.' }';
+        $issues = $this->findings([$this->wallet(), $code]);
+
+        self::assertSame([3], array_column($issues, 'value'));
+        self::assertStringContainsString('Third::debit at ', $issues[0]->message);
+    }
+
     public function testCrossFileUpdateReportsFieldExpressionAndAllConsumers(): void
     {
         $rows = $this->findings([$this->wallet(), ...$this->consumers('$wallet->setBalance($wallet->balance() - $amount);')]);

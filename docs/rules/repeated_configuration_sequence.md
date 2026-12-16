@@ -16,6 +16,9 @@ Each consumer counts once per distinct sequence. Two different call orders on th
 
 Returning the configured object covers setup duplicated among factory classes. The diagnostic names every participating callable and source location. Move the repeated construction language onto the owner when those classes exist only to assemble it; do not create another builder or an interface per factory just to satisfy this finding. A factory with lifecycle management, collaborators, validation or other independent work may deserve to remain. This is a review signal about repeated setup, not proof that every containing class can be deleted.
 
+Methods with the same name in different traits, enums or anonymous classes
+count as separate consumers, even when declared on the same line.
+
 ## Examples
 
 ```php
