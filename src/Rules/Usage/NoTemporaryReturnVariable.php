@@ -68,7 +68,8 @@ final class NoTemporaryReturnVariable extends Check
     private function checkScope(FunctionLike $scope, FileFacts $facts): iterable
     {
         $locals = null;
-        foreach ($this->statementLists($scope) as $statements) {
+        foreach ($this->statementLists($scope) as $body) {
+            $statements = array_values(array_filter($body, static fn (Node $item): bool => ! $item instanceof Node\Stmt\Nop));
             foreach ($statements as $index => $statement) {
                 $variable = $this->returnedVariable($statement, $statements[$index + 1] ?? null);
                 if ($variable === null || $this->hasTypeAnnotation($statement, $variable)) {
@@ -76,7 +77,11 @@ final class NoTemporaryReturnVariable extends Check
                 }
 
                 $locals ??= self::localNodes(get_object_vars($scope));
-                $uses = array_filter($locals, static function (Node $node) use ($variable): bool {
+                $uses = array_filter($locals, static function (Node $node) use ($variable, $statement): bool {
+                    if ($node->getStartFilePos() <= $statement->getEndFilePos() && self::canImportReferences($node)) {
+                        return true;
+                    }
+
                     $value = self::capturedVariable($node) ?? $node;
 
                     return $value instanceof Variable && (! is_string($value->name) || $value->name === $variable);

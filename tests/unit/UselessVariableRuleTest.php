@@ -8,6 +8,7 @@ use Cosmira\Soda\Analysis\Runner;
 use Cosmira\Soda\Config\RuleCatalog;
 use Cosmira\Soda\Rules\Usage\UselessVariableAnalyzer;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
 
 final class UselessVariableRuleTest extends TestCase
@@ -35,6 +36,31 @@ final class UselessVariableRuleTest extends TestCase
     // -------------------------------------------------------------------------
     // Spec — Cases that MUST produce a violation (true)
     // -------------------------------------------------------------------------
+
+    #[TestWith(['global $other;'])]
+    #[TestWith(['$copy = null; logValue($copy);'])]
+    #[TestWith(['extract($values);'])]
+    #[TestWith(['register(extract(...));'])]
+    #[TestWith(['Library\extract($values, EXTR_REFS);'])]
+    #[TestWith(['register(function () use ($values) { extract($values, EXTR_REFS); });'])]
+    public function testIndependentBindingsStillAllowInlining(string $before): void
+    {
+        self::assertTrue($this->hasViolation('function run($input, $values) { '.$before.' $copy = $input; return $copy; }'));
+    }
+
+    #[TestWith(['$values[0] =& $copy;'])]
+    #[TestWith(['[&$copy] = $values;'])]
+    #[TestWith(['global $copy;'])]
+    #[TestWith(['static $copy;'])]
+    #[TestWith(['$copy =& $values[0];'])]
+    #[TestWith(['foreach ($values as &$copy) {}'])]
+    #[TestWith(['extract($values, EXTR_REFS);'])]
+    #[TestWith(['include $path;'])]
+    #[TestWith(['eval($code);'])]
+    public function testCopyCanWriteThroughAnEarlierBinding(string $binding): void
+    {
+        self::assertSame([], $this->violations('function run($input, &$values) { '.$binding.' $copy = $input; return $copy; }'));
+    }
 
     public function testSuperglobalWritesAndSnapshotsHaveObservableEffects(): void
     {
@@ -82,6 +108,27 @@ PHP));
 
         self::assertTrue($this->hasViolation('function values($items) { $copy = $items; foreach ($items as $item) { consume($copy, $item); } }'));
         self::assertTrue($this->hasViolation('function indexes($index, $rows) { $copy = $index; [$rows[$index]] = values(); return $copy; }'));
+    }
+
+    public function testBothRulesRespectImportedExtractAliases(): void
+    {
+        $path = tempnam(sys_get_temp_dir(), 'soda-extract-');
+        self::assertIsString($path);
+        file_put_contents($path, <<<'PHP'
+<?php
+use function extract as bind;
+function shared(&$values, $input) { bind($values, EXTR_REFS); $copy = $input; return $copy; }
+function local($values, $input) { bind($values); $copy = $input; /* note */ ; return $copy; }
+PHP);
+
+        try {
+            $result = (new Runner)->check([$path], RuleCatalog::standard());
+            foreach (['no_temporary_return_variable', 'useless_variable'] as $rule) {
+                self::assertSame([4], $result->violations->where('rule', $rule)->pluck('line')->all(), $rule);
+            }
+        } finally {
+            unlink($path);
+        }
     }
 
     public function testStandardRunnerPreservesLoopSnapshotsAndStillDetectsAliases(): void

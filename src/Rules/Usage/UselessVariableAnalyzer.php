@@ -115,12 +115,28 @@ final readonly class UselessVariableAnalyzer
             return false;
         }
 
-        if (self::hasReference([...$scope->getParams(), ...$before, ...$after], [$alias->variable, $alias->source])) {
+        if (self::hasReference([...$scope->getParams(), ...$before, ...$after], [$alias->variable, $alias->source])
+            || array_filter($before, fn (Node $node): bool => $this->isSharedBinding($node, $alias->variable)) !== []) {
             return false;
         }
 
         return ($this->isUsed($alias->variable, $after) && ! $this->isMutated($alias->variable, $after))
             || (! $this->isEscaped($alias->source, $after) && $this->canInline($alias, $before, $after));
+    }
+
+    /**
+     * A write to an existing reference also updates its owner.
+     */
+    private function isSharedBinding(Node $node, string $variable): bool
+    {
+        $binding = match (true) {
+            $node instanceof Node\Stmt\Foreach_                                                => $node->byRef ? $node->valueVar : null,
+            $node instanceof Node\ArrayItem                                                    => $node->byRef ? $node->value : null,
+            in_array($node->getType(), ['Expr_AssignRef', 'Stmt_Global', 'Stmt_Static'], true) => $node,
+            default                                                                            => null,
+        };
+
+        return self::canImportReferences($node) || ($binding instanceof Node && $this->isUsed($variable, self::localNodes([$binding])));
     }
 
     /**
@@ -216,8 +232,7 @@ final readonly class UselessVariableAnalyzer
      */
     private function canInline(UselessVariableAliasAssignment $alias, array $before, array $after): bool
     {
-        $priorUses = array_filter($before, static fn (Node $node): bool => $node instanceof Variable && $node->name === $alias->variable);
-        if ($priorUses !== [] || $this->hasObservableBindings($alias, [...$before, ...$after])) {
+        if ($this->isUsed($alias->variable, $before) || $this->hasObservableBindings($alias, [...$before, ...$after])) {
             return false;
         }
 
@@ -257,11 +272,8 @@ final readonly class UselessVariableAnalyzer
     private function hasObservableBindings(UselessVariableAliasAssignment $alias, array $nodes): bool
     {
         $names = [$alias->variable, $alias->source];
-        if ($alias->source === 'this') {
-            return true;
-        }
 
-        return array_filter($nodes, static fn (Node $node): bool => self::isObservableBinding($node, $names)) !== [];
+        return $alias->source === 'this' || array_filter($nodes, static fn (Node $node): bool => self::isObservableBinding($node, $names)) !== [];
     }
 
     /**

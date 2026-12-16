@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+## 3.0.55 - 2026-12-16
+
+- Preserve observable writes through shared variable bindings and detect unnecessary return variables across commented empty statements.
+
 ## 3.0.54 - 2026-12-16
 
 - Recognize signed numeric literals in returned catch outcomes and representation paths. Keep reporting overwritten fallback values.

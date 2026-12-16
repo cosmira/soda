@@ -10,6 +10,9 @@ A variable assigned directly from another variable (`$a = $b`) introduces a seco
 
 Soda preserves writes to superglobals and snapshots such as `$saved = $_GET`. Another call can change `$_GET` while the local copy retains its original value.
 
+A copy can also write through an earlier binding. For example, after
+`foreach ($rows as &$row) {}`, assigning `$row = $replacement` can change the last array element. Soda keeps that assignment.
+
 For `$a = $b`, the parameter in `fn ($a) => $a` belongs to the arrow. A capture such as `fn () => $a` keeps the copy. A closure using `use (&$b)` can change the source while the copy retains its original value.
 
 A variable is *not* reported when:

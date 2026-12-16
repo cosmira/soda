@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Cosmira\Soda\Analysis\Usage;
 
+use Cosmira\Soda\Analysis\CallableIdentity;
 use PhpParser\Node;
 use PhpParser\Node\Expr;
 use PhpParser\Node\Stmt;
@@ -83,6 +84,25 @@ trait LocalVariableScope
     private static function capturedVariable(Node $node): ?Expr\Variable
     {
         return $node instanceof Node\ClosureUse ? $node->var : null;
+    }
+
+    /**
+     * Included code and extract flags can introduce references without a variable node.
+     */
+    private static function canImportReferences(Node $node): bool
+    {
+        if (in_array($node->getType(), ['Expr_Include', 'Expr_Eval'], true)) {
+            return true;
+        }
+
+        if (! $node instanceof Expr\FuncCall || ! $node->name instanceof Node\Name
+            || $node->name->toLowerString() !== 'extract' || ! CallableIdentity::isInvocation($node)) {
+            return false;
+        }
+
+        $args = $node->getArgs();
+
+        return count($args) > 1 || array_filter($args, static fn (Node\Arg $arg): bool => $arg->unpack) !== [];
     }
 
     /**

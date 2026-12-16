@@ -10,6 +10,10 @@ Assigning a variable on one line and returning it on the next can repeat an expr
 
 An assignment such as `$_SESSION = load(); return $_SESSION;` updates shared state. Returning `load()` directly would lose that update.
 
+An empty statement between the assignment and the return does not use the variable.
+Soda preserves a write when earlier code could have imported references through
+`extract($values, EXTR_REFS)`, `include` or `eval`.
+
 An arrow such as `fn ($result) => $result` has its own parameter. Only a capture such as `fn () => $result` counts as a use of the outer variable.
 
 Soda preserves assignments with a matching `@var`, `@phpstan-var` or `@psalm-var` type assertion.
