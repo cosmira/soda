@@ -206,6 +206,10 @@ final class ProjectMethodUsageTest extends TestCase
         yield 'fluent receiver keeps uncertainty local' => [
             ['class Owner { private function save() {} public function run() { $this->fluent()->save(); } }', 'class Other { private function save() {} }'], ['Other::save'],
         ];
+        yield 'coalescing assignment can pass a receiver' => [['class Owner { private function save() {} function run(self $item) { $alias ??= $item; $alias->save(); } }'], []];
+        yield 'concatenation cannot pass a receiver' => [['class Owner { private function save() {} function __toString() { return ""; } function run(self $item) { $text = ""; $text .= $item; } }'], ['Owner::save']];
+        yield 'reference to typed receiver keeps call' => [['class Owner { private function save() {} function run(self $item) { $alias =& $item; $alias->save(); } }'], []];
+        yield 'reference to foreign receiver stays separate' => [['class Owner { private function save() {} function run(Other $item) { $alias =& $item; $alias->save(); } }'], ['Owner::save']];
         yield 'alias of this is uncertain' => [['class Owner { private function save() {} public function run() { $alias = $this; $alias->save(); } }'], []];
         yield 'local receiver does not capture method parameter' => [['class Owner { private function save() {} function run(self $item) { return function () { $item = new Foreign; $item->save(); }; } }'], ['Owner::save']];
         yield 'explicit capture keeps receiver' => [['class Owner { private function save() {} function run(self $item) { return static function () use ($item) { $item->save(); }; } }'], []];

@@ -170,7 +170,7 @@ final class UnusedMethodCalls
      */
     private static function uncertainCall(Node $node, array $bindings): ?array
     {
-        if ($node instanceof Expr\Assign) {
+        if (AssignmentSyntax::isAssignment($node) && in_array($node->getType(), ['Expr_Assign', 'Expr_AssignRef', 'Expr_AssignOp_Coalesce'], true)) {
             $receiver = self::receiver($node->expr, $bindings);
 
             return $receiver === null ? null : ['receiver' => rtrim($receiver, '?'), 'method' => null];

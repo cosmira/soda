@@ -10,6 +10,8 @@ A method that no code calls is dead code: it still has to be read, tested, and k
 
 An arrow function inherits typed receivers from its enclosing scope. A regular closure sees an outer parameter such as `$item` only through `use ($item)`. A local variable of the same name can refer to a different object.
 
+When a known receiver is assigned to another variable, Soda keeps its methods as possible call targets. This applies to `$alias = $item`, `$alias =& $item` and `$alias ??= $item`.
+
 Calls inside PHP 8.4 property hooks count, including hooks on promoted properties and traits. For example, `get => $this->load();` keeps `load()` in use.
 
 For literal callback arrays, PHP reads the receiver at key `0` and the method at key `1`. Both `[$this, "load"]` and `[1 => "load", 0 => $this]` reference `load()`. An associative array such as `["owner" => $this, "method" => "load"]` does not.

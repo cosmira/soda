@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Keep methods reachable through reference and null-coalescing assignments.
+
 ## 3.0.62 - 2026-12-16
 
 - Track queries and commands at file scope, including changes to variables through `$GLOBALS`.
