@@ -42,11 +42,11 @@ final class NestingTracker
     }
 
     /**
-     * End method using the current analysis state.
+     * Restore the depth saved on entry to this callable.
      */
     public function endMethod(): void
     {
-        $previous = array_pop($this->scopes);
+        $previous = array_pop($this->scopes) ?? throw new \LogicException('Cannot close a callable without an active scope.');
         $this->name = $previous['name'];
         $this->depth = $previous['depth'];
     }
@@ -86,10 +86,12 @@ final class NestingTracker
     }
 
     /**
-     * Pop control using the current analysis state.
+     * A control structure must close in the scope that opened it.
      */
     public function popControl(): void
     {
+        throw_if($this->depth === 0, \LogicException::class, 'Cannot close a control structure at depth zero.');
+
         $this->depth--;
     }
 

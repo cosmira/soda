@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Fail immediately when a nesting tracker closes a scope or control structure that was never opened.
 - Recognize literal method names when checking Laravel event listeners and Prompts key handlers.
 
 ## 3.0.45 - 2026-12-16

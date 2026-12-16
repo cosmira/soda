@@ -5,7 +5,9 @@ declare(strict_types=1);
 namespace Cosmira\Soda;
 
 use Cosmira\Soda\Analysis\CallableMetricsVisitor;
+use Cosmira\Soda\Analysis\NestingTracker;
 use Cosmira\Soda\Tests\ParsesPhpSnippets;
+use LogicException;
 use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\TestCase;
 
@@ -19,6 +21,24 @@ final class CallableNestingTest extends TestCase
         $this->traversePhpFile($code, $visitor);
 
         return $visitor->nestingByMethod();
+    }
+
+    public function testClosingAnUnopenedCallableFailsImmediately(): void
+    {
+        $this->expectException(LogicException::class);
+
+        (new NestingTracker)->endMethod();
+    }
+
+    public function testClosureCannotPopAnEnclosingControl(): void
+    {
+        $tracker = new NestingTracker;
+        $tracker->startMethod('run', 1);
+        $tracker->pushControl(2);
+        $tracker->enterClosure();
+
+        $this->expectException(LogicException::class);
+        $tracker->popControl();
     }
 
     public function testOnlyImplementedMethodsHaveNestingMetrics(): void
