@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 3.0.44 - 2026-12-16
+
 - Accept a catch fallback passed to a named constructor argument in an immediate return.
 - Recognize literal method names in instance, nullsafe and static calls when detecting mode parameters.
 
