@@ -12,6 +12,7 @@ use PHPUnit\Framework\TestCase;
 
 final class NoRenamedParametersTest extends TestCase
 {
+    #[TestWith(['interface Base { function run($file); } enum Task implements Base { case Start; function run($facts) {} }', 1])]
     #[TestWith(['interface Base { function run($file); } class Child implements Base { function run($facts) {} }', 1])]
     #[TestWith(['class Base { protected function run($file) {} } class Child extends Base { protected function run($File) {} }', 1])]
     #[TestWith(['class Base { private function run($file) {} } class Child extends Base { function run($facts) {} }', 0])]

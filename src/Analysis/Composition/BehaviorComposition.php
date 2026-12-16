@@ -27,7 +27,7 @@ use Cosmira\Soda\Analysis\TraitAdaptations;
  *   untypedProperties?: array<string, bool>, readonly?: bool, readonlyProperties?: array<string, bool>,
  *   blockedReads?: array<string, bool>, ambiguousProperties?: array<string, true>, ...
  * }
- * @phpstan-type Declaration Surface&array{name?: string, ambiguous?: bool, kind: 'class'|'trait', parent: ?string, uses: list<TraitGroup>, ...}
+ * @phpstan-type Declaration Surface&array{native?: array<string, int>, name?: string, ambiguous?: bool, kind: 'class'|'trait', parent: ?string, uses: list<TraitGroup>, ...}
  * @phpstan-type BehaviorTypes array<string, Declaration>
  * @phpstan-type ProjectMethod array{
  *   name: string, origin: string, abstract: bool, visibility: string, scope: ?string,
@@ -39,7 +39,7 @@ use Cosmira\Soda\Analysis\TraitAdaptations;
  *   methods: array<string, ProjectMethod>, properties: array<string, string>, unknown: list<string>,
  *   propertyOrigins: array<string, string>, blockedReads: array<string, bool>, propertyTypes: array<string, string>,
  *   contracts: list<string>, untypedProperties: array<string, bool>, readonly: bool,
- *   readonlyProperties: array<string, bool>, ambiguousProperties: array<string, true>, ...
+ *   readonlyProperties: array<string, bool>, ambiguousProperties: array<string, true>,
  * }
  * @phpstan-type ProjectTypes array<string, ProjectDeclaration>
  */

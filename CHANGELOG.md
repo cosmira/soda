@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+## 3.0.27 - 2026-12-16
+
+- Collect parameter facts in one pass per method and clarify inherited contract
+  types. Cover interface parameter names on enums.
+
 ## 3.0.26 - 2026-12-16
 
 - Preserve overridable factory hooks called through an assigned interpolated

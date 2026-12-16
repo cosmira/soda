@@ -155,7 +155,7 @@ final readonly class InheritedParameterContracts
             return array_values($class->extends);
         }
 
-        $interfaces = property_exists($class, 'implements') ? $class->implements : [];
+        $interfaces = $class instanceof Stmt\Class_ || $class instanceof Stmt\Enum_ ? array_values($class->implements) : [];
 
         return $class instanceof Stmt\Class_ && $class->extends instanceof Name
             ? [$class->extends, ...$interfaces] : $interfaces;
@@ -169,12 +169,24 @@ final readonly class InheritedParameterContracts
     private static function methodSignature(Stmt\ClassLike $class, Stmt\ClassMethod $method): array
     {
         $parameters = [];
+        $reads = [];
+        $required = 0;
+        $positional = ! $method->isStatic();
         $variadicPosition = null;
         foreach (array_values($method->params) as $position => $parameter) {
+            if ((new ParameterUseAnalysis($parameter))->isUsed($method)) {
+                $reads[] = $position;
+            }
+
+            $positional = $positional && ! $parameter->byRef && ! $parameter->variadic;
             if ($parameter->variadic) {
                 $variadicPosition = $position;
 
                 continue;
+            }
+
+            if (! $parameter->default instanceof Node) {
+                $required++;
             }
 
             if (is_string($parameter->var->name ?? null)) {
@@ -187,13 +199,13 @@ final readonly class InheritedParameterContracts
             'parameters'          => $parameters,
             'arity'               => count($method->params),
             'variadicPosition'    => $variadicPosition,
-            'required'            => count(array_filter($method->params, static fn (Node\Param $input): bool => ! $input->default instanceof Node && ! $input->variadic)),
+            'required'            => $required,
             'private'             => $method->isPrivate(),
             'abstract'            => $method->isAbstract(),
             'constructorContract' => $class instanceof Stmt\Interface_ || $method->isAbstract(),
             'forwardsParent'      => self::doesForwardConstructor($method),
-            'positional'          => ! $method->isStatic() && array_filter($method->params, static fn (Node\Param $input): bool => $input->byRef || $input->variadic) === [],
-            'reads'               => array_keys(array_filter(array_values($method->params), static fn (Node\Param $input): bool => (new ParameterUseAnalysis($input))->isUsed($method))),
+            'positional'          => $positional,
+            'reads'               => $reads,
         ];
     }
 
@@ -572,6 +584,8 @@ final readonly class InheritedParameterContracts
 
     /**
      * Traverse inherited contracts with cycle protection for incomplete source.
+     *
+     * @param array<string, true> $visited
      */
     private function inherited(string $class, string $method, array $visited, ?string $inheritedFrom = null): int
     {
