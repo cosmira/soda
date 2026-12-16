@@ -54,7 +54,7 @@ trait RepresentationValueSyntax
 
         $variables = [];
         foreach ($value['args'] as $argument) {
-            if ($argument['name'] !== null || $argument['unpack'] || $argument['byRef']) {
+            if ($argument['unpack'] || $argument['byRef']) {
                 return null;
             }
 

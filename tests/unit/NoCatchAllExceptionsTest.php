@@ -320,6 +320,11 @@ final class NoCatchAllExceptionsTest extends TestCase
         yield 'commented empty statement before work' => ['function target() { '.$try.' /* fallback */ ; record(); return $result; }', 1];
         yield 'direct local fallback' => ['function target() { '.$try.' return $result; }', 0];
         yield 'class caller carries fallback in explicit allocation' => ['class Consumer { public function target() { '.$try.' return new Outcome($result); } }', 0];
+        yield 'named constructor value carries fallback' => ['function target() { '.$try.' return new Outcome(value: $result); }', 0];
+        yield 'mixed arguments carry nested fallback' => ['function target() { '.$try.' return new Outcome(false, data: ["error" => $result]); }', 0];
+        yield 'named argument discards fallback' => ['function target() { '.$try.' return new Outcome(value: null); }', 1];
+        yield 'named argument can rebind fallback' => ['function target() { '.$try.' return new Outcome(code: rebind($result), value: $result); }', 1];
+        yield 'unpacked argument remains unknown' => ['function target() { '.$try.' return new Outcome(...$result); }', 1];
         yield 'native array value carries fallback' => ['function target() { '.$try.' return ["error" => $result, "other" => null]; }', 0];
         yield 'nested callable separates enclosing finally' => ['function target() { try { return function () { '.$try.' return $result; }; } finally { return; } }', 0];
         yield 'discarded fallback' => ['function target() { try { work(); } catch (\\Throwable $error) { $discarded = fallback($error); } return new Outcome("success"); }', 1];
