@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+## 3.0.28 - 2026-12-16
+
+- Preserve parent parameters captured by a variadic override that reads them.
+- Count implicitly required parameters in overrides and shared task calls
+  when checking for unused parameters.
+
 ## 3.0.27 - 2026-12-16
 
 - Collect parameter facts in one pass per method and clarify inherited contract

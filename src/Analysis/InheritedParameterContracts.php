@@ -186,7 +186,7 @@ final readonly class InheritedParameterContracts
             }
 
             if (! $parameter->default instanceof Node) {
-                $required++;
+                $required = $position + 1;
             }
 
             if (is_string($parameter->var->name ?? null)) {
@@ -359,10 +359,13 @@ final readonly class InheritedParameterContracts
 
         $variadicPosition = $ownSignature['variadicPosition'] ?? null;
         foreach ($this->types as $typeName => $type) {
-            $signature = ($type['methods'] ?? [])[$name] ?? [];
-            $required = $position < ($signature['required'] ?? 0);
-            $used = $this->isPositionRead($position, $variadicPosition, $signature['reads'] ?? []);
-            if (! ($signature['private'] ?? true) && ($required || $used) && $this->hasAncestor($typeName, $owner)) {
+            $methods = $type['methods'];
+            $signature = $methods[$name] ?? null;
+            if ($signature === null || $signature['private']) {
+                continue;
+            }
+
+            if ($this->isPositionNeeded($position, $variadicPosition, $signature) && $this->hasAncestor($typeName, $owner)) {
                 return true;
             }
         }
@@ -371,17 +374,23 @@ final readonly class InheritedParameterContracts
     }
 
     /**
-     * A child may bind later arguments from the parent's variadic parameter separately.
+     * Either signature may collect multiple positions into a single variadic parameter.
      *
-     * @param list<int> $reads
+     * @param MethodSignature $signature
      */
-    private function isPositionRead(int $position, ?int $variadicPosition, array $reads): bool
+    private function isPositionNeeded(int $position, ?int $variadicPosition, array $signature): bool
     {
-        if ($position === $variadicPosition) {
-            return $reads !== [] && max($reads) >= $position;
+        if ($position < $signature['required']) {
+            return true;
         }
 
-        return in_array($position, $reads, true);
+        $reads = $signature['reads'];
+        $childPosition = min($position, $signature['variadicPosition'] ?? $position);
+        if ($position === $variadicPosition) {
+            return $reads !== [] && max($reads) >= $childPosition;
+        }
+
+        return in_array($childPosition, $reads, true);
     }
 
     /**

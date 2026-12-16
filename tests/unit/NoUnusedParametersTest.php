@@ -72,6 +72,17 @@ final class NoUnusedParametersTest extends TestCase
         }
     }
 
+    public function testVariadicOverrideReadsOnlyTheParentPositionsItCaptures(): void
+    {
+        $findings = $this->findings('<?php
+            class Base { function run($first, $second, $third, ...$rest) {} }
+            class Child extends Base { function run($first = null, ...$args) { return $args; } }
+        ');
+
+        self::assertCount(1, $findings);
+        self::assertStringContainsString('$first', $findings[0]->message);
+    }
+
     public function testOverrideReadingLaterPositionUsesVariadicInput(): void
     {
         $findings = $this->findings('<?php
@@ -167,6 +178,17 @@ final class NoUnusedParametersTest extends TestCase
         self::assertStringContainsString('$unused', $findings[0]->message);
     }
 
+    public function testImplicitlyRequiredOverridePreservesTheLastRequiredPosition(): void
+    {
+        $findings = $this->findings('<?php
+            class Base { function run($first, $second, $optional = null) {} }
+            class Child extends Base { function run($first = null, $second, $optional = null) {} }
+        ');
+
+        self::assertCount(1, $findings);
+        self::assertStringContainsString('$optional', $findings[0]->message);
+    }
+
     #[DataProvider('sharedTaskCases')]
     public function testSharedTaskListsPreserveOnlyReadPositions(string $source, array $expected): void
     {
@@ -250,6 +272,7 @@ final class NoUnusedParametersTest extends TestCase
         yield 'duplicate argument values' => ['class Tasks { public function run($value) { foreach (["identify", "install"] as $task) { $this->$task($value, $value); } } protected function identify($username, $name) { return $username.$name; } protected function install($username, $name) { return $name; } }', ['install::username']];
         yield 'known argument alias' => ['class Tasks { public function run($username) { $name = $username; foreach (["identify", "install"] as $task) { '.$call.' } } protected function identify($username, $name) { return $username.$name; } protected function install($username, $name) { return $name; } }', ['install::username']];
         yield 'duplicate literal keys' => ['class Tasks { public function run($username, $name) { foreach (["same" => "identify", "same" => "install", "write"] as $task) { '.$call.' } } '.$methods.' }', $owned];
+        yield 'implicit required position exceeds task arguments' => ['class Tasks { '.$property.' public function run($username, $name) { '.$loop.' } '.str_replace('$name, $trailing = null', '$name = null, $trailing', $methods).' }', $owned];
         yield 'missing required target argument' => ['class Tasks { public function run($username, $name) { foreach ('.$list.' as $task) { '.$call.' } } '.str_replace('$trailing = null', '$trailing', $methods).' }', $owned];
         yield 'unreachable loop after return' => ['class Tasks { public function run($username, $name) { return; foreach ('.$list.' as $task) { '.$call.' } } '.$methods.' }', $owned];
         yield 'unreachable loop after throw' => ['class Tasks { public function run($username, $name) { throw new \\RuntimeException; foreach ('.$list.' as $task) { '.$call.' } } '.$methods.' }', $owned];

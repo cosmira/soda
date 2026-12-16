@@ -15,7 +15,13 @@ Laravel infers the event from the first class type in `Event::listen(fn (Receive
 A variadic parameter covers all positional arguments from its declaration onward.
 In `run($first, ...$rest)`, `func_get_arg(2)` reads an argument from `$rest`.
 Replacing the local array does not change the original arguments returned by `func_get_args()`.
+
+PHP requires every position through the last parameter without a default,
+excluding variadics. In the deprecated signature `run($first = null, $second)`,
+both positions are required. Soda applies this to overrides and shared task calls.
+
 An override that reads a later position also uses the corresponding variadic input on its parent.
+Conversely, an override that reads `...$args` uses every parent position it captures.
 
 Positions required by an implemented interface or parent method are preserved. Callback positions before the last used slot, promoted constructor properties, and explicitly configured external contracts are also preserved. This includes stream and array-callback signatures. A parameter overwritten before its first read counts as unused because the incoming value never reaches a read.
 
