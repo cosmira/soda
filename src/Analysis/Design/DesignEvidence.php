@@ -28,11 +28,8 @@ use PhpParser\NodeFinder;
  */
 final class DesignEvidence
 {
-    use ConfigurationEvidence;
     use ForeignDecisionEvidence;
     use ForeignUpdateEvidence;
-    use OwnerAccessors;
-    use OwnerRelations;
     use OwnerStateEvidence;
 
     /**

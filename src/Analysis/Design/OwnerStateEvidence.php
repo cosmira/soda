@@ -33,6 +33,9 @@ use PhpParser\Node\Stmt;
  */
 trait OwnerStateEvidence
 {
+    use OwnerAccessors;
+    use OwnerRelations;
+
     /**
      * Method name of the PHP constructor protocol hook.
      */

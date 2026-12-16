@@ -73,6 +73,32 @@ trait ForeignUpdateBindings
     }
 
     /**
+     * Keep arithmetic evidence limited to explicitly numeric scalar contracts.
+     */
+    private function numericType(?Node $type): ?string
+    {
+        if ($type instanceof Node\UnionType) {
+            $parts = [];
+            foreach ($type->types as $member) {
+                $numeric = $this->numericType($member);
+                if ($numeric === null) {
+                    return null;
+                }
+
+                $parts[] = $numeric;
+            }
+
+            sort($parts);
+
+            return implode('|', $parts);
+        }
+
+        $name = $type instanceof Node\Identifier ? strtolower($type->toString()) : null;
+
+        return in_array($name, ['int', 'float'], true) ? $name : null;
+    }
+
+    /**
      * Accept explicitly numeric, non-reference, stable parameters only.
      *
      * @param Node\Param[]       $parameters

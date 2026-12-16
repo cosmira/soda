@@ -97,9 +97,8 @@ trait ForeignUpdateEvidence
      */
     private function numericUpdateLeaf(Expr $expression, array $numeric, array &$evidence): ?array
     {
-        $kind = $expression->getType();
-        if (in_array($kind, ['Scalar_Int', 'Scalar_Float'], true)) {
-            return $this->foreignLiteral($expression);
+        if ($expression instanceof Node\Scalar\Int_ || $expression instanceof Node\Scalar\Float_) {
+            return [$expression->getType(), $expression->value];
         }
 
         if (! $expression instanceof Expr\Variable || ! is_string($expression->name) || ! array_key_exists($expression->name, $numeric)) {
