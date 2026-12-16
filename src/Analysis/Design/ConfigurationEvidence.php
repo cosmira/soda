@@ -261,7 +261,7 @@ trait ConfigurationEvidence
     private function invocationOwner(Expr\MethodCall $call, array $types): ?string
     {
         $arguments = $call->args;
-        $argument = reset($arguments);
+        $argument = count($arguments) === 1 ? reset($arguments) : null;
         if (! $argument instanceof Node\Arg || $argument->byRef || $argument->unpack || $argument->name instanceof Identifier) {
             return null;
         }

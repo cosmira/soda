@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+## 3.0.29 - 2026-12-16
+
+- Exclude calls with extra arguments from fragmented owner behavior reports.
+
 ## 3.0.28 - 2026-12-16
 
 - Preserve parent parameters captured by a variadic override that reads them.

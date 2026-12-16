@@ -347,6 +347,16 @@ PHP]));
         self::assertCount($count, $this->findings(new RepeatedOwnerConcern, $sources));
     }
 
+    #[TestWith(['$post, true'])]
+    #[TestWith(['$post, ...[true]'])]
+    public function testFragmentedOperationRequiresOnlyTheOwnerArgument(string $arguments): void
+    {
+        $sources = $this->fragmented();
+        $sources[4] = str_replace('check($post)', 'check('.$arguments.')', $sources[4]);
+
+        self::assertSame([], $this->findings(new FragmentedOwnerBehavior, $sources));
+    }
+
     public function testFragmentedOperationsRequireUsageAndExcludeContext(): void
     {
         $sources = $this->fragmented();

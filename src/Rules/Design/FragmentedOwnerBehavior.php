@@ -87,12 +87,11 @@ final class FragmentedOwnerBehavior extends Check
 
             $rows = array_merge(...array_values($classes));
             $origin = $rows[0];
-            $model = $types[$owner];
             yield new Violation(
                 rule: $this->id(), file: $origin['file'], value: count($classes), threshold: $this->minClasses - 1,
                 line: $origin['line'],
-                message: 'Used stateless operations over '.$model['name'].' are spread across '.count($classes).' classes: '.DesignEvidence::locations($rows).'.'
-                        .' Consider methods on '.$model['name'].' and a concern (trait) to organize the behavior. Keep separate policies when they have an independent contract or context.',
+                message: 'Used stateless operations over '.$owner.' are spread across '.count($classes).' classes: '.DesignEvidence::locations($rows).'.'
+                        .' Consider methods on '.$owner.' and a concern (trait) to organize the behavior. Keep separate policies when they have an independent contract or context.',
             );
         }
     }
@@ -114,20 +113,12 @@ final class FragmentedOwnerBehavior extends Check
 
         $rows = [];
         foreach ($type['methods'] as $method) {
-            if (! $this->isOwnerOperation($method)) {
+            $owner = $this->operationOwner($method, $types);
+            if ($owner === null) {
                 return [];
             }
 
-            $parameters = $method['params'];
-            $parameter = array_key_first($parameters);
-            $owner = $parameters[$parameter];
-            $model = $types[$owner] ?? null;
-            $accesses = $method['foreign'];
-            if (! $this->isKnownOwnerReceiver($model, $accesses, $parameter)) {
-                return [];
-            }
-
-            $callIdentity = strtolower($type['name']).':'.strtolower($method['name']).':'.$owner;
+            $callIdentity = strtolower($type['name'].':'.$method['name'].':'.$owner);
             if (! array_key_exists($callIdentity, $used)) {
                 continue;
             }
@@ -141,34 +132,41 @@ final class FragmentedOwnerBehavior extends Check
     }
 
     /**
-     * Require all foreign accesses to target one known local owner.
+     * Group by the declared owner name only when all accesses target its public members.
      *
-     * @param OwnerType|null          $model
-     * @param array<string, Accesses> $accesses
+     * @param OwnerMethod                 $method
+     * @param array<string, LocatedOwner> $types
      */
-    private function isKnownOwnerReceiver(?array $model, array $accesses, string $parameter): bool
+    private function operationOwner(array $method, array $types): ?string
     {
-        $receivers = array_keys($accesses);
-        if ($model === null || ! $model['eligible'] || $receivers !== [$parameter]) {
-            return false;
+        $parameters = $method['params'];
+        $parameter = array_key_first($parameters);
+        $foreign = $method['foreign'];
+        if ($parameter === null || $method['parameterCount'] !== 1 || count($foreign) !== 1) {
+            return null;
         }
 
-        return $this->hasKnownAccesses($model, $accesses[$parameter]);
+        $owner = $parameters[$parameter];
+        $model = $types[$owner] ?? null;
+        $accesses = $foreign[$parameter] ?? null;
+        if ($model === null || ! $model['eligible'] || $accesses === null || ! $this->hasKnownAccesses($model, $accesses)) {
+            return null;
+        }
+
+        return $this->isOwnerOperation($method) ? $model['name'] : null;
     }
 
     /**
-     * Require a substantive operation on one owner without additional context or local delegation.
+     * Transparent forwarding and local delegation do not establish owner behavior.
      *
      * @param OwnerMethod $method
      */
     private function isOwnerOperation(array $method): bool
     {
         $publicInstance = $method['public'] && ! $method['static'] && ! $method['unknown'];
-        $parameterTypes = $method['params'];
-        $singleOwner = $method['parameterCount'] === 1 && count($parameterTypes) === 1;
         $substantive = $method['meaningful'] || $method['foreignWrites'];
 
-        return $publicInstance && $singleOwner && $substantive && $method['calls'] === [];
+        return $publicInstance && $substantive && $method['calls'] === [];
     }
 
     /**
