@@ -8,6 +8,7 @@ use Cosmira\Soda\Support\ConfigException;
 use Cosmira\Soda\Support\RuleExpression;
 use Phplrt\Compiler\Compiler;
 use Phplrt\Compiler\Generator\TargetPhpVersion;
+use Phplrt\Contracts\Parser\Exception\RuntimeExceptionInterface;
 use Phplrt\Source\FileSource;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\TestWith;
@@ -48,6 +49,19 @@ final class RuleExpressionTest extends TestCase
         // Boolean evaluation short-circuits; the second fact is deliberately absent.
         yield ['method where args == 0 or loc > 5', ['args' => 0], true];
         yield ['method where args > 0 and loc > 5', ['args' => 0], false];
+    }
+
+    #[TestWith(["method where\n  loc > @", 'line 2, byte column 9'])]
+    #[TestWith(['method where loc >', 'line 1, byte column 19'])]
+    public function testSyntaxErrorPreservesTheCauseAndLocation(string $source, string $location): void
+    {
+        try {
+            new RuleExpression($source);
+            self::fail('Expected a syntax error.');
+        } catch (ConfigException $error) {
+            self::assertStringContainsString($location, $error->getMessage());
+            self::assertInstanceOf(RuntimeExceptionInterface::class, $error->getPrevious());
+        }
     }
 
     #[DataProvider('invalidExpressions')]

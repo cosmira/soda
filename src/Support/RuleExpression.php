@@ -6,6 +6,7 @@ namespace Cosmira\Soda\Support;
 
 use Closure;
 use LogicException;
+use Phplrt\Contracts\Parser\Exception\RuntimeExceptionInterface;
 use Phplrt\Contracts\Parser\ParserInterface;
 use Phplrt\Lexer\Token\Token;
 use Phplrt\Parser\Exception\ParserRuntimeException;
@@ -24,7 +25,7 @@ final class RuleExpression
     /**
      * Reuses the immutable compiled grammar across rule instances.
      */
-    private static ?ParserInterface $parser = null;
+    private static ParserInterface $parser;
 
     /**
      * The field type determines which comparisons can be compiled.
@@ -70,12 +71,12 @@ final class RuleExpression
         try {
             /** @var stdClass&object{scope: string, expression: stdClass} $rule */
             $rule = self::$parser->parse(new StringSource($source));
-        } catch (ParserRuntimeException $error) {
-            if ($error->token instanceof Token) {
-                throw $this->error($error->getMessage(), $error->token->offset);
+        } catch (RuntimeExceptionInterface $error) {
+            if ($error instanceof ParserRuntimeException && $error->token instanceof Token) {
+                throw $this->error($error->getMessage(), $error->token->offset, $error);
             }
 
-            throw new ConfigException($error->getMessage(), 0, $error);
+            throw new ConfigException($error->getMessage(), previous: $error);
         } catch (\JsonException $error) {
             throw new ConfigException('Invalid string in rule: '.$error->getMessage(), 0, $error);
         }
@@ -226,14 +227,14 @@ final class RuleExpression
     /**
      * Translate a source byte offset into a rule diagnostic with line and column.
      */
-    private function error(string $message, int $offset): ConfigException
+    private function error(string $message, int $offset, ?ParserRuntimeException $previous = null): ConfigException
     {
         $prefix = substr($this->source, 0, $offset);
         $line = substr_count($prefix, "\n") + 1;
         $newline = strrpos($prefix, "\n");
         $column = $offset - ($newline === false ? -1 : $newline);
 
-        return new ConfigException(sprintf('Rule at line %d, byte column %d: %s', $line, $column, $message));
+        return new ConfigException(sprintf('Rule at line %d, byte column %d: %s', $line, $column, $message), previous: $previous);
     }
 
     /**
