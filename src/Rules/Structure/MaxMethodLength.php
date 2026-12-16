@@ -53,22 +53,10 @@ final class MaxMethodLength extends ExpressionCheck
 
     /**
      * Report a method source length exceeding the configured limit at its source location.
-     *
-     * @param array{line?: int, ...<string, mixed>} $row
      */
     #[\Override]
     protected function violation(FileFacts $file, array $row): Violation
     {
-        $owner = strstr((string) $row['name'], '::', true);
-
-        return new Violation(
-            rule: $this->id(),
-            file: $file->path,
-            value: (int) $row['loc'],
-            threshold: $this->limit,
-            method: $row['name'],
-            class: $owner === false ? null : $owner,
-            line: $row['line'] ?? null,
-        );
+        return $this->metricViolation($file, $row, 'loc', $this->limit);
     }
 }

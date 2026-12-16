@@ -8,7 +8,7 @@
 
 Nested decisions are harder to follow than the same decisions in a named step.
 This rule reports methods above the configured score and identifies the source
-lines that contribute to it.
+lines that contribute to it. For `Invoice::charge`, the report includes both\nthe qualified method name and the declaring class. A standalone function has\nno declaring class.
 
 Exceeding the limit produces a quality violation and can fail CI. The metric's
 research origin does not make it a nongating research check.

@@ -12,8 +12,11 @@ declare(strict_types=1);
 
 namespace Cosmira\Soda;
 
+use Cosmira\Soda\Analysis\FileFacts;
 use Cosmira\Soda\Config\RuleCatalog;
 use Cosmira\Soda\Reporting\QualityResult;
+use Cosmira\Soda\Rules\Complexity\MaxCognitiveComplexity;
+use Cosmira\Soda\Rules\Complexity\MaxReturnStatements;
 use Cosmira\Soda\Tests\CheckFixture;
 use Cosmira\Soda\Tests\FiveRuleFixture;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -34,6 +37,7 @@ final class NamedMetricRulesTest extends TestCase
     #[TestWith(['max_arguments', 8])]
     #[TestWith(['max_method_length', 9])]
     #[TestWith(['max_cyclomatic_complexity', 9])]
+    #[TestWith(['max_cognitive_complexity', 9])]
     #[TestWith(['max_return_statements', 9])]
     #[TestWith(['max_try_catch_blocks', 9])]
     #[TestWith(['max_control_nesting', 12])]
@@ -64,6 +68,30 @@ final class NamedMetricRulesTest extends TestCase
         self::assertSame([$id], array_column($issues, 'rule'));
         self::assertSame([$line], array_column($issues, 'line'));
         self::assertSame(['App\Billing\Invoice'], array_column($issues, 'class'));
+    }
+
+    public function testCognitiveFindingsKeepCallableIdentityAndSourceEvidence(): void
+    {
+        $issues = FiveRuleFixture::findings(new MaxCognitiveComplexity(0), <<<'PHP'
+            <?php
+            namespace Billing;
+            class Invoice {
+                function charge($value) { if ($value) pay(); }
+            }
+            function charge($value) { if ($value) pay(); }
+            PHP);
+
+        self::assertSame(['Billing\Invoice::charge', 'Billing\charge'], array_column($issues, 'method'));
+        self::assertSame(['Billing\Invoice', null], array_column($issues, 'class'));
+        self::assertStringContainsString('line 4 +1', $issues[0]->message);
+    }
+
+    public function testFractionalCountsCannotBeTruncatedToTheLimit(): void
+    {
+        $file = new FileFacts('Example.php', '', [], ['methods' => ['run' => ['returns' => 1.5]]]);
+        $this->expectException(\LogicException::class);
+        $this->expectExceptionMessage('Expected an integer measurement for returns.');
+        iterator_to_array((new MaxReturnStatements(1))->checkFile($file));
     }
 
     /**

@@ -53,22 +53,12 @@ final class MaxControlNesting extends ExpressionCheck
 
     /**
      * Report a control-flow nesting depth exceeding the configured limit at its source location.
-     *
-     * @param array<string, mixed> $row
      */
     #[\Override]
     protected function violation(FileFacts $file, array $row): Violation
     {
-        $owner = strstr((string) $row['name'], '::', true);
+        $row['line'] = $row['nesting_line'] ?? null;
 
-        return new Violation(
-            rule: $this->id(),
-            file: $file->path,
-            value: (int) $row['nesting'],
-            threshold: $this->limit,
-            method: $row['name'],
-            class: $owner === false ? null : $owner,
-            line: $row['nesting_line'] ?? null,
-        );
+        return $this->metricViolation($file, $row, 'nesting', $this->limit);
     }
 }

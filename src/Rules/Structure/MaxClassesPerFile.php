@@ -52,17 +52,10 @@ final class MaxClassesPerFile extends ExpressionCheck
 
     /**
      * Report a file class count exceeding the configured limit at its source location.
-     *
-     * @param array<string, mixed> $row
      */
     #[\Override]
     protected function violation(FileFacts $file, array $row): Violation
     {
-        return new Violation(
-            rule: $this->id(),
-            file: $file->path,
-            value: (int) $row['classes'],
-            threshold: $this->limit,
-        );
+        return $this->metricViolation($file, $row, 'classes', $this->limit);
     }
 }

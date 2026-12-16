@@ -11,6 +11,7 @@ use Cosmira\Soda\Reporting\Violation;
 use Cosmira\Soda\Support\ConfigException;
 use Cosmira\Soda\Support\RuleExpression;
 
+/** @phpstan-import-type ExpressionRow from FileFacts */
 abstract class ExpressionCheck extends Check
 {
     /**
@@ -26,9 +27,32 @@ abstract class ExpressionCheck extends Check
     /**
      * Build a diagnostic with the actual measurement and configured threshold.
      *
-     * @param array{line?: int, ...<string, mixed>} $row
+     * @param ExpressionRow $row
      */
     abstract protected function violation(FileFacts $file, array $row): Violation;
+
+    /**
+     * File rows have no owner. Named functions have a method label but no declaring class.
+     *
+     * @internal
+     *
+     * @param ExpressionRow $row
+     */
+    protected function metricViolation(FileFacts $file, array $row, string $field, int $limit, ?string $message = null): Violation
+    {
+        $scope = $this->compiled()->scope;
+        $name = $scope === 'file' ? null : ($row['name'] ?? throw new \LogicException('Missing declaration name.'));
+        $value = is_int($row[$field] ?? null) ? $row[$field] : throw new \LogicException('Expected an integer measurement for '.$field.'.');
+        $method = $scope === 'method' ? $name : null;
+        $owner = $method === null ? $name : strstr($method, '::', true);
+
+        return new Violation(
+            rule: $this->id(), file: $file->path,
+            value: $value, threshold: $limit,
+            method: $method, class: $owner === false ? null : $owner,
+            line: $row['line'] ?? null, message: $message,
+        );
+    }
 
     /**
      * Allow threshold rules to preserve their documented disabled boundary values.
@@ -86,7 +110,7 @@ abstract class ExpressionCheck extends Check
     /**
      * Select the facts evaluated by this check without changing the shared executor.
      *
-     * @return iterable<array{line?: int, ...<string, mixed>}>
+     * @return iterable<ExpressionRow>
      */
     protected function rows(FileFacts $file): iterable
     {

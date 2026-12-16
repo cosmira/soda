@@ -52,23 +52,18 @@ final class MaxPublicMethods extends ExpressionCheck
 
     /**
      * Report a public method count exceeding the configured limit at its source location.
-     *
-     * @param array{line?: int, ...<string, mixed>} $row
      */
     #[\Override]
     protected function violation(FileFacts $file, array $row): Violation
     {
-        $total = (int) $row['public_methods'];
-        $local = count($row['public_method_names'] ?? []);
+        $message = null;
+        $names = $row['public_method_names'] ?? null;
+        if ($names !== null) {
+            $local = count($names);
+            $total = $row['public_methods'] ?? throw new \LogicException('Missing public method count.');
+            $message = sprintf('%d public methods (max %d). Declared here: %d. Added by parents and traits: %d.', $total, $this->limit, $local, $total - $local);
+        }
 
-        return new Violation(
-            rule: $this->id(),
-            file: $file->path,
-            value: $total,
-            threshold: $this->limit,
-            class: $row['name'],
-            line: $row['line'] ?? null,
-            message: isset($row['public_method_names']) ? sprintf('%d public methods (max %d). Declared here: %d. Added by parents and traits: %d.', $total, $this->limit, $local, $total - $local) : null,
-        );
+        return $this->metricViolation($file, $row, 'public_methods', $this->limit, $message);
     }
 }

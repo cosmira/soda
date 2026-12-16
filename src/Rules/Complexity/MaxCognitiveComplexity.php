@@ -12,6 +12,8 @@ use InvalidArgumentException;
 
 /**
  * Optional threshold for Soda's documented PHP cognitive variant, with per-point evidence.
+ *
+ * @phpstan-import-type ExpressionRow from FileFacts
  */
 #[Rule(
     label: 'Cognitive complexity (research):',
@@ -51,7 +53,7 @@ final class MaxCognitiveComplexity extends ExpressionCheck
     /**
      * Include anonymous scopes without adding them to other rules' legacy method surface.
      *
-     * @return iterable<array{line?: int, ...<string, mixed>}>
+     * @return iterable<ExpressionRow>
      */
     #[\Override]
     protected function rows(FileFacts $file): iterable
@@ -62,22 +64,18 @@ final class MaxCognitiveComplexity extends ExpressionCheck
 
     /**
      * Report the real score and every contributing line rather than an opaque severity.
-     *
-     * @param array<string, mixed> $row
      */
     #[\Override]
     protected function violation(FileFacts $file, array $row): Violation
     {
-        $contributions = array_map(
-            static fn (array $point): string => sprintf('line %d +%d %s', $point['line'], $point['increment'], $point['reason']),
-            $row['cognitive_contributions'],
-        );
+        $points = $row['cognitive_contributions'] ?? throw new \LogicException('Missing cognitive contributions.');
+        $contributions = [];
+        foreach ($points as $point) {
+            $contributions[] = sprintf('line %d +%d %s', $point['line'], $point['increment'], $point['reason']);
+        }
 
-        return new Violation(
-            rule: $this->id(), file: $file->path,
-            value: $row['cognitive_complexity'], threshold: $this->limit,
-            method: $row['name'], line: $row['line'],
-            message: 'Soda PHP cognitive v1: '.implode('; ', $contributions).'. Review the control flow before extracting objects.',
-        );
+        $message = 'Soda PHP cognitive v1: '.implode('; ', $contributions).'. Review the control flow before extracting objects.';
+
+        return $this->metricViolation($file, $row, 'cognitive_complexity', $this->limit, $message);
     }
 }

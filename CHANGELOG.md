@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+## 3.0.38 - 2026-12-16
+
+- Include the declaring class in cognitive complexity findings. Built-in integer thresholds now reject fractional measurements instead of truncating them.
+
 ## 3.0.37 - 2026-12-16
 
 - Speed up cohesion analysis by indexing methods by field and updating graph edges in place.
