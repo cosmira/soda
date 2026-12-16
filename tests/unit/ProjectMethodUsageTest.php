@@ -197,6 +197,9 @@ final class ProjectMethodUsageTest extends TestCase
         yield 'duplicate types stay conservative' => [
             ['class Owner { private function save() {} }', 'class Owner { private function work() {} }'], [],
         ];
+        yield 'nested arrow cannot restore this' => [['class Owner { private function save() {} function run() { return static function () { return fn () => [$this, "save"]; }; } }'], ['Owner::save']];
+        yield 'closure in static method has no this' => [['class Owner { private function save() {} static function run() { return function () { $this->save(); }; } }'], ['Owner::save']];
+        yield 'nested closure retains this' => [['class Owner { private function save() {} function run() { return fn () => function () { $this->save(); }; } }'], []];
         yield 'static closure cannot call this' => [['class Owner { private function save() {} public function run() { return static fn () => $this->save(); } }'], ['Owner::save']];
         yield 'static closure preserves self' => [['class Owner { private static function save() {} public function run() { return static fn () => self::save(); } }'], []];
         yield 'new known receiver in own scope' => [['class Owner { private function save() {} public function run() { (new Owner)->save(); } }'], []];

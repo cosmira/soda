@@ -27,6 +27,21 @@ final class UnusedMethodCalls
      */
     public static function collect(array $nodes, bool $hasThis = true, array $bindings = []): array
     {
+        $bindings['this'] = $hasThis ? 'this' : null;
+
+        return self::calls($nodes, $bindings);
+    }
+
+    /**
+     * Nested functions inherit only the bindings visible at their declaration.
+     *
+     * @param Node[]                     $nodes
+     * @param array<string, string|null> $bindings
+     *
+     * @return list<MethodCall>
+     */
+    private static function calls(array $nodes, array $bindings): array
+    {
         $calls = [];
         foreach ($nodes as $node) {
             $isSeparate = $node instanceof Stmt\ClassLike || $node->getType() === 'Stmt_Function';
@@ -35,13 +50,12 @@ final class UnusedMethodCalls
             }
 
             $nested = $node instanceof Node\FunctionLike ? self::scopeBindings($node, $bindings) : $bindings;
-            $context = $hasThis && (! property_exists($node, 'static') || $node->static !== true);
-            $call = self::call($node, $context, $bindings);
+            $call = self::call($node, $bindings);
             if ($call !== null) {
                 $calls[] = $call;
             }
 
-            array_push($calls, ...self::collect(self::children($node), $context, $nested));
+            array_push($calls, ...self::calls(self::children($node), $nested));
         }
 
         return $calls;
@@ -54,20 +68,20 @@ final class UnusedMethodCalls
      *
      * @return MethodCall|null
      */
-    private static function call(Node $node, bool $hasThis, array $bindings): ?array
+    private static function call(Node $node, array $bindings): ?array
     {
         $call = self::methodParts($node);
         if ($call !== null) {
             [$target, $name] = $call;
 
-            return self::reference(self::receiver($target, $hasThis, $bindings), $name);
+            return self::reference(self::receiver($target, $bindings), $name);
         }
 
         if ($node instanceof Expr\Array_ && count($node->items) >= 2) {
-            return self::callback($node, $hasThis, $bindings);
+            return self::callback($node, $bindings);
         }
 
-        return self::uncertainCall($node, $hasThis, $bindings);
+        return self::uncertainCall($node, $bindings);
     }
 
     /**
@@ -77,7 +91,7 @@ final class UnusedMethodCalls
      *
      * @return MethodCall|null
      */
-    private static function callback(Expr\Array_ $array, bool $hasThis, array $bindings): ?array
+    private static function callback(Expr\Array_ $array, array $bindings): ?array
     {
         $slots = [];
         foreach ($array->items as $item) {
@@ -94,7 +108,7 @@ final class UnusedMethodCalls
             return null;
         }
 
-        return self::reference(self::receiver($slots[0], $hasThis, $bindings), $slots[1]);
+        return self::reference(self::receiver($slots[0], $bindings), $slots[1]);
     }
 
     /**
@@ -154,10 +168,10 @@ final class UnusedMethodCalls
      *
      * @return MethodCall|null
      */
-    private static function uncertainCall(Node $node, bool $hasThis, array $bindings): ?array
+    private static function uncertainCall(Node $node, array $bindings): ?array
     {
         if ($node instanceof Expr\Assign) {
-            $receiver = self::receiver($node->expr, $hasThis, $bindings);
+            $receiver = self::receiver($node->expr, $bindings);
 
             return $receiver === null ? null : ['receiver' => rtrim($receiver, '?'), 'method' => null];
         }

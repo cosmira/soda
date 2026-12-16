@@ -16,24 +16,22 @@ trait UnusedMethodReceivers
      *
      * @param array<string, string|null> $bindings
      */
-    private static function receiver(Node $node, bool $hasThis, array $bindings): ?string
+    private static function receiver(Node $node, array $bindings): ?string
     {
         if ($node instanceof Node\Name) {
             return strtolower($node->toString());
         }
 
         if ($node instanceof Expr\Variable && is_string($node->name)) {
-            $thisReceiver = $hasThis ? 'this' : null;
-
-            return $node->name === 'this' ? $thisReceiver : ($bindings[$node->name] ?? null);
+            return $bindings[$node->name] ?? null;
         }
 
         $isClassName = $node instanceof Expr\ClassConstFetch && $node->name instanceof Node\Identifier;
         if ($isClassName && $node->name->toLowerString() === 'class') {
-            return self::receiver($node->class, $hasThis, $bindings);
+            return self::receiver($node->class, $bindings);
         }
 
-        return self::computedReceiver($node, $hasThis, $bindings);
+        return self::computedReceiver($node, $bindings);
     }
 
     /**
@@ -41,14 +39,14 @@ trait UnusedMethodReceivers
      *
      * @param array<string, string|null> $bindings
      */
-    private static function computedReceiver(Node $node, bool $hasThis, array $bindings): ?string
+    private static function computedReceiver(Node $node, array $bindings): ?string
     {
         if ($node instanceof Expr\New_ && $node->class instanceof Node\Name) {
-            return self::receiver($node->class, $hasThis, $bindings);
+            return self::receiver($node->class, $bindings);
         }
 
         $call = self::methodParts($node);
-        $receiver = $call === null ? null : self::receiver($call[0], $hasThis, $bindings);
+        $receiver = $call === null ? null : self::receiver($call[0], $bindings);
         if ($receiver !== null) {
             return $receiver.'?';
         }
@@ -80,6 +78,8 @@ trait UnusedMethodReceivers
     private static function scopeBindings(Node\FunctionLike $node, array $outer): array
     {
         $bindings = self::parameters($node->getParams());
+        $static = property_exists($node, 'static') && $node->static === true;
+        $bindings['this'] = $static ? null : ($outer['this'] ?? null);
         if (! $node instanceof Expr\Closure) {
             return $bindings + $outer;
         }
