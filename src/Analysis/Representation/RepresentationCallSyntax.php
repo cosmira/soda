@@ -150,7 +150,7 @@ trait RepresentationCallSyntax
     private static function type(Stmt\ClassLike $type, string $name, ?string $reason): array
     {
         if (! $type instanceof Stmt\Class_) {
-            return ['name' => $name, 'final' => false, 'readonly' => false, 'eligible' => false,
+            return ['name' => $name, 'final' => false, 'abstract' => false, 'readonly' => false, 'eligible' => false,
                 'declared' => false, 'standalone' => false, 'properties' => [], 'readonlyProperties' => [], 'constructor' => null, 'methods' => []];
         }
 
@@ -168,7 +168,7 @@ trait RepresentationCallSyntax
 
         [$properties, $readonly] = self::properties($type, $id, $eligible);
 
-        return ['name'           => $name, 'final' => $type->isFinal(), 'readonly' => $type->isReadonly(),
+        return ['name'           => $name, 'final' => $type->isFinal(), 'abstract' => $type->isAbstract(), 'readonly' => $type->isReadonly(),
             'eligible'           => $eligible, 'declared' => $reason === null, 'standalone' => $standalone, 'properties' => $properties,
             'readonlyProperties' => array_keys(array_filter($readonly)), 'constructor' => $methods['__construct'] ?? null, 'methods' => $methods];
     }

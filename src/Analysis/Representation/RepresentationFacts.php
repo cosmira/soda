@@ -39,7 +39,7 @@ use PhpParser\NodeFinder;
  *   parameters: list<Parameter>, returnType: ?string, byRef: bool, statements: list<Statement>, terminal: bool, ...
  * }
  * @phpstan-type Declaration array{
- *   name: string, final: bool, readonly: bool, eligible: bool, standalone: bool, declared: bool,
+ *   name: string, final: bool, abstract: bool, readonly: bool, eligible: bool, standalone: bool, declared: bool,
  *   properties: array<string, ?string>, readonlyProperties: list<string>,
  *   constructor: ?string, methods: array<string, string>, ...
  * }

@@ -6,7 +6,9 @@ namespace Cosmira\Soda\Tests;
 
 use Cosmira\Soda\Analysis\FactCollector;
 use Cosmira\Soda\Analysis\ProjectFacts;
+use Cosmira\Soda\Analysis\Representation\RepresentationFacts;
 use Cosmira\Soda\Analysis\Representation\RepresentationFlow;
+use PhpParser\ParserFactory;
 use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
 
@@ -204,6 +206,52 @@ final class RepresentationFlowSafetyTest extends TestCase
         ]);
         self::assertCount($candidates, $report['candidates']);
         self::assertCount($excluded, $report['excluded']);
+    }
+
+    #[TestWith(['abstract', 0])]
+    #[TestWith(['final', 1])]
+    public function testReconstructionRequiresAnInstantiableClass(string $modifier, int $expected): void
+    {
+        $report = $this->report([
+            $modifier.' class Text {
+                public function __construct(private string $text) {}
+                public function value(): string { return $this->text; }
+            }
+            function run(): Text { return new Text(trim((new Text("hello"))->value())); }',
+        ]);
+
+        self::assertCount($expected, $report['candidates']);
+        if ($modifier === 'abstract') {
+            self::assertStringContainsString('Cannot instantiate abstract class FlowSafety', (string) json_encode($report['partial']));
+        }
+    }
+
+    public function testAbstractClassCanStillProvideAStaticOperation(): void
+    {
+        $report = $this->report([
+            'abstract class Format { final public static function clean(string $value): string { return trim($value); } }
+            final class Text {
+                public function __construct(private string $text) {}
+                public function normalize(): Text { return new Text(Format::clean($this->text)); }
+            }',
+        ]);
+
+        self::assertCount(1, $report['candidates']);
+    }
+
+    public function testMissingIndexedConstructorFailsAtTheBrokenReference(): void
+    {
+        $nodes = (new ParserFactory)->createForNewestSupportedVersion()->parse(
+            '<?php class Text { function __construct() {} } function make(): Text { return new Text(); }'
+        );
+        $facts = RepresentationFacts::collect($nodes);
+        unset($facts['callables']['text::__construct']);
+        $project = new ProjectFacts;
+        $project->files['input.php'] = ['representationFlow' => $facts];
+
+        $this->expectException(\LogicException::class);
+        $this->expectExceptionMessage('Missing constructor facts for text::__construct');
+        (new RepresentationFlow(12, 2000, 100))->analyze($project);
     }
 
     public function testUnresolvedSelfAllocationLeavesAnExplicitGap(): void

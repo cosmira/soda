@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+## 3.0.50 - 2026-12-16
+
+- Keep abstract class allocations out of confirmed representation paths while retaining static method calls.
+- Identify missing constructor facts when the representation index is inconsistent.
+
 ## 3.0.49 - 2026-12-16
 
 - Report unresolved `new self()` outside a class without triggering a PHP 8.5 null array key deprecation during representation analysis.

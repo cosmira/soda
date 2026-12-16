@@ -417,11 +417,15 @@ trait RepresentationExpressions
             return $this->unknown('Constructor or representation declaration is unknown.', $this->point($frame, $node));
         }
 
+        if ($type['abstract']) {
+            return $this->unknown('Cannot instantiate abstract class '.$type['name'].'.', $this->point($frame, $node));
+        }
+
         $object = $this->instance($class, $frame['id'].':new');
         $id = $type['constructor'];
         if ($id !== null) {
             $callables = $this->callables;
-            $callable = $callables[$id];
+            $callable = $callables[$id] ?? throw new \LogicException('Missing constructor facts for '.$id);
             $object = $this->invoke($callable, $args, $object, $frame, $node);
         }
 

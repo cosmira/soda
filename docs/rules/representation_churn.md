@@ -12,6 +12,8 @@ When a value is extracted from an object, transformed, and wrapped again, the
 conversion can be spread across several callers. This check collects evidence
 for reviewing whether the conversions have a useful purpose.
 
+An attempt to instantiate an abstract class leaves a partial path. A static method on that class can still participate in a confirmed path.
+
 A new object starts with no initialized fields. Promotion writes a field before the constructor body runs. Soda keeps a path partial when it cannot prove that the declared fields are initialized, a value conflicts with its declared type, or a readonly field is written twice. For example, assigning a string to an array property cannot establish a round trip.
 
 PHP converts a key like `"1"` to an integer and keeps `"01"` as a string. The check uses these stored key types when evaluating `array_values()`. `array_reverse()` preserves key types even when it renumbers integer keys. Dynamic or overwritten keys leave the path unresolved.
