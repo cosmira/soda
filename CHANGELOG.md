@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+## 3.0.13 - 2026-12-16
+
+- Keep invalid and incomplete constructor initialization out of confirmed
+  representation churn candidates. Check declared property types and readonly
+  writes, including promotion. Recognize compatible nullable and union members
+  in arguments, return values and properties.
+
 ## 3.0.12 - 2026-12-16
 
 - Only treat constructor assignments from declared parameters as simple

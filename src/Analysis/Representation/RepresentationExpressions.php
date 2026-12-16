@@ -15,6 +15,7 @@ namespace Cosmira\Soda\Analysis\Representation;
  * @phpstan-import-type Expression from RepresentationFacts
  * @phpstan-import-type Point from RepresentationFlow
  * @phpstan-import-type Value from RepresentationFlow
+ * @phpstan-import-type Instance from RepresentationFlow
  * @phpstan-import-type Argument from RepresentationFlow
  *
  * @phpstan-type Profile array{kind: string, min: int, max: int, names: list<string>, source: string}
@@ -75,6 +76,11 @@ trait RepresentationExpressions
      * Core profile kind of a container reindexing.
      */
     private const PROFILE_VALUES = 'values';
+
+    /**
+     * Distinguish objects and invocations even when declarations and types coincide.
+     */
+    private int $serial = 0;
 
     /**
      * Evaluate one scalar IR expression without executing application code.
@@ -146,6 +152,18 @@ trait RepresentationExpressions
     }
 
     /**
+     * Fresh objects have no initialized fields until promotion or constructor writes.
+     *
+     * @return Instance
+     */
+    private function instance(string $class, string $origin): array
+    {
+        return [
+            'class' => $class, 'origin' => $origin.':'.++$this->serial, 'exact' => true, 'fields' => [],
+        ] + $this->value(self::TYPE_OBJECT);
+    }
+
+    /**
      * Seed an entry contract with independent origins and known native field types.
      *
      * @return Value
@@ -170,9 +188,8 @@ trait RepresentationExpressions
             return $this->value(in_array($type, [self::TYPE_STRING, self::TYPE_INT, self::TYPE_FLOAT, self::TYPE_BOOL, self::TYPE_ARRAY, self::TYPE_NULL], true) ? $type : self::TYPE_UNKNOWN);
         }
 
-        $object = $this->value(self::TYPE_OBJECT) + [
-            'class' => $type, 'origin' => $origin.':'.++$this->serial, 'exact' => $declaration['final'],
-        ];
+        $object = $this->instance($type, $origin);
+        $object['exact'] = $declaration['final'];
         $fields = [];
         $properties = $declaration['eligible'] ? $declaration['properties'] : [];
         foreach ($properties as $name => $fieldType) {
@@ -233,7 +250,11 @@ trait RepresentationExpressions
         }
 
         $point = $this->point($frame, $node, 'extract '.$type['name'].'::$'.$node['name']);
-        $fields = array_map($this->descriptor(...), $receiver['fields']);
+        $fields = array_map($this->descriptor(...), $stored);
+        if (count($fields) !== count($type['properties'])) {
+            return $this->unknown('Some declared fields are uninitialized.', $point);
+        }
+
         $trace = ['origin' => $receiver['origin'], 'representation' => $receiver['class'], 'field' => $node['name'],
             'fields'       => $fields, 'extraction' => $point, 'path' => [...$receiver['history'], $point],
             'processed'    => false, 'concept' => self::TYPE_UNKNOWN, 'epoch' => $this->epoch];
@@ -330,12 +351,11 @@ trait RepresentationExpressions
         $args = $this->arguments($node['args'], $env, $frame);
         $types = $this->types;
         $type = $types[$node['class']] ?? null;
-        if ($type === null || ! $type['eligible']) {
+        if ($node['class'] === null || $type === null || ! $type['eligible']) {
             return $this->unknown('Constructor or representation declaration is unknown.', $this->point($frame, $node));
         }
 
-        $object = $this->seed($node['class'], $frame['id'].':new');
-        $object['exact'] = true;
+        $object = $this->instance($node['class'], $frame['id'].':new');
         $id = $type['constructor'];
         if ($id !== null) {
             $callables = $this->callables;

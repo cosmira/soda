@@ -76,6 +76,62 @@ final class RepresentationFlowSafetyTest extends TestCase
         $this->assertStringContainsString('Argument representation does not satisfy', (string) json_encode($report['partial']));
     }
 
+    #[TestWith(['private array $text;', '', 0])]
+    #[TestWith(['private Other $text;', '', 0])]
+    #[TestWith(['private string $text; private string $other;', '', 0])]
+    #[TestWith(['', '', 0])]
+    #[TestWith(['private string $text;', 'trim($this->text);', 0])]
+    #[TestWith(['private readonly string $text;', '$this->text = "first";', 0])]
+    #[TestWith(['private string $text;', '$this->text = "first";', 1])]
+    #[TestWith(['private readonly string $text;', '', 1])]
+    #[TestWith(['private ?string $text;', '', 1])]
+    #[TestWith(['private string|null $text;', '', 1])]
+    #[TestWith(['private $text;', '', 1])]
+    public function testReconstructionRequiresValidFieldInitialization(string $field, string $before, int $expected): void
+    {
+        $report = $this->report(['final class Text {
+            '.$field.'
+            public function __construct(string $value) { '.$before.' $this->text = $value; }
+            public function value(): string { return $this->text; }
+        }
+        function run(): Text { $input = new Text("Ada"); return new Text(trim($input->value())); }']);
+
+        self::assertCount($expected, $report['candidates']);
+        if ($expected === 0) {
+            self::assertNotEmpty($report['partial']);
+        }
+    }
+
+    #[TestWith(['readonly class Text', 'private string $text'])]
+    #[TestWith(['class Text', 'private readonly string $text'])]
+    public function testPromotionAlreadyInitializesReadonlyFields(string $type, string $parameter): void
+    {
+        $report = $this->report(['final '.$type.' {
+            public function __construct('.$parameter.') { $this->text = trim($text); }
+            public function value(): string { return $this->text; }
+        }
+        function run(Text $input): Text { return new Text(trim($input->value())); }']);
+
+        self::assertSame([], $report['candidates']);
+        self::assertNotEmpty($report['partial']);
+    }
+
+    #[TestWith(['?string', 1])]
+    #[TestWith(['null|string', 1])]
+    #[TestWith(['int|string', 1])]
+    #[TestWith(['int|array', 0])]
+    public function testCallsAndReturnsUseTheSameNativeAlternatives(string $type, int $expected): void
+    {
+        $report = $this->report(['final readonly class Text {
+            public function __construct(private string $text) {}
+            public function value(): string { return $this->text; }
+        }
+        function clean('.$type.' $text): '.$type.' { return trim($text); }
+        function run(Text $input): Text { return new Text(clean($input->value())); }']);
+
+        self::assertCount($expected, $report['candidates']);
+    }
+
     public function testUnresolvedConstructorOperationStopsFurtherInitialization(): void
     {
         $report = $this->report([

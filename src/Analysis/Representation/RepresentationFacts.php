@@ -40,7 +40,8 @@ use PhpParser\NodeFinder;
  * }
  * @phpstan-type Declaration array{
  *   name: string, final: bool, readonly: bool, eligible: bool, standalone: bool, declared: bool,
- *   properties: array<string, ?string>, constructor: ?string, methods: array<string, string>, ...
+ *   properties: array<string, ?string>, readonlyProperties: list<string>,
+ *   constructor: ?string, methods: array<string, string>, ...
  * }
  * @phpstan-type Truncation array{callable: string, line: int, reason: string, limit: int}
  * @phpstan-type Collected array{

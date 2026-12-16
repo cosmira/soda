@@ -140,21 +140,13 @@ trait RepresentationCallSyntax
     {
         if (! $type instanceof Stmt\Class_) {
             return ['name' => $name, 'final' => false, 'readonly' => false, 'eligible' => false,
-                'declared' => false, 'standalone' => false, 'properties' => [], 'constructor' => null, 'methods' => []];
+                'declared' => false, 'standalone' => false, 'properties' => [], 'readonlyProperties' => [], 'constructor' => null, 'methods' => []];
         }
 
         $id = strtolower($name);
-        $properties = [];
         $methods = [];
         $standalone = ! $type->extends instanceof Name && $type->getTraitUses() === [];
         $eligible = $standalone && $reason === null;
-        foreach ($type->getProperties() as $property) {
-            $eligible = $eligible && self::hasSupportedStorage($property);
-            foreach ($property->props as $item) {
-                $properties[$item->name->toString()] = self::nativeType($property->type, $id);
-            }
-        }
-
         foreach ($type->getMethods() as $method) {
             $methodName = $method->name->toLowerString();
             $methods[$methodName] = $id.'::'.$methodName;
@@ -163,12 +155,11 @@ trait RepresentationCallSyntax
             }
         }
 
-        $constructor = $type->getMethod('__construct');
-        $properties += self::promotedProperties($constructor, $id, $eligible);
+        [$properties, $readonly] = self::properties($type, $id, $eligible);
 
-        return ['name'    => $name, 'final' => $type->isFinal(), 'readonly' => $type->isReadonly(),
-            'eligible'    => $eligible, 'declared' => $reason === null, 'standalone' => $standalone, 'properties' => $properties,
-            'constructor' => $methods['__construct'] ?? null, 'methods' => $methods];
+        return ['name'           => $name, 'final' => $type->isFinal(), 'readonly' => $type->isReadonly(),
+            'eligible'           => $eligible, 'declared' => $reason === null, 'standalone' => $standalone, 'properties' => $properties,
+            'readonlyProperties' => array_keys(array_filter($readonly)), 'constructor' => $methods['__construct'] ?? null, 'methods' => $methods];
     }
 
     /**
@@ -239,13 +230,24 @@ trait RepresentationCallSyntax
     }
 
     /**
-     * Promotion contributes instance field contracts; hooks make storage unresolved.
+     * Explicit and promoted properties share the same type and write constraints.
      *
-     * @return array<string, ?string>
+     * @return array{array<string, ?string>, array<string, bool>}
      */
-    private static function promotedProperties(?Stmt\ClassMethod $constructor, string $class, bool &$eligible): array
+    private static function properties(Stmt\Class_ $type, string $class, bool &$eligible): array
     {
         $properties = [];
+        $readonly = [];
+        foreach ($type->getProperties() as $property) {
+            $eligible = $eligible && self::hasSupportedStorage($property);
+            foreach ($property->props as $item) {
+                $field = $item->name->toString();
+                $properties[$field] = self::nativeType($property->type, $class);
+                $readonly[$field] = $property->isReadonly();
+            }
+        }
+
+        $constructor = $type->getMethod('__construct');
         foreach ($constructor->params ?? [] as $parameter) {
             if ($parameter->hooks !== []) {
                 $eligible = false;
@@ -253,11 +255,12 @@ trait RepresentationCallSyntax
 
             $parameterName = self::parameterName($parameter->var);
             if ($parameter->flags !== 0 && $parameterName !== null) {
+                $readonly[$parameterName] = $parameter->isReadonly();
                 $properties[$parameterName] = self::nativeType($parameter->type, $class);
             }
         }
 
-        return $properties;
+        return [$properties, $readonly];
     }
 
     /**

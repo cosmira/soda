@@ -24,9 +24,12 @@ use Cosmira\Soda\Analysis\ProjectFacts;
  *   origin: string, representation: string, field: string, fields: array<string, string>,
  *   extraction: Point, path: list<Point>, processed: bool, concept: string, epoch: int
  * }
- * @phpstan-type Value array{type: string, descriptor: string, traces: list<Trace>, history: list<Point>, ...}
+ * @phpstan-type Value array{type: string, descriptor: string, traces: list<Trace>, history: list<Point>, class?: string, exact?: bool, origin?: string, ...}
  * @phpstan-type Argument array{name: ?string, value: Value, unpack: bool, byRef: bool}
- * @phpstan-type Instance array{class: string, fields: array<string, Value>, ...}
+ * @phpstan-type Instance array{
+ *   type: string, descriptor: string, traces: list<Trace>, history: list<Point>,
+ *   class: string, origin: string, exact: bool, fields: array<string, Value>, ...
+ * }
  *
  * @phpstan-import-type Report from ResearchEvidence
  * @phpstan-import-type Checkpoint from ResearchEvidence
@@ -68,11 +71,6 @@ final class RepresentationFlow
      * Invalidate evidence preceding an unresolved potentially mutating operation.
      */
     private int $epoch = 0;
-
-    /**
-     * Distinguish objects and invocations even when declarations and types coincide.
-     */
-    private int $serial = 0;
 
     /**
      * Active declarations used to stop recursive expansion.
@@ -122,7 +120,9 @@ final class RepresentationFlow
             }
 
             if ($callable['class'] !== null && ! $callable['static']) {
-                $env['this'] = $this->seed($callable['class'], $callable['id'].':this');
+                $env['this'] = str_ends_with($callable['id'], self::CONSTRUCTOR_SUFFIX)
+                    ? $this->instance($callable['class'], $callable['id'])
+                    : $this->seed($callable['class'], $callable['id'].':this');
             }
 
             $this->execute($callable, $env, 0);
@@ -304,7 +304,7 @@ final class RepresentationFlow
             return $value['type'] === self::TYPE_NULL;
         }
 
-        return $this->checkParameterValue($callable['returnType'], $value);
+        return $this->isCompatibleType($callable['returnType'], $value);
     }
 
     /**
@@ -354,7 +354,7 @@ final class RepresentationFlow
         }
 
         if ($statement['op'] === 'assign' && ! $this->checkAssign($statement['target'], $value, $env, $frame)) {
-            return $this->unknown('Unsupported heap or reference assignment.', $this->point($frame, $statement));
+            return $this->unknown('Assignment target or property contract is unresolved.', $this->point($frame, $statement));
         }
 
         return null;
@@ -380,16 +380,41 @@ final class RepresentationFlow
         $receiver = $target['receiver'] ?? [];
         $ownField = $target['op'] === 'property' && $receiver['op'] === 'variable' && $receiver['name'] === 'this';
         $object = $env['this'] ?? [];
-        if ($initializing && $ownField && isset($object['fields'])) {
-            $fields = $object['fields'];
-            $fields[$target['name']] = $value;
-            $object['fields'] = $fields;
-            $env['this'] = $object;
-
-            return true;
+        if (! $initializing || ! $ownField || ! isset($object['fields'])) {
+            return false;
         }
 
-        return false;
+        $fields = $object['fields'];
+        $name = $target['name'];
+        $type = $this->types[$frame['class'] ?? ''] ?? null;
+        if ($type === null || ! $this->canWriteField($type, $name, $value, $fields)) {
+            return false;
+        }
+
+        $fields[$name] = $value;
+        $object['fields'] = $fields;
+        $env['this'] = $object;
+
+        return true;
+    }
+
+    /**
+     * Promotion counts as the first write to a readonly property.
+     *
+     * @param Declaration          $type
+     * @param Value                $value
+     * @param array<string, Value> $fields
+     */
+    private function canWriteField(array $type, string $name, array $value, array $fields): bool
+    {
+        $properties = $type['properties'];
+
+        if (! array_key_exists($name, $properties) || ! $this->isCompatibleType($properties[$name], $value)) {
+            return false;
+        }
+
+        return ! array_key_exists($name, $fields)
+            || (! $type['readonly'] && ! in_array($name, $type['readonlyProperties'], true));
     }
 
     /**
@@ -496,7 +521,7 @@ final class RepresentationFlow
     private function checkParameterValues(array $parameters, array $env): bool
     {
         foreach ($parameters as $parameter) {
-            if (! $this->checkParameterValue($parameter['type'], $env[$parameter['name']])) {
+            if (! $this->isCompatibleType($parameter['type'], $env[$parameter['name']])) {
                 return false;
             }
         }
@@ -509,22 +534,21 @@ final class RepresentationFlow
      *
      * @param Value $value
      */
-    private function checkParameterValue(?string $type, array $value): bool
+    private function isCompatibleType(?string $type, array $value): bool
     {
         if ($type === null || $type === 'mixed') {
             return true;
         }
 
-        if (in_array($type, [self::TYPE_STRING, self::TYPE_INT, self::TYPE_FLOAT, self::TYPE_BOOL, self::TYPE_ARRAY, self::TYPE_NULL], true)) {
-            return $value['type'] === $type;
+        $members = explode('|', str_replace('?', 'null|', $type));
+        if ($value['type'] !== self::TYPE_OBJECT) {
+            return $value['type'] !== self::TYPE_UNKNOWN && in_array($value['type'], $members, true);
         }
 
-        $declaration = $this->types[$type] ?? null;
-        if ($declaration === null || ! $declaration['eligible']) {
-            return false;
-        }
+        $class = $value['class'] ?? null;
+        $declaration = $this->types[$class ?? ''] ?? null;
 
-        return $value['type'] === 'object' && ($value['exact'] ?? false) === true && $value['class'] === $type;
+        return $declaration !== null && $declaration['eligible'] && ($value['exact'] ?? false) && in_array($class, $members, true);
     }
 
     /**
