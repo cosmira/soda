@@ -44,7 +44,7 @@ final readonly class MethodOrderNodeScanner
             $sequences[] = [$method, $name, $this->sequence($method)];
         }
 
-        $owners = $this->owners($sequences);
+        $owners = $this->owners($class, $sequences);
         $analysis = [];
         foreach ($sequences as [$method, $name, $sequence]) {
             $calls = $this->exclusiveCalls($sequence, $owners, $private, $name);
@@ -61,19 +61,31 @@ final readonly class MethodOrderNodeScanner
      *
      * @return array<string, string|false>
      */
-    private function owners(array $sequences): array
+    private function owners(Stmt\ClassLike $class, array $sequences): array
     {
-        $owners = [];
+        $bodies = [];
+        $direct = [];
         foreach ($sequences as [$method, $name, $sequence]) {
-            foreach ($this->possibleCalls($method) as $call) {
-                if ($call instanceof Expr\Array_ || $call->name instanceof Expr) {
-                    return [];
-                }
-
-                $target = $call->name->toLowerString();
-                $direct = in_array($call, $sequence, true);
-                $owners[$target] = $direct && ($owners[$target] ?? $name) === $name ? $name : false;
+            array_push($bodies, ...($method->stmts ?? []));
+            foreach ($sequence as $call) {
+                $direct[spl_object_id($call)] = $name;
             }
+        }
+
+        $members = [...$class->getProperties(), ...($class->getMethod('__construct')->params ?? [])];
+        foreach ($members as $member) {
+            array_push($bodies, ...($member->hooks ?? []));
+        }
+
+        $owners = [];
+        foreach ($this->possibleCalls($bodies) as $call) {
+            if ($call instanceof Expr\Array_ || $call->name instanceof Expr) {
+                return [];
+            }
+
+            $target = $call->name->toLowerString();
+            $caller = $direct[spl_object_id($call)] ?? false;
+            $owners[$target] = ($owners[$target] ?? $caller) === $caller ? $caller : false;
         }
 
         return $owners;
@@ -82,11 +94,13 @@ final readonly class MethodOrderNodeScanner
     /**
      * Include callback arrays and calls inside deferred bodies.
      *
+     * @param list<Node> $bodies
+     *
      * @return iterable<Expr\Array_|Expr\MethodCall|Expr\NullsafeMethodCall|Expr\StaticCall>
      */
-    private function possibleCalls(Stmt\ClassMethod $method): iterable
+    private function possibleCalls(array $bodies): iterable
     {
-        foreach ((new NodeFinder)->findInstanceOf($method->stmts ?? [], Expr::class) as $call) {
+        foreach ((new NodeFinder)->findInstanceOf($bodies, Expr::class) as $call) {
             if (! $call instanceof Expr\Array_ && ! $call instanceof Expr\MethodCall
                 && ! $call instanceof Expr\NullsafeMethodCall && ! $call instanceof Expr\StaticCall) {
                 continue;

@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+## 3.0.15 - 2026-12-16
+
+- Exclude helpers shared with PHP 8.4 property hooks from call-order checks.
+- Mark cohesion results as incomplete for promoted properties with hooks, just
+  as for properties declared in the class body.
+
 ## 3.0.14 - 2026-12-16
 
 - Count calls from PHP 8.4 property hooks when checking for unused methods.

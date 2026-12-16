@@ -65,7 +65,8 @@ final class Cohesion
             }
 
             $name = CallableIdentity::type($type);
-            $hooks = array_filter($type->getProperties(), static fn (Stmt\Property $property): bool => ($property->hooks ?? []) !== []);
+            $members = [...$type->getProperties(), ...($type->getMethod('__construct')->params ?? [])];
+            $hooks = array_filter($members, static fn (Stmt\Property|Node\Param $member): bool => ($member->hooks ?? []) !== []);
             $types[$name] = [
                 'name'       => $name, 'line' => $type->getStartLine(),
                 ...$this->composition($type),
