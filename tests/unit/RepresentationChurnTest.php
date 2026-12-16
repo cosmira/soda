@@ -60,6 +60,15 @@ final class RepresentationChurnTest extends TestCase
         }
     }
 
+    #[TestWith(['$input->{"VALUE"}()', 1])]
+    #[TestWith(['$input->{$method}()', 0])]
+    #[TestWith(['$input->{"value"}(...)', 0])]
+    public function testLiteralMemberRoundTrip(string $read, int $count): void
+    {
+        $report = $this->sourceReport('function run(Str $input, string $method): Str { return new Str(trim('.$read.')); }');
+        self::assertCount($count, $report['candidates']);
+    }
+
     #[TestWith(["['1' => 'Ada']", 1])]
     #[TestWith(["['01' => 'Ada']", 0])]
     #[TestWith(["[true => 'Ada']", 1])]

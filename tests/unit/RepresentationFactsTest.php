@@ -284,6 +284,14 @@ PHP);
         }
     }
 
+    public function testLiteralMemberNamesPreserveFieldCaseAndNormalizeMethods(): void
+    {
+        $facts = $this->collect('<?php function run($obj) { $obj->{"Field"}; Text::{"WRAP"}(); try {} catch (Exception) { Logger::{"LOG"}(); } }');
+        $body = $facts['callables']['run']['statements'];
+        self::assertSame(['Field', 'wrap'], array_column(array_column($body, 'value'), 'name'));
+        self::assertSame(['log'], array_column($facts['catchCalls'], 'method'));
+    }
+
     public function testArgumentPlaceholdersDoNotInvokeTheirTargets(): void
     {
         if (! class_exists(Node\ArgPlaceholder::class)) {

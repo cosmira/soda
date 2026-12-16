@@ -125,12 +125,12 @@ final class RepresentationFacts
             foreach ($try->catches as $catch) {
                 $position = $catch->getStartFilePos();
                 $body = StatementLists::executable($catch->stmts);
-                $call = self::catchCall($catch, $body);
+                $call = self::catchCall($catch, count($body) === 1 && $body[0] instanceof Stmt\Expression ? $body[0]->expr : null);
                 if ($call !== null) {
                     $calls[$position] = $call;
                 }
 
-                if ($following instanceof Node && self::doesReturnCatchValue($body, $following)) {
+                if (self::doesReturnCatchValue($body, $following)) {
                     $returned[$position] = true;
                 }
             }
@@ -310,9 +310,9 @@ final class RepresentationFacts
      *
      * @param list<Stmt> $body
      */
-    private static function doesReturnCatchValue(array $body, Return_ $following): bool
+    private static function doesReturnCatchValue(array $body, ?Return_ $following): bool
     {
-        if (! $following->expr instanceof Node) {
+        if (! $following?->expr instanceof Node) {
             return false;
         }
 

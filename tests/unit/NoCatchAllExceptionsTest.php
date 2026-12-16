@@ -210,6 +210,8 @@ final class NoCatchAllExceptionsTest extends TestCase
         yield 'trait in another file shares the same name' => [$exit, 'Terminator::stop($error);', 1, false, 'trait Terminator {}'];
         yield 'interface in another file shares the same name' => [$exit, 'Terminator::stop($error);', 1, false, 'interface Terminator {}'];
         yield 'unrelated enum has a separate identity' => [$exit, 'Terminator::stop($error);', 0, false, 'enum Other {}'];
+        yield 'quoted terminal method' => [$exit, 'Terminator::{"STOP"}($error);', 0];
+        yield 'quoted callable reference' => [$exit, 'Terminator::{"STOP"}(...);', 1];
         yield 'explicit class native exit body' => [$exit, 'Terminator::stop($error);', 0];
         yield 'class caller observes exact static terminal' => [$exit, 'Terminator::stop($error);', 0, true];
         yield 'imported alias identifies native exit body' => [$exit, 'Boundary::stop($error);', 0];

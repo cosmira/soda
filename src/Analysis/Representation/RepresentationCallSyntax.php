@@ -52,17 +52,30 @@ trait RepresentationCallSyntax
     }
 
     /**
+     * Only method calls fold case, so preserve the original spelling here.
+     */
+    private static function literalMember(Node $name): ?string
+    {
+        return match (true) {
+            $name instanceof Node\Identifier     => $name->toString(),
+            $name instanceof Node\Scalar\String_ => $name->value,
+            default                              => null,
+        };
+    }
+
+    /**
      * Preserve only a statically named instance field access.
      *
      * @return Expression
      */
     private static function property(Expr\PropertyFetch $node, ?string $class, int &$remaining): array
     {
-        if (! $node->name instanceof Node\Identifier) {
+        $name = self::literalMember($node->name);
+        if ($name === null) {
             return self::unknown('dynamic property', $node->getStartLine());
         }
 
-        return ['op' => 'property', 'receiver' => self::expression($node->var, $class, $remaining), 'name' => $node->name->toString(), 'line' => $node->getStartLine()];
+        return ['op' => 'property', 'receiver' => self::expression($node->var, $class, $remaining), 'name' => $name, 'line' => $node->getStartLine()];
     }
 
     /**
@@ -72,11 +85,12 @@ trait RepresentationCallSyntax
      */
     private static function methodCall(Expr\MethodCall $node, ?string $class, int &$remaining): array
     {
-        if (! $node->name instanceof Node\Identifier || ! CallableIdentity::isInvocation($node)) {
+        $name = self::literalMember($node->name);
+        if ($name === null || ! CallableIdentity::isInvocation($node)) {
             return self::unknown($node->getType(), $node->getStartLine());
         }
 
-        return ['op' => self::CALL, 'receiver' => self::expression($node->var, $class, $remaining), 'class' => null, 'name' => $node->name->toLowerString(),
+        return ['op' => self::CALL, 'receiver' => self::expression($node->var, $class, $remaining), 'class' => null, 'name' => strtolower($name),
             'kind'   => 'method', 'args' => self::arguments($node->getArgs(), $class, $remaining), 'line' => $node->getStartLine()];
     }
 
@@ -87,11 +101,12 @@ trait RepresentationCallSyntax
      */
     private static function staticCall(Expr\StaticCall $node, ?string $class, int &$remaining): array
     {
-        if (! $node->class instanceof Name || ! $node->name instanceof Node\Identifier || ! CallableIdentity::isInvocation($node)) {
+        $name = self::literalMember($node->name);
+        if (! $node->class instanceof Name || $name === null || ! CallableIdentity::isInvocation($node)) {
             return self::unknown($node->getType(), $node->getStartLine());
         }
 
-        return ['op' => self::CALL, 'receiver' => null, 'class' => self::nativeType($node->class, $class), 'name' => $node->name->toLowerString(),
+        return ['op' => self::CALL, 'receiver' => null, 'class' => self::nativeType($node->class, $class), 'name' => strtolower($name),
             'kind'   => 'static', 'args' => self::arguments($node->getArgs(), $class, $remaining), 'line' => $node->getStartLine()];
     }
 
@@ -191,24 +206,17 @@ trait RepresentationCallSyntax
     /**
      * Relative dispatch and argument unpacking do not identify one exact executed declaration.
      *
-     * @param list<Stmt> $body
-     *
      * @return CatchCall|null
      */
-    private static function catchCall(Stmt\Catch_ $catch, array $body): ?array
+    private static function catchCall(Stmt\Catch_ $catch, ?Node $call): ?array
     {
-        if (count($body) !== 1 || ! $body[0] instanceof Stmt\Expression) {
+        if (! $call instanceof Expr\StaticCall || ! $call->class instanceof Name) {
             return null;
         }
 
-        $call = $body[0]->expr;
-        if (! $call instanceof Expr\StaticCall || ! $call->class instanceof Name || ! $call->name instanceof Node\Identifier) {
-            return null;
-        }
-
-        $method = $call->name->toLowerString();
+        $method = self::literalMember($call->name);
         $class = strtolower($call->class->toString());
-        if (in_array($class, ['self', 'static', 'parent'], true)) {
+        if ($method === null || in_array($class, ['self', 'static', 'parent'], true)) {
             return null;
         }
 
@@ -218,7 +226,7 @@ trait RepresentationCallSyntax
 
         return ['types' => array_map(static fn (Name $type): string => $type->toLowerString(), array_values($catch->types)),
             'line'      => $catch->getStartLine(), 'identity' => CallableIdentity::enclosingMethod($catch),
-            'class'     => $class, 'method' => $method, 'arity' => count($call->args)];
+            'class'     => $class, 'method' => strtolower($method), 'arity' => count($call->args)];
     }
 
     /**

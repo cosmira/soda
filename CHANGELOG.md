@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+## 3.0.57 - 2026-12-16
+
+- Recognize quoted calls that terminate broad catches and trace quoted method and property names in representation reports.
+
 ## 3.0.56 - 2026-12-16
 
 - Recognize quoted method and property names when checking factory overrides and unused parameters.

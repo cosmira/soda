@@ -57,6 +57,8 @@ does not supply an outcome.
 Signed numeric keys preserve the fallback in `[-1 => $result]`. In
 `[-1 => $result, "-1" => null]`, PHP replaces the same entry and loses the fallback.
 
+A quoted call such as `Terminator::{"STOP"}($error)` can also end a catch. The expression `Terminator::{"STOP"}(...)` only creates a callable.
+
 ## Examples
 
 ```php

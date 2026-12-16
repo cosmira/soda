@@ -22,6 +22,8 @@ PHP converts a key like `"1"` to an integer and keeps `"01"` as a string. The ch
 
 Repeated exclusions and gaps count once toward their respective limits. The report marks coverage as truncated when a distinct entry cannot be retained.
 
+Soda follows quoted names such as `$input->{"VALUE"}()` and `$input->{"text"}`. Property names retain their case.
+
 ## Examples
 
 ```php
