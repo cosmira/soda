@@ -131,6 +131,18 @@ trait FactorySignatures
     }
 
     /**
+     * Comments after wiring or dispatch do not introduce a second operation.
+     *
+     * @param Stmt[] $statements
+     *
+     * @return list<Stmt>
+     */
+    private static function executable(array $statements): array
+    {
+        return array_values(array_filter($statements, static fn (Node $node): bool => $node->getType() !== 'Stmt_Nop'));
+    }
+
+    /**
      * Require the whole explicit body to be a single parent constructor invocation.
      */
     private static function doesForwardConstructor(Stmt\ClassMethod $method): bool
@@ -146,8 +158,7 @@ trait FactorySignatures
 
         $parameters = [];
         foreach ($method->params as $parameter) {
-            $parameters[] = ! $parameter->variadic && ! $parameter->byRef && $parameter->var instanceof Expr\Variable
-                && is_string($parameter->var->name) ? $parameter->var->name : null;
+            $parameters[] = $parameter->variadic || $parameter->byRef ? null : self::variableName($parameter->var);
         }
 
         $arguments = array_map(self::argument(...), array_values($call->args));
@@ -160,16 +171,16 @@ trait FactorySignatures
      */
     private static function parentCall(Stmt\ClassMethod $method): ?Expr\StaticCall
     {
-        $statements = array_filter($method->stmts ?? [], static fn (Node $node): bool => $node->getType() !== 'Stmt_Nop');
-        $statement = count($statements) === 1 ? reset($statements) : null;
+        $statements = self::executable($method->stmts ?? []);
+        $statement = count($statements) === 1 ? $statements[0] : null;
         $call = $statement instanceof Stmt\Expression ? $statement->expr : null;
-        $isParent = $call instanceof Expr\StaticCall && $call->class instanceof Name
-            && $call->class->toLowerString() === 'parent';
-        if (! $isParent || ! $call->name instanceof Node\Identifier || $call->name->toLowerString() !== '__construct') {
+        if (! $call instanceof Expr\StaticCall || ! $call->class instanceof Name || $call->class->toLowerString() !== 'parent') {
             return null;
         }
 
-        return $call;
+        $name = $call->name instanceof Node\Scalar\String_ ? $call->name->value : $call->name;
+
+        return ! $name instanceof Expr && strcasecmp((string) $name, '__construct') === 0 ? $call : null;
     }
 
     /**

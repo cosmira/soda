@@ -29,18 +29,6 @@ trait FactoryParameterDispatch
     use FactoryReceiverBinding, FactorySignatures;
 
     /**
-     * Comments after wiring or dispatch do not introduce a second operation.
-     *
-     * @param Stmt[] $statements
-     *
-     * @return list<Stmt>
-     */
-    private static function executable(array $statements): array
-    {
-        return array_values(array_filter($statements, static fn (Node $node): bool => $node->getType() !== 'Stmt_Nop'));
-    }
-
-    /**
      * Both operators supply the same positional arguments when the receiver exists.
      *
      * @return array<int, Expr\MethodCall|Expr\NullsafeMethodCall>

@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Recognize quoted parent constructor calls when checking argument limits on forwarding constructors.
+
 ## 3.0.46 - 2026-12-16
 
 - Preserve literal paths and metric scopes in command errors when input contains console formatting tags.

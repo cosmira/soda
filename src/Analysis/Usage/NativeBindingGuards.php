@@ -244,8 +244,14 @@ trait NativeBindingGuards
             return null;
         }
 
-        $value = $argument->value;
+        return self::variableName($argument->value);
+    }
 
+    /**
+     * Variable variables cannot prove positional forwarding.
+     */
+    private static function variableName(Node $value): ?string
+    {
         return $value instanceof Expr\Variable && is_string($value->name) ? $value->name : null;
     }
 
