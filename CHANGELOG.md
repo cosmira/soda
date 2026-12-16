@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+## 3.0.31 - 2026-12-16
+
+- Ignore comments in otherwise empty constructors when checking fragmented
+  owner behavior and tracking promoted dependencies for unused parameters.
+
 ## 3.0.30 - 2026-12-16
 
 - Keep checking private helper order after trailing comments. Index declarations

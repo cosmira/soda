@@ -105,6 +105,9 @@ cannot establish a single receiver. Soda considers every public setter that writ
 declaration order. Only receivers accepted by at least one of those setters
 share argument positions, even when the field accepts a broader type.
 
+A comment in an otherwise empty constructor does not change how Soda
+tracks a promoted dependency through a getter.
+
 Private field ownership follows the selected method's lexical scope, including
 inherited methods and traits. Additional writes, unknown reference escapes,
 intercepted/static/redeclared storage, finite factories and constructor effects

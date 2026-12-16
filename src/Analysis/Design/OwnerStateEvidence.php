@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Cosmira\Soda\Analysis\Design;
 
+use Cosmira\Soda\Analysis\Complexity\StatementLists;
 use PhpParser\Modifiers;
 use PhpParser\Node\Expr;
 use PhpParser\Node\Name;
@@ -58,7 +59,7 @@ trait OwnerStateEvidence
         }
 
         $constructor = $class->getMethod(self::CONSTRUCTOR);
-        $empty = ($constructor->stmts ?? []) === [] && ($constructor->params ?? []) === [];
+        $empty = ($constructor->params ?? []) === [] && StatementLists::executable($constructor->stmts ?? []) === [];
 
         return [
             'name'             => $name, 'line' => $class->getStartLine(), 'eligible' => $eligible && $state['eligible'], 'final' => $class->isFinal(),
@@ -167,7 +168,7 @@ trait OwnerStateEvidence
             $unknown = $unknown || $parameter->byRef || $parameter->variadic;
         }
 
-        $body = array_values(array_filter($method->stmts ?? [], static fn (Stmt $statement): bool => $statement->getType() !== 'Stmt_Nop'));
+        $body = StatementLists::executable($method->stmts ?? []);
         $relations = $this->methodRelations($body, $state['properties']);
         $getter = $this->getter($method, $body);
         $signature = $this->syntax([$method->attrGroups, $method->byRef, $method->params, $method->returnType, $body], $variables);

@@ -357,6 +357,16 @@ PHP]));
         self::assertSame([], $this->findings(new FragmentedOwnerBehavior, $sources));
     }
 
+    #[TestWith(['/* stateless */', 1])]
+    #[TestWith(['boot(); /* ready */', 0])]
+    public function testFragmentedConstructorChecksExecutableStatements(string $body, int $count): void
+    {
+        $sources = $this->fragmented();
+        $sources[1] = str_replace('class Publisher {', 'class Publisher { public function __construct() { '.$body.' }', $sources[1]);
+
+        self::assertCount($count, $this->findings(new FragmentedOwnerBehavior, $sources));
+    }
+
     public function testFragmentedOperationsRequireUsageAndExcludeContext(): void
     {
         $sources = $this->fragmented();

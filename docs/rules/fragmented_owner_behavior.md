@@ -12,6 +12,8 @@ The detector requires an eligible local owner and stateless operation classes wi
 
 Soda counts writes to array elements, destructured properties and loop targets. Using a property as an index only reads it. If the operation reassigns its owner parameter, Soda cannot reliably attribute changes to the original object.
 
+A parameterless constructor containing only comments counts as empty.
+
 Only a single positional owner argument counts. Calls such as `check($post, true)` or `check($post, ...$context)` may supply additional context.
 
 A call counts only while the operation and its argument have known types. A branch that replaces either variable can invalidate the call. A later direct construction or assignment from a known variable can establish its type again.

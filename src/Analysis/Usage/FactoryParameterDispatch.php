@@ -473,8 +473,8 @@ trait FactoryParameterDispatch
     {
         $flows = [];
         foreach ($class->getMethods() as $method) {
-            $statements = $method->stmts ?? [];
-            $flow = ['return' => self::returnedField($method), 'writes' => [], 'blocked' => self::hasOpaqueBindings($method) ? ['*' => true] : [], 'guards' => [], 'receiverEscapes' => self::doesEscapeTaskReceiver($method)];
+            $statements = self::executable($method->stmts ?? []);
+            $flow = ['return' => self::returnedField($method, $statements), 'writes' => [], 'blocked' => self::hasOpaqueBindings($method) ? ['*' => true] : [], 'guards' => [], 'receiverEscapes' => self::doesEscapeTaskReceiver($method)];
             foreach ((new NodeFinder)->findInstanceOf($statements, Expr\PropertyFetch::class) as $property) {
                 self::fieldReference($property, $method, $flow);
             }
@@ -498,14 +498,14 @@ trait FactoryParameterDispatch
 
     /**
      * A zero-argument pure getter reads its field without changing the receiver state.
+     *
+     * @param list<Stmt> $body
      */
-    private static function returnedField(ClassMethod $method): ?string
+    private static function returnedField(ClassMethod $method, array $body): ?string
     {
         if ($method->isStatic() || $method->byRef || $method->params !== []) {
             return null;
         }
-
-        $body = self::executable($method->stmts ?? []);
 
         return count($body) === 1 && $body[0] instanceof Stmt\Return_ ? self::ownProperty($body[0]->expr) : null;
     }
@@ -572,7 +572,7 @@ trait FactoryParameterDispatch
         $prefix = self::fieldPrefix($assignment, $method);
         $source = $prefix === null ? null : self::fieldSource($assignment->expr, $method);
         $body = self::executable($method->stmts ?? []);
-        $last = count($body) === 2 ? $body[1] : null;
+        $last = count($body) === 2 ? end($body) : null;
         $returnsThis = $last instanceof Stmt\Return_ && $last->expr instanceof Expr\Variable && $last->expr->name === self::THIS_VARIABLE;
         $pure = ($body[0] ?? null) === $assignment->getAttribute(self::PARENT_ATTRIBUTE) && (count($body) === 1 || $returnsThis);
 
