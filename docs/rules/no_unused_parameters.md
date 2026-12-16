@@ -30,7 +30,7 @@ Conversely, an override that reads `...$args` uses every parent position it capt
 Positions required by an implemented interface or parent method are preserved. Callback positions before the last used slot, promoted constructor properties, and explicitly configured external contracts are also preserved. This includes [registered stream hooks](max_arguments.md) and array-callback signatures. A parameter overwritten before its first read counts as unused because the incoming value never reaches a read.
 
 If Soda locates a dependency source through Composer but cannot read or parse it,
-analysis stops with the file path and the reason. Missing declarations remain unresolved.
+analysis stops with the file path and the reason. Missing or conflicting dependency declarations remain unresolved. Soda checks every candidate file for the qualified name before relying on its signature.
 
 Loop bindings, caught exceptions and destructuring can overwrite a parameter before its first read. Writing through a reference counts as output. After unset or rebinding to another reference, writes no longer reach the caller.
 

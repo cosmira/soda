@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Treat conflicting external contracts as unresolved across Composer paths and within one file. Report parse failures even after an earlier match.
 - Detect deprecated class constants when the PHPDoc tag starts a line without a leading asterisk.
 
 ## 3.0.59 - 2026-12-16

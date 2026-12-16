@@ -10,7 +10,7 @@ A marker interface that carries no methods or properties and inherits none adds 
 
 Inherited declarations are resolved across analyzed files, available Composer PSR-4 sources and installed dependencies. Dependency source and Composer JSON metadata are parsed without executing source files or autoloaders. Loaded internal PHP interfaces expose native contracts. Unknown ancestors, mismatched declarations and incomplete inheritance do not prove emptiness and produce no finding. An entirely known empty inheritance cycle still has no contract.
 
-When multiple declarations share a qualified name, Soda skips that interface and its descendants because the inherited contract is ambiguous.
+When multiple declarations share a qualified name, Soda skips that interface and its descendants because the inherited contract is ambiguous. This includes duplicate declarations within a dependency file and across distinct Composer source paths. Repeated paths to the same file count once.
 
 ## Examples
 

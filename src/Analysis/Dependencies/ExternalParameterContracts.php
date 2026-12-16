@@ -36,44 +36,57 @@ final readonly class ExternalParameterContracts
     {
         $sources = ComposerTypeSources::discover($files);
         $pending = array_values($types);
-        $visited = array_fill_keys(array_keys($types), true);
-        $resolved = $types;
+        $visited = [];
+        $loaded = [];
+        $external = [];
+        $ambiguous = [];
         while ($pending !== []) {
             $type = array_pop($pending);
             foreach ([...$type['parentNames'], ...($type['traitNames'] ?? [])] as $parent) {
-                $key = strtolower($parent);
-                if (array_key_exists($key, $visited)) {
+                if (array_key_exists(strtolower($parent), $types) || array_key_exists($parent, $visited)) {
                     continue;
                 }
 
-                $visited[$key] = true;
-                $declarations = self::declarationsFor($parent, $sources);
-                $resolved += $declarations;
-                array_push($pending, ...array_values($declarations));
+                $visited[$parent] = true;
+                foreach (self::declarationsFor($parent, $sources, $loaded) as $path => $declarations) {
+                    $loaded[$path] = true;
+                    $ambiguous += array_intersect_key($declarations, $external);
+                    $external += $declarations;
+                    array_push($pending, ...array_values($declarations));
+                }
             }
         }
 
-        return $resolved;
+        $unique = array_diff_key($external, $ambiguous);
+
+        return $types + array_filter($unique, static fn (array $type): bool => ! ($type['ambiguous'] ?? false));
     }
 
     /**
-     * Verify the qualified declaration so matching filenames cannot exempt unrelated parameters.
+     * A file can declare several ancestors. Count it once, even through different spellings.
+     *
+     * @param array<string, true> $loaded
      *
      * @throws ConfigException
      *
-     * @return ParameterTypes
+     * @return array<string, ParameterTypes>
      */
-    private static function declarationsFor(string $class, ComposerTypeSources $sources): array
+    private static function declarationsFor(string $class, ComposerTypeSources $sources, array $loaded): array
     {
+        $matches = [];
         $key = strtolower($class);
         foreach ($sources->locate($class) as $path) {
+            if (array_key_exists($path, $loaded)) {
+                continue;
+            }
+
             $declarations = self::read($path);
             if (array_key_exists($key, $declarations)) {
-                return $declarations;
+                $matches[$path] = $declarations;
             }
         }
 
-        return [];
+        return $matches;
     }
 
     /**

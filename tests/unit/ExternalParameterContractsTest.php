@@ -193,6 +193,76 @@ final class ExternalParameterContractsTest extends TestCase
         });
     }
 
+    #[TestWith(['interface Scope {}', 'interface Scope { function apply($item); }'])]
+    #[TestWith(['interface Scope { function apply($item); }', 'interface Scope {}'])]
+    #[TestWith(['if ($flag) { interface Scope { function apply($item); } } else { interface Scope {} }', null])]
+    public function testAmbiguousDependencyCannotProveAnEmptyContract(string $first, ?string $second): void
+    {
+        $this->withProject(function (string $root) use ($first, $second): void {
+            $this->write($root, 'vendor/vendor/api/missing/Scope.php', '<?php namespace Vendor\Api; '.$first);
+            if ($second !== null) {
+                $this->write($root, 'vendor/vendor/api/src/Scope.php', '<?php namespace Vendor\Api; '.$second);
+            }
+
+            $path = $this->write($root, 'src/Job.php', '<?php
+                interface Local extends Vendor\Api\Scope {}
+                class Job implements Vendor\Api\Scope { function apply($item) {} }');
+            $result = (new Runner)->check([$path], [new NoEmptyLocalInterfaces, new NoUnusedParameters]);
+
+            self::assertSame([], array_column($result->violations->all(), 'message'));
+        });
+    }
+
+    public function testEveryCandidateIsParsedAndOnlyMatchingDeclarationsCount(): void
+    {
+        $this->withProject(function (string $root): void {
+            $this->write($root, 'vendor/vendor/api/missing/Scope.php', '<?php namespace Vendor\Api; interface Scope {}');
+            $this->write($root, 'vendor/vendor/api/src/Scope.php', '<?php namespace Other; interface Scope {}');
+            $path = $this->write($root, 'src/Job.php', '<?php interface Local extends Vendor\Api\Scope {}');
+            $result = (new Runner)->check([$path], [new NoEmptyLocalInterfaces]);
+            self::assertSame(['Local'], array_column($result->violations->all(), 'class'));
+
+            $this->write($root, 'vendor/vendor/api/src/Scope.php', '<?php interface Broken {');
+            $this->expectException(ConfigException::class);
+            $this->expectExceptionMessage('src/Scope.php: Syntax error');
+            (new Runner)->check([$path], [new NoEmptyLocalInterfaces]);
+        });
+    }
+
+    #[TestWith([false])]
+    #[TestWith([true])]
+    public function testAmbiguousSiblingCannotSupplyAnInheritedContract(bool $separateFile): void
+    {
+        $this->withProject(function (string $root) use ($separateFile): void {
+            $base = 'interface Base { function apply($item); }';
+            $source = 'interface Base {}';
+            if ($separateFile) {
+                $this->write($root, 'vendor/vendor/api/src/Base.php', '<?php namespace Vendor\Api; '.$base);
+            } else {
+                $source = 'if ($flag) { '.$base.' } else { '.$source.' }';
+            }
+
+            $this->write($root, 'vendor/vendor/api/src/Scope.php', '<?php namespace Vendor\Api; '.$source.' interface Scope extends Base {}');
+            $path = $this->write($root, 'src/Job.php', '<?php interface Local extends Vendor\Api\Scope {}');
+
+            self::assertCount(0, (new Runner)->check([$path], [new NoEmptyLocalInterfaces])->violations);
+        });
+    }
+
+    public function testOneFileCanSupplyTwoDifferentAncestors(): void
+    {
+        $this->withProject(function (string $root): void {
+            $this->write($root, 'composer.json', json_encode([
+                'autoload' => ['psr-4' => ['First\\' => 'api/', 'Second\\' => 'api/']],
+            ], JSON_THROW_ON_ERROR));
+            $this->write($root, 'api/Scope.php', '<?php namespace First; interface Scope {} namespace Second; interface Scope {}');
+            $path = $this->write($root, 'src/Job.php', '<?php interface Local extends First\Scope, Second\Scope {}');
+            $result = (new Runner)->check([$path], [new NoEmptyLocalInterfaces]);
+
+            self::assertSame(['Local'], array_column($result->violations->all(), 'class'));
+        });
+    }
+
     public function testLocalInterfacesInheritExternalContractsWithoutExecutingThem(): void
     {
         $this->withProject(function (string $root): void {
