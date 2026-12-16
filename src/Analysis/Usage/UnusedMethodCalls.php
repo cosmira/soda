@@ -34,11 +34,7 @@ final class UnusedMethodCalls
                 continue;
             }
 
-            $nested = $bindings;
-            if ($node instanceof Node\FunctionLike) {
-                $nested = array_replace($bindings, self::parameters($node->getParams()));
-            }
-
+            $nested = $node instanceof Node\FunctionLike ? self::scopeBindings($node, $bindings) : $bindings;
             $context = $hasThis && (! property_exists($node, 'static') || $node->static !== true);
             $call = self::call($node, $context, $bindings);
             if ($call !== null) {

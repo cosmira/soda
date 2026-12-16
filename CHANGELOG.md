@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+## 3.0.47 - 2026-12-16
+
+- Stop counting calls on closure locals as uses of methods on uncaptured outer parameters.
 - Recognize quoted parent constructor calls when checking argument limits on forwarding constructors.
 
 ## 3.0.46 - 2026-12-16

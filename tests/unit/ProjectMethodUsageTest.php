@@ -204,6 +204,10 @@ final class ProjectMethodUsageTest extends TestCase
             ['class Owner { private function save() {} public function run() { $this->fluent()->save(); } }', 'class Other { private function save() {} }'], ['Other::save'],
         ];
         yield 'alias of this is uncertain' => [['class Owner { private function save() {} public function run() { $alias = $this; $alias->save(); } }'], []];
+        yield 'local receiver does not capture method parameter' => [['class Owner { private function save() {} function run(self $item) { return function () { $item = new Foreign; $item->save(); }; } }'], ['Owner::save']];
+        yield 'explicit capture keeps receiver' => [['class Owner { private function save() {} function run(self $item) { return static function () use ($item) { $item->save(); }; } }'], []];
+        yield 'arrow keeps receiver' => [['class Owner { private function save() {} function run(self $item) { return static fn () => $item->save(); } }'], []];
+        yield 'arrow only inherits immediate scope' => [['class Owner { private function save() {} function run(self $item) { return function () { $item = new Foreign; return fn () => $item->save(); }; } }'], ['Owner::save']];
         yield 'typed closure receiver preserves private call' => [['class Owner { private function save() {} public function run() { return static fn (self $item) => $item->save(); } }'], []];
         yield 'typed method receiver preserves private call' => [['class Owner { private function save() {} public function run(self $other) { $other->save(); } }'], []];
         yield 'foreign typed receiver stays foreign' => [['class Owner { private function save() {} public function run(Foreign $other) { $other->save(); } }'], ['Owner::save']];

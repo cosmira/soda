@@ -71,6 +71,30 @@ trait UnusedMethodReceivers
     }
 
     /**
+     * Only explicit captures cross a regular closure boundary.
+     *
+     * @param array<string, string|null> $outer
+     *
+     * @return array<string, string|null>
+     */
+    private static function scopeBindings(Node\FunctionLike $node, array $outer): array
+    {
+        $bindings = self::parameters($node->getParams());
+        if (! $node instanceof Expr\Closure) {
+            return $bindings + $outer;
+        }
+
+        foreach ($node->uses as $use) {
+            $name = $use->var->name;
+            if (is_string($name)) {
+                $bindings[$name] = $outer[$name] ?? null;
+            }
+        }
+
+        return $bindings;
+    }
+
+    /**
      * Parameter declarations establish known receivers; an untyped shadow clears a capture.
      *
      * @param Node\Param[] $params
