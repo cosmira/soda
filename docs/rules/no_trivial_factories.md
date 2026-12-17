@@ -73,7 +73,8 @@ do not establish this contract.
 
 Final classes and final methods in ordinary classes close this extension point.
 Ordinary private instance methods and fixed `self::` calls in classes do not
-establish virtual dispatch. Late-static lookup can select a descendant's
+establish virtual dispatch. The same limits apply when a variable selects
+a method. Soda checks each matching declaration separately. Late-static lookup can select a descendant's
 same-named method even when the original declaration is private.
 
 A unique parent, interface or trait in the analyzed files can establish a

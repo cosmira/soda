@@ -19,6 +19,7 @@ use Cosmira\Soda\Support\ConfigException;
  *
  * @phpstan-import-type FactoryFacts from ForwardedConstruction
  * @phpstan-import-type FactoryType from ForwardedConstruction
+ * @phpstan-import-type ParameterType from InheritedParameterContracts
  * @phpstan-import-type ParameterTypes from InheritedParameterContracts
  */
 #[Rule(
@@ -229,10 +230,7 @@ final class NoTrivialFactories extends Check
                 continue;
             }
 
-            $methods = $type['methods'];
-            $signature = $methods[$method] ?? [];
-            $isInherited = $name !== $class && ! ($signature['private'] ?? true);
-            if ($isInherited || $this->isDispatchMatch($type['factoryDispatch'], $method)) {
+            if ($this->isDispatchMatch($type, $method, $class)) {
                 return true;
             }
 
@@ -245,11 +243,22 @@ final class NoTrivialFactories extends Check
     /**
      * Match method names proved by calls on the declaring receiver.
      *
-     * @param list<string> $patterns
+     * @param ParameterType $type
      */
-    private function isDispatchMatch(array $patterns, string $method): bool
+    private function isDispatchMatch(array $type, string $method, string $class): bool
     {
-        foreach ($patterns as $pattern) {
+        $methods = $type['methods'];
+        $signature = $methods[$method] ?? [];
+        $isInherited = strtolower($type['name']) !== $class && ! ($signature['private'] ?? true);
+        if ($isInherited || array_key_exists($method, $type['factoryHooks'])) {
+            return true;
+        }
+
+        if (! ($signature['overridable'] ?? true)) {
+            return false;
+        }
+
+        foreach ($type['factoryDispatch'] as $pattern) {
             if (preg_match($pattern, $method) === 1) {
                 return true;
             }

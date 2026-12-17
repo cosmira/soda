@@ -16,6 +16,7 @@ use PhpParser\NodeFinder;
 /**
  * Collects observed positional calls on locally constructed bounded receiver families.
  *
+ * @phpstan-import-type MethodSignature from \Cosmira\Soda\Analysis\InheritedParameterContracts
  * @phpstan-import-type TaskCall from \Cosmira\Soda\Analysis\InheritedParameterContracts
  * @phpstan-import-type Dispatch from \Cosmira\Soda\Analysis\InheritedParameterContracts
  * @phpstan-import-type FieldFlow from \Cosmira\Soda\Analysis\InheritedParameterContracts
@@ -34,14 +35,9 @@ trait FactoryParameterDispatch
     abstract private static function isReplaceableClassCall(?Node $owner, Stmt\ClassLike $class): bool;
 
     /**
-     * Check whether a receiver may replace a named implementation.
-     */
-    abstract private static function canVaryByReceiver(Stmt\ClassLike $class, string $name, bool $lateBound): bool;
-
-    /**
      * Exclude sealed declarations from runtime selection.
      */
-    abstract private static function isOverridable(Stmt\ClassLike $class, ClassMethod $target, bool $lateBound): bool;
+    abstract private static function isOverridable(Stmt\ClassLike $class, ClassMethod $target): bool;
 
     /**
      * Both operators supply the same positional arguments when the receiver exists.
@@ -63,7 +59,7 @@ trait FactoryParameterDispatch
      */
     private static function factoryPatterns(Stmt\ClassLike $class): array
     {
-        $patterns = self::directPatterns($class);
+        $patterns = [];
         foreach ($class->getMethods() as $method) {
             $finder = new NodeFinder;
             $nodes = $method->stmts ?? [];
@@ -95,24 +91,31 @@ trait FactoryParameterDispatch
     /**
      * Literal receiver calls establish exact hooks without a computed selector.
      *
-     * @return list<string>
+     * @param array<string, MethodSignature> $methods
+     *
+     * @return array<string, true>
      */
-    private static function directPatterns(Stmt\ClassLike $class): array
+    private static function directHooks(Stmt\ClassLike $class, array $methods): array
     {
-        $patterns = [];
+        $hooks = [];
         $finder = new NodeFinder;
         foreach ($class->getMethods() as $method) {
             $nodes = $method->stmts ?? [];
             foreach ($finder->find($nodes, static fn (Node $node): bool => self::isInstanceCall($node) || $node->getType() === 'Expr_StaticCall') as $call) {
-                $name = self::calledHook($call, $class, $method);
-                if ($name !== null) {
-                    $patterns[] = '/^'.preg_quote($name, '/').self::PATTERN_END;
+                $hook = self::calledHook($call, $class, $method);
+                if ($hook === null) {
+                    continue;
+                }
+
+                [$name, $late] = $hook;
+                $target = $methods[$name] ?? null;
+                if ($target !== null && ($target['overridable'] || ($late && $target['private']))) {
+                    $hooks[$name] = true;
                 }
             }
-
         }
 
-        return $patterns;
+        return $hooks;
     }
 
     /**
@@ -351,20 +354,21 @@ trait FactoryParameterDispatch
 
     /**
      * An observed virtual call preserves the factory's replaceable implementation.
+     *
+     * @return array{string, bool}|null
      */
-    private static function calledHook(Node $call, Stmt\ClassLike $class, ClassMethod $method): ?string
+    private static function calledHook(Node $call, Stmt\ClassLike $class, ClassMethod $method): ?array
     {
         $fields = get_object_vars($call);
         $name = ($fields['name'] ?? null) instanceof Node ? self::literalMember($fields['name']) : null;
         $receiver = $fields['var'] ?? null;
-        $owner = $fields['class'] ?? null;
         $isThis = $receiver instanceof Expr\Variable && $receiver->name === self::THIS_VARIABLE && ! $method->isStatic();
-        $isLateBound = self::isReplaceableClassCall($owner, $class);
-        if ($name === null || ! self::isOwnedBy($call, $method) || ! self::canVaryByReceiver($class, $name, $isLateBound)) {
+        $isLateBound = self::isReplaceableClassCall($fields['class'] ?? null, $class);
+        if ($name === null || ! self::isOwnedBy($call, $method)) {
             return null;
         }
 
-        return $isThis || $isLateBound ? strtolower($name) : null;
+        return $isThis || $isLateBound ? [strtolower($name), $isLateBound] : null;
     }
 
     /**
@@ -435,7 +439,7 @@ trait FactoryParameterDispatch
             return false;
         }
 
-        if (self::isOverridable($class, $factory, false)) {
+        if (self::isOverridable($class, $factory)) {
             return true;
         }
 

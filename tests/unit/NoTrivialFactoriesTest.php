@@ -41,6 +41,10 @@ final class NoTrivialFactoriesTest extends TestCase
         yield 'quoted late static hook' => ['class Builder { static function build($value) { return static::{"PRODUCT"}($value); } protected static function product($value) { return new Product($value); } }', 0];
         yield 'quoted private factory' => ['class Builder { function build($value) { return $this->{"product"}($value); } private function product($value) { return new Product($value); } }', 1];
         yield 'quoted foreign receiver' => ['class Builder { function build($other, $value) { return $other->{"product"}($value); } protected function product($value) { return new Product($value); } }', 1];
+        yield 'computed final class factory' => ['final class Builder { function build() { $method = "product"; return $this->$method(); } protected function product() { return new Product; } }', 1];
+        yield 'computed private factory' => ['class Builder { function build() { $method = "product"; return $this->$method(); } private function product() { return new Product; } }', 1];
+        yield 'computed trait hook' => ['trait Builder { function build() { $method = "product"; return $this->$method(); } private function product() { return new Product; } }', 0];
+        yield 'computed selector matches both open and final methods' => ['class Builder { function build($driver) { $method = "create".$driver."Driver"; return $this->$method(); } final protected function createSyncDriver() { return new Product; } protected function createAsyncDriver() { return new Product; } }', 1];
         yield 'protected instance hook' => ['class Builder { function build($value) { return $this->product($value); } protected function product($value) { return new Product($value); } }', 0];
         yield 'public instance hook' => ['class Builder { function build($value) { return $this->product($value); } public function product($value) { return new Product($value); } }', 0];
         yield 'trait creation hook' => ['trait Builder { function build($value) { return $this->product($value); } protected function product($value) { return new Product($value); } }', 0];

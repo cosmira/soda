@@ -21,7 +21,7 @@ use PhpParser\NodeFinder;
  * @phpstan-type Contract array{arity: int, private: bool, constructorContract: bool, abstract?: bool, ...}
  * @phpstan-type Signature Contract&array{origin?: string, required?: int, reads?: list<int>, variadicPosition?: ?int, ...}
  * @phpstan-type Inputs array{required: int, reads: list<int>, variadicPosition?: ?int, ...}
- * @phpstan-type MethodSignature Contract&array{name: string, parameters: array<int, array{name: string, line: int}>, required: int, variadicPosition: ?int, forwardsParent: bool, positional: bool, reads: list<int>, ...}
+ * @phpstan-type MethodSignature Contract&array{overridable: bool, name: string, parameters: array<int, array{name: string, line: int}>, required: int, variadicPosition: ?int, forwardsParent: bool, positional: bool, reads: list<int>, ...}
  * @phpstan-type TraitImport array{method: string, traits: array<int, string>, modifier?: ?int, excluded?: array<string, true>}
  * @phpstan-type TaskLoop array{names: list<string>, property: ?string, arity: int}
  * @phpstan-type TaskCall array{names: list<string>, property: ?string, arity: int, caller: string}
@@ -34,7 +34,7 @@ use PhpParser\NodeFinder;
  *   name: string, isInterface: bool, hasProperties: bool, isTrait: bool, ambiguous?: bool, parentClass: ?string,
  *   parentNames: list<string>, parents: list<string>, traitNames: list<string>,
  *   traitAliases: array<string, list<TraitImport>>, traitExclusions: array<string, array<string, true>>,
- *   factoryDispatch: list<string>, taskDispatch: list<TaskCall>, taskLists: array<string, list<string>>,
+ *   factoryHooks: array<string, true>, factoryDispatch: list<string>, taskDispatch: list<TaskCall>, taskLists: array<string, list<string>>,
  *   parameterDispatch: list<Dispatch>, fieldFlows: array<string, FieldFlow>,
  *   methods: array<string, MethodSignature>, ...
  * }
@@ -95,7 +95,7 @@ final readonly class InheritedParameterContracts
     {
         $methods = [];
         foreach ($class->getMethods() as $method) {
-            $methods[strtolower($method->name->toString())] = self::methodSignature($class, $method);
+            $methods[$method->name->toLowerString()] = self::methodSignature($class, $method);
         }
 
         $parentNames = array_map(static fn (Name $parent): string => ClassFactsExtractor::resolvedName($parent)->toString(), self::parents($class));
@@ -113,6 +113,7 @@ final readonly class InheritedParameterContracts
             'parentNames'       => $parentNames,
             'parents'           => array_map(strtolower(...), $parentNames),
             'methods'           => $methods,
+            'factoryHooks'      => self::directHooks($class, $methods),
             'factoryDispatch'   => self::factoryPatterns($class),
             'parameterDispatch' => self::parameterDispatch($class, $nodes),
             'fieldFlows'        => self::fieldFlows($class),
@@ -122,28 +123,19 @@ final readonly class InheritedParameterContracts
     }
 
     /**
-     * Late static binding can select a descendant's same-named method even when this declaration is private.
+     * A consuming class can replace even a private trait method.
      */
-    private static function canVaryByReceiver(Stmt\ClassLike $class, string $name, bool $lateBound): bool
+    private static function isVirtualHook(Stmt\ClassLike $class, Stmt\ClassMethod $method): bool
     {
-        $target = $class->getMethod($name);
-        if (! $target instanceof Node) {
-            return false;
-        }
-
-        if ($class instanceof Stmt\Trait_) {
-            return true;
-        }
-
-        return self::isOverridable($class, $target, $lateBound);
+        return $class instanceof Stmt\Trait_ || self::isOverridable($class, $method);
     }
 
     /**
      * A private method only varies through late static binding.
      */
-    private static function isOverridable(Stmt\ClassLike $class, Stmt\ClassMethod $target, bool $lateBound): bool
+    private static function isOverridable(Stmt\ClassLike $class, Stmt\ClassMethod $target): bool
     {
-        return $class instanceof Stmt\Class_ && ! $class->isFinal() && ($target->isPrivate() ? $lateBound : ! $target->isFinal());
+        return $class instanceof Stmt\Class_ && ! $class->isFinal() && ! $target->isPrivate() && ! $target->isFinal();
     }
 
     /**
@@ -157,7 +149,11 @@ final readonly class InheritedParameterContracts
 
         $name = $owner->toLowerString();
 
-        return $name === 'static' || ($class instanceof Stmt\Trait_ && $name === 'self');
+        if ($class instanceof Stmt\Trait_) {
+            return $name === 'self' || $name === 'static';
+        }
+
+        return $name === 'static' && $class instanceof Stmt\Class_ && ! $class->isFinal();
     }
 
     /**
@@ -217,6 +213,7 @@ final readonly class InheritedParameterContracts
             'variadicPosition'    => $variadicPosition,
             'required'            => $required,
             'private'             => $method->isPrivate(),
+            'overridable'         => self::isVirtualHook($class, $method),
             'abstract'            => $method->isAbstract(),
             'constructorContract' => $class instanceof Stmt\Interface_ || $method->isAbstract(),
             'forwardsParent'      => self::doesForwardConstructor($method),
