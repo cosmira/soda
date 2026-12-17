@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 3.0.75 - 2026-12-17
+
 - Preserve PHP stream hook parameters across inherited methods and trait aliases. Recognize literal class names and static::class in final wrappers. Keep checking extra arguments and non-public or static helpers.
 
 ## 3.0.74 - 2026-12-17
