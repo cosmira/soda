@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 3.0.69 - 2026-12-17
+
 - Preserve shared task parameters when `compact()` only reads unrelated local variables.
 
 ## 3.0.68 - 2026-12-17
