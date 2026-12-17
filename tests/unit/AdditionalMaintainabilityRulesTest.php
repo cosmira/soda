@@ -86,6 +86,10 @@ PHP;
     {
         return [
             'comments and empty statements' => ['/* explain */ ;', 0],
+            'empty blocks'                  => ['{} { /* empty */ }', 0],
+            'nested blocks'                 => ['{ { first(); } second(); }', 2],
+            'jump target'                   => ['retry: if (again()) { goto retry; }', 2],
+            'nested declaration'            => ['{ function nested() {} }', 0],
             'straight line'                 => ['$a = 1; execute($a); return;', 3],
             'multiline expression'          => ["execute(\n1,\n2\n);", 1],
             'branches'                      => ['if ($a) { first(); } elseif ($b) { second(); } else { third(); }', 4],

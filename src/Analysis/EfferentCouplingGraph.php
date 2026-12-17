@@ -96,9 +96,7 @@ final class EfferentCouplingGraph
             return;
         }
 
-        $edges = $this->dependencies[$owner] ?? [];
-        $edges[strtolower($fqcn)] ??= $fqcn;
-        $this->dependencies[$owner] = $edges;
+        $this->dependencies[$owner] += [strtolower($fqcn) => $fqcn];
     }
 
     /**

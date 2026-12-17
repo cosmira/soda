@@ -4,12 +4,12 @@ declare(strict_types=1);
 
 namespace Cosmira\Soda\Rules\Complexity;
 
+use Cosmira\Soda\Analysis\Complexity\StatementLists;
 use Cosmira\Soda\Analysis\FileFacts;
 use Cosmira\Soda\Contracts\Check;
 use Cosmira\Soda\Reporting\Rule;
 use Cosmira\Soda\Reporting\Violation;
 use InvalidArgumentException;
-use PhpParser\Node;
 use PhpParser\Node\FunctionLike;
 use PhpParser\Node\Stmt;
 use PhpParser\NodeFinder;
@@ -49,13 +49,18 @@ final class MaxStatementsPerCallable extends Check
      */
     public function checkFile(FileFacts $file): iterable
     {
+        $lists = new StatementLists;
         foreach ((new NodeFinder)->findInstanceOf($file->nodes, FunctionLike::class) as $callable) {
             $statements = $callable->getStmts();
             if ($statements === null) {
                 continue;
             }
 
-            $count = $callable instanceof Node\Expr\ArrowFunction ? 1 : array_sum(array_map($this->statementCount(...), $statements));
+            $count = $this->statementCount($statements);
+            foreach ($lists->within($callable) as $body) {
+                $count += $this->statementCount($body);
+            }
+
             if ($count <= $this->limit) {
                 continue;
             }
@@ -73,27 +78,15 @@ final class MaxStatementsPerCallable extends Check
     }
 
     /**
-     * Nested declarations own their statements; control wrapper clauses add no instruction.
+     * Bare blocks group statements and labels mark jump targets. Neither adds an instruction.
+     *
+     * @param Stmt[] $statements
      */
-    private function statementCount(Node $node): int
+    private function statementCount(array $statements): int
     {
-        if ($node instanceof FunctionLike || $node instanceof Stmt\ClassLike) {
-            return 0;
-        }
-
-        $wrappers = ['Stmt_Nop', 'Stmt_Else', 'Stmt_ElseIf', 'Stmt_Catch', 'Stmt_Finally', 'Stmt_Case'];
-        $type = $node->getType();
-        $count = $node instanceof Stmt && ! in_array($type, $wrappers, true) ? 1 : 0;
-        foreach ($node->getSubNodeNames() as $name) {
-            $children = get_object_vars($node)[$name];
-            foreach (is_array($children) ? $children : [$children] as $child) {
-                if ($child instanceof Node) {
-                    $count += $this->statementCount($child);
-                }
-            }
-        }
-
-        return $count;
+        return count(array_filter($statements, static fn (Stmt $statement): bool => ! $statement instanceof FunctionLike
+            && ! $statement instanceof Stmt\ClassLike
+            && ! in_array($statement->getType(), ['Stmt_Nop', 'Stmt_Block', 'Stmt_Label'], true)));
     }
 
     /**

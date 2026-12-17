@@ -111,8 +111,8 @@ final class AstFacts
     {
         $metrics = $scans['structure']->metrics();
 
-        $metrics['classes'] = self::classMetrics($metrics['classes'], $scans['coupling']);
         $metrics['typeDependencies'] = $scans['coupling']?->dependenciesByClass() ?? [];
+        $metrics['classes'] = self::classMetrics($metrics['classes'], $metrics['typeDependencies']);
 
         $metrics['naming'] = ($scans['naming']?->facts() ?? []);
         $metrics['compoundVariableNames'] = ($scans['compoundNames']?->occurrences() ?? []);
@@ -129,26 +129,22 @@ final class AstFacts
     /**
      * Merge class dependencies with the structure already collected from this AST.
      *
-     * @param array<string, ClassFacts> $classes
+     * @param array<string, ClassFacts>   $classes
+     * @param array<string, list<string>> $typeDependencies
      *
      * @return array<string, ClassFacts>
      */
-    private static function classMetrics(array $classes, ?EfferentCouplingVisitor $coupling): array
+    private static function classMetrics(array $classes, array $typeDependencies): array
     {
-        foreach (($coupling?->couplingCountsByClass() ?? []) as $className => $ce) {
-            if (isset($classes[$className])) {
-                $entry = $classes[$className];
-                $entry['efferent_coupling'] = $ce;
-                $classes[$className] = $entry;
+        foreach ($typeDependencies as $name => $dependencies) {
+            if (! array_key_exists($name, $classes)) {
+                continue;
             }
-        }
 
-        foreach ($coupling?->dependenciesByClass() ?? [] as $name => $dependencies) {
-            if (isset($classes[$name])) {
-                $entry = $classes[$name];
-                $entry['depends_on'] = $dependencies;
-                $classes[$name] = $entry;
-            }
+            $entry = $classes[$name];
+            $entry['efferent_coupling'] = count($dependencies);
+            $entry['depends_on'] = $dependencies;
+            $classes[$name] = $entry;
         }
 
         return $classes;

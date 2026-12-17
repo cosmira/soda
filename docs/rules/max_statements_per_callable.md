@@ -8,6 +8,8 @@
 
 A long callable mixes many responsibilities in one body and forces readers to reconstruct the order of operations by themselves. The rule counts executable syntax directly, independent of formatting: spreading an expression over several lines does not lower the count, while comments and empty statements do not raise it. Every callable is evaluated separately — methods, named functions, closures and arrow functions — so a nested closure is not charged to its enclosing method. Name a cohesive step when it clarifies the operation; do not extract forwarding methods solely to lower the count.
 
+Bare braces and jump labels add no instructions. In `retry: { send(); }`, only `send();` counts.
+
 ## Examples
 
 ```php

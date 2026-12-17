@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+## 3.0.102 - 2026-12-17
+
+- Count statements in nested blocks without counting the braces or jump labels.
+- Reuse the dependency lists for coupling metrics and add edges without copying the growing set.
+
 ## 3.0.101 - 2026-12-17
 
 - Follow imports in architecture, collection and string checks when PHP-Parser preserves original names.
