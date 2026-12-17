@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 3.0.74 - 2026-12-17
+
 - Compare property attributes and promoted references before suggesting a shared concern. Group related methods in declaration order without rescanning the whole class for each group.
 
 ## 3.0.73 - 2026-12-17
