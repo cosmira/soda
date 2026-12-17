@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Cosmira\Soda\Analysis\Control;
 
+use Cosmira\Soda\Analysis\ClassFactsExtractor;
 use PhpParser\Node;
 use PhpParser\Node\Expr;
 use PhpParser\Node\Stmt;
@@ -133,16 +134,17 @@ final class LiteralDispatch
             return serialize([$node->getType(), $node->value]);
         }
 
-        if ($node instanceof Expr\ClassConstFetch && $node->class instanceof Node\Name && $node->name instanceof Node\Identifier) {
-            return $node->class->toString().'::'.$node->name->toString();
+        if ($node instanceof Expr\ClassConstFetch && ! $node->class instanceof Expr && ! $node->name instanceof Expr) {
+            return ClassFactsExtractor::resolvedName($node->class)->toString().'::'.$node->name->toString();
         }
 
         if ($node instanceof Expr\ConstFetch) {
-            $name = $node->name->toLowerString();
+            $constant = ClassFactsExtractor::resolvedName($node->name);
+            $name = $constant->toLowerString();
 
             return in_array($name, ['true', 'false', 'null'], true)
                 ? $name
-                : serialize(['constant', $node->name->toString(), (string) $node->name->getAttribute('namespacedName')]);
+                : serialize(['constant', $constant->toString(), (string) $constant->getAttribute('namespacedName')]);
         }
 
         return null;

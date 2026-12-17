@@ -57,7 +57,7 @@ final class ParameterControlAnalysis
 
             $name = $parameter->var->name;
             $origins[$name] = [$name];
-            if ($this->isBooleanInput($callable, $parameter)) {
+            if (! $parameter->variadic && $this->isBooleanInput($callable, $parameter->type)) {
                 $this->booleanInputs[] = $name;
             }
         }

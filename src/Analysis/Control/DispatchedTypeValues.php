@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Cosmira\Soda\Analysis\Control;
 
+use Cosmira\Soda\Analysis\ClassFactsExtractor;
 use PhpParser\Node;
 use PhpParser\Node\Expr;
 
@@ -27,7 +28,7 @@ final class DispatchedTypeValues
             return null;
         }
 
-        $name = strtolower($selector->name->toString());
+        $name = ClassFactsExtractor::resolvedName($selector->name)->toLowerString();
         if ($name !== 'get_class' || count($selector->args) !== 1) {
             return null;
         }
@@ -42,7 +43,7 @@ final class DispatchedTypeValues
      */
     public static function instanceClass(Expr\Instanceof_ $test): ?string
     {
-        return $test->class instanceof Node\Name ? strtolower($test->class->toString()) : null;
+        return $test->class instanceof Node\Name ? ClassFactsExtractor::resolvedName($test->class)->toLowerString() : null;
     }
 
     /**
@@ -55,7 +56,7 @@ final class DispatchedTypeValues
             return null;
         }
 
-        return strtolower($value->class->toString());
+        return ClassFactsExtractor::resolvedName($value->class)->toLowerString();
     }
 
     /**
@@ -69,7 +70,7 @@ final class DispatchedTypeValues
 
         $isConstant = $value instanceof Expr\ClassConstFetch && $value->class instanceof Node\Name;
         if ($isConstant && $value->name instanceof Node\Identifier) {
-            return 'value:'.$value->class->toString().'::'.$value->name->toString();
+            return 'value:'.ClassFactsExtractor::resolvedName($value->class)->toString().'::'.$value->name->toString();
         }
 
         return null;

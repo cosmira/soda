@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Cosmira\Soda\Analysis\Control;
 
+use Cosmira\Soda\Analysis\ClassFactsExtractor;
 use Cosmira\Soda\Analysis\Complexity\StatementLists;
 use PhpParser\Node;
 use PhpParser\Node\Expr;
@@ -22,12 +23,11 @@ trait RecognizesModeParameters
     /**
      * A callback receives its arguments from a caller that can require a fixed signature.
      */
-    private function isBooleanInput(Node\FunctionLike $callable, Node\Param $parameter): bool
+    private function isBooleanInput(Node\FunctionLike $callable, ?Node $type): bool
     {
         return in_array($callable->getType(), ['Stmt_ClassMethod', 'Stmt_Function'], true)
-            && ! $parameter->variadic
-            && $parameter->type instanceof Node\Identifier
-            && $parameter->type->toLowerString() === 'bool';
+            && $type instanceof Node\Identifier
+            && $type->toLowerString() === 'bool';
     }
 
     /**
@@ -42,7 +42,7 @@ trait RecognizesModeParameters
         $attributes = [];
         foreach ($callable->attrGroups as $group) {
             foreach ($group->attrs as $attribute) {
-                $attributes[] = $attribute->name->toLowerString();
+                $attributes[] = ClassFactsExtractor::resolvedName($attribute->name)->toLowerString();
             }
         }
 

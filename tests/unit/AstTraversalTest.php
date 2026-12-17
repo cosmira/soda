@@ -8,7 +8,12 @@ use Cosmira\Soda\Analysis\CallableIdentity;
 use Cosmira\Soda\Analysis\CallableMetricsVisitor;
 use Cosmira\Soda\Analysis\ClassFactsExtractor;
 use Cosmira\Soda\Analysis\Complexity\CognitiveComplexity;
+use Cosmira\Soda\Analysis\Complexity\CompoundConditionFingerprint;
 use Cosmira\Soda\Analysis\Composition\ClassBehaviorFacts;
+use Cosmira\Soda\Analysis\Control\DispatchedTypeValues;
+use Cosmira\Soda\Analysis\Control\LiteralDispatch;
+use Cosmira\Soda\Analysis\Control\OperationSequence;
+use Cosmira\Soda\Analysis\Control\ParameterControlAnalysis;
 use Cosmira\Soda\Analysis\Design\MethodFingerprints;
 use Cosmira\Soda\Analysis\EfferentCouplingVisitor;
 use Cosmira\Soda\Analysis\FileFacts;
@@ -162,6 +167,57 @@ final class AstTraversalTest extends TestCase
         }
     }
 
+    public function testImportedTestAttributesKeepScenarioInputsOutOfModeSelection(): void
+    {
+        $source = 'use PHPUnit\Framework\Attributes\{Test as Scenario, TestWith as Example};
+            class JobTest {
+                #[Scenario, Example([true])]
+                public function delivery(bool $queued) { $queued ? enqueue() : send(); }
+            }';
+        foreach ([true, false] as $replace) {
+            $resolver = new NameResolver(null, ['replaceNodes' => $replace]);
+            $nodes = (new NodeTraverser($resolver))->traverse($this->parseSnippet($source));
+            $method = (new NodeFinder)->findFirstInstanceOf($nodes, Node\Stmt\ClassMethod::class);
+            self::assertSame([], (new ParameterControlAnalysis)->analyze($method)['modes']);
+        }
+    }
+
+    #[TestWith(['$value instanceof Kind', 'instance'])]
+    #[TestWith(['Kind::class', 'class'])]
+    #[TestWith(['Kind::Open', 'discriminator'])]
+    #[TestWith(['Kind::Open', 'condition'])]
+    #[TestWith(['Kind::Open', 'literal'])]
+    #[TestWith(['OPEN_STATE', 'literal'])]
+    #[TestWith(['typeOf($value)', 'subject'])]
+    #[TestWith(['Kind::make()', 'operation'])]
+    #[TestWith(['new Kind()', 'operation'])]
+    #[TestWith(['typeOf($value)', 'operation'])]
+    #[TestWith(['throw new Kind(formatMessage("%s", work()))', 'operation'])]
+    public function testDispatchIdentitySurvivesPreservedImports(string $expression, string $kind): void
+    {
+        $source = 'namespace App; use Domain\State as Kind; use const Domain\OPEN as OPEN_STATE;
+            use function get_class as typeOf; use function sprintf as formatMessage; '.$expression.';';
+        $results = [];
+        foreach ([true, false] as $replace) {
+            $resolver = new NameResolver(null, ['replaceNodes' => $replace]);
+            $nodes = (new NodeTraverser($resolver))->traverse($this->parseSnippet($source));
+            $body = $nodes[0]->stmts;
+            $value = end($body)->expr;
+            $results[] = match ($kind) {
+                'instance'      => DispatchedTypeValues::instanceClass($value),
+                'class'         => DispatchedTypeValues::className($value),
+                'discriminator' => DispatchedTypeValues::discriminator($value),
+                'condition'     => (new CompoundConditionFingerprint)->encode($value, []),
+                'literal'       => (new LiteralDispatch)->literal($value),
+                'subject'       => DispatchedTypeValues::subject($value)?->name,
+                'operation'     => (new OperationSequence)->encode([$value]),
+            };
+        }
+
+        self::assertNotNull($results[0]);
+        self::assertSame($results[0], $results[1]);
+    }
+
     #[TestWith([ClassBehaviorFacts::class])]
     #[TestWith([InheritedParameterContracts::class])]
     #[TestWith([UnusedMethodDeclarations::class])]
@@ -184,6 +240,7 @@ final class AstTraversalTest extends TestCase
                 public function make(One|Two $input): Task {
                     return One::make(new Two($input));
                 }
+                public function forward($item) { return One::run($item); }
                 public function report() {
                     try { run(); } catch (Two $error) { One::report($error); }
                 }

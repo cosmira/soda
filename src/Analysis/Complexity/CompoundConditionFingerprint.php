@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Cosmira\Soda\Analysis\Complexity;
 
+use Cosmira\Soda\Analysis\ClassFactsExtractor;
 use Cosmira\Soda\Analysis\Control\LiteralDispatch;
 use PhpParser\Node;
 use PhpParser\Node\Expr;
@@ -21,17 +22,14 @@ final class CompoundConditionFingerprint
     public function encode(Expr $expression, array $properties): ?string
     {
         return match (true) {
-            $expression instanceof Expr\PropertyFetch => $this->property($expression, $properties),
-            $expression instanceof Node\Scalar\String_,
-            $expression instanceof Node\Scalar\Int_,
-            $expression instanceof Expr\ConstFetch      => (new LiteralDispatch)->literal($expression),
+            $expression instanceof Expr\PropertyFetch   => $this->property($expression, $properties),
             $expression instanceof Node\Scalar\Float_   => serialize([$expression->getType(), $expression->value]),
             $expression instanceof Expr\ClassConstFetch => $this->classConstant($expression),
             $expression instanceof Expr\BooleanNot,
             $expression instanceof Expr\UnaryMinus,
             $expression instanceof Expr\UnaryPlus => $this->unary($expression, $properties),
             $expression instanceof Expr\BinaryOp  => $this->binary($expression, $properties),
-            default                               => null,
+            default                               => (new LiteralDispatch)->literal($expression),
         };
     }
 
@@ -61,7 +59,7 @@ final class CompoundConditionFingerprint
             return null;
         }
 
-        return serialize(['class_constant', strtolower($expression->class->toString()), $expression->name->toString()]);
+        return serialize(['class_constant', ClassFactsExtractor::resolvedName($expression->class)->toLowerString(), $expression->name->toString()]);
     }
 
     /**

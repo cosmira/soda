@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+## 3.0.123 - 2026-12-17
+
+- Resolve imported names consistently in dispatch, forwarding, compound conditions and PHPUnit data sets when PHP-Parser preserves original nodes.
+
 ## 3.0.122 - 2026-12-17
 
 - Clear stale root parents before collecting metrics from transformed syntax trees.

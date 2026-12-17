@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Cosmira\Soda\Analysis\Control;
 
 use Cosmira\Soda\Analysis\CallableIdentity;
+use Cosmira\Soda\Analysis\ClassFactsExtractor;
 use PhpParser\Node;
 use PhpParser\Node\Expr;
 use PhpParser\Node\Stmt;
@@ -47,8 +48,13 @@ final class OperationSequence
      */
     private function isExceptionMessage(Node $call): bool
     {
-        return $call instanceof Expr\FuncCall && $call->name instanceof Node\Name
-            && $call->name->isFullyQualified() && $call->name->toLowerString() === 'sprintf' && CallableIdentity::isInvocation($call);
+        if (! $call instanceof Expr\FuncCall || $call->name instanceof Expr || ! CallableIdentity::isInvocation($call)) {
+            return false;
+        }
+
+        $name = ClassFactsExtractor::resolvedName($call->name);
+
+        return $name->isFullyQualified() && $name->toLowerString() === 'sprintf';
     }
 
     /**
@@ -60,12 +66,12 @@ final class OperationSequence
             return $this->methodOperation($expression);
         }
 
-        if ($expression instanceof Expr\FuncCall && $expression->name instanceof Node\Name) {
-            return 'function:'.$expression->name->toLowerString();
+        if ($expression instanceof Expr\FuncCall && ! $expression->name instanceof Expr) {
+            return 'function:'.ClassFactsExtractor::resolvedName($expression->name)->toLowerString();
         }
 
-        return $expression instanceof Expr\New_ && $expression->class instanceof Node\Name
-            ? 'new:'.$expression->class->toLowerString() : null;
+        return $expression instanceof Expr\New_ && ! $expression->class instanceof Expr && ! $expression->class instanceof Stmt\ClassLike
+            ? 'new:'.ClassFactsExtractor::resolvedName($expression->class)->toLowerString() : null;
     }
 
     /**
@@ -73,13 +79,13 @@ final class OperationSequence
      */
     private function methodOperation(Expr\MethodCall|Expr\NullsafeMethodCall|Expr\StaticCall $call): ?string
     {
-        $method = $this->methodName($call->name);
+        $method = $call->name instanceof Expr ? $this->literalMethod($call->name) : $call->name->toLowerString();
         if ($method === null) {
             return null;
         }
 
         if ($call instanceof Expr\StaticCall) {
-            return $call->class instanceof Node\Name ? 'static:'.$call->class->toLowerString().'::'.$method : null;
+            return $call->class instanceof Expr ? null : 'static:'.ClassFactsExtractor::resolvedName($call->class)->toLowerString().'::'.$method;
         }
 
         return 'method:'.(new Standard)->prettyPrintExpr($call->var).'::'.$method;
@@ -88,12 +94,8 @@ final class OperationSequence
     /**
      * Strings outside the PHP identifier grammar can only target magic calls.
      */
-    private function methodName(Node $name): ?string
+    private function literalMethod(Expr $name): ?string
     {
-        if ($name instanceof Node\Identifier) {
-            return $name->toLowerString();
-        }
-
         return $name instanceof Node\Scalar\String_ && preg_match('/^[a-zA-Z_\x80-\xff][a-zA-Z0-9_\x80-\xff]*$/D', $name->value)
             ? strtolower($name->value) : null;
     }

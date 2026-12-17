@@ -177,9 +177,11 @@ final class ForwardedCall
             return null;
         }
 
-        return match (strtolower($call->class->toString())) {
+        $class = ClassFactsExtractor::resolvedName($call->class)->toLowerString();
+
+        return match ($class) {
             'self'  => '@scope', 'static' => '@self', 'parent' => '@parent',
-            default => strtolower($call->class->toString()),
+            default => $class,
         };
     }
 }
