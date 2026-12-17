@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 3.0.73 - 2026-12-17
+
 - Stop dependency analysis when Composer metadata confuses JSON objects and lists. Accept empty PSR-4 maps written by Composer in installed.json.
 
 ## 3.0.72 - 2026-12-17
