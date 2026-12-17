@@ -150,7 +150,7 @@ final class BehaviorComposition
         $surface = $this->mergeState($base, $type);
         $surface['methods'] = array_replace($base['methods'], $type['methods']);
         if ($type['kind'] === 'class') {
-            $surface = $this->bindScope($surface, $name, $types);
+            $surface = $this->bindScope($surface, $name, $type['parent'], $types);
         }
 
         $this->surfaces[$name] = $surface;
@@ -389,7 +389,7 @@ final class BehaviorComposition
      *
      * @return Surface
      */
-    private function bindScope(array $surface, string $name, array $types): array
+    private function bindScope(array $surface, string $name, ?string $parent, array $types): array
     {
         $methods = $surface['methods'];
         foreach ($methods as &$method) {
@@ -397,15 +397,29 @@ final class BehaviorComposition
         }
 
         unset($method);
+        $fields = $surface['propertyTypes'] ?? [];
         $origins = $surface['propertyOrigins'] ?? [];
         foreach ($origins as $property => $origin) {
             $declaration = $types[$origin] ?? [];
             if (($declaration['kind'] ?? null) === 'trait') {
                 $origins[$property] = $name;
             }
+
+            $type = $fields[$property] ?? null;
+            if ($type === 'self') {
+                $fields[$property] = $name;
+            } elseif ($type === 'parent' && $parent !== null) {
+                $fields[$property] = strtolower($parent);
+            } elseif ($type === 'parent') {
+                unset($fields[$property]);
+            }
         }
 
-        return array_replace($surface, ['methods' => $methods, 'propertyOrigins' => $origins]);
+        return array_replace($surface, [
+            'methods'         => $methods,
+            'propertyOrigins' => $origins,
+            'propertyTypes'   => $fields,
+        ]);
     }
 
     /**

@@ -188,10 +188,8 @@ final class MaxDelegationDepth extends Check
         }
 
         $types = $owner['propertyTypes'];
-        $origins = $owner['propertyOrigins'];
-        $receiver = $types[$property] ?? null;
 
-        return $receiver === 'self' ? $origins[$property] : $receiver;
+        return $types[$property] ?? null;
     }
 
     /**

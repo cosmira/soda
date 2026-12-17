@@ -21,6 +21,9 @@ Reading a property with hooks can run application code before the call.
 Soda stops tracing at that read because the getter may perform work
 such as checking permissions or constructing the receiver.
 
+A field typed as `self` or `parent` keeps the meaning it had in the class
+that declared it or imported it from a trait. A subclass inherits that binding.
+
 An inherited method still reads its declaring class's private field. A child
 field with the same name has its own type. Redeclaring a public field can
 preserve an inherited getter, so Soda still stops at that read.

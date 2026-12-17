@@ -136,6 +136,9 @@ share argument positions, even when the field accepts a broader type.
 A comment in an otherwise empty constructor does not change how Soda
 tracks a promoted dependency through a getter.
 
+Soda resolves `self` and `parent` field types in the declaring class, including
+fields imported from traits. This determines which implementations can receive the call.
+
 Private field ownership follows the selected method's lexical scope, including
 inherited methods and traits. Additional writes, unknown reference escapes,
 intercepted/static/redeclared storage, finite factories and constructor effects

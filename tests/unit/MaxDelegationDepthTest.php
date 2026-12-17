@@ -21,6 +21,35 @@ final class MaxDelegationDepthTest extends TestCase
         ], 1));
     }
 
+    #[TestWith(['protected parent $next;', 'step'])]
+    #[TestWith(['function __construct(protected ?parent $next) {}', 'step'])]
+    #[TestWith(['use NextStep;', 'step'])]
+    #[TestWith(['protected self $next;', 'base'])]
+    public function testRelativeFieldTypesStayBoundToTheDeclaringClass(string $field, string $receiver): void
+    {
+        $findings = $this->findings([
+            '<?php class Step { function send($x) { return Terminal::run($x); } }',
+            '<?php trait NextStep { protected parent|null $next; }',
+            '<?php class Base extends Step { '.$field.' }',
+            '<?php class Workflow extends Base {
+                function run($x) { return $this->next->send($x); }
+                function send($x) { return trim($x); }
+            }',
+        ], 1);
+
+        self::assertSame(['run'], array_column($findings, 'method'));
+        self::assertStringContainsString('workflow::run -> '.$receiver.'::send', $findings[0]->message);
+    }
+
+    public function testMissingParentDoesNotBindToALaterSubclass(): void
+    {
+        self::assertSame([], $this->findings([
+            '<?php trait NextStep { protected parent $next; }',
+            '<?php class Base { use NextStep; function send($x) { return Terminal::run($x); } }',
+            '<?php class Workflow extends Base { function run($x) { return $this->next->send($x); } }',
+        ], 1));
+    }
+
     public function testQuotedCallsPreserveDelegationDepth(): void
     {
         $findings = $this->findings(['<?php class Workflow {

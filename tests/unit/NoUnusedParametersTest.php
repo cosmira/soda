@@ -1236,6 +1236,8 @@ PHP);
         $call = '$method = "compile".format($kind); return $this->grammar->$method($input);';
         $run = 'public function run($kind, $input) { '.$call.' }';
         yield 'nullsafe collaborator' => ['class Blueprint { '.$field.$constructor.str_replace('->$method', '?->$method', $run).' }', 2];
+        yield 'parent field accepts grammar family' => ['class Blueprint extends Grammar { private parent $grammar; '.$constructor.$run.' }', 2];
+        yield 'self field excludes sibling implementations' => ['class Blueprint extends Grammar { private self $grammar; '.$constructor.$run.' }', 3];
         yield 'native constructor field' => ['class Blueprint { '.$field.$constructor.$run.' }', 2];
         yield 'promoted constructor field' => ['class Blueprint { public function __construct(private Grammar $grammar) {} '.$run.' }', 2];
         $withSetter = static fn (string $parameter): string => 'class Source { protected $grammar; public function store(Grammar '.$parameter.') { $this->grammar = $grammar; return $this; } public function grammar() { return $this->grammar; } } class Blueprint { '.$field.' public function __construct(Source $source) { $this->grammar = $source->grammar(); } '.$run.' }';

@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+## 3.0.95 - 2026-12-17
+
+- Resolve self and parent field types in their declaring class for delegation depth and unused parameter checks, including inherited and imported trait fields.
+
 ## 3.0.94 - 2026-12-17
 
 - Resolve aliases in method signatures, override attributes, call receivers and catch analysis when PHP-Parser preserves original names.
