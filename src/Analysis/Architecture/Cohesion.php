@@ -34,7 +34,7 @@ use PhpParser\NodeFinder;
  * }
  * @phpstan-type SignatureType array{
  *     native: array<string, int>, kind: 'class'|'trait', parent: ?string, uses: list<TraitGroup>,
- *     methods: array<string, array{name: string, visibility: string, abstract: bool, scope: null}>,
+ *     methods: array<string, array{name: string, visibility: string, abstract: bool, static: bool, scope: null}>,
  *     properties: array{}, unknown: array{}
  * }
  */
@@ -89,6 +89,13 @@ final class Cohesion
      */
     public function methodOrigins(array $nodes, array $streams): array
     {
+        $byOwner = [];
+        foreach ($streams as $identity => $arity) {
+            $owner = explode('::', $identity, 2)[0];
+            $byOwner[$owner] ??= [];
+            $byOwner[$owner] += [$identity => $arity];
+        }
+
         $types = [];
         foreach ((new NodeFinder)->findInstanceOf($nodes, Stmt\ClassLike::class) as $type) {
             if ($type instanceof Stmt\Interface_) {
@@ -101,12 +108,12 @@ final class Cohesion
                 $key = $method->name->toLowerString();
                 $methods[$key] = [
                     'name'     => $key, 'visibility' => self::visibility($method->flags),
-                    'abstract' => $method->isAbstract(), 'scope' => null,
+                    'abstract' => $method->isAbstract(), 'static' => $method->isStatic(), 'scope' => null,
                 ];
             }
 
             $types[$name] = [
-                'native'  => $type instanceof Stmt\Trait_ ? [] : ParameterInputFacts::nativeSignatures($name, $streams),
+                'native'  => $type instanceof Stmt\Trait_ ? [] : ParameterInputFacts::nativeSignatures($name, $byOwner[$name] ?? []),
                 ...$this->composition($type),
                 'methods' => $methods, 'properties' => [], 'unknown' => [],
             ];

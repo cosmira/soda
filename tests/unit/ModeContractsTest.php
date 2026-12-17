@@ -9,6 +9,7 @@ use Cosmira\Soda\Config\RuleCatalog;
 use Cosmira\Soda\Rules\Architecture\NoModeParameters;
 use Cosmira\Soda\Rules\Structure\MaxArguments;
 use Cosmira\Soda\Rules\Usage\NoUnusedParameters;
+use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
 
 final class ModeContractsTest extends TestCase
@@ -571,6 +572,60 @@ final class ModeContractsTest extends TestCase
             PHP);
 
         self::assertCount(0, (new Runner)->check($this->files, [new NoModeParameters])->violations);
+    }
+
+    #[TestWith(['Stream::class', 'final', 0])]
+    #[TestWith(['static::class', 'final', 0])]
+    #[TestWith(['static::class', '', 6])]
+    #[TestWith(['"App\Stream"', '', 0])]
+    #[TestWith(['"\APP\STREAM"', '', 0])]
+    #[TestWith(['"Stream"', '', 6])]
+    #[TestWith(['"\\\\\\\\App\Stream"', '', 6])]
+    public function testStreamRegistrationUsesTheSameContractAcrossRules(string $owner, string $modifier, int $count): void
+    {
+        $this->source('namespace App; '.$modifier.' class Stream {
+            static function bind() { stream_register_wrapper("demo", '.$owner.'); }
+            function stream_open($a, $b, $c, &$d) {}
+            function stream_lock($operation) { return match ($operation) { 1 => read(), 2 => write() }; }
+        }');
+        $hits = (new Runner)->check($this->files, [new MaxArguments(3), new NoUnusedParameters, new NoModeParameters])->violations;
+        self::assertCount($count, $hits);
+    }
+
+    #[TestWith(['public', 0])]
+    #[TestWith(['protected', 6])]
+    #[TestWith(['public static', 6])]
+    public function testStreamContractsFollowEffectiveHookVisibility(string $modifier, int $count): void
+    {
+        $this->source('trait Hooks {
+            '.$modifier.' function stream_open($a, $b, $c, &$d) {}
+            '.$modifier.' function stream_lock($operation) { return match ($operation) { 1 => read(), 2 => write() }; }
+        }');
+        $this->source('class Stream { use Hooks; } stream_wrapper_register("demo", Stream::class);');
+        $hits = (new Runner)->check($this->files, [new MaxArguments(3), new NoUnusedParameters, new NoModeParameters])->violations;
+        self::assertCount($count, $hits);
+    }
+
+    public function testInheritedStreamHooksWorkWithEachRuleAlone(): void
+    {
+        $this->source('class Base {
+            function stream_open($a, $b, $c, &$d) {}
+            function stream_lock($operation) { return match ($operation) { 1 => read(), 2 => write() }; }
+        }');
+        $this->source('class Stream extends Base {} stream_wrapper_register("demo", Stream::class);');
+        foreach ([new MaxArguments(3), new NoUnusedParameters, new NoModeParameters] as $rule) {
+            self::assertCount(0, (new Runner)->check($this->files, [$rule])->violations);
+        }
+    }
+
+    public function testStreamAliasPreservesOnlyRequiredParameters(): void
+    {
+        $this->source('trait Hooks { protected function open($a, $b, $c, &$d, $extra = null) {} }');
+        $this->source('class Stream { use Hooks { open as public stream_open; } } stream_wrapper_register("demo", Stream::class);');
+        $hits = (new Runner)->check($this->files, [new MaxArguments(3), new NoUnusedParameters])->violations;
+        self::assertCount(2, $hits);
+        self::assertSame(5, $hits->firstWhere('rule', 'max_arguments')->value);
+        self::assertStringContainsString('$extra', $hits->firstWhere('rule', 'no_unused_parameters')->message);
     }
 
     private function source(string $body): void

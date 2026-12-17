@@ -15,7 +15,7 @@ If a subclass implements an interface using that method, Soda protects the
 positions required by the interface. A fourth, optional input still exceeds a
 limit of three when the interface declares only three parameters.
 
-Soda recognizes `stream_wrapper_register('demo', Stream::class)` and its alias `stream_register_wrapper` in the same file, including imported aliases. Inside the wrapper, `self::class` and `__CLASS__` also work. Only public instance methods of the registered class receive the [PHP stream wrapper arguments](https://www.php.net/manual/en/class.streamwrapper.php).
+Soda recognizes `stream_wrapper_register('demo', Stream::class)` and its alias `stream_register_wrapper` in the same file, including imported aliases. A literal class string must name the class exactly as PHP looks it up, without namespace or import expansion. Inside the wrapper, `self::class` and `__CLASS__` also work. Soda resolves `static::class` only in a final class. Only public instance methods of the registered class receive the [PHP stream wrapper arguments](https://www.php.net/manual/en/class.streamwrapper.php).
 
 | Positions supplied by PHP | Methods |
 | --- | --- |
@@ -24,7 +24,7 @@ Soda recognizes `stream_wrapper_register('demo', Stream::class)` and its alias `
 | 2 | `dir_opendir`, `rename`, `rmdir`, `stream_seek`, `url_stat` |
 | 1 | `stream_cast`, `stream_lock`, `stream_read`, `stream_truncate`, `stream_write`, `unlink` |
 
-Soda still checks extra parameters. A matching method name alone grants no exception. If the file declares a namespaced function with the same name as the registration function, use a fully qualified call such as `\stream_wrapper_register('demo', Stream::class)` to select the PHP function.
+The contract follows inherited methods and public trait aliases back to their declarations. Soda still checks extra parameters. A matching method name alone grants no exception. If the file declares a namespaced function with the same name as the registration function, use a fully qualified call such as `\stream_wrapper_register('demo', Stream::class)` to select the PHP function.
 
 ## Examples
 

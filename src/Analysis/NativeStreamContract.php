@@ -47,17 +47,25 @@ final readonly class NativeStreamContract
 
         $functions = $finder->findInstanceOf($nodes, Stmt\Function_::class);
         $locals = array_fill_keys(array_map(static fn (Stmt\Function_ $function): string => strtolower(CallableIdentity::name($function)), $functions), true);
-        $calls = array_filter($calls, static fn (Expr\FuncCall $call): bool => ! self::isShadowed($call, $locals));
+        $registered = [];
+        foreach ($calls as $call) {
+            if (self::isShadowed($call, $locals)) {
+                continue;
+            }
+
+            $name = self::registeredOwner($call);
+            if ($name !== null) {
+                $registered[$name] = true;
+            }
+        }
+
         $signatures = [];
         foreach ($finder->findInstanceOf($nodes, Stmt\Class_::class) as $owner) {
-            foreach ($calls as $call) {
-                if (! self::isRegisteredOwner($call, $owner)) {
-                    continue;
-                }
-
-                $signatures += self::hooks($owner);
-                break;
+            if (! array_key_exists(strtolower(CallableIdentity::type($owner)), $registered)) {
+                continue;
             }
+
+            $signatures += self::hooks($owner);
         }
 
         return $signatures;
@@ -121,24 +129,47 @@ final readonly class NativeStreamContract
     /**
      * Require a registration expression naming the declaring class itself.
      */
-    private static function isRegisteredOwner(Expr\FuncCall $call, Stmt\Class_ $owner): bool
+    private static function registeredOwner(Expr\FuncCall $call): ?string
     {
         $value = self::classArgument($call);
+        if ($value instanceof Node\Scalar\String_) {
+            $literal = strtolower($value->value);
+
+            return str_starts_with($literal, '\\') ? substr($literal, 1) : $literal;
+        }
+
+        $name = self::className($value);
+        if ($name !== 'self' && $name !== 'static') {
+            return $name;
+        }
+
+        $owner = $call->getAttribute(self::PARENT);
+        while ($owner instanceof Node && ! $owner instanceof Stmt\ClassLike) {
+            $owner = $owner->getAttribute(self::PARENT);
+        }
+
+        if (! $owner instanceof Stmt\Class_ || ($name === 'static' && ! $owner->isFinal())) {
+            return null;
+        }
+
+        return strtolower(CallableIdentity::type($owner));
+    }
+
+    /**
+     * Resolve only constant class names, keeping late binding distinct.
+     */
+    private static function className(?Expr $value): ?string
+    {
         if ($value instanceof Node\Scalar\MagicConst\Class_) {
-            return self::declaringClass($call) === $owner;
+            return 'self';
         }
 
-        if (! $value instanceof Expr\ClassConstFetch || ! $value->class instanceof Node\Name) {
-            return false;
+        if (! $value instanceof Expr\ClassConstFetch || ! $value->class instanceof Node\Name
+            || ! $value->name instanceof Node\Identifier || $value->name->toLowerString() !== 'class') {
+            return null;
         }
 
-        if (! $value->name instanceof Node\Identifier || $value->name->toLowerString() !== 'class') {
-            return false;
-        }
-
-        $name = $value->class->toLowerString();
-
-        return $name === 'self' ? self::declaringClass($call) === $owner : $name === ($owner->namespacedName ?? null)?->toLowerString();
+        return $value->class->toLowerString();
     }
 
     /**
@@ -154,18 +185,5 @@ final readonly class NativeStreamContract
         }
 
         return null;
-    }
-
-    /**
-     * __CLASS__ belongs to the nearest enclosing type, including anonymous classes.
-     */
-    private static function declaringClass(Expr\FuncCall $call): ?Stmt\ClassLike
-    {
-        $parent = $call->getAttribute(self::PARENT);
-        while ($parent instanceof Node && ! $parent instanceof Stmt\ClassLike) {
-            $parent = $parent->getAttribute(self::PARENT);
-        }
-
-        return $parent;
     }
 }

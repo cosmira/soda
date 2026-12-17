@@ -210,9 +210,10 @@ final class NoUnusedParameters extends Check
         // A public input can still be passed through a subclass that inherits the same body.
         $signatures = [];
         foreach ($surfaces as $class => $surface) {
+            $native = $surface['native'] ?? [];
             foreach ($surface['methods'] as $name => $method) {
                 $origin = $method['origin'];
-                $signatures[$origin] = max($signatures[$origin] ?? 0, $contracts->arity($class, $name));
+                $signatures[$origin] = max($signatures[$origin] ?? 0, $native[$name] ?? 0, $contracts->arity($class, $name));
             }
         }
 
@@ -849,6 +850,6 @@ final class NoUnusedParameters extends Check
      */
     public function requiredAnalyses(): array
     {
-        return ['parameterInputs', 'classBehavior'];
+        return ['parameterInputs', 'classBehavior', 'argumentContracts'];
     }
 }

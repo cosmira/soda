@@ -55,11 +55,13 @@ final readonly class ParameterInputFacts
     public static function nativeSignatures(string $owner, array $streams): array
     {
         $signatures = self::MAGIC;
+        $prefix = $owner.'::';
         foreach ($streams as $identity => $arity) {
-            [$class, $method] = explode('::', $identity);
-            if ($class === $owner) {
-                $signatures[$method] = $arity;
+            if (! str_starts_with($identity, $prefix)) {
+                continue;
             }
+
+            $signatures[substr($identity, strlen($prefix))] = $arity;
         }
 
         return $signatures;

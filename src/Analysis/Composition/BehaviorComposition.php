@@ -16,7 +16,7 @@ use Cosmira\Soda\Analysis\TraitAdaptations;
  *
  * @phpstan-type TraitGroup array{traits: list<string>, adaptations: list<Adaptation>}
  * @phpstan-type Method array{
- *   name: string, origin: string, abstract: bool, visibility: string, scope: ?string,
+ *   name: string, origin: string, abstract: bool, static?: bool, visibility: string, scope: ?string,
  *   line?: int, file?: string, target?: ?string, conditions?: list<Condition>, ...
  * }
  * @phpstan-type Methods array<string, Method>
@@ -30,12 +30,12 @@ use Cosmira\Soda\Analysis\TraitAdaptations;
  * @phpstan-type Declaration Surface&array{native?: array<string, int>, name?: string, ambiguous?: bool, kind: 'class'|'trait', parent: ?string, uses: list<TraitGroup>, ...}
  * @phpstan-type BehaviorTypes array<string, Declaration>
  * @phpstan-type ProjectMethod array{
- *   name: string, origin: string, abstract: bool, visibility: string, scope: ?string,
+ *   name: string, origin: string, abstract: bool, static?: bool, visibility: string, scope: ?string,
  *   file: string, line: int, target: ?string, conditions: list<Condition>,
  *   delegate: ?string, constructor: ?string, dispatches: list<Decision>, sharedReturn: bool, ...
  * }
  * @phpstan-type ProjectDeclaration array{
- *   name: string, file: string, line: int, ambiguous?: false, abstract: bool, kind: 'class'|'trait', parent: ?string, uses: list<TraitGroup>,
+ *   name: string, file: string, line: int, native?: array<string, int>, ambiguous?: false, abstract: bool, kind: 'class'|'trait', parent: ?string, uses: list<TraitGroup>,
  *   methods: array<string, ProjectMethod>, properties: array<string, string>, unknown: list<string>,
  *   propertyOrigins: array<string, string>, blockedReads: array<string, bool>, propertyTypes: array<string, string>,
  *   contracts: list<string>, untypedProperties: array<string, bool>, readonly: bool,
@@ -63,16 +63,17 @@ final class BehaviorComposition
         $names = [];
         foreach ($project->files as $file => $facts) {
             $local = $facts['classBehavior'] ?? [];
+            $native = [];
+            foreach ($facts['argumentContracts'] ?? [] as $identity => $arity) {
+                [$owner, $hook] = explode('::', $identity, 2);
+                $native[$owner] ??= [];
+                $native[$owner] += [$hook => $arity];
+            }
+
             array_push($names, ...($facts['typeDeclarations'] ?? array_keys($local)));
             foreach ($local as $name => $type) {
-                $methods = $type['methods'];
-                foreach ($methods as &$method) {
-                    $method['file'] = $file;
-                }
-
-                unset($method);
-                $type['methods'] = $methods;
-                $types[$name] = $type + ['file' => $file];
+                $type['methods'] = array_map(static fn (array $method): array => ['file' => $file] + $method, $type['methods']);
+                $types[$name] = $type + ['file' => $file, 'native' => $native[$name] ?? []];
             }
         }
 
@@ -97,7 +98,18 @@ final class BehaviorComposition
         $this->surfaces = [];
         $result = [];
         foreach ($unique as $name => $type) {
-            $result[$name] = $this->surface($name, $unique) + $type;
+            $surface = $this->surface($name, $unique);
+            $native = $type['native'] ?? [];
+            if ($native !== []) {
+                $methods = $surface['methods'];
+                $type['native'] = array_filter($native, static function (string $hook) use ($methods): bool {
+                    $method = $methods[$hook] ?? [];
+
+                    return str_starts_with($hook, '__') || (($method['visibility'] ?? null) === 'public' && ! ($method['static'] ?? false));
+                }, ARRAY_FILTER_USE_KEY);
+            }
+
+            $result[$name] = $surface + $type;
         }
 
         return $result;
