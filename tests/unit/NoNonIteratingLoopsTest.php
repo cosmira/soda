@@ -13,6 +13,8 @@ use PHPUnit\Framework\TestCase;
 
 final class NoNonIteratingLoopsTest extends TestCase
 {
+    #[TestWith(['while (ready()) { \die(1); }', 1], 'qualified exit')]
+    #[TestWith(['while (ready()) { \die(...); }', 0], 'die callable')]
     #[TestWith(['while (ready()) { fatal() ? exit : throw new Failure; }', 1])]
     #[TestWith(['while (ready()) { fatal() ? exit : work(); }', 0])]
     #[TestWith(['while (ready()) { match (code()) {}; }', 1])]

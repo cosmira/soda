@@ -323,7 +323,13 @@ final readonly class ParameterUseAnalysis
     {
         $output = ParameterWriteTargets::from($call)[0] ?? null;
         if (! $output instanceof Expr || ! ParameterRead::isVariable($output, $this->parameter)) {
-            return $this->children($call, $state);
+            $result = $this->children($call, $state);
+            $name = ParameterRead::functionName($call);
+            if (! $name instanceof Expr && in_array($name?->toLowerString(), ['exit', 'die'], true)) {
+                $result['continues'] = false;
+            }
+
+            return $result;
         }
 
         $inputs = [];

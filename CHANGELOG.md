@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+## 3.0.118 - 2026-12-17
+
+- Distinguish PHP 8.4 exit and die calls from callable creation in control flow and parameter analysis.
+
 ## 3.0.117 - 2026-12-17
 
 - Recognize standalone match and ternary expressions whose alternatives all throw or exit.

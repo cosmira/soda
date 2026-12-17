@@ -249,15 +249,4 @@ trait FactoryDispatchPatterns
 
         return $reference;
     }
-
-    /**
-     * Native terminal operands cannot establish a later observed dispatch; deferred bodies are separate.
-     */
-    private static function hasEagerTaskExit(Node $expression, Stmt\ClassMethod $method): bool
-    {
-        return (new NodeFinder)->findFirst($expression, static fn (Node $node): bool => match ($node->getType()) {
-            'Expr_Exit', 'Expr_Throw' => self::isOwnedBy($node, $method),
-            default                   => false,
-        }) instanceof Node;
-    }
 }

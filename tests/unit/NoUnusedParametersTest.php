@@ -348,6 +348,7 @@ final class NoUnusedParametersTest extends TestCase
         yield 'missing required target argument' => ['class Tasks { public function run($username, $name) { foreach ('.$list.' as $task) { '.$call.' } } '.str_replace('$trailing = null', '$trailing', $methods).' }', $owned];
         yield 'unreachable loop after return' => ['class Tasks { public function run($username, $name) { return; foreach ('.$list.' as $task) { '.$call.' } } '.$methods.' }', $owned];
         yield 'unreachable loop after throw' => ['class Tasks { public function run($username, $name) { throw new \\RuntimeException; foreach ('.$list.' as $task) { '.$call.' } } '.$methods.' }', $owned];
+        yield 'unreachable loop after qualified exit' => ['class Tasks { public function run($username, $name) { \exit(1); foreach ('.$list.' as $task) { '.$call.' } } '.$methods.' }', $owned];
         yield 'unreachable loop after exit' => ['class Tasks { public function run($username, $name) { exit; foreach ('.$list.' as $task) { '.$call.' } } '.$methods.' }', $owned];
         yield 'constant false branch' => ['class Tasks { public function run($username, $name) { if (false) { foreach ('.$list.' as $task) { '.$call.' } } } '.$methods.' }', $owned];
         yield 'constant false loop' => ['class Tasks { public function run($username, $name) { while (false) { foreach ('.$list.' as $task) { '.$call.' } } } '.$methods.' }', $owned];
@@ -447,12 +448,16 @@ final class NoUnusedParametersTest extends TestCase
         yield 'forwarded argument after overwrite' => ['$input = 1; return func_get_args();', 1];
         yield 'argument list in nested closure' => ['return function () { return func_get_args(); };', 1];
         if (class_exists(ArgPlaceholder::class)) {
+            yield 'exit placeholder allows later read' => ['exit(?); return $input;', 0];
             yield 'partial pattern captures argument' => ['return preg_match(?, "a", $input);', 0];
             yield 'partial argument lookup' => ['return func_get_arg(?);', 1];
             yield 'partial compact' => ['return compact("input", ?);', 1];
             yield 'partial argument expression still reads' => ['return compact($input, ?);', 0];
         }
 
+        yield 'qualified exit prevents later read' => ['\exit(1); return $input;', 1];
+        yield 'status argument is read' => ['exit(status: $input);', 0];
+        yield 'exit callable allows later read' => ['exit(...); return $input;', 0];
         yield 'terminal match prevents later read' => ['match (code()) { default => throw new Failure }; return $input;', 1];
         yield 'selected incoming argument' => ['return func_get_arg(0);', 0];
         yield 'another argument position' => ['return func_get_arg(1);', 1];

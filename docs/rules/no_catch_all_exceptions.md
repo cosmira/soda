@@ -10,13 +10,13 @@ A broad catch that neither returns a value, throws, nor terminates the process s
 
 Soda resolves imports and compares fully qualified class names case-insensitively. A local `Domain\Exception` is specific. A union containing an alias of the global `Exception` still catches every exception.
 
-Native `exit` and `die` are explicit process boundaries and are accepted.
+Native `exit` and `die` end the process, including calls such as `exit(status: 1)`.
+Creating a callable with `exit(...)` leaves the catch running.
 A ternary or `match` can also end the catch when every alternative throws or exits.
 Creating a closure that might exit later does not terminate the catch. Unreachable
 statements after an unconditional outcome do not replace that outcome.
 
-A nested
-`try` also qualifies when its normal path and every catch return a value,
+A nested `try` also qualifies when its normal path and every catch return a value,
 throw, or terminate the process. An unconditional throw in its `finally`
 block also supplies an explicit outcome. A jump that leaves the handler can bypass a later fallback.
 Soda counts loops and switches inside the handler when checking numbered jumps.

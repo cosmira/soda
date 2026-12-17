@@ -348,17 +348,18 @@ trait NativeBindingGuards
             return false;
         }
 
-        if (self::hasEagerTaskExit($expression, $method)) {
-            return false;
-        }
+        $barrier = (new NodeFinder)->findFirst($expression, static function (Node $node) use ($method): bool {
+            if ($node instanceof FuncCall) {
+                $name = ParameterRead::functionName($node);
+                $unsafe = ! $node->name instanceof Name || ($name instanceof Name && in_array($name->toLowerString(), ['exit', 'die'], true));
 
-        foreach ((new NodeFinder)->findInstanceOf($expression, FuncCall::class) as $call) {
-            if (self::isOwnedBy($call, $method) && ! $call->name instanceof Name) {
-                return false;
+                return $unsafe && self::isOwnedBy($node, $method);
             }
-        }
 
-        return true;
+            return in_array($node->getType(), ['Expr_Exit', 'Expr_Throw'], true) && self::isOwnedBy($node, $method);
+        });
+
+        return ! $barrier instanceof Node;
     }
 
     /**

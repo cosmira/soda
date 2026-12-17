@@ -227,9 +227,6 @@ final class NoNullableCollections extends Check
     private function normalValues(Expr $expression): iterable
     {
         switch ($expression->getType()) {
-            case 'Expr_Throw':
-            case 'Expr_Exit':
-                return;
             case 'Expr_Ternary':
                 /** @var Expr\Ternary $expression */
                 yield from $this->normalValues($expression->if ?? $expression->cond);
@@ -245,7 +242,9 @@ final class NoNullableCollections extends Check
 
                 return;
             default:
-                yield $expression;
+                if (! StatementLists::isExit($expression)) {
+                    yield $expression;
+                }
         }
     }
 

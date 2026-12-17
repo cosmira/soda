@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Cosmira\Soda\Analysis\Complexity;
 
+use Cosmira\Soda\Analysis\Usage\ParameterRead;
 use PhpParser\Node;
 use PhpParser\Node\Expr;
 use PhpParser\Node\Stmt;
@@ -159,8 +160,14 @@ final class StatementLists
                 && self::doesExpressionExit($expression->else);
         }
 
+        if ($expression instanceof Expr\FuncCall) {
+            $name = ParameterRead::functionName($expression);
+
+            return ! $name instanceof Expr && in_array($name?->toLowerString(), ['exit', 'die'], true);
+        }
+
         if (! $expression instanceof Expr\Match_) {
-            return $expression instanceof Expr\Throw_ || $expression instanceof Expr\Exit_;
+            return in_array($expression->getType(), ['Expr_Throw', 'Expr_Exit'], true);
         }
 
         foreach ($expression->arms as $arm) {

@@ -40,6 +40,13 @@ final class NoCatchAllExceptionsTest extends TestCase
         yield 'one normal arm' => ['match (code()) { 1 => throw $error, default => logFailure() };', 1];
         yield 'short ternary can fall through' => ['valid() ?: throw $error;', 1];
         yield 'deferred failure' => ['match (code()) { default => fn () => throw $error };', 1];
+        yield 'named exit' => ['exit(status: 1);', 0];
+        yield 'named die' => ['die(status: "failure");', 0];
+        yield 'qualified exit' => ['\EXIT(1);', 0];
+        yield 'exit unpack' => ['exit(...$args);', 0];
+        yield 'exit callable' => ['exit(...);', 1];
+        yield 'die callable' => ['\die(...);', 1];
+        yield 'namespace exit' => ['Other\exit(1);', 1];
         yield 'explicit failure exit' => ['report($error); exit(1);', 0];
         yield 'explicit success exit is a chosen outcome' => ['exit(0);', 0];
         yield 'explicit exit message' => ['die("Failed");', 0];
@@ -213,6 +220,7 @@ final class NoCatchAllExceptionsTest extends TestCase
     {
         $exit = 'class Terminator { public static function stop($error) { report($error); exit(1); } }';
 
+        yield 'named exit in static method' => ['class Terminator { public static function stop($error) { exit(status: 1); } }', 'Terminator::stop($error);', 0];
         yield 'terminal match in static method' => ['class Terminator { public static function stop($error) { match (code()) { 1 => exit, default => throw $error }; } }', 'Terminator::stop($error);', 0];
         yield 'terminal ternary in static method' => ['class Terminator { public static function stop($error) { fatal() ? exit : throw $error; } }', 'Terminator::stop($error);', 0];
         yield 'yield in terminal subject defers execution' => ['class Terminator { public static function stop($error) { match (yield 1) { default => throw $error }; } }', 'Terminator::stop($error);', 1];

@@ -131,6 +131,20 @@ final class AstTraversalTest extends TestCase
         }
     }
 
+    #[TestWith(['\exit as stop', 'stop(1)', 0])]
+    #[TestWith(['\die as stop', 'stop(...)', 1])]
+    #[TestWith(['Other\stop as stop', 'stop(1)', 1])]
+    public function testExitAliasesInCatchBodies(string $import, string $call, int $expected): void
+    {
+        $source = '<?php namespace App; use function '.$import.'; try { work(); } catch (\Throwable) { '.$call.'; }';
+        foreach ([true, false] as $replace) {
+            $resolver = new NameResolver(null, ['replaceNodes' => $replace]);
+            $nodes = (new NodeTraverser($resolver, new ParentConnectingVisitor))->traverse($this->parsePhpFile($source));
+            $file = new FileFacts('exit.php', $source, $nodes, []);
+            self::assertCount($expected, iterator_to_array((new NoCatchAllExceptions)->checkFile($file)));
+        }
+    }
+
     #[TestWith(['use function extract as read;', 'read', 0])]
     #[TestWith(['use function Other\read as extract;', 'extract', 1])]
     public function testRetryRespectsImportedExtraction(string $imports, string $call, int $returned): void

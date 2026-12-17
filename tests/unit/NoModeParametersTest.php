@@ -293,6 +293,7 @@ PHP);
         yield 'returned branch has no continuation' => ['if (choose()) { return null; } else { $mode = 0; } '.$dispatch, 0];
         yield 'terminal match has no continuation' => ['if (choose()) { match (code()) { default => throw new Failure }; } else { $mode = 0; } '.$dispatch, 0];
         yield 'throwing branch has no continuation' => ['if (choose()) { throw new RuntimeException; } else { $mode = 0; } '.$dispatch, 0];
+        yield 'named exit branch has no continuation' => ['if (choose()) { exit(status: 1); } else { $mode = 0; } '.$dispatch, 0];
         yield 'exiting branch has no continuation' => ['if (choose()) { exit; } else { $mode = 0; } '.$dispatch, 0];
         yield 'terminal expression still dispatches input' => ['if (choose()) { '.$dispatch.' } else { $mode = 0; } '.$dispatch, 1];
         yield 'input selects operations before overwrites' => ['if ($mode === 0) { $mode = 0; create(); } else { $mode = 0; update(); }', 1];
