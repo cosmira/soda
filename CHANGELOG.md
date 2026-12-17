@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+## 3.0.83 - 2026-12-17
+
+- Treat an explicit first-level break like a plain break when checking a lazy iterable for its first item.
+- Separate jumps reaching a do-while condition from those leaving the loop.
+
 ## 3.0.82 - 2026-12-17
 
 - Follow switch label evaluation, fallthrough and nested jumps when checking for unused parameters.

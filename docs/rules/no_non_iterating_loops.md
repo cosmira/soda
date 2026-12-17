@@ -16,7 +16,7 @@ A `continue` inside a nested loop only prevents a finding for the outer loop
 when it can restart that loop. PHP counts `switch` as a level in `continue 2`.
 Jumps inside a closure or another function belong to that callable.
 Trailing comments and empty statements do not change the result.
-A `foreach` whose only statement is `break;`, `return true;` or `return false;`
+A `foreach` whose only statement is `break;`, `break 1;`, `return true;` or `return false;`
 can start a generator or check for the first item. Soda accepts these forms.
 Preserve the empty case, keys and side effects when simplifying. Index zero
 works for a list. A generator or keyed array can require a different approach.

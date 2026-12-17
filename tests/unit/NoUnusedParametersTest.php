@@ -420,6 +420,8 @@ final class NoUnusedParametersTest extends TestCase
         yield 'break skips later switch assignment' => ['switch (status()) { default: switch (nextValue()) { default: break 2; } $input = 2; } return $input;', 0];
         yield 'inner break does not skip outer assignment' => ['switch (status()) { default: switch (nextValue()) { default: break; } $input = 2; } return $input;', 1];
         yield 'loop exit does not leave switch' => ['switch (status()) { default: foreach (rows() as $row) { break; } $input = 1; } return $input;', 1];
+        yield 'break skips do condition' => ['do { break; } while ($input);', 1];
+        yield 'continue crosses switch to do condition' => ['do { switch (status()) { default: continue 2; } } while ($input);', 0];
         yield 'continue reaches do condition' => ['do { continue; } while ($input);', 0];
         yield 'default follows all tests even when first' => ['switch (status()) { default: return $input; case ($input = nextValue()): return null; }', 1];
         yield 'failed case still overwrites input' => ['switch (status()) { case ($input = nextValue()): break; } return $input;', 1];

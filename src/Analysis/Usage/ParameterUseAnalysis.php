@@ -163,10 +163,12 @@ final readonly class ParameterUseAnalysis
         $remaining = $this->scan([$node->cond], $state);
         $entries = [];
         foreach ($node->cases as $index => $case) {
-            if ($case->cond !== null) {
-                $remaining = $this->scan([$case->cond], $remaining);
-                $entries[$index] = $remaining;
+            if ($case->cond === null) {
+                continue;
             }
+
+            $remaining = $this->scan([$case->cond], $remaining);
+            $entries[$index] = $remaining;
         }
 
         $path = $this->join([]);
@@ -380,9 +382,13 @@ final readonly class ParameterUseAnalysis
     private function closure(Expr\Closure $node, array $state): array
     {
         foreach ($node->uses as $use) {
-            if (ParameterRead::isVariable($use->var, $this->parameter)) {
-                $state['used'] = $state['alive'];
+            if (! ParameterRead::isVariable($use->var, $this->parameter)) {
+                continue;
             }
+
+            $state['used'] = $state['alive'];
+
+            break;
         }
 
         return $state;
@@ -446,40 +452,40 @@ final readonly class ParameterUseAnalysis
             $result = $this->join([$state, $result]);
         }
         if (in_array($node->getType(), ['Stmt_Switch', 'Stmt_While', 'Stmt_For', 'Stmt_Foreach', 'Stmt_Do'], true)) {
-            $result = $this->leaveLevel($result);
+            // Positive levels break, negative levels continue. Both count loops and switches.
+            $result = $this->resume($result, -1, 1);
+            $outer = [];
+            foreach ($result['jumps'] ?? [] as $level => $alive) {
+                $outer[$level - ($level <=> 0)] = $alive;
+            }
+
+            $result['jumps'] = $outer;
         }
 
         return $pending === [] ? $result : $this->mergeJumps($result, $pending);
     }
 
     /**
-     * Positive levels break, negative levels continue. Both count loops and switches.
+     * Only continue reaches the condition of a do-while loop.
      *
      * @param State $state
      *
      * @return State
      */
-    private function leaveLevel(array $state, bool $beforeCondition = false): array
+    private function resume(array $state, int ...$targets): array
     {
-        $outer = [];
-        foreach ($state['jumps'] ?? [] as $level => $alive) {
-            if ($beforeCondition && $level !== -1) {
-                $outer[$level] = $alive;
-
-                continue;
-            }
-
-            if (abs($level) > 1) {
-                $outer[$level - ($level <=> 0)] = $alive;
-
+        $jumps = $state['jumps'] ?? [];
+        foreach ($targets as $target) {
+            if (! array_key_exists($target, $jumps)) {
                 continue;
             }
 
             $state['continues'] = true;
-            $state['alive'] = $state['alive'] || $alive;
+            $state['alive'] = $state['alive'] || $jumps[$target];
+            unset($jumps[$target]);
         }
 
-        $state['jumps'] = $outer;
+        $state['jumps'] = $jumps;
 
         return $state;
     }
@@ -536,7 +542,7 @@ final readonly class ParameterUseAnalysis
         $result = $state;
         foreach ($node->getSubNodeNames() as $field) {
             if ($field === 'cond' && $node->getType() === 'Stmt_Do') {
-                $result = $this->leaveLevel($result, beforeCondition: true);
+                $result = $this->resume($result, -1);
             }
 
             $child = get_object_vars($node)[$field];

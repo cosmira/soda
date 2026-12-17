@@ -93,7 +93,7 @@ final class NoNonIteratingLoops extends Check
 
         $statement = reset($statements);
         if ($statement instanceof Stmt\Break_) {
-            return ! $statement->num instanceof Node;
+            return self::jumpLevel($statement) === 1;
         }
 
         return $statement instanceof Stmt\Return_ && $statement->expr instanceof Expr\ConstFetch
