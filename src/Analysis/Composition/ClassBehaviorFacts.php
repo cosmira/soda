@@ -119,7 +119,7 @@ final class ClassBehaviorFacts
                 'type'       => ClassFactsExtractor::namedType($property->type),
                 'untyped'    => $property->type === null,
                 'readonly'   => $property->isReadonly(),
-                'blocked'    => $property->hooks !== [] || $property->isStatic(),
+                'blocked'    => ($property->hooks ?? []) !== [] || $property->isStatic(),
             ];
             foreach ($property->props as $item) {
                 yield $item->name->toString() => [
@@ -139,7 +139,7 @@ final class ClassBehaviorFacts
                 'type'        => ClassFactsExtractor::namedType($parameter->type),
                 'untyped'     => $parameter->type === null,
                 'readonly'    => $parameter->isReadonly(),
-                'blocked'     => $parameter->hooks !== [],
+                'blocked'     => ($parameter->hooks ?? []) !== [],
                 'objectCache' => false,
             ];
         }

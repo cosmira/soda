@@ -80,7 +80,7 @@ trait OwnerStateEvidence
         $contracts = [];
         $eligible = true;
         foreach ($class->getProperties() as $property) {
-            $eligible = $eligible && ! $property->isStatic() && $property->hooks === [];
+            $eligible = $eligible && ! $property->isStatic() && ($property->hooks ?? []) === [];
             foreach ($property->props as $item) {
                 $name = $item->name->toString();
                 $variables = [];
@@ -98,7 +98,7 @@ trait OwnerStateEvidence
             $variables = [];
             $properties[$name] = $parameter->isPublic();
             $contracts[$name] = $this->syntax([$parameter->type, $parameter->default, $parameter->flags, $parameter->attrGroups, $parameter->byRef], $variables);
-            $eligible = $eligible && $parameter->hooks === [];
+            $eligible = $eligible && ($parameter->hooks ?? []) === [];
         }
 
         return ['properties' => $properties, 'contracts' => $contracts, 'eligible' => $eligible, 'numericFields' => $this->numericFields($class)];

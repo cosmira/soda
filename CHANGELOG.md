@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+## 3.0.138 - 2026-12-18
+
+- Handle declared and promoted properties on PHP-Parser 5.0, which predates property hooks.
+
 ## 3.0.137 - 2026-12-18
 
 - Recognize implicit setter inputs in parameter reassignment, local assignment runs and null coalescing suggestions.

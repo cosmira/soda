@@ -41,7 +41,7 @@ final class TrivialDelegatingClassPolicy
         $properties = [];
 
         foreach ($class->getProperties() as $property) {
-            if ($property->isStatic() || $property->hooks !== []) {
+            if ($property->isStatic() || ($property->hooks ?? []) !== []) {
                 return false;
             }
 
@@ -51,7 +51,7 @@ final class TrivialDelegatingClassPolicy
         }
 
         foreach ($class->getMethod('__construct')->params ?? [] as $parameter) {
-            if ($parameter->hooks !== []) {
+            if (($parameter->hooks ?? []) !== []) {
                 return false;
             }
 

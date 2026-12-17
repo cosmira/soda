@@ -264,7 +264,7 @@ trait RepresentationCallSyntax
         $properties = [];
         $readonly = [];
         foreach ($type->getProperties() as $property) {
-            $eligible = $eligible && ! $property->isStatic() && $property->hooks === [];
+            $eligible = $eligible && ! $property->isStatic() && ($property->hooks ?? []) === [];
             foreach ($property->props as $item) {
                 $eligible = $eligible && $item->default === null;
                 $field = $item->name->toString();
@@ -275,7 +275,7 @@ trait RepresentationCallSyntax
 
         $constructor = $type->getMethod('__construct');
         foreach ($constructor->params ?? [] as $parameter) {
-            if ($parameter->hooks !== []) {
+            if (($parameter->hooks ?? []) !== []) {
                 $eligible = false;
             }
 

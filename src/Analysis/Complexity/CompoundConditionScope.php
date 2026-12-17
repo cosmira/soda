@@ -23,7 +23,7 @@ final class CompoundConditionScope
     {
         $properties = [];
         foreach ($class->getProperties() as $property) {
-            if ($property->hooks !== [] || $property->isStatic()) {
+            if (($property->hooks ?? []) !== [] || $property->isStatic()) {
                 continue;
             }
 
@@ -46,7 +46,7 @@ final class CompoundConditionScope
     {
         $properties = [];
         foreach ($class->getMethod('__construct')->params ?? [] as $parameter) {
-            if ($parameter->hooks !== []) {
+            if (($parameter->hooks ?? []) !== []) {
                 continue;
             }
 

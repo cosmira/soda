@@ -14,6 +14,10 @@ Soda requires PHP 8.2 or later and Composer. Install it as a development depende
 in the project you want to check. It works with PHP projects without a framework
 integration.
 
+Soda accepts PHP-Parser 5.x starting with 5.0. Choose a version that understands
+the syntax in your code and in dependencies that Soda reads to resolve types.
+For example, PHP-Parser 5.0 cannot parse PHP 8.4 property hooks.
+
 ## Install Soda
 
 From your project root, run:

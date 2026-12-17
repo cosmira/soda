@@ -127,7 +127,7 @@ final readonly class StateWriteSearch
         }
 
         foreach ($class->getProperties() as $property) {
-            if ($property->isStatic() || $property->isReadonly() || $property->hooks !== []) {
+            if ($property->isStatic() || $property->isReadonly() || ($property->hooks ?? []) !== []) {
                 continue;
             }
 

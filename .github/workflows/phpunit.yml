@@ -62,6 +62,17 @@ jobs:
       - name: Performance budgets
         run: composer test:performance -- --no-coverage
 
+      - name: Check the minimum PHP-Parser version without development dependencies
+        if: matrix.php == '8.2' && matrix.dependencies == 'prefer-lowest'
+        run: |
+          jq 'del(."require-dev")' composer.json > runtime.json
+          COMPOSER=runtime.json composer update --with nikic/php-parser:5.0.0 --no-dev --no-interaction --no-progress --prefer-dist
+          php <<'PHP'
+          <?php
+          set_error_handler(static fn ($level, $message) => throw new ErrorException($message), E_WARNING);
+          require 'soda';
+          PHP
+
       - name: Upload test results
         if: always()
         uses: actions/upload-artifact@v7

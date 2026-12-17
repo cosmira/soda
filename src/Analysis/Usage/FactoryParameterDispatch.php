@@ -144,7 +144,7 @@ trait FactoryParameterDispatch
     {
         $lists = [];
         foreach ($class->getProperties() as $property) {
-            if ($property->isStatic() || $property->isPublic() || $property->hooks !== []) {
+            if ($property->isStatic() || $property->isPublic() || ($property->hooks ?? []) !== []) {
                 continue;
             }
 
