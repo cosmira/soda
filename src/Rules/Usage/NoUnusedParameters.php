@@ -138,24 +138,55 @@ final class NoUnusedParameters extends Check
             $functions += array_change_key_case($facts['methods']);
         }
 
-        $inherited = new InheritedParameterContracts($types);
         $surfaces = (new BehaviorComposition)->project($project);
+        $inherited = new InheritedParameterContracts($types);
         $signatures = $this->composedSignatures($types, $surfaces, $inherited, $functions);
+        $imports = [];
+        foreach ($surfaces as $class => $surface) {
+            foreach ($surface['methods'] as $name => $method) {
+                if ($method['scope'] === $class && $method['origin'] !== $class.'::'.$name && $method['visibility'] !== self::PRIVATE_VISIBILITY) {
+                    $imports[$method['origin']][] = [$class, $name];
+                }
+            }
+        }
+
         foreach ($project->files as $path => $facts) {
-            yield from $this->findings($path, $facts['parameterInputs'] ?? [], $inherited, $middleware, $signatures);
+            $candidates = $this->localInputs($facts['parameterInputs'] ?? [], $imports, $inherited);
+            yield from $this->findings($path, $candidates, $inherited, $middleware, $signatures);
+        }
+    }
+
+    /**
+     * A trait body can be overridden under any of its visible aliases.
+     *
+     * @param list<ParameterInput>                       $candidates
+     * @param array<string, list<array{string, string}>> $imports
+     *
+     * @return iterable<ParameterInput>
+     */
+    private function localInputs(array $candidates, array $imports, InheritedParameterContracts $contracts): iterable
+    {
+        foreach ($candidates as $candidate) {
+            foreach ($imports[strtolower($candidate['identity'])] ?? [] as [$class, $name]) {
+                if ($contracts->isUsedByOverride($class, $name, $candidate['position'])) {
+                    continue 2;
+                }
+            }
+
+            yield $candidate;
         }
     }
 
     /**
      * Preserve required positions without exempting extra inputs on the same method.
      *
-     * @param list<ParameterInput>    $candidates
-     * @param array<string, true>     $middleware
-     * @param array<string, int|null> $signatures
+     * @param iterable<ParameterInput> $candidates
+     * @param array<string, true>      $middleware
+     * @param array<string, int|null>  $signatures
      *
      * @return iterable<Violation>
      */
-    private function findings(string $path, array $candidates, InheritedParameterContracts $inherited, array $middleware, array $signatures = []): iterable
+    private function findings(string $path, iterable $candidates, InheritedParameterContracts $inherited, array $middleware, array $signatures): iterable
     {
         $contracts = array_fill_keys(array_map(strtolower(...), $this->contracts), true);
         $unresolved = array_fill_keys(array_keys($signatures, null, true), true);
@@ -167,9 +198,8 @@ final class NoUnusedParameters extends Check
             $terminate = $registered && strtolower($candidate['method'] ?? '') === 'terminate' && $candidate['publicInstance'];
             $arity = max($arity, $terminate ? 2 : 0);
             $isExternal = isset($contracts[strtolower($identity)]);
-            $isPolymorphic = $inherited->isUsedByOverride($owner, $candidate['method'], $candidate['position']);
             $isUnresolved = $candidate['method'] !== null && isset($unresolved[strtolower($owner.'::'.$candidate['method'])]);
-            if ($isExternal || $candidate['position'] < $arity || $isPolymorphic || $isUnresolved) {
+            if ($isExternal || $candidate['position'] < $arity || $isUnresolved || $inherited->isUsedByOverride($owner, $candidate['method'], $candidate['position'])) {
                 continue;
             }
 
@@ -207,16 +237,7 @@ final class NoUnusedParameters extends Check
      */
     private function composedSignatures(array $types, array $surfaces, InheritedParameterContracts $contracts, array $functions): array
     {
-        // A public input can still be passed through a subclass that inherits the same body.
-        $signatures = [];
-        foreach ($surfaces as $class => $surface) {
-            $native = $surface['native'] ?? [];
-            foreach ($surface['methods'] as $name => $method) {
-                $origin = $method['origin'];
-                $signatures[$origin] = max($signatures[$origin] ?? 0, $native[$name] ?? 0, $contracts->arity($class, $name));
-            }
-        }
-
+        $signatures = $contracts->originArities($surfaces);
         $dispatches = $this->dispatchedSignatures($types, $surfaces, $functions);
         foreach ($this->taskSignatures($types, $surfaces) as $origin => $arity) {
             $dispatches[$origin] = max($dispatches[$origin] ?? 0, $arity);

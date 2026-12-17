@@ -606,8 +606,8 @@ final class NoUnusedParametersTest extends TestCase
         yield 'qualified concrete alias across separate use groups' => ['trait Required { '.$signature.' } trait Other { public function compile($query, $column = null, $aggregate = null) { return $query; } }', 'class Contracted { use Other { Other::compile as execute; } use Required; public function compile($query, $column = null, $aggregate = null) { return [$query, $column, $aggregate]; } '.str_replace('compile', 'execute', $implementation).' }', 'execute', 3];
     }
 
-    #[DataProvider('composedAbstractTraitRequirements')]
-    public function testAbstractTraitRequirementsFollowSelectedBodies(string $traits, string $classes, array $expected): void
+    #[DataProvider('composedParameterRequirements')]
+    public function testParameterRequirementsFollowSelectedBodies(string $traits, string $classes, array $expected): void
     {
         $root = sys_get_temp_dir().'/soda-trait-selection-'.bin2hex(random_bytes(6));
         mkdir($root);
@@ -641,10 +641,18 @@ final class NoUnusedParametersTest extends TestCase
         }
     }
 
-    public static function composedAbstractTraitRequirements(): iterable
+    public static function composedParameterRequirements(): iterable
     {
         $required = 'trait Required { abstract public function run($first, $second = null); }';
         $body = 'trait Body { public function run($first, $second = null) {} }';
+        $base = 'class Base { public function run($first, $second = null) { return 1; } }';
+        yield 'override imported under an alias' => [$base.' trait Log { public function write($first = null, $second = null) { echo $second; } }', 'class Child extends Base { use Log { write as run; } }', [['Base', 'first']]];
+        yield 'override reads an aliased trait input' => [$body, 'class Base { use Body { run as send; } } class Child extends Base { public function send($first = null, $second = null) { echo $second; } }', [['Body', 'first']]];
+        yield 'private alias cannot be overridden' => [$body, 'class Base { use Body { run as private send; } } class Child extends Base { public function send($first, $second) { echo $first, $second; } }', [['Body', 'first'], ['Body', 'second']]];
+        yield 'unchanged inherited body owns both inputs' => [$base, 'class Child extends Base {}', [['Base', 'first'], ['Base', 'second']]];
+        yield 'descendant interface requires only its own position' => [$base.' interface Task { function run($first); }', 'class Child extends Base {} class Job extends Child implements Task {}', [['Base', 'second']]];
+        yield 'inheriting a trait body adds no contract' => [$body, 'class Base { use Body; } class Child extends Base {}', [['Body', 'first'], ['Body', 'second']]];
+        yield 'child trait requires only its own position' => [$base.' trait Task { abstract public function run($first); }', 'class Child extends Base { use Task; }', [['Base', 'second']]];
         yield 'selected sibling concrete body satisfies requirement' => [$required.$body, 'class Consumer { use Required, Body; }', []];
         yield 'concrete body fulfills earlier abstract use group' => [$required.$body, 'class Consumer { use Required; use Body; }', []];
         yield 'concrete body fulfills later abstract use group' => [$required.$body, 'class Consumer { use Body; use Required; }', []];
@@ -654,10 +662,11 @@ final class NoUnusedParametersTest extends TestCase
         yield 'private parent implementation discharges obligation' => ['trait Required { abstract private function run($first, $second = null); }', 'class Base { use Required; private function run($first, $second = null) {} } class Child extends Base { private function run($owned) {} }', [['Child', 'owned']]];
         yield 'child abstract requirement does not constrain private parent body' => [$required, 'class Base { private function run($first, $second = null) {} } abstract class Child extends Base { use Required; }', [['Base', 'first'], ['Base', 'second']]];
         yield 'inherited abstract alias preserves only declared positions' => ['trait Required { abstract public function compile($first, $second = null, $third = null); }', 'abstract class Base { use Required { compile as run; } public function compile($first, $second = null, $third = null) {} } class Child extends Base { public function run($first, $second = null, $third = null, $extra = null) {} }', [['Child', 'extra']]];
-        yield 'private renamed parent alias keeps child inputs owned' => ['trait Body { public function compile($first, $second = null) {} }', 'class Base { use Body { compile as private run; } } class Child extends Base { public function run($first, $second = null) {} }', [['Child', 'first'], ['Child', 'second']]];
+        yield 'private renamed parent alias keeps child inputs owned' => ['trait Body { public function compile($first, $second = null) {} }', 'class Base { use Body { compile as private run; } } class Child extends Base { public function run($first, $second = null) {} }', [['Body', 'first', 'compile'], ['Body', 'second', 'compile'], ['Child', 'first'], ['Child', 'second']]];
         yield 'private visibility adaptation keeps child inputs owned' => [$body, 'class Base { use Body { run as private; } } class Child extends Base { public function run($first, $second = null) {} }', [['Body', 'first'], ['Body', 'second'], ['Child', 'first'], ['Child', 'second']]];
         yield 'mixed-case private visibility adaptation keeps child inputs owned' => [$body, 'class Base { use Body { RUN as private; } } class Child extends Base { public function run($first, $second = null) {} }', [['Body', 'first'], ['Body', 'second'], ['Child', 'first'], ['Child', 'second']]];
-        yield 'public alias of private method preserves only inherited positions' => ['trait Body { private function compile($first, $second = null) {} }', 'class Base { use Body { compile as public run; } } class Child extends Base { public function run($first, $second = null, $extra = null) {} }', [['Body', 'first', 'compile'], ['Body', 'second', 'compile'], ['Child', 'extra']]];
+        yield 'public alias of private method preserves only inherited positions' => ['trait Body { private function compile($first, $second = null) {} }', 'class Base { use Body { compile as public run; } } class Child extends Base { public function run($first = null, $second = null, $extra = null) {} }', [['Body', 'first', 'compile'], ['Body', 'second', 'compile'], ['Child', 'extra']]];
+        yield 'public alias preserves the position required by a child' => ['trait Body { private function compile($first, $second = null) {} }', 'class Base { use Body { compile as public run; } } class Child extends Base { public function run($first, $second = null, $extra = null) {} }', [['Body', 'second', 'compile'], ['Child', 'extra']]];
     }
 
     public function testPhpMagicSignaturesPreserveOnlyRequiredPositions(): void

@@ -16,6 +16,12 @@ Writing to a local copy of the dispatcher inside a closure leaves the outer regi
 
 Soda also preserves positions required by a local override and empty overridable instance hooks on abstract classes. For hooks used only by external subclasses of a concrete class, list the method in `contracts`.
 
+Inheriting a method unchanged does not make its unused parameters mandatory.
+If a subclass implements a new interface using the inherited method, Soda
+preserves the positions required by that interface and checks the rest.
+A trait method can participate in an override under its original name or a
+visible alias. A private alias creates no obligation for a subclass.
+
 A variadic parameter covers all positional arguments from its declaration onward.
 In `run($first, ...$rest)`, `func_get_arg(2)` reads an argument from `$rest`.
 Replacing the local array does not change the original arguments returned by `func_get_args()`.

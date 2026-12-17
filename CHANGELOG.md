@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+## 3.0.90 - 2026-12-17
+
+- Report unused parameters on inherited methods and trait bodies. Preserve positions required by interfaces or abstract traits introduced by descendants.
+
 ## 3.0.89 - 2026-12-17
 
 - Skip list rebuild warnings for loops bounded to at most one pass by literal conditions or array items. Recognize falsy literals in intentional single-pass do-while blocks.

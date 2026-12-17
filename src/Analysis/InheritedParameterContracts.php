@@ -18,8 +18,10 @@ use PhpParser\NodeFinder;
  *
  * @phpstan-import-type BehaviorTypes from BehaviorComposition
  *
- * @phpstan-type Signature array{arity: int, private: bool, constructorContract: bool, abstract?: bool, origin?: string, ...}
- * @phpstan-type MethodSignature Signature&array{name: string, parameters: array<int, array{name: string, line: int}>, required: int, variadicPosition: ?int, forwardsParent: bool, positional: bool, reads: list<int>, ...}
+ * @phpstan-type Contract array{arity: int, private: bool, constructorContract: bool, abstract?: bool, ...}
+ * @phpstan-type Signature Contract&array{origin?: string, required?: int, reads?: list<int>, variadicPosition?: ?int, ...}
+ * @phpstan-type Inputs array{required: int, reads: list<int>, variadicPosition?: ?int, ...}
+ * @phpstan-type MethodSignature Contract&array{name: string, parameters: array<int, array{name: string, line: int}>, required: int, variadicPosition: ?int, forwardsParent: bool, positional: bool, reads: list<int>, ...}
  * @phpstan-type TraitImport array{method: string, traits: array<int, string>, modifier?: ?int, excluded?: array<string, true>}
  * @phpstan-type TaskLoop array{names: list<string>, property: ?string, arity: int}
  * @phpstan-type TaskCall array{names: list<string>, property: ?string, arity: int, caller: string}
@@ -356,22 +358,14 @@ final readonly class InheritedParameterContracts
 
         $owner = strtolower($class);
         $name = strtolower($method);
-        $ownType = $this->types[$owner] ?? [];
-        $ownMethods = $ownType['methods'] ?? [];
-        $ownSignature = $ownMethods[$name] ?? [];
-        if ($ownSignature['private'] ?? true) {
+        $ownSignature = $this->signature($owner, $name);
+        if (($ownSignature['private'] ?? true) || ! array_key_exists('origin', $ownSignature)) {
             return false;
         }
 
         $variadicPosition = $ownSignature['variadicPosition'] ?? null;
-        foreach ($this->types as $typeName => $type) {
-            $methods = $type['methods'];
-            $signature = $methods[$name] ?? null;
-            if ($signature === null || $signature['private']) {
-                continue;
-            }
-
-            if ($this->isPositionNeeded($position, $variadicPosition, $signature) && $this->hasAncestor($typeName, $owner)) {
+        foreach ($this->overrides($owner, $name, $ownSignature['origin']) as $signature) {
+            if ($this->isPositionNeeded($position, $variadicPosition, $signature)) {
                 return true;
             }
         }
@@ -380,9 +374,33 @@ final readonly class InheritedParameterContracts
     }
 
     /**
+     * Resolve the selected trait body before checking the inputs read by an override.
+     *
+     * @return iterable<Inputs>
+     */
+    private function overrides(string $owner, string $name, string $origin): iterable
+    {
+        $cache = [];
+        foreach ($this->types as $typeName => $type) {
+            if ($type['parents'] === []) {
+                continue;
+            }
+
+            $signature = $this->signature($typeName, $name, $cache);
+            if (($signature['private'] ?? true) || ($signature['origin'] ?? $origin) === $origin || ! $this->hasAncestor($typeName, $owner)) {
+                continue;
+            }
+
+            if (isset($signature['required'], $signature['reads'])) {
+                yield $signature;
+            }
+        }
+    }
+
+    /**
      * Either signature may collect multiple positions into a single variadic parameter.
      *
-     * @param MethodSignature $signature
+     * @param Inputs $signature
      */
     private function isPositionNeeded(int $position, ?int $variadicPosition, array $signature): bool
     {
@@ -441,7 +459,7 @@ final readonly class InheritedParameterContracts
         $declaration = $this->types[$type];
         $methods = $declaration['methods'];
         if (isset($methods[$method])) {
-            return $methods[$method] + ['origin' => $type.'::'.$method];
+            return ['origin' => $type.'::'.$method] + $methods[$method];
         }
 
         $matches = $this->importedTraitSignatures($declaration, $method, $cache);
