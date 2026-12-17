@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace Cosmira\Soda\Rules\Design;
 
 use Cosmira\Soda\Analysis\Design\DesignEvidence;
-use Cosmira\Soda\Analysis\Design\OwnerStateEvidence;
 use Cosmira\Soda\Analysis\ProjectFacts;
 use Cosmira\Soda\Contracts\Check;
 use Cosmira\Soda\Reporting\Rule;
@@ -15,7 +14,6 @@ use InvalidArgumentException;
 /**
  * Finds copied groups of stateful owner behavior and suggests a shared concern.
  *
- * @phpstan-import-type OwnerType from OwnerStateEvidence
  * @phpstan-import-type Group from OwnerGroups
  * @phpstan-import-type Concern from OwnerGroups
  */
@@ -88,7 +86,7 @@ final class RepeatedOwnerConcern extends Check
                 }
 
                 $evidence = $this->concernEvidence($type, $members);
-                $key = $this->groupKey($type, $members, $evidence);
+                $key = $this->groupKey($type['propertyContracts'], $members, $evidence);
                 $repeated[$key][] = $evidence;
             }
         }
@@ -99,17 +97,20 @@ final class RepeatedOwnerConcern extends Check
     /**
      * Compare fields by name and methods in declaration order.
      *
-     * @param OwnerType $type
-     * @param Group     $members
-     * @param Concern   $evidence
+     * @param array<string, mixed> $properties
+     * @param Group                $members
+     * @param Concern              $evidence
      */
-    private function groupKey(array $type, array $members, array $evidence): string
+    private function groupKey(array $properties, array $members, array $evidence): string
     {
-        $state = array_intersect_key($type['propertyContracts'], array_fill_keys($evidence['fields'], true));
-        ksort($state);
+        $state = [];
+        foreach ($evidence['fields'] as $field) {
+            $state[$field] = $properties[$field];
+        }
+
         $contracts = [];
-        foreach ($members as $name => $method) {
-            $contracts[$name] = [$method['visibility'], $method['final'], $method['body']];
+        foreach ($members as $method) {
+            $contracts[] = [strtolower($method['name']), $method['visibility'], $method['final'], $method['body']];
         }
 
         return hash('sha256', serialize([$state, $contracts]));

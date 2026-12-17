@@ -4,9 +4,13 @@ declare(strict_types=1);
 
 namespace Cosmira\Soda\Verification;
 
+use Cosmira\Soda\Analysis\FactCollector;
+use Cosmira\Soda\Analysis\ProjectFacts;
 use Cosmira\Soda\Analysis\Runner;
 use Cosmira\Soda\Analyzer;
 use Cosmira\Soda\Config\Soda;
+use Cosmira\Soda\Rules\Design\RepeatedOwnerConcern;
+use Cosmira\Soda\Rules\Design\ScatteredOwnerConcern;
 use Cosmira\Soda\Rules\Naming\AvoidRedundantNaming;
 use Cosmira\Soda\Rules\Structure\MaxArguments;
 use Cosmira\Soda\Rules\Structure\MaxEffectiveMethodsPerClass;
@@ -22,6 +26,36 @@ use PHPUnit\Framework\TestCase;
 #[Group('performance')]
 final class QualityPipelinePerformanceTest extends TestCase
 {
+    #[RunInSeparateProcess]
+    public function testIndependentOwnerMethodsDoNotRescanTheClassForEachGroup(): void
+    {
+        $source = '<?php class Owner {';
+        for ($i = 0; $i < 8000; $i++) {
+            $source .= "function task$i() {} ";
+        }
+        $source .= 'private bool $archived = false;
+            function archive() { $this->archived = true; }
+            function unrelated() {}
+            function restore() { $this->archived = false; }
+            function active() { return ! $this->archived; }
+        }';
+        $file = tempnam(sys_get_temp_dir(), 'soda-owner-');
+
+        try {
+            file_put_contents($file, $source);
+            $project = new ProjectFacts;
+            $project->add((new FactCollector)->collect($file, ['ownerDesign']));
+            $start = hrtime(true);
+            self::assertSame([], iterator_to_array((new RepeatedOwnerConcern)->checkProject($project)));
+            $hits = iterator_to_array((new ScatteredOwnerConcern)->checkProject($project));
+            self::assertCount(1, $hits);
+            self::assertSame(3, $hits[0]->value);
+            self::assertLessThan(0.3, (hrtime(true) - $start) / 1e9);
+        } finally {
+            unlink($file);
+        }
+    }
+
     #[TestWith(['interface'])]
     #[TestWith(['trait'])]
     public function testSharedAncestorsAreNotExpandedOncePerPath(string $kind): void

@@ -14,7 +14,7 @@ use PhpParser\Node\Stmt;
 /**
  * Captures declared state and rejects unresolved composition.
  *
- * @phpstan-type OwnerState array{properties: array<string, bool>, contracts: array, eligible: bool, numericFields: array<string, string>}
+ * @phpstan-type OwnerState array{properties: array<string, bool>, contracts: array<string, mixed>, eligible: bool, numericFields: array<string, string>}
  * @phpstan-type Accesses list<array{'method'|'property', string}>
  * @phpstan-type OwnerMethod array{
  *     name: string, line: int, public: bool, static: bool, parameterCount: int,
@@ -26,7 +26,7 @@ use PhpParser\Node\Stmt;
  * @phpstan-type OwnerType array{
  *     name: string, line: int, eligible: bool, final: bool,
  *     constructorEmpty: bool, properties: array<string, bool>,
- *     propertyContracts: array, methods: array<string, OwnerMethod>, ...
+ *     propertyContracts: array<string, mixed>, methods: array<string, OwnerMethod>, ...
  * }
  *
  * @internal
@@ -86,7 +86,7 @@ trait OwnerStateEvidence
                 $name = $item->name->toString();
                 $variables = [];
                 $properties[$name] = $property->isPublic();
-                $contracts[$name] = $this->syntax([$property->type, $item->default, $property->flags], $variables);
+                $contracts[$name] = $this->syntax([$property->type, $item->default, $property->flags, $property->attrGroups, false], $variables);
             }
         }
 
@@ -97,7 +97,7 @@ trait OwnerStateEvidence
 
             $variables = [];
             $properties[$parameter->var->name] = ($parameter->flags & Modifiers::PUBLIC) !== 0;
-            $contracts[$parameter->var->name] = $this->syntax([$parameter->type, $parameter->default, $parameter->flags], $variables);
+            $contracts[$parameter->var->name] = $this->syntax([$parameter->type, $parameter->default, $parameter->flags, $parameter->attrGroups, $parameter->byRef], $variables);
             $eligible = $eligible && $parameter->hooks === [];
         }
 

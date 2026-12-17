@@ -8,7 +8,7 @@
 
 When archive/restore/inspect behavior is copied across owners, a fix in one copy can diverge from the others. The rule reports copied stateful method groups for review. Extract a shared concern when the copies express one behavior contract, and document the fields each owner must declare.
 
-The rule groups methods within each owner by shared fields and resolved local calls. Its fingerprint requires matching method names, visibility, finality, method attributes, parameter and return contracts (including returns by reference), bodies, field contracts and defaults, and declaration order. Field contracts are compared separately from method names. Local variable and parameter names are normalized. Check named arguments before sharing an implementation.
+The rule groups methods within each owner by shared fields and resolved local calls. Its fingerprint requires matching method names, visibility, finality, method attributes, parameter and return contracts (including returns by reference), bodies, field contracts and defaults, and declaration order. Field contracts include PHP attributes on declared and promoted properties and whether a promoted property is bound by reference. Local variable and parameter names are normalized. Check named arguments before sharing an implementation.
 
 Writes include changes to an array stored in a field, assignments through destructuring and fields used as loop targets. A field used only as an array key is a read.
 

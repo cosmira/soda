@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Compare property attributes and promoted references before suggesting a shared concern. Group related methods in declaration order without rescanning the whole class for each group.
+
 ## 3.0.73 - 2026-12-17
 
 - Stop dependency analysis when Composer metadata confuses JSON objects and lists. Accept empty PSR-4 maps written by Composer in installed.json.

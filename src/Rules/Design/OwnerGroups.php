@@ -12,7 +12,7 @@ use Cosmira\Soda\Analysis\Design\OwnerStateEvidence;
  * @phpstan-import-type OwnerMethod from OwnerStateEvidence
  * @phpstan-import-type OwnerType from OwnerStateEvidence
  *
- * @phpstan-type Group array<string, OwnerMethod>
+ * @phpstan-type Group list<OwnerMethod>
  * @phpstan-type Concern array{owner: string, fields: list<string>, rows: list<array{name: string, file: string, line: int}>}
  *
  * @internal
@@ -34,10 +34,9 @@ trait OwnerGroups
         }
 
         $methods = $type['methods'];
-        $groups = [];
-        while ($remaining !== []) {
-            $pending = [array_key_first($remaining)];
-            $members = [];
+        $groupOf = [];
+        foreach (array_keys($methods) as $start) {
+            $pending = [$start];
             while ($pending !== []) {
                 $name = array_pop($pending);
                 $neighbors = $remaining[$name] ?? null;
@@ -46,14 +45,18 @@ trait OwnerGroups
                 }
 
                 unset($remaining[$name]);
-                $members[$name] = true;
-                array_push($pending, ...array_keys($neighbors));
+                $groupOf[$name] = $start;
+                array_push($pending, ...$neighbors);
             }
-
-            $groups[] = array_intersect_key($methods, $members);
         }
 
-        return $groups;
+        // Fingerprints and reported locations follow declaration order, not traversal order.
+        $groups = [];
+        foreach ($methods as $name => $method) {
+            $groups[$groupOf[$name]][] = $method;
+        }
+
+        return array_values($groups);
     }
 
     /**
@@ -61,7 +64,7 @@ trait OwnerGroups
      *
      * @param OwnerType $type
      *
-     * @return array<string, array<string, true>>|null
+     * @return array<string, list<string>>|null
      */
     private function ownerEdges(array $type): ?array
     {
@@ -77,21 +80,22 @@ trait OwnerGroups
                 return null;
             }
 
-            foreach ($method['calls'] as $target) {
+            $targets = $method['calls'];
+            // One link to the first reader connects every method sharing this field.
+            foreach ($method['fields'] as $field) {
+                $firstReader[$field] ??= $name;
+                $targets[] = $firstReader[$field];
+            }
+
+            foreach ($targets as $target) {
                 if (! array_key_exists($target, $methods)) {
                     return null;
                 }
 
-                $edges[$name] += [$target => true];
-                $edges[$target] += [$name => true];
-            }
-
-            // One link to the first reader connects every method sharing this field.
-            foreach ($method['fields'] as $field) {
-                $firstReader[$field] ??= $name;
-                $first = $firstReader[$field];
-                $edges[$name] += [$first => true];
-                $edges[$first] += [$name => true];
+                if ($name !== $target) {
+                    $edges[$name][] = $target;
+                    $edges[$target][] = $name;
+                }
             }
         }
 

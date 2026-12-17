@@ -604,6 +604,18 @@ PHP]));
         $this->assertSame([], $this->findings(new RepeatedOwnerConcern, [$first, $second]));
     }
 
+    #[TestWith(['#[Column("active")] private bool $archived = false;', '#[Column("hidden")] private bool $archived = false;'])]
+    #[TestWith(['function __construct(#[Column("active")] private bool $archived) {}', 'function __construct(#[Column("hidden")] private bool $archived) {}'])]
+    #[TestWith(['function __construct(private bool $archived) {}', 'function __construct(private bool &$archived) {}'])]
+    public function testRepeatedConcernsRequireMatchingStorage(string $first, string $second): void
+    {
+        $field = 'private bool $archived = false;';
+        $post = str_replace($field, $first, $this->archive('Post'));
+        $comment = str_replace($field, $second, $this->archive('Comment'));
+        self::assertSame([], $this->findings(new RepeatedOwnerConcern, [$post, $comment]));
+        self::assertCount(1, $this->findings(new RepeatedOwnerConcern, [$post, str_replace('Post', 'Comment', $post)]));
+    }
+
     public function testReorderedMethodsAreNotExactCopies(): void
     {
         $lines = explode("\n", $this->archive('Comment'));
