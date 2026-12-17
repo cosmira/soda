@@ -6,7 +6,7 @@ namespace Cosmira\Soda\Rules\Usage;
 
 use Cosmira\Soda\Analysis\FileFacts;
 use Cosmira\Soda\Analysis\ParserException;
-use Cosmira\Soda\Analysis\Usage\LocalVariableScope;
+use Cosmira\Soda\Analysis\Usage\LocalReturns;
 use Cosmira\Soda\Contracts\Check;
 use Cosmira\Soda\Reporting\Rule;
 use Cosmira\Soda\Reporting\Violation;
@@ -25,7 +25,7 @@ use PhpToken;
 )]
 final class NoTemporaryReturnVariable extends Check
 {
-    use LocalVariableScope;
+    use LocalReturns;
 
     /**
      * Return the stable rule identifier.

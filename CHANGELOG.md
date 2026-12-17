@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Detect repeated list copies even when another function or closure has a variable with the same name. Skip shared global bindings.
+
 ## 3.0.67 - 2026-12-17
 
 - Keep local interfaces referenced by PHPDoc exception types, assertions, output types and closure bindings.

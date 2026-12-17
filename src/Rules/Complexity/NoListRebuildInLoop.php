@@ -6,8 +6,7 @@ namespace Cosmira\Soda\Rules\Complexity;
 
 use Cosmira\Soda\Analysis\Complexity\StatementLists;
 use Cosmira\Soda\Analysis\FileFacts;
-use Cosmira\Soda\Analysis\Usage\LocalArrayReturns;
-use Cosmira\Soda\Analysis\Usage\LocalVariableScope;
+use Cosmira\Soda\Analysis\Usage\LocalReturns;
 use Cosmira\Soda\Contracts\Check;
 use Cosmira\Soda\Reporting\Rule;
 use Cosmira\Soda\Reporting\Violation;
@@ -25,8 +24,7 @@ use PhpParser\NodeFinder;
 )]
 final class NoListRebuildInLoop extends Check
 {
-    use LocalArrayReturns;
-    use LocalVariableScope;
+    use LocalReturns;
 
     /**
      * Identify repeated list copies in reports.
@@ -44,7 +42,6 @@ final class NoListRebuildInLoop extends Check
     public function checkFile(FileFacts $file): iterable
     {
         $finder = new NodeFinder;
-        $references = $this->references($file);
         $owners = $finder->find($file->nodes, static fn (Node $node): bool => property_exists($node, 'stmts'));
         foreach ([$file->nodes, ...array_column($owners, 'stmts')] as $body) {
             if (! is_array($body)) {
@@ -54,7 +51,7 @@ final class NoListRebuildInLoop extends Check
             $previous = null;
             foreach (StatementLists::executable($body) as $statement) {
                 if ($previous instanceof Stmt\Expression && in_array($statement->getType(), ['Stmt_For', 'Stmt_Foreach', 'Stmt_While', 'Stmt_Do'], true)) {
-                    yield from $this->checkLoop($previous, $statement, $file->path, $references);
+                    yield from $this->checkLoop($previous, $statement, $file);
                 }
 
                 $previous = $statement;
@@ -65,14 +62,12 @@ final class NoListRebuildInLoop extends Check
     /**
      * Check the entire loop, including headers and writes after the copy.
      *
-     * @param array<string, int> $references
-     *
      * @return iterable<Violation>
      */
-    private function checkLoop(Stmt\Expression $initial, Node $loop, string $path, array $references): iterable
+    private function checkLoop(Stmt\Expression $initial, Node $loop, FileFacts $file): iterable
     {
         $name = $this->listName($initial);
-        if ($name === null || ($references[$name] ?? PHP_INT_MAX) < $initial->getStartFilePos()) {
+        if ($name === null) {
             return;
         }
 
@@ -86,12 +81,12 @@ final class NoListRebuildInLoop extends Check
 
         $statements = array_merge($loop->stmts, ...(new StatementLists)->within($loop));
         $copies = array_filter($statements, fn (Node $statement): bool => $this->isCopy($statement, $name));
-        if ($copies === [] || $this->hasOtherUse($loop, $name, count($copies))) {
+        if ($copies === [] || $this->hasOtherUse($loop, $name, count($copies)) || $this->hasAlias($file, $initial, $name)) {
             return;
         }
 
         foreach ($copies as $copy) {
-            yield new Violation($this->id(), $path, 1, 0, line: $copy->getStartLine(),
+            yield new Violation($this->id(), $file->path, 1, 0, line: $copy->getStartLine(),
                 message: sprintf('Append to $%s with [] for one value or array_push for a list instead of copying previous entries.', $name));
         }
     }
@@ -145,22 +140,22 @@ final class NoListRebuildInLoop extends Check
 
     /**
      * Resetting an array does not break an existing reference to its variable.
-     *
-     * @return array<string, int>
      */
-    private function references(FileFacts $file): array
+    private function hasAlias(FileFacts $file, Node $initial, string $name): bool
     {
-        $finder = new NodeFinder;
-        $sources = $finder->find($file->nodes, static fn (Node $node): bool => $node->getType() === 'Expr_AssignRef'
-            || (get_object_vars($node)['byRef'] ?? false) === true);
-        $references = [];
-        foreach ($finder->findInstanceOf($sources, Expr\Variable::class) as $variable) {
-            if (is_string($variable->name)) {
-                $references[$variable->name] ??= $variable->getStartFilePos();
+        $scope = self::enclosingScope($initial);
+        $nodes = $scope instanceof Node ? get_object_vars($scope) : $file->nodes;
+        foreach (self::localNodes($nodes) as $node) {
+            if ($node->getStartFilePos() >= $initial->getStartFilePos()) {
+                continue;
+            }
+
+            if (self::hasReference([$node], [$name]) || $this->isSharedBinding($node, $name)) {
+                return true;
             }
         }
 
-        return $references;
+        return false;
     }
 
     /**
@@ -186,9 +181,10 @@ final class NoListRebuildInLoop extends Check
      */
     private function hasOtherUse(Node $loop, string $name, int $copies): bool
     {
-        $uses = (new NodeFinder)->find($loop, static function (Node $node) use ($name): bool {
-            if ($node instanceof Expr\Variable) {
-                return ! is_string($node->name) || $node->name === $name || $node->name === 'GLOBALS';
+        $uses = array_filter(self::localNodes([$loop]), static function (Node $node) use ($name): bool {
+            $variable = self::capturedVariable($node) ?? $node;
+            if ($variable instanceof Expr\Variable) {
+                return ! is_string($variable->name) || $variable->name === $name || $variable->name === 'GLOBALS';
             }
 
             return self::isExtract($node) || in_array($node->getType(), ['Expr_Eval', 'Expr_Include', 'Stmt_Goto'], true);

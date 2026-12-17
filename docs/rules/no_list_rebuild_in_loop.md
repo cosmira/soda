@@ -45,7 +45,10 @@ array_push($ids, ...$this->idsFor($group));
 
 Soda skips other uses of the variable in the loop, including changes in the
 loop header. It also skips keyed arrays, references in array literals and
-batches with unknown keys.
+batches with unknown keys. A reference in another function or a closure
+parameter with the same name does not share the list. A closure that captures
+the list inside the loop counts as another use. Soda also skips lists bound to
+a global variable or passed into the function by reference.
 
 For example, `[...$ids, ...$batch]` can preserve string keys from `$batch`.
 Check those keys before changing how a batch is added. Spreading an array

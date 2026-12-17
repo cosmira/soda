@@ -125,34 +125,6 @@ final readonly class UselessVariableAnalyzer
     }
 
     /**
-     * A write to an existing reference also updates its owner.
-     */
-    private function isSharedBinding(Node $node, string $variable): bool
-    {
-        $binding = match (true) {
-            $node instanceof Node\Stmt\Foreach_                                                => $node->byRef ? $node->valueVar : null,
-            $node instanceof Node\ArrayItem                                                    => $node->byRef ? $node->value : null,
-            in_array($node->getType(), ['Expr_AssignRef', 'Stmt_Global', 'Stmt_Static'], true) => $node,
-            default                                                                            => null,
-        };
-
-        return self::canImportReferences($node) || ($binding instanceof Node && $this->isUsed($variable, self::localNodes([$binding])));
-    }
-
-    /**
-     * Find references to a variable without crossing nested callable boundaries.
-     *
-     * @param Node[] $nodes
-     */
-    private function isUsed(string $var, array $nodes): bool
-    {
-        return array_filter(
-            $nodes,
-            static fn (Node $n): bool => $n instanceof Variable && $n->name === $var,
-        ) !== [];
-    }
-
-    /**
      * Find writes that may change a variable within the current callable scope.
      *
      * @param Node[] $nodes

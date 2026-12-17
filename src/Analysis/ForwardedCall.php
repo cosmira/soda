@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace Cosmira\Soda\Analysis;
 
 use Cosmira\Soda\Analysis\Complexity\StatementLists;
-use Cosmira\Soda\Analysis\Usage\LocalVariableScope;
+use Cosmira\Soda\Analysis\Usage\LocalReturns;
 use PhpParser\Node;
 use PhpParser\Node\Expr;
 use PhpParser\Node\Stmt;
@@ -15,7 +15,7 @@ use PhpParser\Node\Stmt;
  */
 final class ForwardedCall
 {
-    use LocalVariableScope;
+    use LocalReturns;
 
     /**
      * Return a normalized copy while preserving the source AST and parameter binding.

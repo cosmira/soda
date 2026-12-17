@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace Cosmira\Soda\Rules\Structure;
 
-use Cosmira\Soda\Analysis\Usage\LocalVariableScope;
+use Cosmira\Soda\Analysis\Usage\LocalReturns;
 use PhpParser\Node;
 use PhpParser\Node\Expr;
 use PhpParser\Node\Expr\New_;
@@ -29,7 +29,7 @@ use PhpParser\NodeFinder;
  */
 trait ForwardedConstruction
 {
-    use LocalVariableScope;
+    use LocalReturns;
     use NativeFactoryInputs;
 
     /**

@@ -6,7 +6,7 @@ namespace Cosmira\Soda\Rules\Usage;
 
 use Cosmira\Soda\Analysis\FileFacts;
 use Cosmira\Soda\Analysis\ParserException;
-use Cosmira\Soda\Analysis\Usage\LocalArrayReturns;
+use Cosmira\Soda\Analysis\Usage\LocalReturns;
 use Cosmira\Soda\Contracts\Check;
 use Cosmira\Soda\Reporting\Rule;
 use Cosmira\Soda\Reporting\Violation;
@@ -23,7 +23,7 @@ use PhpParser\Node\Stmt\Class_;
 )]
 final class NoNumericArrayIndex extends Check
 {
-    use LocalArrayReturns;
+    use LocalReturns;
 
     /**
      * A standalone expression can supply the initial assignment.

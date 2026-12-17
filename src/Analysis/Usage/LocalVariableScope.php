@@ -143,6 +143,34 @@ trait LocalVariableScope
     }
 
     /**
+     * A write to an existing reference also updates its owner.
+     */
+    private function isSharedBinding(Node $node, string $variable): bool
+    {
+        $binding = match (true) {
+            $node instanceof Stmt\Foreach_                                                     => $node->byRef ? $node->valueVar : null,
+            $node instanceof Node\ArrayItem                                                    => $node->byRef ? $node->value : null,
+            in_array($node->getType(), ['Expr_AssignRef', 'Stmt_Global', 'Stmt_Static'], true) => $node,
+            default                                                                            => null,
+        };
+
+        return self::canImportReferences($node) || ($binding instanceof Node && $this->isUsed($variable, self::localNodes([$binding])));
+    }
+
+    /**
+     * Find references to a variable without crossing nested callable boundaries.
+     *
+     * @param Node[] $nodes
+     */
+    private function isUsed(string $var, array $nodes): bool
+    {
+        return array_filter(
+            $nodes,
+            static fn (Node $n): bool => $n instanceof Expr\Variable && $n->name === $var,
+        ) !== [];
+    }
+
+    /**
      * Reference parameters and captures can expose writes outside the current call.
      *
      * @param list<Node>   $nodes
@@ -164,37 +192,6 @@ trait LocalVariableScope
     }
 
     /**
-     * A returned local result and its direct aliases preserve the underlying operation.
-     *
-     * @param array<array-key, Stmt> $statements
-     */
-    private static function returnedExpression(?Expr $expression, array &$statements): ?Expr
-    {
-        $returned = $expression;
-        while ($returned instanceof Expr\Variable && $statements !== []) {
-            $value = self::assignedValue(end($statements), $returned);
-            if (! $value instanceof Expr) {
-                break;
-            }
-
-            array_pop($statements);
-            $returned = $value;
-        }
-
-        return $returned;
-    }
-
-    /**
-     * Match only a direct assignment to the same local variable.
-     */
-    private static function assignedValue(Node $statement, Expr\Variable $variable): ?Expr
-    {
-        $assignment = $statement instanceof Stmt\Expression ? $statement->expr : null;
-
-        return $assignment instanceof Expr\Assign && self::localName($assignment->var) === $variable->name ? $assignment->expr : null;
-    }
-
-    /**
      * Only direct local variables and ordinary arguments preserve a single binding.
      */
     private static function localName(Expr|Node\Arg $node): ?string
@@ -209,33 +206,5 @@ trait LocalVariableScope
         }
 
         return $variable->name === 'this' || in_array($variable->name, self::SUPERGLOBALS, true) ? null : $variable->name;
-    }
-
-    /**
-     * A copy keeps its original input even after the source variable is rebound.
-     *
-     * @param array<array-key, Stmt> $statements
-     * @param array<string, string>  $origins
-     *
-     * @return array<string, string>|null
-     */
-    private static function aliases(array $statements, array $origins): ?array
-    {
-        foreach ($statements as $statement) {
-            if (! $statement instanceof Stmt\Expression || ! $statement->expr instanceof Expr\Assign) {
-                return null;
-            }
-
-            $assignment = $statement->expr;
-            $target = self::localName($assignment->var);
-            $source = self::localName($assignment->expr);
-            if ($target === null || $source === null || ! array_key_exists($source, $origins)) {
-                return null;
-            }
-
-            $origins[$target] = $origins[$source];
-        }
-
-        return $origins;
     }
 }
