@@ -44,7 +44,7 @@ final class NoNonIteratingLoops extends Check
             'Stmt_For', 'Stmt_Foreach', 'Stmt_While', 'Stmt_Do',
         ], true));
         foreach ($loops as $loop) {
-            if ($loop instanceof Stmt\Do_ && $loop->cond instanceof Expr\ConstFetch && $loop->cond->name->toLowerString() === 'false') {
+            if ($loop instanceof Stmt\Do_ && self::isSinglePass($loop)) {
                 continue;
             }
 

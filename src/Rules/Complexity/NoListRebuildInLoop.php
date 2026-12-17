@@ -73,7 +73,7 @@ final class NoListRebuildInLoop extends Check
         }
 
         /** @var Stmt\For_|Stmt\Foreach_|Stmt\While_|Stmt\Do_ $loop */
-        if ($this->isFalseCondition($loop)) {
+        if (self::isSinglePass($loop)) {
             return;
         }
 
@@ -193,24 +193,6 @@ final class NoListRebuildInLoop extends Check
         }
 
         return false;
-    }
-
-    /**
-     * A false continuation test admits at most one pass.
-     */
-    private function isFalseCondition(Node $loop): bool
-    {
-        if ($loop->getType() === 'Stmt_Foreach') {
-            return false;
-        }
-
-        /** @var Stmt\For_|Stmt\While_|Stmt\Do_ $loop */
-        $condition = $loop->cond;
-        if (is_array($condition)) {
-            $condition = end($condition);
-        }
-
-        return $condition instanceof Expr\ConstFetch && $condition->name->toLowerString() === 'false';
     }
 
     /**

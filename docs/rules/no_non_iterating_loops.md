@@ -11,7 +11,8 @@ A loop suggests that processing can reach another item. An unconditional
 `if` also qualifies when every branch exits, including the else branch.
 
 Soda checks `foreach`, `for`, `while` and `do-while`. It skips explicit
-`do ... while (false)` blocks and loops with outward jumps or `goto`.
+`do ... while` blocks with a falsy literal condition such as `false`, `0` or `"0"`,
+as well as loops with outward jumps or `goto`.
 A `continue` inside a nested loop only prevents a finding for the outer loop
 when it can restart that loop. PHP counts `switch` as a level in `continue 2`.
 Jumps inside a closure or another function belong to that callable.

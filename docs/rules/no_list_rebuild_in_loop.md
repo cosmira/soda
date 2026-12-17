@@ -43,6 +43,10 @@ $ids = [...$ids, ...$this->idsFor($group)];
 array_push($ids, ...$this->idsFor($group));
 ```
 
+Soda skips loops with a falsy literal condition and iteration over an empty
+array or a single explicit item. A spread such as `[...$rows]` can supply
+multiple items, so it remains eligible.
+
 When the loop ends with an unconditional exit, Soda looks for a `continue`
 after the copy in the same branch that can restart the loop. A `continue`
 before the copy followed by a copy and a `break` allows only one copy.

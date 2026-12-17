@@ -13,6 +13,47 @@ use PhpParser\Node\Stmt;
 trait ControlExits
 {
     /**
+     * An unpacked item can supply more than one iteration.
+     *
+     * @param Stmt\For_|Stmt\Foreach_|Stmt\While_|Stmt\Do_ $loop
+     */
+    private static function isSinglePass(Node $loop): bool
+    {
+        if ($loop instanceof Stmt\Foreach_) {
+            $source = $loop->expr;
+
+            if (! $source instanceof Expr\Array_ || count($source->items) > 1) {
+                return false;
+            }
+
+            $items = $source->items;
+            $item = reset($items);
+
+            return $item === false || ! $item->unpack;
+        }
+
+        $condition = $loop->cond;
+        if (is_array($condition)) {
+            $condition = end($condition);
+        }
+
+        return $condition instanceof Expr && self::isFalsyLiteral($condition);
+    }
+
+    /**
+     * A literal such as "0" ends a loop, while "false" does not.
+     */
+    private static function isFalsyLiteral(Expr $condition): bool
+    {
+        return match (true) {
+            $condition instanceof Expr\ConstFetch                                     => in_array($condition->name->toLowerString(), ['false', 'null'], true),
+            $condition instanceof Expr\Array_                                         => $condition->items === [],
+            $condition instanceof Node\Scalar && property_exists($condition, 'value') => in_array($condition->value, [0, 0.0, '', '0'], true),
+            default                                                                   => false,
+        };
+    }
+
+    /**
      * An empty list proves no jump restarts the loop. Unknown or outward jumps prevent that conclusion.
      *
      * @param Node[] $statements
@@ -89,17 +130,15 @@ trait ControlExits
     }
 
     /**
-     * A guard has a single exit without alternative branches.
+     * A single exit preserves the jump level or the expression it evaluates.
+     *
+     * @param array<Stmt> $statements
      *
      * @return array{string, Expr|int|null}|null
      */
-    private static function guardExit(Stmt $statement): ?array
+    private static function singleExit(array $statements): ?array
     {
-        if (! $statement instanceof Stmt\If_ || $statement->else instanceof Stmt\Else_ || $statement->elseifs !== []) {
-            return null;
-        }
-
-        $body = StatementLists::executable($statement->stmts);
+        $body = StatementLists::executable($statements);
         if (count($body) !== 1) {
             return null;
         }

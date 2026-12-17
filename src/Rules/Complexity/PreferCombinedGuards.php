@@ -97,7 +97,11 @@ final class PreferCombinedGuards extends Check
      */
     private function exitKey(Stmt $statement, Standard $printer): ?string
     {
-        $exit = self::guardExit($statement);
+        if (! $statement instanceof Stmt\If_ || $statement->else instanceof Stmt\Else_ || $statement->elseifs !== []) {
+            return null;
+        }
+
+        $exit = self::singleExit($statement->stmts);
         if ($exit === null) {
             return null;
         }
