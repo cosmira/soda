@@ -412,10 +412,6 @@ final class RepresentationFlow
             return $this->value(self::TYPE_UNKNOWN);
         }
 
-        if (! $this->checkParameterValues($callable['parameters'], $env)) {
-            return $this->unknown('Argument representation does not satisfy a proven parameter contract.', $this->point($frame, $site));
-        }
-
         if ($receiver !== null && ! $callable['static']) {
             $env['this'] = $receiver;
         }
@@ -448,58 +444,69 @@ final class RepresentationFlow
      */
     private function invocationBindings(array $parameters, array $args, array $frame, array $site): ?array
     {
-        $env = [];
-        $position = 0;
-        foreach ($args as $argument) {
-            if ($argument['unpack']) {
-                $this->unknown('Argument unpacking is unsupported.', $this->point($frame, $site));
-
-                return null;
-            }
-
-            $parameter = $this->parameter($parameters, $argument['name'], $position);
-            if ($parameter === null || isset($env[$parameter['name']])) {
-                $this->unknown('Argument binding is unknown or ambiguous.', $this->point($frame, $site));
-
-                return null;
-            }
-
-            $env[$parameter['name']] = $argument['value'];
-            $position++;
+        $env = $this->suppliedArguments(array_column($parameters, 'name'), $args, $frame, $site);
+        if ($env === null) {
+            return null;
         }
 
-        foreach ($parameters as $parameter) {
-            if (array_key_exists($parameter['name'], $env)) {
-                continue;
+        // PHP requires every slot through the last required parameter, even for named calls.
+        $lastRequired = array_key_last(array_filter($parameters, static fn (array $parameter): bool => $parameter['default'] === null)) ?? -1;
+        foreach ($parameters as $position => $parameter) {
+            $name = $parameter['name'];
+            $value = $env[$name] ?? null;
+            if ($value === null) {
+                if ($position <= $lastRequired || $parameter['default'] === null) {
+                    $this->unknown('A required argument is missing.', $this->point($frame, $site));
+
+                    return null;
+                }
+
+                $value = $this->expression($parameter['default'], $env, $frame);
+                $env[$name] = $value;
             }
 
-            if ($parameter['default'] === null) {
-                $this->unknown('A required argument is missing.', $this->point($frame, $site));
+            if (! $this->isCompatibleType($parameter['type'], $value)) {
+                $this->unknown('Argument representation does not satisfy a proven parameter contract.', $this->point($frame, $site));
 
                 return null;
             }
-
-            $env[$parameter['name']] = $this->expression($parameter['default'], $env, $frame);
         }
 
         return $env;
     }
 
     /**
-     * Reject impossible typed calls and unsupported type relations before interpreting their bodies.
+     * Positional and named arguments must bind distinct declared slots.
      *
-     * @param list<Parameter>      $parameters
-     * @param array<string, Value> $env
+     * @param list<string>   $names
+     * @param list<Argument> $args
+     * @param Frame          $frame
+     * @param Site           $site
+     *
+     * @return array<string, Value>|null
      */
-    private function checkParameterValues(array $parameters, array $env): bool
+    private function suppliedArguments(array $names, array $args, array $frame, array $site): ?array
     {
-        foreach ($parameters as $parameter) {
-            if (! $this->isCompatibleType($parameter['type'], $env[$parameter['name']])) {
-                return false;
+        $env = [];
+        $declared = array_flip($names);
+        foreach ($args as $position => $argument) {
+            if ($argument['unpack']) {
+                $this->unknown('Argument unpacking is unsupported.', $this->point($frame, $site));
+
+                return null;
             }
+
+            $name = $argument['name'] ?? $names[$position] ?? null;
+            if ($name === null || ! array_key_exists($name, $declared) || array_key_exists($name, $env)) {
+                $this->unknown('Argument binding is unknown or ambiguous.', $this->point($frame, $site));
+
+                return null;
+            }
+
+            $env[$name] = $argument['value'];
         }
 
-        return true;
+        return $env;
     }
 
     /**
@@ -522,28 +529,6 @@ final class RepresentationFlow
         $declaration = $this->types[$class ?? ''] ?? null;
 
         return $declaration !== null && $declaration['eligible'] && ($value['exact'] ?? false) && in_array($class, $members, true);
-    }
-
-    /**
-     * Locate an argument by declared name or positional slot.
-     *
-     * @param list<Parameter> $parameters
-     *
-     * @return Parameter|null
-     */
-    private function parameter(array $parameters, ?string $name, int $position): ?array
-    {
-        if ($name === null) {
-            return $parameters[$position] ?? null;
-        }
-
-        foreach ($parameters as $parameter) {
-            if ($parameter['name'] === $name) {
-                return $parameter;
-            }
-        }
-
-        return null;
     }
 
     /**

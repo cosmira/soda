@@ -183,6 +183,24 @@ final class RepresentationFlowSafetyTest extends TestCase
         self::assertStringContainsString('Positional argument after a named argument', (string) json_encode($report['partial']));
     }
 
+    #[TestWith(['string $prefix = "", string $text', 'text: $input->value()', 0])]
+    #[TestWith(['string $prefix = "", string $text', 'text: $input->value(), prefix: ""', 1])]
+    #[TestWith(['string $text, string $suffix = ""', 'text: $input->value()', 1])]
+    public function testOnlyTrailingDefaultsCanBeOmitted(string $parameters, string $arguments, int $expected): void
+    {
+        $report = $this->report(['final readonly class Text {
+            public function __construct(private string $text) {}
+            public function value(): string { return $this->text; }
+        }
+        function clean('.$parameters.'): string { return trim($text); }
+        function run(Text $input): Text { return new Text(clean('.$arguments.')); }']);
+
+        self::assertCount($expected, $report['candidates']);
+        if ($expected === 0) {
+            self::assertStringContainsString('A required argument is missing.', (string) json_encode($report['partial']));
+        }
+    }
+
     public function testUnresolvedConstructorOperationStopsFurtherInitialization(): void
     {
         $report = $this->report([

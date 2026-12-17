@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+## 3.0.109 - 2026-12-17
+
+- Stop representation analysis at named calls that omit a defaulted parameter before a required one.
+
 ## 3.0.108 - 2026-12-17
 
 - Check each elseif chain once and preserve source order for nested alternatives even without parent attributes.
