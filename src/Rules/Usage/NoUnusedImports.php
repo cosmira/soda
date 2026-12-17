@@ -143,7 +143,15 @@ final class NoUnusedImports extends Check
             return;
         }
 
-        $doc = preg_replace('/(?<![\w.+-])[\w.+-]+@[\w.-]+/', ' ', $text)
+        $doc = preg_replace([
+            '/(?<![\w.+-])[\w.+-]+@[\w.-]+/',
+            <<<'REGEX'
+            ~[{,]\s*(?:\*\h*)?
+             (?: [\w\x80-\xff-]+ | "(?:[^"\\]|\\.)*" | '(?:[^'\\]|\\.)*' )
+             \??\s*:(?!:) # Keep class constants such as Status::Open.
+            ~x
+            REGEX,
+        ], ' ', $text)
             ?? throw new ParserException('Cannot parse PHPDoc: '.preg_last_error_msg());
         $tags = strstr($doc, '@');
         if ($tags === false) {

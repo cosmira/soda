@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+## 3.0.125 - 2026-12-17
+
+- Ignore PHPDoc array shape keys when checking unused imports, while preserving references in field types and class constants.
+
 ## 3.0.124 - 2026-12-17
 
 - Index configured contracts once per rule and avoid rescanning project signatures for every file in NoUnusedParameters.

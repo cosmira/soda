@@ -31,6 +31,17 @@ final class NoUnusedImportsTest extends TestCase
         self::assertStringContainsString('Cannot parse PHPDoc', $issues[0]->message);
     }
 
+    #[TestWith(['use Lib\Check; /** @return array{"a\" Check": int} */ function rows() {}', 1])]
+    #[TestWith(['use Lib\Check; /** @return array{"a\" Check": Check} */ function rows() {}', 0])]
+    #[TestWith(["use Lib\\Check; /** @return array{'Check'?: string} */ function rows() {}", 1])]
+    #[TestWith(['use Lib\Check; /** @return array{Check: string} */ function rows() {}', 1])]
+    #[TestWith(['use Lib\Check; /** @return array{id: int, check?: bool} */ function rows() {}', 1])]
+    #[TestWith(['use Lib\Check; /** @return array{outer: array{"Check": int}} */ function rows() {}', 1])]
+    #[TestWith(["use Lib\\Check; /** @return array{\n *   Check: int,\n * } */ function rows() {}", 1])]
+    #[TestWith(['use Lib\Check; /** @return array{Check: Check} */ function rows() {}', 0])]
+    #[TestWith(['use Lib\Check; /** @return array{int, Check::ID} */ function rows() {}', 0])]
+    #[TestWith(['use Lib\Check; /** @return ($flag is true ? Check : Other) */ function rows() {}', 0])]
+    #[TestWith(['use Lib\Check; /** @return callable(): Check */ function rows() {}', 0])]
     #[TestWith(['use Lib\Check; /** @return Other::Check */ function rows() {}', 1])]
     #[TestWith(['use Lib\Check; /** @see Other::check() */ class Limit {}', 1])]
     #[TestWith(['use Lib\Check; /** @return array{id:Check::ID} */ function rows() {}', 0])]
