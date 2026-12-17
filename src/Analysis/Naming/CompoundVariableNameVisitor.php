@@ -217,14 +217,13 @@ final class CompoundVariableNameVisitor extends FactVisitor
             return;
         }
 
-        $words = $this->words($variable->name);
-        $isSingleWord = count($words) < 2;
-        if ($isSingleWord) {
+        $key = $this->scope['key'].'$'.$variable->name;
+        if (isset($this->seen[$key])) {
             return;
         }
 
-        $key = $this->scope['key'].'$'.$variable->name;
-        if (isset($this->seen[$key])) {
+        $words = $this->words($variable->name);
+        if (count($words) < 2) {
             return;
         }
 
@@ -247,29 +246,19 @@ final class CompoundVariableNameVisitor extends FactVisitor
      */
     private function words(string $name): array
     {
+        $boundary = '/_+|(?<=[a-z])(?=[A-Z])|(?<=[A-Z])(?=[A-Z][a-z])|(?<=\d)(?=[a-zA-Z])/';
+        $parts = preg_split($boundary, $name);
+        if ($parts === false) {
+            throw new ParserException('Cannot split identifier: '.preg_last_error_msg());
+        }
+
         $words = [];
-        foreach (explode('_', $name) as $segment) {
-            if ($segment === '') {
+        foreach ($parts as $part) {
+            if ($part === '') {
                 continue;
             }
 
-            $matches = [];
-            if (preg_match_all('/[A-Z]+(?=[A-Z][a-z]|$)\d*|[A-Z]?[a-z]+\d*/', $segment, $matches) === false) {
-                throw new ParserException('Cannot split identifier: '.preg_last_error_msg());
-            }
-
-            $segmentWords = $matches[0];
-            if ($segmentWords === []) {
-                $segmentWords = [$segment];
-            }
-
-            foreach ($segmentWords as $word) {
-                if ($word === '') {
-                    continue;
-                }
-
-                $words[] = strtolower($word);
-            }
+            $words[] = strtolower($part);
         }
 
         return $words;

@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+## 3.0.130 - 2026-12-17
+
+- Count numbered acronyms in local variable and parameter names without dropping digits or non-ASCII bytes.
+
 ## 3.0.129 - 2026-12-17
 
 - Resolve private methods in the caller’s scope for calls on descendant objects. Look up named methods directly instead of scanning the entire class on each call.

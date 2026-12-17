@@ -41,6 +41,14 @@ final class CompoundIdentifierWordsTest extends TestCase
         yield 'proper brand' => ['openAI', ['open', 'ai']];
         yield 'mixed brand' => ['iOS', ['i', 'os']];
         yield 'digits belong to word' => ['sha256', ['sha256']];
+        yield 'numbered acronym' => ['HTTP2Client', ['http2', 'client']];
+        yield 'numbered acronym after a word' => ['readUTF8File', ['read', 'utf8', 'file']];
+        yield 'numbered acronyms' => ['HTTP2APIClient', ['http2', 'api', 'client']];
+        yield 'numbered acronym at the end' => ['supportsTLS13', ['supports', 'tls13']];
+        yield 'numeric segment before a word' => ['section_2Title', ['section', '2', 'title']];
+        yield 'repeated separators' => ['__SHA256__Hash__', ['sha256', 'hash']];
+        yield 'zero is a word' => ['part_0', ['part', '0']];
+        yield 'non-ASCII bytes stay in the word' => ['françaisName', ['français', 'name']];
         yield 'proper name' => ['TaylorOtwell', ['taylor', 'otwell']];
     }
 }

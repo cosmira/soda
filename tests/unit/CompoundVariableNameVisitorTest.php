@@ -16,6 +16,15 @@ final class CompoundVariableNameVisitorTest extends TestCase
 {
     use ParsesPhpSnippets;
 
+    public function testNumberedAcronymCountsTowardsTheLimit(): void
+    {
+        $source = '<?php function run($HTTP2Client) { $rawUTF8File = $HTTP2Client; }';
+        $issues = FiveRuleFixture::findings(new MaxVariableNameWords(maxWords: 2), $source);
+
+        self::assertSame([3], array_column($issues, 'value'));
+        self::assertStringContainsString('$rawUTF8File', $issues[0]->message);
+    }
+
     public function testFailedWordScanCannotDiscardACompoundName(): void
     {
         $source = '<?php function run() { $file'.str_repeat('A', 2000).'1Name = 1; }';
@@ -24,6 +33,8 @@ final class CompoundVariableNameVisitorTest extends TestCase
         $previous = ini_set('pcre.backtrack_limit', '500');
 
         try {
+            self::assertSame([3], array_column(FiveRuleFixture::findings($rule, $source), 'value'));
+            ini_set('pcre.backtrack_limit', '5');
             $issues = FiveRuleFixture::findings($rule, $source);
         } finally {
             ini_set('pcre.backtrack_limit', $previous);
