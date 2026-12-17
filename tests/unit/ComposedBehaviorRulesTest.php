@@ -15,6 +15,22 @@ use PHPUnit\Framework\TestCase;
 
 final class ComposedBehaviorRulesTest extends TestCase
 {
+    #[TestWith(['next', ['Plain', 'Combined', 'Derived']])]
+    #[TestWith(['Next', []])]
+    #[TestWith(['*', []])]
+    public function testQuotedConstructorTargetsWireTheSameDelegate(string $field, array $expected): void
+    {
+        $body = 'private $next;
+            function __construct($repo) { $this->{"'.$field.'"} = $repo; }
+            function save() { return $this->next->save(); }';
+        $findings = $this->findings(new NoTrivialDelegatingClasses, [
+            '<?php class Plain { '.$body.' } trait Forward { '.$body.' }
+            class Combined { use Forward; } class Derived extends Plain {}',
+        ]);
+
+        self::assertEqualsCanonicalizing($expected, array_column($findings, 'class'));
+    }
+
     public function testConditionalTraitsCannotProveTransparentDelegation(): void
     {
         $policy = 'trait Policy { function run($item) { authorize($item); return $this->next->save($item); } }';

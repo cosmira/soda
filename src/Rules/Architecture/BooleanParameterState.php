@@ -92,8 +92,23 @@ trait BooleanParameterState
             $target = $target->var;
         }
 
-        return $target instanceof PropertyFetch && $target->name instanceof Identifier
-            && $this->isReceiver($target->var);
+        return $this->ownProperty($target) !== null;
+    }
+
+    /**
+     * Literal property names keep their case even when written in braces.
+     */
+    private function ownProperty(Node $target): ?string
+    {
+        if (! $target instanceof PropertyFetch || ! $this->isReceiver($target->var)) {
+            return null;
+        }
+
+        return match (true) {
+            $target->name instanceof Identifier           => $target->name->toString(),
+            $target->name instanceof Node\Scalar\String_  => $target->name->value,
+            default                                       => null,
+        };
     }
 
     /**
@@ -187,16 +202,12 @@ trait BooleanParameterState
      */
     private function isReadonlyProperty(Node $target, mixed $class): bool
     {
-        $isKnownProperty = $target instanceof PropertyFetch && $target->name instanceof Identifier;
-        if (! $isKnownProperty) {
+        $name = $this->ownProperty($target);
+        if ($name === null || ! $class instanceof Stmt\Class_) {
             return false;
         }
 
-        if (! $this->isReceiver($target->var) || ! $class instanceof Stmt\Class_) {
-            return false;
-        }
-
-        $property = $class->getProperty($target->name->toString());
+        $property = $class->getProperty($name);
 
         return $property instanceof Stmt\Property && ($property->isReadonly() || $class->isReadonly());
     }

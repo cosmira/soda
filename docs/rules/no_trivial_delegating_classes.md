@@ -14,6 +14,8 @@ Several traits can require the same abstract method. Soda checks the concrete im
 
 Soda recognizes direct wiring such as `$this->next = $repository` when `$repository` is a constructor parameter. A dynamic variable such as `$$key` selects a dependency at runtime, so the class does more than forward calls. This applies to plain classes, inherited constructors and traits.
 
+Soda treats `$this->{"next"}` and `$this->next` as the same property. Property names are case-sensitive. Computed names stay unresolved.
+
 A method that stores a parameter or a result in `$_SESSION` has an observable side effect. Only local copies with a known source qualify as simple forwarding.
 
 Soda treats `$this->{"repo"}->{"save"}()` like `$this->repo->save()`.

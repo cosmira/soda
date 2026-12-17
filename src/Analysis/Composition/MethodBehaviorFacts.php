@@ -9,9 +9,9 @@ use Cosmira\Soda\Analysis\Complexity\CompoundConditionScope;
 use Cosmira\Soda\Analysis\Complexity\StatementLists;
 use Cosmira\Soda\Analysis\Control\TypeDispatchAnalysis;
 use Cosmira\Soda\Analysis\ForwardedCall;
-use Cosmira\Soda\Analysis\Structure\Delegation\TrivialDelegatingMethodProbe;
 use Cosmira\Soda\Analysis\Usage\ParameterRead;
 use PhpParser\Node\Expr;
+use PhpParser\Node\Scalar\String_;
 use PhpParser\Node\Stmt;
 use PhpParser\NodeFinder;
 
@@ -31,15 +31,21 @@ final class MethodBehaviorFacts
      */
     public static function collect(Stmt\ClassMethod $method, string $owner, ?string $scope): array
     {
+        $target = (new ForwardedCall)->target($method);
+        $delegate = null;
+        if (! $method->isStatic() && $target !== null && str_starts_with($target, '@property:')) {
+            [$delegate] = explode('::', substr($target, strlen('@property:')), 2);
+        }
+
         return [
             'name'        => $method->name->toString(), 'line' => $method->getStartLine(),
             'visibility'  => self::visibility($method),
             'abstract'    => $method->isAbstract(), 'static' => $method->isStatic(),
             'scope'       => $scope,
             'origin'      => strtolower($owner).'::'.$method->name->toLowerString(),
-            'delegate'    => (new TrivialDelegatingMethodProbe)->delegatedProperty($method),
+            'delegate'    => $delegate,
             'constructor' => self::constructor($method),
-            'target'      => (new ForwardedCall)->target($method),
+            'target'      => $target,
             'dispatches'  => (new TypeDispatchAnalysis)->decisions($method),
             'conditions'  => self::conditions($method),
         ];
@@ -95,11 +101,15 @@ final class MethodBehaviorFacts
     private static function directProperty(Expr $property): ?string
     {
         $isDirect = $property instanceof Expr\PropertyFetch && $property->var instanceof Expr\Variable;
-        if (! $isDirect || $property->var->name !== 'this' || $property->name instanceof Expr) {
+        if (! $isDirect || $property->var->name !== 'this') {
             return null;
         }
 
-        return $property->name->toString();
+        return match (true) {
+            $property->name instanceof String_ && preg_match('/^[a-zA-Z_\x80-\xff][a-zA-Z0-9_\x80-\xff]*$/D', $property->name->value) => $property->name->value,
+            $property->name instanceof Expr                                                                                           => null,
+            default                                                                                                                   => $property->name->toString(),
+        };
     }
 
     /**
@@ -114,6 +124,10 @@ final class MethodBehaviorFacts
         foreach ((new CompoundConditionScope)->conditions($method->stmts ?? []) as $condition) {
             $properties = [];
             foreach ((new NodeFinder)->findInstanceOf($condition, Expr\PropertyFetch::class) as $property) {
+                if ($property->name instanceof Expr) {
+                    continue;
+                }
+
                 $name = self::directProperty($property);
                 if ($name !== null) {
                     $properties[$name] = true;

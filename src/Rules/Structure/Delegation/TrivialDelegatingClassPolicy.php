@@ -11,6 +11,7 @@ use PhpParser\Node\Expr\PropertyFetch;
 use PhpParser\Node\Expr\Variable;
 use PhpParser\Node\Identifier;
 use PhpParser\Node\Name;
+use PhpParser\Node\Scalar\String_;
 use PhpParser\Node\Stmt\Class_;
 use PhpParser\Node\Stmt\Expression;
 
@@ -97,15 +98,14 @@ final class TrivialDelegatingClassPolicy
      */
     private function propertyName(mixed $expression): ?string
     {
-        $isDynamicProperty = ! $expression instanceof PropertyFetch || ! $expression->name instanceof Identifier;
-        if ($isDynamicProperty) {
+        if (! $expression instanceof PropertyFetch || ! $expression->var instanceof Variable || $expression->var->name !== 'this') {
             return null;
         }
 
-        $isOwnProperty = $expression->var instanceof Variable && $expression->var->name === 'this';
-
-        return $isOwnProperty
-            ? $expression->name->toString()
-            : null;
+        return match (true) {
+            $expression->name instanceof Identifier => $expression->name->toString(),
+            $expression->name instanceof String_    => $expression->name->value,
+            default                                 => null,
+        };
     }
 }

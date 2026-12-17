@@ -49,6 +49,9 @@ final class Preference
 PHP));
     }
 
+    #[TestWith(['$this->{"visible"} = $value;', 0])]
+    #[TestWith(['$this->{"options"}["visible"] = $value;', 0])]
+    #[TestWith(['$this->{"visible".$value} = $value;', 1])]
     #[TestWith(['$this->visible = $value;', 0])]
     #[TestWith(['$this->options["visible"] = $value;', 0])]
     #[TestWith(['$this->options[$value] = true;', 1])]
@@ -127,6 +130,8 @@ PHP));
         yield 'promoted state also controls behavior' => ['final readonly class Preference { public function __construct(public bool $enabled) { if ($enabled) send(); } }', 1];
         yield 'promoted flag forwarded' => ['final readonly class Preference { public function __construct(public bool $enabled) { setup($enabled); } }', 1];
         yield 'readonly class' => ['final readonly class Preference { public bool $enabled; public function __construct(bool $enabled) { $this->enabled = $enabled; } }', 0];
+        yield 'literal property' => ['final readonly class Preference { public bool $enabled; public function __construct(bool $enabled) { $this->{"enabled"} = $enabled; } }', 0];
+        yield 'literal property case matters' => ['final readonly class Preference { public bool $enabled; public function __construct(bool $enabled) { $this->{"Enabled"} = $enabled; } }', 1];
         yield 'readonly property' => ['final class Preference { private readonly bool $enabled; public function __construct(bool $enabled) { $this->enabled = $enabled; } }', 0];
         yield 'nullable state' => ['final readonly class Preference { public ?bool $enabled; public function __construct(?bool $enabled) { $this->enabled = $enabled; } }', 0];
         yield 'union state' => ['final readonly class Preference { public bool|string $enabled; public function __construct(bool|string $enabled) { $this->enabled = $enabled; } }', 0];

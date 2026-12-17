@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+## 3.0.113 - 2026-12-17
+
+- Recognize quoted property names in boolean state assignments and constructor wiring.
+
 ## 3.0.112 - 2026-12-17
 
 - Reject invalid method_exists argument lists when inferring which parameters a computed call needs.
