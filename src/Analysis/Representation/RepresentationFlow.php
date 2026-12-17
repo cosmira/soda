@@ -461,7 +461,11 @@ final class RepresentationFlow
                     return null;
                 }
 
-                $value = $this->expression($parameter['default'], $env, $frame);
+                $value = $this->argumentValue($parameter['default'], $env, $frame);
+                if ($value === null) {
+                    return null;
+                }
+
                 $env[$name] = $value;
             }
 

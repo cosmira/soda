@@ -14,6 +14,8 @@ for reviewing whether the conversions have a useful purpose.
 
 An attempt to instantiate an abstract class leaves a partial path. A static method on that class can still participate in a confirmed path.
 
+An unresolved argument or default expression stops the path even when the callee ignores that parameter. An existing `mixed` input can still pass through an unused parameter.
+
 A positional argument after a named argument makes the path partial. A named call may omit trailing defaults. A parameter with a default before a required parameter must still be supplied.
 
 Calling `$object->__construct()` explicitly can change an existing object, so the path stays partial. For a class without a constructor, Soda accepts positional arguments and leaves named or unpacked arguments unresolved.

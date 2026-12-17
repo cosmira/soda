@@ -346,6 +346,10 @@ trait RepresentationExpressions
     {
         $receiver = $node['receiver'] === null ? null : $this->expression($node['receiver'], $env, $frame);
         $args = $this->arguments($node['args'], $env, $frame);
+        if ($args === null) {
+            return $this->value(self::TYPE_UNKNOWN);
+        }
+
         if ($node['kind'] === 'function') {
             $callables = $this->callables;
             $callable = $callables[$node['name']] ?? null;
@@ -397,18 +401,44 @@ trait RepresentationExpressions
     }
 
     /**
+     * An opaque input can pass through mixed. A failed evaluation invalidates the call.
+     *
+     * @param Expression           $node
+     * @param array<string, Value> $env
+     * @param Frame                $frame
+     *
+     * @return Value|null
+     */
+    private function argumentValue(array $node, array &$env, array $frame): ?array
+    {
+        $epoch = $this->epoch;
+        $value = $this->expression($node, $env, $frame);
+
+        return $epoch === $this->epoch ? $value : null;
+    }
+
+    /**
      * Evaluate each argument at its own source location before binding named inputs.
      *
      * @param Frame                $frame
      * @param array<string, Value> $env
      * @param list<Input>          $arguments
      *
-     * @return list<Argument>
+     * @return list<Argument>|null
      */
-    private function arguments(array $arguments, array &$env, array $frame): array
+    private function arguments(array $arguments, array &$env, array $frame): ?array
     {
-        return array_map(fn (array $argument): array => [...$argument,
-            'value' => $this->expression($argument['value'], $env, $frame)], $arguments);
+        $args = [];
+        foreach ($arguments as $argument) {
+            $value = $this->argumentValue($argument['value'], $env, $frame);
+            if ($value === null) {
+                return null;
+            }
+
+            $args[] = [...$argument, 'value' => $value];
+        }
+
+        return $args;
     }
 
     /**
@@ -423,6 +453,10 @@ trait RepresentationExpressions
     private function construct(array $node, array &$env, array $frame): array
     {
         $args = $this->arguments($node['args'], $env, $frame);
+        if ($args === null) {
+            return $this->value(self::TYPE_UNKNOWN);
+        }
+
         $class = $node['class'];
         $type = $this->types[$class ?? ''] ?? null;
         if ($class === null || $type === null || ! $type['eligible']) {
@@ -448,10 +482,9 @@ trait RepresentationExpressions
             return $object;
         }
 
-        $name = $type['name'];
-        $object = $this->visit($object, $this->point($frame, $node, 'create '.$name));
+        $object = $this->visit($object, $this->point($frame, $node, 'create '.$type['name']));
 
-        return $this->reconstructed($object, $frame, $node, $name);
+        return $this->reconstructed($object, $frame, $node, $type['name']);
     }
 
     /**

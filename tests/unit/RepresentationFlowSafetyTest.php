@@ -201,6 +201,48 @@ final class RepresentationFlowSafetyTest extends TestCase
         }
     }
 
+    #[TestWith(['consume(missing())'])]
+    #[TestWith(['consume(missing(), unreachable())'])]
+    #[TestWith(['consume()'])]
+    #[TestWith(['new Sink(missing())'])]
+    #[TestWith(['new Marker(missing())'])]
+    public function testAnIgnoredArgumentStillHasToBeEvaluated(string $call): void
+    {
+        $report = $this->report(['final class Marker {}
+        final class Sink { public function __construct(mixed $value) {} }
+        function consume(mixed $value = missing, mixed $next = null): void {}
+        final readonly class Text {
+            public function __construct(private string $text) {}
+            public function value(): string { return $this->text; }
+        }
+        function run(Text $input): Text {
+            '.$call.';
+            return new Text(trim($input->value()));
+        }']);
+
+        self::assertSame([], $report['candidates']);
+        self::assertNotEmpty($report['partial']);
+        if ($call !== 'consume()') {
+            self::assertStringContainsString('missing', (string) json_encode($report['partial']));
+        }
+        self::assertStringNotContainsString('unreachable', (string) json_encode($report['partial']));
+    }
+
+    public function testAnUnusedMixedInputDoesNotInterruptThePath(): void
+    {
+        $report = $this->report(['function consume(mixed $value): void {}
+        final readonly class Text {
+            public function __construct(private string $text) {}
+            public function value(): string { return $this->text; }
+        }
+        function run(Text $input, mixed $context): Text {
+            consume($context);
+            return new Text(trim($input->value()));
+        }']);
+
+        self::assertCount(1, $report['candidates']);
+    }
+
     public function testUnresolvedConstructorOperationStopsFurtherInitialization(): void
     {
         $report = $this->report([

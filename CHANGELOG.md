@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+## 3.0.110 - 2026-12-17
+
+- Stop representation analysis at the first unresolved argument or default expression, including ignored constructor arguments.
+
 ## 3.0.109 - 2026-12-17
 
 - Stop representation analysis at named calls that omit a defaulted parameter before a required one.
