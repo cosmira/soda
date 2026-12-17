@@ -114,6 +114,14 @@ final class NoReassignedParametersTest extends TestCase
     public static function bodies(): array
     {
         return [
+            ['str_replace("a", "b", "a", $input);', 1],
+            ['str_ireplace("a", "b", "A", $input);', 1],
+            ['preg_replace("/a/", "b", "a", -1, $input);', 1],
+            ['preg_filter("/a/", "b", "a", -1, $input);', 1],
+            ['preg_replace_callback("/a/", fn () => "b", "a", -1, $input);', 1],
+            ['preg_replace_callback_array(["/a/" => fn () => "b"], "a", -1, $input);', 1],
+            ['str_replace("a", "b", $input);', 0],
+            ['preg_replace("/a/", "b", "a", $input);', 0],
             ['parse_str(...$args, result: $input);', 1],
             ['parse_str(...$input);', 0],
             ['parse_str(string: $input, result: $output);', 0],

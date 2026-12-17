@@ -14,7 +14,10 @@ A native function can replace an input through an output argument.
 For example, `parse_str($query, $input)` replaces `$input` with the parsed array.
 Use a separate variable such as `$fields` for the result. Soda checks `result`
 in `parse_str`, `percent` in `similar_text` and `matches` in `preg_match`
-and `preg_match_all`. Positional and named arguments both count.
+and `preg_match_all`. The `count` argument in `str_replace`, `str_ireplace`,
+`preg_replace`, `preg_filter`, `preg_replace_callback` and
+`preg_replace_callback_array` receives the number of replacements.
+Positional and named arguments both count.
 
 Soda checks calls resolved to the global function, including imported aliases.
 An unqualified call inside a namespace may refer to a local function.

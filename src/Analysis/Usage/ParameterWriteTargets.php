@@ -19,10 +19,16 @@ final class ParameterWriteTargets
      * Output-only slots by zero-based position and PHP argument name.
      */
     private const OUTPUTS = [
-        'preg_match'     => [2, 'matches'],
-        'preg_match_all' => [2, 'matches'],
-        'similar_text'   => [2, 'percent'],
-        'parse_str'      => [1, 'result'],
+        'preg_match'                  => [2, 'matches'],
+        'preg_match_all'              => [2, 'matches'],
+        'similar_text'                => [2, 'percent'],
+        'parse_str'                   => [1, 'result'],
+        'str_replace'                 => [3, 'count'],
+        'str_ireplace'                => [3, 'count'],
+        'preg_replace'                => [4, 'count'],
+        'preg_filter'                 => [4, 'count'],
+        'preg_replace_callback'       => [4, 'count'],
+        'preg_replace_callback_array' => [3, 'count'],
     ];
 
     /**

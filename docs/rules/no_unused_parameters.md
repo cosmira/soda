@@ -55,6 +55,9 @@ does not read its incoming value. In `parse_str($query, $input)`, a later
 `return $input;` reads the result. In `parse_str($input, $input)`, the first
 argument still reads the original value. A failed regular expression can
 leave `$matches` unchanged, so a later read can still use the incoming value.
+The same applies to `$count` in `preg_replace_callback_array` when a pattern
+fails to compile. In `str_replace("a", "b", $text, $count)`, a later
+`return $count;` reads the replacement count.
 Writing through a reference parameter also counts as useful output.
 
 Switch labels run in order until one matches. Falling through to another

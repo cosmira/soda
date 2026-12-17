@@ -339,8 +339,8 @@ final readonly class ParameterUseAnalysis
         $written = $this->write($output, $result);
         $name = ParameterRead::functionName($call);
 
-        // A pattern error can leave the matches variable untouched.
-        return ! $name instanceof Expr && in_array($name?->toLowerString(), ['preg_match', 'preg_match_all'], true)
+        // A pattern error can leave these destinations untouched.
+        return ! $name instanceof Expr && in_array($name?->toLowerString(), ['preg_match', 'preg_match_all', 'preg_replace_callback_array'], true)
             ? $this->join([$result, $written]) : $written;
     }
 

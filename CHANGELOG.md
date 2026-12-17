@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+## 3.0.100 - 2026-12-17
+
+- Recognize replacement counts as output arguments when checking reassigned, unused and mode parameters.
+
 ## 3.0.99 - 2026-12-17
 
 - Skip unmeasured conditions when checking structural facts directly with MaxBooleanConditions.

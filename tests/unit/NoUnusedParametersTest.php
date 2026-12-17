@@ -393,6 +393,11 @@ final class NoUnusedParametersTest extends TestCase
 
     public static function cases(): iterable
     {
+        yield 'replacement count replaces input' => ['str_replace("a", "b", "a", $input); return $input;', 1];
+        yield 'named count before subject' => ['str_ireplace(count: $input, subject: $input, search: "a", replace: "b");', 0];
+        yield 'pattern replacement count' => ['preg_replace("/a/", "b", "a", count: $input); return $input;', 1];
+        yield 'callback array count only' => ['preg_replace_callback_array($patterns, "a", count: $input);', 1];
+        yield 'invalid callback pattern preserves count' => ['preg_replace_callback_array($patterns, "a", count: $input); return $input;', 0];
         yield 'explicit result after unpack' => ['parse_str(...$args, result: $input); return $input;', 1];
         yield 'prior unpack reads the result variable' => ['parse_str(...$input, result: $input);', 0];
         yield 'output is a property of the parameter' => ['parse_str("x=1", $input->result);', 0];
