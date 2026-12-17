@@ -20,6 +20,8 @@ use PhpParser\NodeFinder;
 )]
 final class NoNonIteratingLoops extends Check
 {
+    use ControlExits;
+
     /**
      * Identify the rule in configuration and reports.
      */
@@ -50,12 +52,12 @@ final class NoNonIteratingLoops extends Check
                 continue;
             }
 
-            if (! StatementLists::doesEndWithExit($loop->stmts)) {
+            if (! self::doesExitLoop($loop, $loop->stmts)) {
                 continue;
             }
 
             $statements = array_merge($loop->stmts, ...(new StatementLists)->within($loop));
-            if ($this->hasJump($statements)) {
+            if (self::continuations($loop, $statements) !== []) {
                 continue;
             }
 
@@ -77,22 +79,6 @@ final class NoNonIteratingLoops extends Check
             'Stmt_Foreach' => 'Every path exits on the first pass. Keep foreach if reading just one item from a lazy iterable is intentional.',
             default        => 'Every path exits on the first pass. Express the single operation directly and preserve the empty case.',
         };
-    }
-
-    /**
-     * A jump in a nested callable cannot change the enclosing iteration.
-     *
-     * @param Node[] $statements
-     */
-    private function hasJump(array $statements): bool
-    {
-        foreach ($statements as $statement) {
-            if ($statement instanceof Stmt\Continue_ || $statement instanceof Stmt\Goto_) {
-                return true;
-            }
-        }
-
-        return false;
     }
 
     /**

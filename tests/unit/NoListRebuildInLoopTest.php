@@ -64,6 +64,17 @@ final class NoListRebuildInLoopTest extends TestCase
     #[TestWith(['$items = []; for (; false;) { $items = [...$items, 1]; }', 0])]
     #[TestWith(['$items = []; for (; false, ready();) { $items = [...$items, 1]; }', 1])]
     #[TestWith(['$items = []; for (; ready(), false;) { $items = [...$items, 1]; }', 0])]
+    #[TestWith(['$items = []; while (ready()) { $items = [...$items, 1]; if (more()) { continue; } break; }', 1])]
+    #[TestWith(['$items = []; while (ready()) { $items = [...$items, 1]; continue 1; }', 1])]
+    #[TestWith(['$items = []; while (ready()) { $items = [...$items, 1]; foreach ($rows as $row) { continue; } break; }', 0])]
+    #[TestWith(['$items = []; while (ready()) { $items = [...$items, 1]; foreach ($rows as $row) { continue 2; } break; }', 1])]
+    #[TestWith(['$items = []; while (ready()) { if (skip()) { continue; } $items = [...$items, 1]; break; }', 0])]
+    #[TestWith(['$items = []; while (ready()) { $items = [...$items, 1]; switch ($key) { case 1: continue 2; } break; }', 1])]
+    #[TestWith(['while (ready()) { $items = []; foreach ($rows as $row) { $items = [...$items, 1]; continue 2; } }', 0])]
+    #[TestWith(['$items = []; while (ready()) { if (done()) { $items = [...$items, 1]; break; } else { continue; } }', 0])]
+    #[TestWith(['$items = []; while (ready()) { if (more()) { $items = [...$items, 1]; continue; } break; }', 1])]
+    #[TestWith(['$items = []; while (ready()) { foreach ($rows as $row) { $items = [...$items, 1]; break; } }', 1])]
+    #[TestWith(['$items = []; while (ready()) { if (done()) { $items = [...$items, 1]; break; } }', 0])]
     public function testBoundaries(string $code, int $count): void
     {
         self::assertCount($count, FiveRuleFixture::findings(new NoListRebuildInLoop, '<?php '.$code));

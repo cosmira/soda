@@ -42,6 +42,9 @@ final class PreferCombinedGuardsTest extends TestCase
         yield 'same returned value' => ['function check(bool $first, bool $second): int { if ($first) { return 0; } if ($second) { return 0; } return 1; }', 1];
         yield 'different exit kinds' => ['function check(bool $first, bool $second): void { if ($first) { return; } if ($second) { throw new \RuntimeException("no"); } work(); }', 0];
         yield 'different returned values' => ['function check(bool $first, bool $second): int { if ($first) { return 0; } if ($second) { return 2; } return 1; }', 0];
+        yield 'explicit first continue level' => ['function check() { while (ready()) { if (skip()) { continue; } if (busy()) { continue 1; } } }', 1];
+        yield 'explicit first break level' => ['function check() { while (ready()) { if (done()) { break; } if (busy()) { break 1; } } }', 1];
+        yield 'different jump kinds' => ['function check() { while (ready()) { if (done()) { break; } if (busy()) { continue 1; } } }', 0];
         yield 'different break levels' => ['function check(array $grid): void { foreach ($grid as $row) { foreach ($row as $item) { if ($item->gone) { break; } if ($item->hidden) { break 2; } work($item); } } }', 0];
         yield 'multiline exits still match' => ["function check(bool \$first, bool \$second): void { if (\$first) {\n        return;\n    }\n\n    if (\$second) {\n        return;\n    }\n}", 1];
         yield 'else keeps the branch open' => ['function check(bool $first, bool $second): void { if ($first) { return; } else { work(); } if ($second) { return; } work(); }', 0];

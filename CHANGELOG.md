@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Resolve numbered continues across nested loops and switches when checking for repeated list copies and loops that exit on the first pass.
+- Recognize an explicit first jump level as equivalent to the default in adjacent guards.
+
 ## 3.0.71 - 2026-12-17
 
 - Avoid traversing shared interfaces and traits once per inheritance path when checking parameters, names, private state and effective class metrics.

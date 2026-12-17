@@ -24,6 +24,7 @@ use PhpParser\NodeFinder;
 )]
 final class NoListRebuildInLoop extends Check
 {
+    use ControlExits;
     use LocalReturns;
 
     /**
@@ -72,15 +73,11 @@ final class NoListRebuildInLoop extends Check
         }
 
         /** @var Stmt\For_|Stmt\Foreach_|Stmt\While_|Stmt\Do_ $loop */
-        $body = StatementLists::executable($loop->stmts);
-        $last = end($body);
-        $continues = $last instanceof Stmt\Continue_ && ! $last->num instanceof Node;
-        if ($this->isFalseCondition($loop) || (! $continues && StatementLists::doesEndWithExit($body))) {
+        if ($this->isFalseCondition($loop)) {
             return;
         }
 
-        $statements = array_merge($loop->stmts, ...(new StatementLists)->within($loop));
-        $copies = array_filter($statements, fn (Node $statement): bool => $this->isCopy($statement, $name));
+        $copies = $this->repeatedCopies($loop, $name);
         if ($copies === [] || $this->hasOtherUse($loop, $name, count($copies)) || $this->hasAlias($file, $initial, $name)) {
             return;
         }
@@ -89,6 +86,44 @@ final class NoListRebuildInLoop extends Check
             yield new Violation($this->id(), $file->path, 1, 0, line: $copy->getStartLine(),
                 message: sprintf('Append to $%s with [] for one value or array_push for a list instead of copying previous entries.', $name));
         }
+    }
+
+    /**
+     * A continuation in a sibling branch cannot repeat a copy followed by a break.
+     *
+     * @param Stmt\For_|Stmt\Foreach_|Stmt\While_|Stmt\Do_ $loop
+     *
+     * @return list<Stmt>
+     */
+    private function repeatedCopies(Node $loop, string $name): array
+    {
+        $copies = [];
+        $exits = self::doesExitLoop($loop, $loop->stmts);
+        $bodies = [$loop->stmts, ...(new StatementLists)->within($loop)];
+        $jumps = self::continuations($loop, array_merge(...$bodies));
+        foreach ($bodies as $body) {
+            $last = end($body);
+            if (! $last instanceof Stmt) {
+                continue;
+            }
+
+            $matches = array_filter($body, fn (Stmt $statement): bool => $this->isCopy($statement, $name));
+            if ($matches === []) {
+                continue;
+            }
+
+            if ($exits || self::doesExitLoop($loop, $body)) {
+                $start = end($matches)->getEndFilePos();
+                $end = $last->getEndFilePos();
+                if ($jumps === null || array_filter($jumps, static fn (int $offset): bool => $offset > $start && $offset <= $end) === []) {
+                    continue;
+                }
+            }
+
+            array_push($copies, ...array_values($matches));
+        }
+
+        return $copies;
     }
 
     /**
@@ -132,7 +167,9 @@ final class NoListRebuildInLoop extends Check
             return false;
         }
 
-        [$first, $last] = array_values($array->items);
+        $items = $array->items;
+        $first = reset($items);
+        $last = end($items);
 
         return $first->unpack && $first->value instanceof Expr\Variable && $first->value->name === $name
             && $last->key === null && ! $last->byRef && (! $last->unpack || self::isListCall($last->value));

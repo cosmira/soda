@@ -39,6 +39,8 @@ final class NoNonIteratingLoopsTest extends TestCase
     #[TestWith(['while (ready()) { $f = function () { while (more()) { continue; } }; break; }', 1])]
     #[TestWith(['while (ready()) { $f = function () { goto done; done: trace(); }; break; }', 1])]
     #[TestWith(['while (ready()) { foreach (items() as $item) { continue 2; } break; }', 0])]
+    #[TestWith(['while (ready()) { foreach (items() as $item) { if ($item) { continue; } } break; }', 1])]
+    #[TestWith(['while (ready()) { switch (state()) { case 1: continue 2; } break; }', 0])]
     public function testFindings(string $code, int $count): void
     {
         $findings = FiveRuleFixture::findings(new NoNonIteratingLoops, '<?php'.PHP_EOL.$code);

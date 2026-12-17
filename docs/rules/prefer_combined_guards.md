@@ -12,6 +12,8 @@ Enable this rule if your team prefers to combine adjacent checks for one decisio
 
 The rule reports each adjacent pair of `if` statements without `else` whose body is exactly one `return`, `throw`, `break`, or `continue`, and whose exits match: the same kind, and the same printed value, label, or break level.
 
+An omitted jump level means one, so `continue` matches `continue 1` and `break` matches `break 1`. Different levels or different kinds of jump remain separate.
+
 Trailing comments and empty statements do not count as additional work. Both guards must belong to the same statement list.
 
 Exits are compared by printed expression, ignoring surrounding formatting. The rule skips assignments inside return and throw expressions. Bodies with more than one statement, `elseif` chains, and non-adjacent guards are outside the policy.

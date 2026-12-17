@@ -9,6 +9,7 @@ use Cosmira\Soda\Analysis\FileFacts;
 use Cosmira\Soda\Contracts\Check;
 use Cosmira\Soda\Reporting\Rule;
 use Cosmira\Soda\Reporting\Violation;
+use PhpParser\Node\Expr;
 use PhpParser\Node\FunctionLike;
 use PhpParser\Node\Stmt;
 use PhpParser\NodeFinder;
@@ -23,6 +24,8 @@ use PhpParser\PrettyPrinter\Standard;
 )]
 final class PreferCombinedGuards extends Check
 {
+    use ControlExits;
+
     /**
      * Return the stable rule identifier.
      */
@@ -63,11 +66,11 @@ final class PreferCombinedGuards extends Check
      */
     private function combinablePairs(array $statements, FileFacts $facts): iterable
     {
-        $exitKey = new GuardExitKey(new Standard);
+        $printer = new Standard;
         $previous = null;
         $previousLine = null;
         foreach ($statements as $statement) {
-            $current = $exitKey->of($statement);
+            $current = $this->exitKey($statement, $printer);
             $line = $statement->getStartLine();
             if ($current !== null && $current === $previous) {
                 yield new Violation(
@@ -87,5 +90,23 @@ final class PreferCombinedGuards extends Check
             $previous = $current;
             $previousLine = $line;
         }
+    }
+
+    /**
+     * Comparing exits is safe only when evaluating their values cannot write state.
+     */
+    private function exitKey(Stmt $statement, Standard $printer): ?string
+    {
+        $exit = self::guardExit($statement);
+        if ($exit === null) {
+            return null;
+        }
+
+        [$kind, $value] = $exit;
+        if ($value instanceof Expr && StateWriteSearch::hasStateWrite($value)) {
+            return null;
+        }
+
+        return $kind.':'.($value instanceof Expr ? $printer->prettyPrintExpr($value) : ($value ?? '(none)'));
     }
 }

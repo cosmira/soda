@@ -43,6 +43,10 @@ $ids = [...$ids, ...$this->idsFor($group)];
 array_push($ids, ...$this->idsFor($group));
 ```
 
+When the loop ends with an unconditional exit, Soda looks for a `continue`
+after the copy in the same branch that can restart the loop. A `continue`
+before the copy followed by a copy and a `break` allows only one copy.
+
 Soda skips other uses of the variable in the loop, including changes in the
 loop header. It also skips keyed arrays, references in array literals and
 batches with unknown keys. A reference in another function or a closure
