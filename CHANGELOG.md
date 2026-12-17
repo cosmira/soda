@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+## 3.0.131 - 2026-12-17
+
+- Track parameter reads in PHP loop execution order, including loop updates, skipped bodies and jumps through nested statements.
+
 ## 3.0.130 - 2026-12-17
 
 - Count numbered acronyms in local variable and parameter names without dropping digits or non-ASCII bytes.

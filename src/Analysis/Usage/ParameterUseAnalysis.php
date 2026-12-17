@@ -110,6 +110,78 @@ final readonly class ParameterUseAnalysis
     }
 
     /**
+     * Test before the body except in do-while. Only fallthrough and continue reach the update.
+     *
+     * @param State $state
+     *
+     * @return State
+     */
+    private function loop(Node $loop, array $state): array
+    {
+        $isFor = $loop->getType() === 'Stmt_For';
+        $isDo = $loop->getType() === 'Stmt_Do';
+        $conditions = $this->operands($loop, 'cond');
+        $condition = $this->isConditionTrue(end($conditions));
+        $initial = $isFor ? $this->scan($this->operands($loop, 'init'), $state) : $state;
+        $entry = $isDo ? $initial : $this->scan($conditions, $initial);
+        if (! $isDo && $condition === false) {
+            return $entry;
+        }
+
+        $body = $this->resume($this->scan($this->operands($loop, 'stmts'), $entry), -1);
+        $update = $isFor ? $this->operands($loop, 'loop') : [];
+        $next = $this->scan($isDo ? $conditions : $update, $body);
+        if ($condition === true) {
+            $next['alive'] = false;
+            $next['continues'] = false;
+
+            return $next;
+        }
+
+        return $isDo ? $next : $this->join([$entry, $next]);
+    }
+
+    /**
+     * An omitted for condition is true. Other expressions may finish on the first test.
+     */
+    private function isConditionTrue(Node|false $condition): ?bool
+    {
+        if ($condition === false) {
+            return true;
+        }
+
+        $kind = $condition->getType();
+        if ($kind === 'Expr_ConstFetch' && property_exists($condition, 'name')) {
+            $constants = ['true' => true, 'false' => false, 'null' => false];
+
+            return $constants[strtolower((string) $condition->name)] ?? null;
+        }
+
+        if (in_array($kind, ['Scalar_Int', 'Scalar_Float', 'Scalar_String'], true) && property_exists($condition, 'value')) {
+            return ! in_array($condition->value, [0, 0.0, '', '0'], true);
+        }
+
+        return $this->isNonEmptyArray($condition);
+    }
+
+    /**
+     * A spread alone can expand to zero elements.
+     */
+    private function isNonEmptyArray(Node $source): ?bool
+    {
+        if ($source->getType() !== 'Expr_Array') {
+            return null;
+        }
+
+        $items = $this->operands($source, 'items');
+        if ($items === []) {
+            return false;
+        }
+
+        return in_array(false, array_column($items, 'unpack'), true) ? true : null;
+    }
+
+    /**
      * The iterable is evaluated even when there is no first key or value.
      *
      * @param State $state
@@ -119,12 +191,19 @@ final readonly class ParameterUseAnalysis
     private function iteration(Stmt\Foreach_ $loop, array $state): array
     {
         $entry = $this->scan([$loop->expr], $state);
+        $nonEmpty = $this->isNonEmptyArray($loop->expr);
+        if ($nonEmpty === false || $entry['used'] || ! $entry['continues']) {
+            return $entry;
+        }
+
         $body = $loop->byRef ? $this->unbind([$loop->valueVar], $entry) : $this->write($loop->valueVar, $entry);
         if ($loop->keyVar instanceof Expr) {
             $body = $this->write($loop->keyVar, $body);
         }
 
-        return $this->join([$entry, $this->scan($loop->stmts, $body)]);
+        $result = $this->scan($loop->stmts, $body);
+
+        return $nonEmpty === true ? $result : $this->join([$entry, $result]);
     }
 
     /**
@@ -437,8 +516,8 @@ final readonly class ParameterUseAnalysis
     /**
      * Process straight-line statements in order and join conditional paths conservatively.
      *
-     * @param array<array-key, mixed> $nodes
-     * @param State                   $state
+     * @param array<array-key, Node|null> $nodes
+     * @param State                       $state
      *
      * @return State
      */
@@ -450,7 +529,7 @@ final readonly class ParameterUseAnalysis
                 break;
             }
 
-            if (! $node instanceof Node) {
+            if ($node === null) {
                 continue;
             }
 
@@ -473,15 +552,15 @@ final readonly class ParameterUseAnalysis
         if ($pending !== []) {
             $state['jumps'] = [];
         }
-        $result = $this->node($node, $state);
+        $loop = in_array($node->getType(), ['Stmt_While', 'Stmt_For', 'Stmt_Do'], true);
+        $result = $loop
+            ? $this->loop($node, $state)
+            : $this->node($node, $state);
         if (in_array($node->getType(), ['Stmt_Return', 'Expr_Throw', 'Expr_Exit'], true)) {
             $result['continues'] = false;
         }
 
-        if (in_array($node->getType(), ['Stmt_While', 'Stmt_For'], true)) {
-            $result = $this->join([$state, $result]);
-        }
-        if (in_array($node->getType(), ['Stmt_Switch', 'Stmt_While', 'Stmt_For', 'Stmt_Foreach', 'Stmt_Do'], true)) {
+        if ($loop || in_array($node->getType(), ['Stmt_Switch', 'Stmt_Foreach'], true)) {
             // Positive levels break, negative levels continue. Both count loops and switches.
             $result = $this->resume($result, -1, 1);
             $outer = [];
@@ -496,7 +575,7 @@ final readonly class ParameterUseAnalysis
     }
 
     /**
-     * Only continue reaches the condition of a do-while loop.
+     * Continue reaches the loop update or test. Break resumes after the loop.
      *
      * @param State $state
      *
@@ -510,8 +589,8 @@ final readonly class ParameterUseAnalysis
                 continue;
             }
 
+            $state['alive'] = ($state['continues'] && $state['alive']) || $jumps[$target];
             $state['continues'] = true;
-            $state['alive'] = $state['alive'] || $jumps[$target];
             unset($jumps[$target]);
         }
 
@@ -572,7 +651,22 @@ final readonly class ParameterUseAnalysis
     }
 
     /**
-     * A bare variable statement has no consumer. Loop bodies can be skipped entirely.
+     * A syntax field can hold a single node or a sequence with omitted entries.
+     *
+     * @return list<Node>
+     */
+    private function operands(Node $node, string $field): array
+    {
+        $child = get_object_vars($node)[$field];
+        if (! is_array($child)) {
+            return $child instanceof Node ? [$child] : [];
+        }
+
+        return array_values(array_filter($child, static fn (mixed $value): bool => $value instanceof Node));
+    }
+
+    /**
+     * A bare variable statement has no consumer.
      *
      * @param State $state
      *
@@ -582,16 +676,10 @@ final readonly class ParameterUseAnalysis
     {
         $result = $state;
         foreach ($node->getSubNodeNames() as $field) {
-            if ($field === 'cond' && $node->getType() === 'Stmt_Do') {
-                $result = $this->resume($result, -1);
-            }
-
-            $child = get_object_vars($node)[$field];
-            if ($node->getType() === 'Stmt_Expression' && $child instanceof Expr && $child->getType() === 'Expr_Variable') {
+            $children = $this->operands($node, $field);
+            if ($node->getType() === 'Stmt_Expression' && ($children[0] ?? null)?->getType() === 'Expr_Variable') {
                 continue;
             }
-
-            $children = is_array($child) ? $child : [$child];
 
             $next = in_array($node->getType(), ['Stmt_Unset', 'Stmt_Global'], true)
                 ? $this->unbind($children, $result)

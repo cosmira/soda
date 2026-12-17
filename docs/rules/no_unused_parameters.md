@@ -40,6 +40,12 @@ analysis stops with the file path and the reason. Missing or conflicting depende
 
 Loop bindings, caught exceptions and destructuring can overwrite a parameter before its first read. Writing through a reference counts as output. After unset or rebinding to another reference, writes no longer reach the caller.
 
+A `for` loop runs its initializer and first condition before it can skip the body.
+The body reads the input before the update expression runs. A `continue`
+reaches the update, while a `break` skips it. A `do` loop tests its condition
+after the body. A `foreach` over an empty array skips its body. An explicit
+array element guarantees entry, while a spread alone can be empty.
+
 Creating a callable does not read the argument or variable table. For example,
 `compact("input", ?)` leaves the input unused, while `compact($input, ?)`
 reads the supplied argument immediately.

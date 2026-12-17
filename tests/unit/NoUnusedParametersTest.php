@@ -118,6 +118,18 @@ final class NoUnusedParametersTest extends TestCase
         }
     }
 
+    public function testOverrideReadsTheInputBeforeTheLoopUpdate(): void
+    {
+        $findings = $this->findings('<?php
+            class Base { function run($input = null) {} }
+            class Child extends Base {
+                function run($input = null) { for (; ready(); $input = 1) { consume($input); } }
+            }
+        ');
+
+        self::assertSame([], $findings);
+    }
+
     public function testVariadicOverrideReadsOnlyTheParentPositionsItCaptures(): void
     {
         $findings = $this->findings('<?php
@@ -469,6 +481,41 @@ final class NoUnusedParametersTest extends TestCase
         yield 'break skips later switch assignment' => ['switch (status()) { default: switch (nextValue()) { default: break 2; } $input = 2; } return $input;', 0];
         yield 'inner break does not skip outer assignment' => ['switch (status()) { default: switch (nextValue()) { default: break; } $input = 2; } return $input;', 1];
         yield 'loop exit does not leave switch' => ['switch (status()) { default: foreach (rows() as $row) { break; } $input = 1; } return $input;', 1];
+        yield 'loop header initializes before zero iterations' => ['for ($input = 1; ready(); ) {} return $input;', 1];
+        yield 'loop header reads before initialization' => ['for ($i = $input; ready(); ) {}', 0];
+        yield 'loop condition overwrites before zero iterations' => ['while ($input = nextValue()) {} return $input;', 1];
+        yield 'loop condition evaluates every expression' => ['for (; $input = nextValue(), ready(); ) {} return $input;', 1];
+        yield 'loop body reads before step' => ['for (; ready(); $input = 1) { consume($input); }', 0];
+        yield 'loop body writes before step' => ['for (; ready(); consume($input)) { $input = 1; }', 1];
+        yield 'loop body can be skipped' => ['for (; ready(); ) { $input = 1; } return $input;', 0];
+        yield 'loop step skipped by break' => ['for (; ready(); consume($input)) { break; }', 1];
+        yield 'loop step skipped by return' => ['for (; ready(); consume($input)) { return; }', 1];
+        yield 'loop step reached by continue' => ['for (; ready(); consume($input)) { continue; }', 0];
+        yield 'loop step reached through switch' => ['for (; ready(); consume($input)) { switch (status()) { default: continue 2; } }', 0];
+        yield 'loop step after conditional continue' => ['for (; ready(); consume($input)) { if (skip()) { continue; } $input = 1; }', 0];
+        yield 'loop step after overwrite and continue' => ['for (; ready(); consume($input)) { $input = 1; continue; }', 1];
+        yield 'loop step skipped by outer break' => ['for (; ready(); consume($input)) { switch (status()) { default: break 2; } }', 1];
+        yield 'loop condition omitted requires entry' => ['for (;;) { $input = 1; break; } return $input;', 1];
+        yield 'loop condition always true requires entry' => ['while (true) { $input = 1; break; } return $input;', 1];
+        yield 'loop condition false skips body' => ['while (false) { consume($input); }', 1];
+        yield 'loop condition last expression is false' => ['for (; ready(), false; consume($input)) { consume($input); }', 1];
+        yield 'loop condition zero skips body' => ['for (; 0; ) { consume($input); }', 1];
+        yield 'loop condition string zero skips body' => ['while ("0") { consume($input); }', 1];
+        yield 'loop condition empty array skips body' => ['while ([]) { consume($input); }', 1];
+        yield 'loop condition nonzero requires entry' => ['while (1) { $input = 1; break; } return $input;', 1];
+        yield 'loop condition do repeats until break' => ['do { if (stop()) { $input = 1; break; } } while (true); return $input;', 1];
+        yield 'loop condition do tests after body' => ['do { consume($input); } while (false);', 0];
+        yield 'loop step after jump through finally' => ['for (; ready(); consume($input)) { try { continue; } finally { $input = 1; } }', 1];
+        yield 'loop step skipped by throw' => ['for (; ready(); consume($input)) { throw new Exception; }', 1];
+        yield 'loop step conditional continue bypasses return' => ['for (; ready(); consume($input)) { if (skip()) { $input = 1; continue; } return; }', 1];
+        yield 'literal foreach empty skips read' => ['foreach ([] as $item) { consume($input); }', 1];
+        yield 'literal foreach empty skips binding' => ['foreach ([] as $input) {} return $input;', 0];
+        yield 'literal foreach binding overwrites' => ['foreach ([1] as $input) {} return $input;', 1];
+        yield 'literal foreach item reads before binding' => ['foreach ([$input] as $input) {}', 0];
+        yield 'literal foreach body always writes' => ['foreach ([1, 2] as $item) { $input = 1; } return $input;', 1];
+        yield 'literal foreach conditional break preserves input' => ['foreach ([1] as $item) { if (stop()) { break; } $input = 1; } return $input;', 0];
+        yield 'literal foreach unpack alone may be empty' => ['foreach ([...items()] as $input) {} return $input;', 0];
+        yield 'literal foreach explicit item after unpack' => ['foreach ([...items(), 1] as $input) {} return $input;', 1];
         yield 'break skips do condition' => ['do { break; } while ($input);', 1];
         yield 'continue crosses switch to do condition' => ['do { switch (status()) { default: continue 2; } } while ($input);', 0];
         yield 'continue reaches do condition' => ['do { continue; } while ($input);', 0];
