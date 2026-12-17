@@ -118,8 +118,13 @@ final class OrderPricer
 
 ## Scope and exceptions
 
-Every `if`, `elseif`, loop, `case`, `catch`, boolean operator, and ternary adds a
-path to the base score of one. Guard clauses can reduce nesting without reducing
+Each method or named function starts at one. Each `if`, `elseif`, loop
+(including `do … while`), `switch` case, `match` arm, `catch`, ternary and
+short-circuit boolean operator (`&&`, `||`, `and`, `or`) adds one. A default
+case or arm also counts. The score excludes parameter defaults, attributes,
+nested functions, closures and nested class bodies.
+
+Guard clauses can reduce nesting without reducing
 this branch count. A lower score does not prove that behavior is correct; retain
 all calculations and observable effects when refactoring.
 

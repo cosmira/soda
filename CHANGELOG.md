@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+## 3.0.104 - 2026-12-17
+
+- Count do-while loops in method and function complexity, including rule expressions.
+- Measure complexity during the shared syntax traversal and drop the direct dependency on sebastian/complexity.
+
 ## 3.0.103 - 2026-12-17
 
 - Include typed class constants and property setter parameters in coupling, dependency restrictions, module boundaries and cycle detection.

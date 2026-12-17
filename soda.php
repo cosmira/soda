@@ -35,9 +35,6 @@ foreach (RuleCatalog::standard() as $check) {
 // Review composed owner size separately.
 unset($checks['max_effective_class_length'], $checks['max_effective_methods_per_class']);
 
-// Only the complexity traversal needs a local visitor to skip nested scopes.
-$checks['no_anonymous_classes']->exclude([__DIR__.'/src/Analysis/ComplexityVisitor.php']);
-
 // CLI output, application environment and executable PHP configuration.
 $checks['no_direct_filesystem_mutation']->exclude([__DIR__.'/src/Commands/QualityCommand.php']);
 $checks['no_environment_reads']->exclude([__DIR__.'/src/Application.php']);

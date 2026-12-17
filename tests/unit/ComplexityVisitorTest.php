@@ -7,6 +7,7 @@ namespace Cosmira\Soda;
 use Cosmira\Soda\Analysis\ComplexityVisitor;
 use Cosmira\Soda\Tests\ParsesPhpSnippets;
 use PHPUnit\Framework\Attributes\Group;
+use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
 
 final class ComplexityVisitorTest extends TestCase
@@ -19,6 +20,38 @@ final class ComplexityVisitorTest extends TestCase
         $this->traversePhpFile($code, $visitor);
 
         return $visitor->complexity();
+    }
+
+    #[TestWith(['do { work(); } while ($ready);', 2])]
+    #[TestWith(['while ($ready) { work(); }', 2])]
+    #[TestWith(['for (;;) { break; } foreach ($items as $item) {}', 3])]
+    #[TestWith(['if ($a && $b) {} elseif ($c || $d) {}', 5])]
+    #[TestWith(['$a and $b or $c;', 3])]
+    #[TestWith(['try { return $a ? 1 : 2; } catch (Exception $e) {}', 3])]
+    #[TestWith(['switch ($a) { case 1: break; default: break; }', 3])]
+    #[TestWith(['return match ($a) { 1, 2 => true, default => false };', 3])]
+    public function testCountsDecisionsInTheBody(string $body, int $score): void
+    {
+        self::assertSame(['run' => $score], $this->parseAndCollect('<?php function run() { '.$body.' }'));
+    }
+
+    public function testOnlyExecutableBranchesBelongToTheirNamedScope(): void
+    {
+        $result = $this->parseAndCollect(<<<'PHP'
+            <?php
+            #[Label(FLAG ? 1 : 2)]
+            function outer($value = FLAG ? 1 : 2) {
+                $task = function () { do {} while (ready()); };
+                $check = fn () => first() && second();
+                class Local {
+                    const MODE = FLAG ? 1 : 2;
+                    function retry() { do {} while (again() && ready()); }
+                }
+                if ($value) { work(); }
+            }
+            PHP);
+
+        self::assertSame(['outer' => 2, 'Local::retry' => 3], $result);
     }
 
     public function testOnlyBodiesContributeScoresUnderTheirResolvedNames(): void
@@ -38,10 +71,6 @@ PHP);
         self::assertSame(['App\Task::run' => 1, 'App\retry' => 2, 'App\emptyBody' => 1], $result);
     }
 
-    /**
-     * @group enum-workaround
-     * sebastian/complexity падает с AssertionError на Enum методах.
-     */
     #[Group('enum-workaround')]
     public function testEnumMethodsDoNotCrashAndAreIncluded(): void
     {

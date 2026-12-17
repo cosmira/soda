@@ -9,6 +9,7 @@ use Cosmira\Soda\Analysis\FileFacts;
 use Cosmira\Soda\Analyzer;
 use Cosmira\Soda\Contracts\Check as SodaRule;
 use Cosmira\Soda\Reporting\Violation;
+use Cosmira\Soda\Rules\Complexity\MaxCyclomaticComplexity;
 use Cosmira\Soda\Rules\ExpressionCheck;
 use Cosmira\Soda\Support\ConfigException;
 use PHPUnit\Framework\TestCase;
@@ -59,6 +60,16 @@ PHP);
         $this->assertSame('App\\Domain\\Order', $method->class);
         $this->assertSame('Simplify this method.', $method->toArray()['message']);
         $this->assertSame(4, $selected['violations'][2]->line);
+    }
+
+    public function testPostTestLoopCrossesTheSameLimitAsAWhileLoop(): void
+    {
+        file_put_contents($this->file, '<?php function drain() { do { work(); } while (ready()); }');
+        $rule = new MaxCyclomaticComplexity(1);
+        $selected = CheckFixture::collect($this->file, [$rule], $rule->requiredAnalyses());
+
+        self::assertSame([2], array_column($selected['violations'], 'value'));
+        self::assertSame(['drain'], array_column($selected['violations'], 'method'));
     }
 
     public function testUnrequestedFactsAreNotCollected(): void
