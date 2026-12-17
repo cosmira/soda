@@ -5,13 +5,16 @@ declare(strict_types=1);
 namespace Cosmira\Soda\Tests;
 
 use Cosmira\Soda\Analysis\FactCollector;
+use Cosmira\Soda\Analysis\FileFacts;
 use Cosmira\Soda\Analysis\Runner;
 use Cosmira\Soda\Config\RuleCatalog;
 use Cosmira\Soda\Config\Soda;
 use Cosmira\Soda\Config\SodaInitFileEmitter;
 use Cosmira\Soda\Contracts\Check;
+use Cosmira\Soda\Rules\Complexity\NoAssignmentInCondition;
 use Cosmira\Soda\Rules\Complexity\NoAssignmentInReturn;
 use Cosmira\Soda\Rules\Complexity\NoChainedAssignments;
+use PhpParser\ParserFactory;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
@@ -83,6 +86,23 @@ final class AssignmentExpressionRulesTest extends TestCase
 
         $source = '<?php function cached() { return $this->items[$key] = calculate(); }';
         self::assertCount(1, $this->findings(new NoAssignmentInReturn(allowOwnerStateReturn: false), $source));
+    }
+
+    public function testAssignmentsWithoutParentAttributes(): void
+    {
+        $source = <<<'PHP'
+<?php
+if ($a =
+    $b = $c = read()) {}
+PHP;
+        $nodes = (new ParserFactory)->createForNewestSupportedVersion()->parse($source);
+        self::assertNotNull($nodes);
+        $file = new FileFacts('input.php', $source, $nodes, []);
+
+        foreach ([[new NoChainedAssignments, [2]], [new NoAssignmentInCondition, [2, 3]]] as [$rule, $lines]) {
+            $findings = iterator_to_array($rule->checkFile($file));
+            self::assertSame($lines, array_column($findings, 'line'));
+        }
     }
 
     #[DataProvider('assignmentChains')]

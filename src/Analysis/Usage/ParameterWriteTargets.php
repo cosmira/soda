@@ -22,15 +22,12 @@ final class ParameterWriteTargets
      */
     public static function from(Node $node): array
     {
-        if (AssignmentSyntax::isAssignment($node)) {
-            return [$node->var];
-        }
-
-        if ($node instanceof Expr\PreInc || $node instanceof Expr\PostInc || $node instanceof Expr\PreDec || $node instanceof Expr\PostDec) {
-            return [$node->var];
-        }
-
-        return self::declarationBindings($node);
+        return match (true) {
+            AssignmentSyntax::isAssignment($node),
+            $node instanceof Expr\PreInc, $node instanceof Expr\PostInc,
+            $node instanceof Expr\PreDec, $node instanceof Expr\PostDec => [$node->var],
+            default                                                     => self::declarationBindings($node),
+        };
     }
 
     /**

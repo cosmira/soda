@@ -10,7 +10,6 @@ use Cosmira\Soda\Contracts\Check;
 use Cosmira\Soda\Reporting\Rule;
 use Cosmira\Soda\Reporting\Violation;
 use PhpParser\Node;
-use PhpParser\Node\Expr;
 use PhpParser\NodeFinder;
 
 /**
@@ -35,34 +34,23 @@ final class NoChainedAssignments extends Check
      */
     public function checkFile(FileFacts $file): iterable
     {
-        $assignments = (new NodeFinder)->find($file->nodes, AssignmentSyntax::isAssignment(...));
-        foreach ($assignments as $assignment) {
-            if (! $this->isChainRoot($assignment)) {
-                continue;
+        $nested = [];
+        $roots = (new NodeFinder)->find($file->nodes, static function (Node $node) use (&$nested): bool {
+            if (! AssignmentSyntax::isAssignment($node) || ! AssignmentSyntax::isAssignment($node->expr)) {
+                return false;
             }
 
+            $nested[spl_object_id($node->expr)] = true;
+
+            return ! array_key_exists(spl_object_id($node), $nested);
+        });
+
+        foreach ($roots as $assignment) {
             yield new Violation(
                 rule: $this->id(), file: $file->path, value: 1, threshold: 0,
                 line: $assignment->getStartLine(),
                 message: 'Chained assignments are forbidden. Write separate assignments, preserving right-to-left evaluation, single evaluation of the value and reference semantics.',
             );
         }
-    }
-
-    /**
-     * Recognize direct right-hand nesting without reporting intermediate assignments again.
-     */
-    private function isChainRoot(Node $assignment): bool
-    {
-        $isAssignment = $assignment instanceof Expr\Assign || $assignment instanceof Expr\AssignRef || $assignment instanceof Expr\AssignOp;
-        if (! $isAssignment || ! AssignmentSyntax::isAssignment($assignment->expr)) {
-            return false;
-        }
-
-        $parent = $assignment->getAttribute('parent');
-        $isParentAssignment = $parent instanceof Expr\Assign || $parent instanceof Expr\AssignRef || $parent instanceof Expr\AssignOp;
-        $isNested = $isParentAssignment && $parent->expr === $assignment;
-
-        return ! $isNested;
     }
 }

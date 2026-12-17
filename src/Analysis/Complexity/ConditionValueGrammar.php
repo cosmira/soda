@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Cosmira\Soda\Analysis\Complexity;
 
+use Cosmira\Soda\Analysis\Usage\AssignmentSyntax;
 use PhpParser\Node;
 use PhpParser\Node\Expr;
 
@@ -41,21 +42,11 @@ final class ConditionValueGrammar
     public static function unwrap(Expr $node): Expr
     {
         $current = $node;
-        while (true) {
-            if ($current instanceof Expr\BooleanNot || $current instanceof Expr\Cast) {
-                $current = $current->expr;
-
-                continue;
-            }
-
-            if ($current instanceof Expr\Assign || $current instanceof Expr\AssignRef || $current instanceof Expr\AssignOp) {
-                $current = $current->expr;
-
-                continue;
-            }
-
-            return $current;
+        while ($current instanceof Expr\BooleanNot || $current instanceof Expr\Cast || AssignmentSyntax::isAssignment($current)) {
+            $current = $current->expr;
         }
+
+        return $current;
     }
 
     /**

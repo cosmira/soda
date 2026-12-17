@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Report chained assignments once and detect assignments in conditions when checks receive PHP-Parser trees without parent attributes.
+
 ## 3.0.76 - 2026-12-17
 
 - Avoid suggesting ??= for static properties when computing the class name can run user code twice.
