@@ -44,6 +44,13 @@ constructors retain their own signatures. Reads through `func_get_args()`,
 PHP evaluates the arguments first. In `func_get_arg($input = 0)`, the call sees the new value of the first parameter. In `func_get_arg($input)`, evaluating the index reads the original input.
 
 Only native calls have this effect. A function named `App\compact` cannot read its caller’s locals by name, even when called without a namespace prefix in its own file.
+Passing a parameter as a [native output argument](no_reassigned_parameters.md)
+does not read its incoming value. In `parse_str($query, $input)`, a later
+`return $input;` reads the result. In `parse_str($input, $input)`, the first
+argument still reads the original value. A failed regular expression can
+leave `$matches` unchanged, so a later read can still use the incoming value.
+Writing through a reference parameter also counts as useful output.
+
 Switch labels run in order until one matches. Falling through to another
 case skips its label, including any assignments in that label. A break
 preserves the value that reaches the end of the switch through finally.

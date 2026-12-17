@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Cosmira\Soda\Analysis\Usage;
 
+use Cosmira\Soda\Analysis\CallableIdentity;
 use PhpParser\Node;
 use PhpParser\Node\Expr;
 use PhpParser\Node\Stmt;
@@ -16,18 +17,61 @@ use PhpParser\Node\Stmt;
 final class ParameterWriteTargets
 {
     /**
-     * Select write targets from assignment, increment, unset, loop and catch syntax.
+     * Output-only slots by zero-based position and PHP argument name.
+     */
+    private const OUTPUTS = [
+        'preg_match'     => [2, 'matches'],
+        'preg_match_all' => [2, 'matches'],
+        'similar_text'   => [2, 'percent'],
+        'parse_str'      => [1, 'result'],
+    ];
+
+    /**
+     * Select explicit writes and output arguments of resolved native functions.
      *
      * @return list<Node>
      */
     public static function from(Node $node): array
     {
-        return match (true) {
-            AssignmentSyntax::isAssignment($node),
-            $node instanceof Expr\PreInc, $node instanceof Expr\PostInc,
-            $node instanceof Expr\PreDec, $node instanceof Expr\PostDec => [$node->var],
-            default                                                     => self::declarationBindings($node),
-        };
+        if (AssignmentSyntax::isAssignment($node)) {
+            return [$node->var];
+        }
+
+        $isUpdate = in_array($node->getType(), ['Expr_PreInc', 'Expr_PostInc', 'Expr_PreDec', 'Expr_PostDec'], true);
+        if ($isUpdate && property_exists($node, 'var') && $node->var instanceof Node) {
+            return [$node->var];
+        }
+
+        return $node instanceof Expr\FuncCall ? self::outputs($node) : self::declarationBindings($node);
+    }
+
+    /**
+     * A namespaced fallback can resolve to user code. Only resolved native calls prove a write.
+     *
+     * @return list<Expr>
+     */
+    private static function outputs(Expr\FuncCall $call): array
+    {
+        if (! $call->name instanceof Node\Name\FullyQualified || ! CallableIdentity::isInvocation($call)) {
+            return [];
+        }
+
+        $slot = self::OUTPUTS[$call->name->toLowerString()] ?? null;
+        if ($slot === null) {
+            return [];
+        }
+
+        foreach (array_values($call->getArgs()) as $index => $argument) {
+            if ($argument->unpack) {
+                continue;
+            }
+
+            if (in_array($argument->name?->toString() ?? $index, $slot, true)) {
+                return [$argument->value];
+            }
+        }
+
+        return [];
     }
 
     /**
@@ -39,7 +83,7 @@ final class ParameterWriteTargets
     {
         return match (true) {
             $node instanceof Stmt\Unset_, $node instanceof Stmt\Global_ => array_values($node->vars),
-            $node instanceof Stmt\Static_                               => array_map(static fn (Node\StaticVar $variable): Expr\Variable => $variable->var, array_values($node->vars)),
+            $node instanceof Stmt\Static_                               => array_column($node->vars, 'var'),
             $node instanceof Stmt\Foreach_                              => array_values(array_filter([$node->keyVar, $node->valueVar])),
             $node instanceof Stmt\Catch_                                => $node->var instanceof Expr\Variable ? [$node->var] : [],
             default                                                     => [],
@@ -63,9 +107,11 @@ final class ParameterWriteTargets
 
         $bindings = [];
         foreach ($node->items as $item) {
-            if ($item !== null) {
-                $bindings += self::bindings($item->value);
+            if ($item === null) {
+                continue;
             }
+
+            $bindings += self::bindings($item->value);
         }
 
         return $bindings;

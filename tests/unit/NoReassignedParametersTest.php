@@ -39,6 +39,22 @@ final class NoReassignedParametersTest extends TestCase
         self::assertCount($count, FiveRuleFixture::findings(new NoReassignedParameters, '<?php function run($input) { '.$body.' }'));
     }
 
+    public function testNativeOutputRequiresAResolvedInvocation(): void
+    {
+        $source = '<?php namespace App; use function parse_str as parse;
+            function run($input) {
+                parse_str("x=1", $input);
+                parse("x=1",
+                    result: $input);
+            }';
+        $findings = FiveRuleFixture::findings(new NoReassignedParameters, $source);
+        self::assertSame([5], array_column($findings, 'line'));
+
+        if (class_exists(ArgPlaceholder::class)) {
+            self::assertSame([], FiveRuleFixture::findings(new NoReassignedParameters, '<?php function run($input) { return preg_match(?, "a", $input); }'));
+        }
+    }
+
     public function testRemovingABindingIsDifferentFromAssigningANewValue(): void
     {
         $findings = FiveRuleFixture::findings(new NoReassignedParameters, <<<'PHP'
@@ -98,6 +114,22 @@ final class NoReassignedParametersTest extends TestCase
     public static function bodies(): array
     {
         return [
+            ['parse_str(...$args, result: $input);', 1],
+            ['parse_str(...$input);', 0],
+            ['parse_str(string: $input, result: $output);', 0],
+            ['\PREG_MATCH("/a/", "a", $input);', 1],
+            ['preg_match(matches: $input, subject: $input, pattern: "/a/");', 1],
+            ['preg_match("/a/", "a", $input->matches);', 0],
+            ['$fill = function () use (&$input) { parse_str("x=1", $input); };', 1],
+            ['preg_match("/a/", "a", $input);', 1],
+            ['preg_match_all(matches: $input, subject: "a", pattern: "/a/");', 1],
+            ['similar_text("a", "b", percent: $input);', 1],
+            ['parse_str("x=1", $input);', 1],
+            ['preg_match("/a/", $input, $matches);', 0],
+            ['preg_match("/a/", "a", $input[0]);', 0],
+            ['preg_match("/a/", "a", ...$input);', 0],
+            ['preg_match(...);', 0],
+            ['Other\preg_match("/a/", "a", $input);', 0],
             ['$input = str_replace(["a"], "b", $input);', 0],
             ['$input = str_replace("a", ["b"], $input);', 1],
             ['$input = str_replace(subject: $input, replace: ["b"], search: "a");', 1],

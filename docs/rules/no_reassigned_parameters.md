@@ -10,6 +10,17 @@ A parameter is the documented name for the caller's input. Assigning to it (`$in
 
 Removing a parameter with `unset($input)` also loses the original binding. Soda reports the removal explicitly. Check for later reads. Keep an intentional release when it frees memory or breaks a reference cycle. Removing an array element with `unset($input['key'])` keeps the binding and passes this check. Inside a closure that captures `&$input`, assigning a new value changes the outer input. Calling `unset($input)` there only detaches the local name.
 
+A native function can replace an input through an output argument.
+For example, `parse_str($query, $input)` replaces `$input` with the parsed array.
+Use a separate variable such as `$fields` for the result. Soda checks `result`
+in `parse_str`, `percent` in `similar_text` and `matches` in `preg_match`
+and `preg_match_all`. Positional and named arguments both count.
+
+Soda checks calls resolved to the global function, including imported aliases.
+An unqualified call inside a namespace may refer to a local function.
+An unpacked array does not identify a destination, but a named output after
+the unpack is explicit.
+
 ## Examples
 
 ```php

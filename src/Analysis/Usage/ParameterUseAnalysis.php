@@ -229,9 +229,9 @@ final readonly class ParameterUseAnalysis
             $node instanceof Node\FunctionLike                                                                                               => $this->capture($node, $state),
             $node instanceof Expr\Ternary                                                                                                    => $this->ternary($node, $state),
             $node instanceof Expr\Match_                                                                                                     => $this->matchPaths($node, $state),
-            $node instanceof Expr\BinaryOp                                                                                                   => $this->binary($node, $state),
             in_array($node->getType(), ['Expr_Assign', 'Expr_AssignRef'], true)                                                              => $this->assignment($node, $state),
             ParameterRead::isScopeSnapshot($node, $this->parameter)                                                                          => $this->snapshot($node, $state),
+            $node instanceof Expr\FuncCall                                                                                                   => $this->call($node, $state),
             ParameterRead::isVariable($node, $this->parameter)                                                                               => array_replace($state, ['used' => $state['alive']]),
             default                                                                                                                          => $this->children($node, $state),
         };
@@ -312,23 +312,34 @@ final readonly class ParameterUseAnalysis
     }
 
     /**
-     * A short-circuit operator can skip its right operand and preserve the incoming value.
+     * PHP evaluates every input before writing an output, even when named arguments put it first.
      *
      * @param State $state
      *
      * @return State
      */
-    private function binary(Expr\BinaryOp $node, array $state): array
+    private function call(Expr\FuncCall $call, array $state): array
     {
-        $isConditional = in_array($node->getType(), [
-            'Expr_BinaryOp_BooleanAnd', 'Expr_BinaryOp_BooleanOr',
-            'Expr_BinaryOp_LogicalAnd', 'Expr_BinaryOp_LogicalOr', 'Expr_BinaryOp_Coalesce',
-        ], true);
-        if (! $isConditional) {
-            return $this->children($node, $state);
+        $output = ParameterWriteTargets::from($call)[0] ?? null;
+        if (! $output instanceof Expr || ! ParameterRead::isVariable($output, $this->parameter)) {
+            return $this->children($call, $state);
         }
 
-        return $this->shortCircuit($node, $state);
+        $inputs = [];
+        foreach ($call->getArgs() as $argument) {
+            if ($argument->value === $output) {
+                continue;
+            }
+
+            $inputs[] = $argument;
+        }
+
+        $result = $this->scan($inputs, $state);
+        $written = $this->write($output, $result);
+
+        // A pattern error can leave the matches variable untouched.
+        return ! $call->name instanceof Expr && str_starts_with($call->name->toLowerString(), 'preg_')
+            ? $this->join([$result, $written]) : $written;
     }
 
     /**
@@ -455,6 +466,10 @@ final readonly class ParameterUseAnalysis
             $state['jumps'] = [];
         }
         $result = $this->node($node, $state);
+        if (in_array($node->getType(), ['Stmt_Return', 'Expr_Throw', 'Expr_Exit'], true)) {
+            $result['continues'] = false;
+        }
+
         if (in_array($node->getType(), ['Stmt_While', 'Stmt_For'], true)) {
             $result = $this->join([$state, $result]);
         }
@@ -538,6 +553,17 @@ final readonly class ParameterUseAnalysis
     }
 
     /**
+     * A short-circuit expression always evaluates its left operand.
+     */
+    private function canSkip(Node $node, string $field): bool
+    {
+        return $field === 'right' && in_array($node->getType(), [
+            'Expr_BinaryOp_BooleanAnd', 'Expr_BinaryOp_BooleanOr',
+            'Expr_BinaryOp_LogicalAnd', 'Expr_BinaryOp_LogicalOr', 'Expr_BinaryOp_Coalesce',
+        ], true);
+    }
+
+    /**
      * A bare variable statement has no consumer. Loop bodies can be skipped entirely.
      *
      * @param State $state
@@ -559,30 +585,12 @@ final readonly class ParameterUseAnalysis
 
             $children = is_array($child) ? $child : [$child];
 
-            $result = in_array($node->getType(), ['Stmt_Unset', 'Stmt_Global'], true)
+            $next = in_array($node->getType(), ['Stmt_Unset', 'Stmt_Global'], true)
                 ? $this->unbind($children, $result)
                 : $this->scan($children, $result);
-        }
-
-        $isExit = in_array($node->getType(), ['Stmt_Return', 'Expr_Throw', 'Expr_Exit'], true);
-        if ($isExit) {
-            $result['continues'] = false;
+            $result = $this->canSkip($node, $field) ? $this->join([$result, $next]) : $next;
         }
 
         return $result;
-    }
-
-    /**
-     * Join the evaluated right operand with the path that skips it.
-     *
-     * @param State $state
-     *
-     * @return State
-     */
-    private function shortCircuit(Expr\BinaryOp $node, array $state): array
-    {
-        $left = $this->scan([$node->left], $state);
-
-        return $this->join([$left, $this->scan([$node->right], $left)]);
     }
 }

@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+## 3.0.86 - 2026-12-17
+
+- Recognize output arguments of preg_match, preg_match_all, similar_text and parse_str when checking parameter reads, reassignments and mode selections.
+
 ## 3.0.85 - 2026-12-17
 
 - Check argument expressions before counting parameter reads through compact, func_get_arg, include and eval.

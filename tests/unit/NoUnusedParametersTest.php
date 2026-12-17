@@ -384,8 +384,30 @@ final class NoUnusedParametersTest extends TestCase
         }
     }
 
+    public function testNativeOutputRequiresAResolvedFunctionAndRespectsReferences(): void
+    {
+        self::assertSame([], $this->findings('<?php function fill(&$input) { parse_str("x=1", $input); }'));
+        self::assertSame([], $this->findings('<?php namespace App; function fill($input) { parse_str("x=1", $input); }'));
+        self::assertCount(1, $this->findings('<?php namespace App; use function parse_str as parse; function fill($input) { parse("x=1", $input); }'));
+    }
+
     public static function cases(): iterable
     {
+        yield 'explicit result after unpack' => ['parse_str(...$args, result: $input); return $input;', 1];
+        yield 'prior unpack reads the result variable' => ['parse_str(...$input, result: $input);', 0];
+        yield 'output is a property of the parameter' => ['parse_str("x=1", $input->result);', 0];
+        yield 'input and result share a variable' => ['parse_str(result: $input, string: $input);', 0];
+        yield 'pattern failure preserves all matches' => ['preg_match_all(pattern(), "a", $input); return $input;', 0];
+        yield 'dynamic output function' => ['$call("x=1", $input);', 0];
+        yield 'match destination only' => ['preg_match("/a/", "a", $input);', 1];
+        yield 'failed pattern can leave the destination intact' => ['preg_match(pattern(), "a", $input); return $input;', 0];
+        yield 'all matches destination' => ['preg_match_all(matches: $input, subject: "a", pattern: "/a/");', 1];
+        yield 'named input evaluated before output' => ['preg_match(matches: $input, subject: $input, pattern: "/a/");', 0];
+        yield 'output container still used' => ['preg_match("/a/", "a", $input[0]);', 0];
+        yield 'percent replaces input' => ['similar_text("a", "b", $input); return $input;', 1];
+        yield 'query replaces input' => ['parse_str("x=1", $input); return $input;', 1];
+        yield 'first class callable' => ['return preg_match(...);', 1];
+        yield 'unpacked input' => ['preg_match("/a/", "a", ...$input);', 0];
         yield 'catch replaces the parameter with the exception' => ['try { work(); } catch (Exception $input) { report($input); }', 1];
         yield 'catch preserves the successful path' => ['try { work(); } catch (Exception $input) {} return $input;', 0];
         yield 'only catch continues' => ['try { return work(); } catch (Exception $input) {} return $input;', 1];
@@ -420,6 +442,7 @@ final class NoUnusedParametersTest extends TestCase
         yield 'forwarded argument after overwrite' => ['$input = 1; return func_get_args();', 1];
         yield 'argument list in nested closure' => ['return function () { return func_get_args(); };', 1];
         if (class_exists(ArgPlaceholder::class)) {
+            yield 'partial pattern captures argument' => ['return preg_match(?, "a", $input);', 0];
             yield 'partial argument lookup' => ['return func_get_arg(?);', 1];
             yield 'partial compact' => ['return compact("input", ?);', 1];
             yield 'partial argument expression still reads' => ['return compact($input, ?);', 0];

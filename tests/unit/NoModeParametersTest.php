@@ -86,6 +86,8 @@ final class NoModeParametersTest extends TestCase
 
     public static function booleanChoices(): iterable
     {
+        yield 'native result replaces flag' => ['parse_str($address, $queued); return $queued ? send() : enqueue();', 0];
+        yield 'native result keeps earlier copy' => ['$later = $queued; parse_str($address, $queued); return $later ? send() : enqueue();', 1];
         yield 'comments after choices' => ['if ($queued) { enqueue(); /* deferred */ } else { send(); /* synchronous */ }', 1];
         yield 'loop value replaces flag' => ['foreach (flags() as $queued) { return $queued ? send() : enqueue(); }', 0];
         yield 'empty loop retains flag' => ['foreach (flags() as $queued) {} return $queued ? send() : enqueue();', 1];
