@@ -233,6 +233,11 @@ final class NoRedundantLocalInterfacesTest extends TestCase
         yield 'reference before callback result' => ['namespace App; use Contracts\\Subject as Entry; /** @return callable(int &$count=): Entry */ function consume() {}', 0];
         yield 'callback argument name is not a type' => ['namespace App; use Contracts\\Subject as Entry; /** @return callable(int $Entry=): void */ function consume() {}', 1];
         yield 'invalid callback default' => ['namespace App; use Contracts\\Subject as Entry; /** @return callable(int=Entry): void */ function consume() {}', 1];
+        yield 'constant owner' => ['namespace Contracts; /** @return value-of<Subject::MAP> */ function consume() {}', 0];
+        yield 'aliased constant owner' => ['namespace App; use Contracts\Subject as Entry; /** @return array{id:Entry::ID} */ function consume() {}', 0];
+        yield 'unfinished constant' => ['namespace Contracts; /** @return Subject:: */ function consume() {}', 1];
+        yield 'constant name' => ['namespace Contracts; /** @return Other::Subject */ function consume() {}', 1];
+        yield 'shape value without space' => ['namespace Contracts; /** @return array{id:Subject} */ function consume() {}', 0];
         yield 'array shape key is not a type' => ['namespace App; use Contracts\\Subject as Entry; /** @return array{Entry: string} */ function consume() {}', 1];
         yield 'literal generic argument is not a type' => ['namespace App; use Contracts\\Subject as Entry; /** @return array<string, "Entry"> */ function consume() {}', 1];
         yield 'unbalanced generic is not a type' => ['namespace App; use Contracts\\Subject as Entry; /** @return array<int, Entry */ function consume() {}', 1];

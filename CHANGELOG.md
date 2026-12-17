@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+## 3.0.114 - 2026-12-17
+
+- Resolve PHPDoc class constant owners and ignore member names when tracking imports.
+
 ## 3.0.113 - 2026-12-17
 
 - Recognize quoted property names in boolean state assignments and constructor wiring.

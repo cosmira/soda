@@ -66,6 +66,7 @@ final class InterfaceFacts
             (?<atom>
                 (?: (?:class-string|interface-string|trait-string|enum-string) < \s* (?&object) \s* >
                     | int < \s* (?:min|-?[0-9]+) \s*,\s* (?:max|-?[0-9]+) \s* >
+                    | \\? (?&identifier) (?: \\ (?&identifier) )* :: (?&identifier)
                     | (?! (?:class-string|interface-string|trait-string|enum-string|int)\s* < ) (?&name)
                     (?&generic)?
                     (?: \{ \s* (?: (?&entry) (?: \s*,\s* (?&entry) )* \s*,? )? \s* \} )?
@@ -279,7 +280,7 @@ final class InterfaceFacts
             $type = self::typeExpression($tag, $payload, $node, $resolver);
             $type = preg_replace('/(?<![\w\x80-\xff])int<\s*(?:min|-?[0-9]+)\s*,\s*(?:max|-?[0-9]+)\s*>/i', '', $type) ?? self::failDocblock();
             $type = preg_replace('/\'(?:[^\'\\\\]|\\\\.)*\'|"(?:[^"\\\\]|\\\\.)*"/s', '', $type) ?? self::failDocblock();
-            if (preg_match_all('/(?<![\w\x80-\xff$\\\\-])\\\\?[A-Za-z_\x80-\xff][\w\x80-\xff-]*(?:\\\\'.self::IDENTIFIER.')*(?![\w\x80-\xff\\\\-]|\??\s*:)/', $type, $classes) === false) {
+            if (preg_match_all('/(?<!::)(?<![\w\x80-\xff$\\\\-])\\\\?[A-Za-z_\x80-\xff][\w\x80-\xff-]*(?:\\\\'.self::IDENTIFIER.')*(?![\w\x80-\xff\\\\-]|\??\s*:(?!:))/', $type, $classes) === false) {
                 self::failDocblock();
             }
 

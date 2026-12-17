@@ -29,6 +29,8 @@ Function and
 constant imports do not supply class aliases; template variables shadow class names
 only in their lexical declaration scope.
 
+In `value-of<Subject::MAP>`, the type reference is `Subject`. The constant name `MAP` cannot refer to another interface.
+
 Balanced [PHPDoc types](https://phpstan.org/writing-php-code/phpdoc-types), including
 multiline generics, array shapes and callable signatures, retain their type
 references. Both `callable(Entry=): void` and `callable(Entry ...): void` consume

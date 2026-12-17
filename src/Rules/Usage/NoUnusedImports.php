@@ -150,7 +150,7 @@ final class NoUnusedImports extends Check
             return;
         }
 
-        if (preg_match_all('/(?<![\\\\$\\w\\x80-\\xff])[a-zA-Z_\\x80-\\xff][\\w\\x80-\\xff]*/', $tags, $matches) === false) {
+        if (preg_match_all('/(?<!::)(?<![\\\\$\\w\\x80-\\xff])[a-zA-Z_\\x80-\\xff][\\w\\x80-\\xff]*/', $tags, $matches) === false) {
             throw new ParserException('Cannot parse PHPDoc: '.preg_last_error_msg());
         }
 

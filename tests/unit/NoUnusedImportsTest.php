@@ -31,6 +31,9 @@ final class NoUnusedImportsTest extends TestCase
         self::assertStringContainsString('Cannot parse PHPDoc', $issues[0]->message);
     }
 
+    #[TestWith(['use Lib\Check; /** @return Other::Check */ function rows() {}', 1])]
+    #[TestWith(['use Lib\Check; /** @see Other::check() */ class Limit {}', 1])]
+    #[TestWith(['use Lib\Check; /** @return array{id:Check::ID} */ function rows() {}', 0])]
     #[TestWith(['use Lib\Check; /** Contact team@example.org to Check access. */ class Limit {}', 1])]
     #[TestWith(['use Lib\Check; /** @author team@check.example */ class Limit {}', 1])]
     #[TestWith(['use Lib\Check; /** @author check@example.org */ class Limit {}', 1])]
