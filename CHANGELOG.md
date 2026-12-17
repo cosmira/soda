@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 3.0.66 - 2026-12-17
+
 - Avoid repeated array copies when collecting method relationships, field writes, trait methods and interface dependencies.
 
 ## 3.0.65 - 2026-12-17
