@@ -370,6 +370,7 @@ final class NoUnusedParametersTest extends TestCase
         foreach (['function () { exit; }', 'fn () => exit'] as $deferred) {
             yield 'deferred terminal argument '.$deferred => ['function consume($callback) { return $callback; } class Tasks { public function run($username, $name) { consume('.$deferred.'); foreach ('.$list.' as $task) { '.$call.' } } '.$methods.' }', ['install::trailing']];
         }
+        yield 'get_defined_vars excludes the receiver' => ['class Tasks { '.$property.' public function log() { return get_defined_vars(); } public function run($username, $name) { '.$loop.' } '.$methods.' }', ['install::trailing']];
         yield 'compact selects only a local' => ['class Tasks { '.$property.' public function log($line) { return compact("line"); } public function run($username, $name) { '.$loop.' } '.$methods.' }', ['install::trailing']];
         yield 'compact ignores keys and preserves case' => ['class Tasks { '.$property.' public function log($line, $This) { return compact(["this" => ["line", "This"]]); } public function run($username, $name) { '.$loop.' } '.$methods.' }', ['install::trailing']];
         yield 'compact later receiver' => ['class Tasks { '.$property.' public function export($line) { return compact("line", "this"); } public function run($username, $name) { '.$loop.' } '.$methods.' }', $owned];

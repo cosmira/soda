@@ -148,7 +148,7 @@ final class RepresentationFacts
         }
 
         $attempt = self::retryAttempt($try, $loop);
-        if (! $attempt instanceof Return_) {
+        if (! $attempt instanceof Node\Expr) {
             return null;
         }
 
@@ -171,7 +171,7 @@ final class RepresentationFacts
     /**
      * The loop must only attempt a value-returning operation and advance after one empty handler.
      */
-    private static function retryAttempt(Stmt\TryCatch $try, Stmt\Foreach_ $loop): ?Return_
+    private static function retryAttempt(Stmt\TryCatch $try, Stmt\Foreach_ $loop): ?Node\Expr
     {
         if ($try->finally instanceof Node || count($try->catches) !== 1 || StatementLists::executable($loop->stmts) !== [$try]) {
             return null;
@@ -184,7 +184,7 @@ final class RepresentationFacts
         $body = StatementLists::executable($try->stmts);
         $attempt = $body[0] ?? null;
 
-        return count($body) === 1 && $attempt instanceof Return_ && $attempt->expr instanceof Node ? $attempt : null;
+        return count($body) === 1 && $attempt instanceof Return_ ? $attempt->expr : null;
     }
 
     /**
@@ -210,7 +210,7 @@ final class RepresentationFacts
     /**
      * Bounded scalar syntax preserves the selector and final error bindings without retaining ASTs.
      */
-    private static function hasRetryValues(Return_ $attempt, Stmt\Foreach_ $loop, Throw_ $failure, string $name): bool
+    private static function hasRetryValues(Node\Expr $attempt, Stmt\Foreach_ $loop, Throw_ $failure, string $name): bool
     {
         $remaining = self::MAX_FACTS;
         $iterable = self::expression($loop->expr, null, $remaining);
@@ -225,28 +225,11 @@ final class RepresentationFacts
         }
 
         $error = self::expression($failure->expr, null, $remaining);
-        $value = self::statement($attempt, null, $remaining);
+        $value = self::expression($attempt, null, $remaining);
 
         return $error['op'] === self::VALUE_VARIABLE && $error['name'] === $name && $remaining >= 0
-            && ! self::hasRetryBindingGap([$iterable, $value], $name) && ! (new NodeFinder)->findFirst($attempt, self::isNativeExtraction(...)) instanceof Node;
-    }
-
-    /**
-     * Unknown expressions or exposure of the catch local leave the final binding unproved.
-     */
-    private static function hasRetryBindingGap(array $values, string $name): bool
-    {
-        if (in_array($values['op'] ?? null, ['unknown', self::STATEMENT_BARRIER], true) || (($values['op'] ?? null) === self::VALUE_VARIABLE && $values['name'] === $name)) {
-            return true;
-        }
-
-        foreach ($values as $value) {
-            if (is_array($value) && self::hasRetryBindingGap($value, $name)) {
-                return true;
-            }
-        }
-
-        return false;
+            && ! self::hasOutcomeGap([$iterable, $value], $name)
+            && ! (new NodeFinder)->findFirst($attempt, static fn (Node $node): bool => self::canExposeFailure($node, $name)) instanceof Node;
     }
 
     /**
@@ -531,16 +514,23 @@ final class RepresentationFacts
     }
 
     /**
-     * Unknown expressions include deferred generators; unsupported control can bypass a later exit.
+     * Unknown expressions can bypass a later exit. A retry must also keep its failure local.
+     *
+     * @param array<array-key, mixed> $values
      */
-    private static function hasOutcomeGap(array $values): bool
+    private static function hasOutcomeGap(array $values, ?string $failure = null): bool
     {
-        if (in_array($values['op'] ?? null, ['unknown', self::STATEMENT_BARRIER, 'return'], true)) {
+        $op = $values['op'] ?? null;
+        if (in_array($op, ['unknown', self::STATEMENT_BARRIER, 'return'], true)) {
+            return true;
+        }
+
+        if ($failure !== null && $op === self::VALUE_VARIABLE && $values['name'] === $failure) {
             return true;
         }
 
         foreach ($values as $value) {
-            if (is_array($value) && self::hasOutcomeGap($value)) {
+            if (is_array($value) && self::hasOutcomeGap($value, $failure)) {
                 return true;
             }
         }

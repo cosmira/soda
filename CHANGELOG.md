@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+## 3.0.139 - 2026-12-18
+
+- Detect retry attempts that read an earlier caught exception through compact() or get_defined_vars().
+
 ## 3.0.138 - 2026-12-18
 
 - Handle declared and promoted properties on PHP-Parser 5.0, which predates property hooks.

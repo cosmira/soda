@@ -109,6 +109,28 @@ trait RepresentationValueSyntax
     }
 
     /**
+     * Only values select names in compact(), including nested lists.
+     *
+     * @param array<array-key, Node\Arg|Node\ArrayItem> $items
+     */
+    private static function canSelectFailure(array $items, string $name): bool
+    {
+        foreach ($items as $item) {
+            $value = $item->value;
+            $selected = match (true) {
+                $value instanceof Expr\Array_          => self::canSelectFailure($value->items, $name),
+                $value instanceof Node\Scalar\String_  => $value->value === $name,
+                default                                => true,
+            };
+            if ($selected) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /**
      * PHP converts canonical integer strings to integer offsets but preserves leading zeros.
      * Reject collisions before any consumer can trace an overwritten item.
      *

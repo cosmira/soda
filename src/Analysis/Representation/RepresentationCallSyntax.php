@@ -138,13 +138,19 @@ trait RepresentationCallSyntax
     }
 
     /**
-     * Only the native function can overwrite the caller's local variables.
+     * A later attempt can expose the previous exception without naming it as a variable.
      */
-    private static function isNativeExtraction(Node $node): bool
+    private static function canExposeFailure(Node $node, string $name): bool
     {
-        return $node instanceof Expr\FuncCall
-            && $node->name instanceof Name && self::nativeName($node->name) === 'extract'
-            && CallableIdentity::isInvocation($node);
+        if (! $node instanceof Expr\FuncCall || ! $node->name instanceof Name || ! CallableIdentity::isInvocation($node)) {
+            return false;
+        }
+
+        return match (self::nativeName($node->name)) {
+            'extract', 'get_defined_vars' => true,
+            'compact'                     => self::canSelectFailure($node->getArgs(), $name),
+            default                       => false,
+        };
     }
 
     /**

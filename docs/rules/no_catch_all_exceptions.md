@@ -49,6 +49,10 @@ remain outside this retry proof. A native `extract()` call can overwrite the cat
 variable. A resolved function such as `Library\extract()` cannot change the
 caller’s local variables this way.
 
+A later attempt can read the previous failure
+through `get_defined_vars()` or `compact("error")` when the catch binds `$error`.
+Only values in a nested list passed to `compact()` select local names.
+
 A catch may also define its fallback in one ordinary local assignment and use
 that unchanged local in the next executable return statement. A commented
 empty statement between the catch and the return does not count as work.

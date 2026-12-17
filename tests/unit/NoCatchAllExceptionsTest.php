@@ -321,6 +321,15 @@ final class NoCatchAllExceptionsTest extends TestCase
         yield 'selector retry: return expression eval' => ['function target($selectors){foreach((array)$selectors as$selector){try{return eval("probe();");}catch(\\Exception$error){}}throw$error;}', 1];
         yield 'selector retry: return expression include' => ['function target($selectors){foreach((array)$selectors as$selector){try{return include "foreign.php";}catch(\\Exception$error){}}throw$error;}', 1];
         $attempt = 'function target($selectors){foreach((array)$selectors as $selector){try{return probe(extract($selector));}catch(\\Exception $error){}}throw $error;}';
+        $snapshot = static fn (string $call): string => str_replace('extract($selector)', $call, $attempt);
+        yield 'selector retry: snapshot of previous failure' => [$snapshot('get_defined_vars()'), 1];
+        yield 'selector retry: compact previous failure' => [$snapshot('compact("selector", "error")'), 1];
+        yield 'selector retry: nested failure name' => [$snapshot('compact([["error"]])'), 1];
+        yield 'selector retry: computed local' => [$snapshot('compact($selector)'), 1];
+        yield 'selector retry: alias of native compact' => ['use function compact as gather; '.$snapshot('gather("error")'), 1];
+        yield 'selector retry: other local' => [$snapshot('compact(["error" => "selector", "Error"])'), 0];
+        yield 'selector retry: library compact' => ['use function Library\compact; '.$snapshot('compact("error")'), 0];
+        yield 'selector retry: local snapshot' => ['function get_defined_vars() { return []; } '.$snapshot('get_defined_vars()'), 0];
         yield 'selector retry: conditional override' => ['if (enabled()) { function extract($item){return $item;} } '.$attempt, 1];
         yield 'selector retry: catch variable used as input' => ['function target($error){foreach((array)$error as $selector){try{return probe($selector);}catch(\\Exception $error){}}throw $error;}', 1];
         yield 'selector retry: qualified library function' => [str_replace('extract(', '\\Library\\extract(', $attempt), 0];
