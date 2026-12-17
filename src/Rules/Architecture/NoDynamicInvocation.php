@@ -4,13 +4,13 @@ declare(strict_types=1);
 
 namespace Cosmira\Soda\Rules\Architecture;
 
+use Cosmira\Soda\Analysis\ClassFactsExtractor;
 use Cosmira\Soda\Analysis\FileFacts;
 use Cosmira\Soda\Contracts\Check;
 use Cosmira\Soda\Reporting\Rule;
 use Cosmira\Soda\Reporting\Violation;
 use PhpParser\Node;
 use PhpParser\Node\Expr;
-use PhpParser\Node\Name;
 use PhpParser\NodeFinder;
 
 #[Rule(
@@ -27,8 +27,8 @@ final class NoDynamicInvocation extends Check
     #[\Override]
     public function checkFile(FileFacts $file): iterable
     {
-        $nodes = (new NodeFinder)->find($file->nodes, fn (Node $node): bool => ($node instanceof Expr\FuncCall && $node->name instanceof Name
-                && in_array(strtolower($node->name->toString()), ['call_user_func', 'call_user_func_array', 'forward_static_call', 'forward_static_call_array'], true))
+        $nodes = (new NodeFinder)->find($file->nodes, fn (Node $node): bool => ($node instanceof Expr\FuncCall
+                && in_array(ClassFactsExtractor::namedType($node->name), ['call_user_func', 'call_user_func_array', 'forward_static_call', 'forward_static_call_array'], true))
                 || $this->isDynamicCall($node));
 
         foreach ($nodes as $node) {
@@ -59,7 +59,7 @@ final class NoDynamicInvocation extends Check
      */
     private function message(Node $node): string
     {
-        if ($node instanceof Expr\FuncCall && $node->name instanceof Name) {
+        if ($node instanceof Expr\FuncCall) {
             return 'Indirect callable helpers are forbidden by this policy. Invoke the callable directly.';
         }
 

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Cosmira\Soda\Rules\Usage;
 
 use Cosmira\Soda\Analysis\CallableIdentity;
+use Cosmira\Soda\Analysis\ClassFactsExtractor;
 use Cosmira\Soda\Analysis\FileFacts;
 use Cosmira\Soda\Contracts\Check;
 use Cosmira\Soda\Reporting\Rule;
@@ -75,7 +76,7 @@ final class PreferIncludes extends Check
             return null;
         }
 
-        $name = $call->name->toLowerString();
+        $name = ClassFactsExtractor::resolvedName($call->name)->toLowerString();
 
         return in_array($name, ['strpos', 'mb_strpos'], true)
             && ! $call->hasAttribute('sodaConditionalFunction') && $this->hasZeroOffset($call) ? $name : null;

@@ -63,6 +63,11 @@ Soda reads the resolved names of parent classes, interfaces, imported traits
 and named properties from the node attributes. Trait aliases and precedence
 rules use the same names in both resolver modes.
 
+The same applies to catch types, attributes, collection types and function
+calls. With `use function sleep as pause;`, `NoBlockingSleep` reports
+`pause(1)`. With `use function Other\pause as sleep;`, it leaves `sleep(1)`
+alone.
+
 Parameter and local variable checks also follow function imports. For example,
 after `use function parse_str as parse;`, the call `parse($query, $result)`
 writes to `$result`. Creating a callable with `parse(...)` writes nothing.

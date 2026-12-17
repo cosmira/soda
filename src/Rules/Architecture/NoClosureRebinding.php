@@ -5,13 +5,13 @@ declare(strict_types=1);
 namespace Cosmira\Soda\Rules\Architecture;
 
 use Cosmira\Soda\Analysis\CallableIdentity;
+use Cosmira\Soda\Analysis\ClassFactsExtractor;
 use Cosmira\Soda\Analysis\FileFacts;
 use Cosmira\Soda\Contracts\Check;
 use Cosmira\Soda\Reporting\Rule;
 use Cosmira\Soda\Reporting\Violation;
 use PhpParser\Node\Expr;
 use PhpParser\Node\Identifier;
-use PhpParser\Node\Name;
 use PhpParser\Node\Scalar\String_;
 use PhpParser\NodeFinder;
 
@@ -87,7 +87,7 @@ final class NoClosureRebinding extends Check
      */
     private function isClosureMethod(Expr\StaticCall $call, string $method): bool
     {
-        return $call->class instanceof Name && $call->class->toLowerString() === 'closure'
+        return ClassFactsExtractor::namedType($call->class) === 'closure'
             && $this->methodName($call->name) === $method;
     }
 

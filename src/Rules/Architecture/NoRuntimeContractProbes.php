@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Cosmira\Soda\Rules\Architecture;
 
+use Cosmira\Soda\Analysis\ClassFactsExtractor;
 use Cosmira\Soda\Analysis\FileFacts;
 use Cosmira\Soda\Contracts\Check;
 use Cosmira\Soda\Reporting\Rule;
@@ -28,7 +29,7 @@ final class NoRuntimeContractProbes extends Check
     public function checkFile(FileFacts $file): iterable
     {
         $nodes = (new NodeFinder)->find($file->nodes, static fn (Node $node): bool => $node instanceof Expr\FuncCall && $node->name instanceof Name
-                && in_array(strtolower($node->name->toString()), ['method_exists', 'property_exists', 'is_callable'], true));
+                && in_array(ClassFactsExtractor::resolvedName($node->name)->toLowerString(), ['method_exists', 'property_exists', 'is_callable'], true));
 
         foreach ($nodes as $node) {
             yield new Violation(

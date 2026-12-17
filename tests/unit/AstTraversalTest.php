@@ -21,15 +21,30 @@ use Cosmira\Soda\Analysis\Representation\RepresentationFacts;
 use Cosmira\Soda\Analysis\StructureVisitor;
 use Cosmira\Soda\Analysis\Usage\ParameterInputFacts;
 use Cosmira\Soda\Analysis\Usage\UnusedMethodDeclarations;
+use Cosmira\Soda\Rules\Architecture\NoBlockingSleep;
+use Cosmira\Soda\Rules\Architecture\NoCatchAllExceptions;
+use Cosmira\Soda\Rules\Architecture\NoClosureRebinding;
+use Cosmira\Soda\Rules\Architecture\NoDynamicInvocation;
+use Cosmira\Soda\Rules\Architecture\NoDynamicProperties;
+use Cosmira\Soda\Rules\Architecture\NoEnvironmentReads;
+use Cosmira\Soda\Rules\Architecture\NoProcessConfigurationMutation;
+use Cosmira\Soda\Rules\Architecture\NoReflection;
+use Cosmira\Soda\Rules\Architecture\NoRuntimeContractProbes;
+use Cosmira\Soda\Rules\Architecture\NoRuntimeHooks;
+use Cosmira\Soda\Rules\Architecture\NoServiceLocatorCalls;
 use Cosmira\Soda\Rules\Complexity\MaxStatementsPerCallable;
 use Cosmira\Soda\Rules\Complexity\NoDeclarationsBeforeEarlyExit;
 use Cosmira\Soda\Rules\Complexity\NoRedundantBooleanReturns;
 use Cosmira\Soda\Rules\Complexity\NoRepeatedStringLiterals;
 use Cosmira\Soda\Rules\Complexity\NoReturnInFinally;
+use Cosmira\Soda\Rules\Complexity\NoUselessConcat;
 use Cosmira\Soda\Rules\Complexity\PreferCombinedGuards;
 use Cosmira\Soda\Rules\Complexity\PreferNullCoalesceAssignment;
+use Cosmira\Soda\Rules\Usage\NoNullableCollections;
 use Cosmira\Soda\Rules\Usage\NoReassignedParameters;
 use Cosmira\Soda\Rules\Usage\NoTemporaryReturnVariable;
+use Cosmira\Soda\Rules\Usage\PreferIncludes;
+use Cosmira\Soda\Rules\Usage\PreferStringStartsEndsWith;
 use Cosmira\Soda\Rules\Usage\UselessVariableAnalyzer;
 use PhpParser\Node;
 use PhpParser\NodeFinder;
@@ -43,6 +58,35 @@ use PHPUnit\Framework\TestCase;
 final class AstTraversalTest extends TestCase
 {
     use ParsesPhpSnippets;
+
+    #[TestWith([NoBlockingSleep::class, 'function sleep as pause; pause(1);', 1])]
+    #[TestWith([NoBlockingSleep::class, 'function Other\pause as sleep; sleep(1);', 0])]
+    #[TestWith([NoProcessConfigurationMutation::class, 'function chdir as move; move("/");', 1])]
+    #[TestWith([NoEnvironmentReads::class, 'function getenv as read; read("PATH");', 1])]
+    #[TestWith([NoRuntimeHooks::class, 'function set_error_handler as hook; hook(...);', 1])]
+    #[TestWith([NoRuntimeContractProbes::class, 'function method_exists as supports; supports($o, "run");', 1])]
+    #[TestWith([NoServiceLocatorCalls::class, 'function resolve as locate; locate("db");', 1])]
+    #[TestWith([NoDynamicInvocation::class, 'function call_user_func as invoke; invoke($f);', 1])]
+    #[TestWith([NoCatchAllExceptions::class, 'Throwable as Failure; try {} catch (Failure $e) {}', 1])]
+    #[TestWith([NoCatchAllExceptions::class, 'App\Failure as Exception; try {} catch (Exception $e) {}', 0])]
+    #[TestWith([NoDynamicProperties::class, 'AllowDynamicProperties as Dynamic; #[Dynamic] class Item {}', 1])]
+    #[TestWith([NoClosureRebinding::class, 'Closure as Callback; Callback::bind($f, $o);', 1])]
+    #[TestWith([NoReflection::class, 'ReflectionClass as Mirror; new Mirror($o);', 1])]
+    #[TestWith([NoNullableCollections::class, 'Illuminate\Support\Collection as Items; function run(): ?Items { return new Items; }', 1])]
+    #[TestWith([PreferIncludes::class, 'function strpos as find; find($text, "a") !== false;', 1])]
+    #[TestWith([PreferStringStartsEndsWith::class, 'function substr as part; part($text, 0, 3) === "sku";', 1])]
+    #[TestWith([NoUselessConcat::class, 'function sprintf as format; format("%s", $name) . "!";', 1])]
+    public function testRulesFollowResolvedImports(string $rule, string $code, int $expected): void
+    {
+        $source = '<?php namespace Example; use '.$code;
+        foreach ([true, false] as $replace) {
+            $resolver = new NameResolver(null, ['replaceNodes' => $replace]);
+            $nodes = (new NodeTraverser($resolver))->traverse($this->parsePhpFile($source));
+            $file = new FileFacts('example.php', $source, $nodes, []);
+
+            self::assertCount($expected, [...(new $rule)->checkFile($file)], $rule);
+        }
+    }
 
     #[TestWith([NoTemporaryReturnVariable::class, 'extract as bind', 'bind($data, EXTR_REFS); $result = load(); return $result;'])]
     #[TestWith([UselessVariableAnalyzer::class, 'compact as snapshot', '$alias = $this; consume(snapshot("alias")); return $alias;'])]

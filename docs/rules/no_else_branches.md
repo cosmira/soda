@@ -11,7 +11,7 @@ the following path without adding another exit. Exhaustive `if` branches whose
 paths all exit are recognized too. The rule does not prohibit meaningful
 non-exiting alternatives or require artificial returns, helper methods or `match`.
 
-Comments and empty statements after an exit do not affect the decision.
+Statements after an unconditional exit are unreachable unless a later label can receive a jump.
 
 An `elseif` is reported only when every preceding branch in that chain exits.
 A return in a later branch does not justify moving the final `else` across an

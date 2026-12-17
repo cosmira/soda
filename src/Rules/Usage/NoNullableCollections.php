@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Cosmira\Soda\Rules\Usage;
 
 use Cosmira\Soda\Analysis\CallableIdentity;
+use Cosmira\Soda\Analysis\ClassFactsExtractor;
 use Cosmira\Soda\Analysis\Complexity\StatementLists;
 use Cosmira\Soda\Analysis\FileFacts;
 use Cosmira\Soda\Contracts\Check;
@@ -14,7 +15,6 @@ use PhpParser\Node;
 use PhpParser\Node\Expr;
 use PhpParser\Node\FunctionLike;
 use PhpParser\Node\Identifier;
-use PhpParser\Node\Name;
 use PhpParser\Node\Stmt\Class_;
 use PhpParser\Node\Stmt\ClassMethod;
 use PhpParser\NodeFinder;
@@ -123,7 +123,7 @@ final class NoNullableCollections extends Check
      */
     private function typeName(Node $type): string
     {
-        return $type instanceof Name || $type instanceof Identifier ? $type->toLowerString() : '';
+        return $type instanceof Identifier ? $type->toLowerString() : ClassFactsExtractor::namedType($type) ?? '';
     }
 
     /**
@@ -263,7 +263,7 @@ final class NoNullableCollections extends Check
         }
 
         /** @var Expr\New_ $expression */
-        $name = $expression->class instanceof Name ? $expression->class->toLowerString() : '';
+        $name = $this->typeName($expression->class);
 
         return $name !== self::ENUMERABLE && $this->isSubtype($name, $type);
     }

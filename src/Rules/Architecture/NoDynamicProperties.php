@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Cosmira\Soda\Rules\Architecture;
 
+use Cosmira\Soda\Analysis\ClassFactsExtractor;
 use Cosmira\Soda\Analysis\FileFacts;
 use Cosmira\Soda\Contracts\Check;
 use Cosmira\Soda\Reporting\Rule;
@@ -26,7 +27,7 @@ final class NoDynamicProperties extends Check
     public function checkFile(FileFacts $file): iterable
     {
         foreach ((new NodeFinder)->findInstanceOf($file->nodes, Node\Attribute::class) as $node) {
-            if ($node->name->toLowerString() !== 'allowdynamicproperties') {
+            if (ClassFactsExtractor::resolvedName($node->name)->toLowerString() !== 'allowdynamicproperties') {
                 continue;
             }
 

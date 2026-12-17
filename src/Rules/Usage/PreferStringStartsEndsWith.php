@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Cosmira\Soda\Rules\Usage;
 
 use Cosmira\Soda\Analysis\CallableIdentity;
+use Cosmira\Soda\Analysis\ClassFactsExtractor;
 use Cosmira\Soda\Analysis\FileFacts;
 use Cosmira\Soda\Contracts\Check;
 use Cosmira\Soda\Reporting\Rule;
@@ -81,7 +82,7 @@ final class PreferStringStartsEndsWith extends Check
             return null;
         }
 
-        if (! $call->name instanceof Name || $call->name->toLowerString() !== 'substr' || $call->hasAttribute('sodaConditionalFunction')) {
+        if (! $call->name instanceof Name || ClassFactsExtractor::resolvedName($call->name)->toLowerString() !== 'substr' || $call->hasAttribute('sodaConditionalFunction')) {
             return null;
         }
 

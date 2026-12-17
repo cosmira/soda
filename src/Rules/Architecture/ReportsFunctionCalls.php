@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Cosmira\Soda\Rules\Architecture;
 
 use Cosmira\Soda\Analysis\CallableIdentity;
+use Cosmira\Soda\Analysis\ClassFactsExtractor;
 use Cosmira\Soda\Analysis\FileFacts;
 use Cosmira\Soda\Reporting\Violation;
 use PhpParser\Node\Expr\FuncCall;
@@ -35,7 +36,7 @@ trait ReportsFunctionCalls
                 continue;
             }
 
-            if (! in_array($call->name->toLowerString(), $functions, true)) {
+            if (! in_array(ClassFactsExtractor::resolvedName($call->name)->toLowerString(), $functions, true)) {
                 continue;
             }
 

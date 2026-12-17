@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+## 3.0.101 - 2026-12-17
+
+- Follow imports in architecture, collection and string checks when PHP-Parser preserves original names.
+- Ignore unreachable statements after branch exits unless a later label can restore control flow.
+
 ## 3.0.100 - 2026-12-17
 
 - Recognize replacement counts as output arguments when checking reassigned, unused and mode parameters.

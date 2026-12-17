@@ -47,7 +47,7 @@ final class StatementLists
      */
     private function collect(Node $root, array &$bodies): void
     {
-        foreach ($this->children($root) as $node) {
+        foreach (self::children($root) as $node) {
             if ($node instanceof Node\FunctionLike || $node instanceof Stmt\ClassLike) {
                 continue;
             }
@@ -67,7 +67,7 @@ final class StatementLists
      *
      * @return iterable<Stmt>
      */
-    private function children(Node $node): iterable
+    private static function children(Node $node): iterable
     {
         foreach (get_object_vars($node) as $child) {
             foreach (is_array($child) ? $child : [$child] as $value) {
@@ -81,20 +81,42 @@ final class StatementLists
     }
 
     /**
-     * Report whether the last executable statement ends the enclosing path.
+     * Only a jump to a later label can make statements after an exit reachable.
      *
      * @param array<array-key, Stmt> $statements
      */
     public static function doesEndWithExit(array $statements): bool
     {
-        while ($statements !== []) {
-            $key = array_key_last($statements);
-            $last = $statements[$key];
-            if (! $last instanceof Stmt\Nop) {
-                return self::isExit($last);
+        $last = array_key_last($statements);
+        if ($last !== null && self::isExit($statements[$last])) {
+            return true;
+        }
+
+        $exited = false;
+        foreach ($statements as $key => $statement) {
+            if ($exited && self::hasLabel($statement)) {
+                return false;
             }
 
-            unset($statements[$key]);
+            $exited = $exited || ($key !== $last && self::isExit($statement));
+        }
+
+        return $exited;
+    }
+
+    /**
+     * A label in a nested conditional can also be the target of an earlier goto.
+     */
+    private static function hasLabel(Stmt $statement): bool
+    {
+        if ($statement instanceof Stmt\Label) {
+            return true;
+        }
+
+        foreach (self::children($statement) as $child) {
+            if (self::hasLabel($child)) {
+                return true;
+            }
         }
 
         return false;

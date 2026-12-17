@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Cosmira\Soda\Rules\Complexity;
 
 use Cosmira\Soda\Analysis\CallableIdentity;
+use Cosmira\Soda\Analysis\ClassFactsExtractor;
 use Cosmira\Soda\Analysis\FileFacts;
 use Cosmira\Soda\Contracts\Check;
 use Cosmira\Soda\Reporting\Rule;
@@ -84,7 +85,7 @@ final class NoUselessConcat extends Check
      */
     private function canAppendSprintfSuffix(Expr\FuncCall $call): bool
     {
-        if (! $call->name instanceof Node\Name || $call->name->toLowerString() !== 'sprintf') {
+        if (! $call->name instanceof Node\Name || ClassFactsExtractor::resolvedName($call->name)->toLowerString() !== 'sprintf') {
             return false;
         }
 

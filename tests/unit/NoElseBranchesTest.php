@@ -36,6 +36,23 @@ PHP);
         $this->assertStringContainsString('Avoid else', (string) $result['violations'][1]->message);
     }
 
+    public function testUnreachableStatementsDoNotReopenNestedBranches(): void
+    {
+        $result = $this->analyze(<<<'PHP'
+            <?php
+            if ($invalid) {
+                if ($missing) { return false; trace(); } else { throw new Failure; }
+            } else {
+                save();
+            }
+            PHP);
+
+        self::assertEqualsCanonicalizing([['line' => 3, 'kind' => 'else'], ['line' => 4, 'kind' => 'else']], $result['metrics']['elseBranches']);
+
+        $jump = $this->analyze('<?php if ($x) { if ($y) { goto retry; } return false; if ($z) { retry: trace(); } } else { save(); }');
+        self::assertSame([], $jump['metrics']['elseBranches']);
+    }
+
     public function testFinallyCanExitEvenWhenTheTryAndCatchFallThrough(): void
     {
         $result = $this->analyze(<<<'PHP'

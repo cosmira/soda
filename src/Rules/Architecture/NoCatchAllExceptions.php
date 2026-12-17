@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Cosmira\Soda\Rules\Architecture;
 
 use Cosmira\Soda\Analysis\CallableIdentity;
+use Cosmira\Soda\Analysis\ClassFactsExtractor;
 use Cosmira\Soda\Analysis\Complexity\StatementLists;
 use Cosmira\Soda\Analysis\FileFacts;
 use Cosmira\Soda\Analysis\ProjectFacts;
@@ -183,7 +184,7 @@ final class NoCatchAllExceptions extends Check
     private function isCatchAll(Stmt\Catch_ $catch): bool
     {
         foreach ($catch->types as $type) {
-            if (in_array($type->toLowerString(), self::BROAD_TYPES, true)) {
+            if (in_array(ClassFactsExtractor::resolvedName($type)->toLowerString(), self::BROAD_TYPES, true)) {
                 return true;
             }
         }
@@ -204,10 +205,6 @@ final class NoCatchAllExceptions extends Check
             }
 
             if (StatementLists::isExit($statement)) {
-                return true;
-            }
-
-            if ($statement instanceof Stmt\If_ && $this->hasOutcomeInEveryBranch($statement)) {
                 return true;
             }
 
@@ -249,24 +246,6 @@ final class NoCatchAllExceptions extends Check
         }
 
         return $kind === 'Stmt_Goto';
-    }
-
-    /**
-     * Require an explicit outcome in every branch, including else.
-     */
-    private function hasOutcomeInEveryBranch(Stmt\If_ $statement): bool
-    {
-        if (! $statement->else instanceof Node || ! $this->hasExplicitOutcome($statement->stmts)) {
-            return false;
-        }
-
-        foreach ($statement->elseifs as $branch) {
-            if (! $this->hasExplicitOutcome($branch->stmts)) {
-                return false;
-            }
-        }
-
-        return $this->hasExplicitOutcome($statement->else->stmts);
     }
 
     /**
