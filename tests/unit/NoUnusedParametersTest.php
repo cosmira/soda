@@ -103,6 +103,21 @@ final class NoUnusedParametersTest extends TestCase
         }
     }
 
+    #[TestWith(['$other, $input', []])]
+    #[TestWith(['$other = null, $input = null', ['Base']])]
+    public function testOverridePreservesRequiredAndReadInputs(string $parameters, array $expected): void
+    {
+        $findings = $this->findings('<?php
+            class Base { function run($other, $input) {} }
+            class Child extends Base { function run('.$parameters.') { return compact($input = "other"); } }
+        ');
+
+        self::assertSame($expected, array_column($findings, 'class'));
+        foreach ($findings as $finding) {
+            self::assertStringContainsString('$input', $finding->message);
+        }
+    }
+
     public function testVariadicOverrideReadsOnlyTheParentPositionsItCaptures(): void
     {
         $findings = $this->findings('<?php
@@ -435,6 +450,17 @@ final class NoUnusedParametersTest extends TestCase
         yield 'every switch case overwrites input' => ['switch (status()) { case 1: $input = 1; break; default: $input = 2; } return $input;', 1];
         yield 'included file inherits parameters' => ['require "bootstrap.php";', 0];
         yield 'included file after overwrite' => ['$input = 1; require "bootstrap.php";', 1];
+        yield 'argument throws before snapshot' => ['return compact(throw new Exception);', 1];
+        yield 'argument reads before throw' => ['return compact(throw new Exception($input));', 0];
+        yield 'conditional replacement keeps original path' => ['return compact("input", ready() ? ($input = "other") : "other");', 0];
+        yield 'compact sees the reassigned name' => ['$other = 42; return compact($input = "other");', 1];
+        yield 'later compact argument overwrites the selected input' => ['$other = 42; return compact("input", $input = "other");', 1];
+        yield 'compact argument reads before assignment' => ['return compact($input, $input = "other");', 0];
+        yield 'argument lookup follows index assignment' => ['return func_get_arg($input = 0);', 1];
+        yield 'argument lookup reads the incoming index' => ['return func_get_arg($input);', 0];
+        yield 'include evaluates the path before loading' => ['include ($input = "settings.php");', 1];
+        yield 'eval evaluates the source before execution' => ['eval($input = "return 1;");', 1];
+        yield 'eval source reads before replacement' => ['eval($input = build($input));', 0];
         yield 'compact reads the named input' => ['return compact("input");', 0];
         yield 'compact does not read another input' => ['return compact("other");', 1];
         yield 'compact after overwrite' => ['$input = 1; return compact("input");', 1];

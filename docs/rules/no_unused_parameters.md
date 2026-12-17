@@ -41,6 +41,8 @@ reads the supplied argument immediately.
 PHP's fixed magic-method positions are also preserved; `__invoke` and ordinary
 constructors retain their own signatures. Reads through `func_get_args()`,
 `func_get_arg()`, `compact()` and included code count within their owning callable.
+PHP evaluates the arguments first. In `func_get_arg($input = 0)`, the call sees the new value of the first parameter. In `func_get_arg($input)`, evaluating the index reads the original input.
+
 Only native calls have this effect. A function named `App\compact` cannot read its caller’s locals by name, even when called without a namespace prefix in its own file.
 Switch labels run in order until one matches. Falling through to another
 case skips its label, including any assignments in that label. A break

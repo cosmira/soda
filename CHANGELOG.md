@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+## 3.0.85 - 2026-12-17
+
+- Check argument expressions before counting parameter reads through compact, func_get_arg, include and eval.
+
 ## 3.0.84 - 2026-12-17
 
 - Recognize constructor property promotion through PHP 8.4 hooks without explicit visibility.

@@ -231,20 +231,27 @@ final readonly class ParameterUseAnalysis
             $node instanceof Expr\Match_                                                                                                     => $this->matchPaths($node, $state),
             $node instanceof Expr\BinaryOp                                                                                                   => $this->binary($node, $state),
             in_array($node->getType(), ['Expr_Assign', 'Expr_AssignRef'], true)                                                              => $this->assignment($node, $state),
-            ParameterRead::isScopeSnapshot($node, $this->parameter)                                                                          => array_replace($state, ['used' => $state['alive'] || $this->isVariadicArgumentRead($node)]),
+            ParameterRead::isScopeSnapshot($node, $this->parameter)                                                                          => $this->snapshot($node, $state),
             ParameterRead::isVariable($node, $this->parameter)                                                                               => array_replace($state, ['used' => $state['alive']]),
             default                                                                                                                          => $this->children($node, $state),
         };
     }
 
     /**
-     * ParameterRead already matched a named scope snapshot.
-     * Replacing the local variadic array does not replace PHP's original argument slots.
+     * Arguments run before the scope is read. Rebinding a variadic array leaves the original argument slots intact.
+     *
+     * @param State $state
+     *
+     * @return State
      */
-    private function isVariadicArgumentRead(Expr $node): bool
+    private function snapshot(Expr $node, array $state): array
     {
-        return $this->parameter->variadic && $node instanceof Expr\FuncCall && ! $node->name instanceof Expr
+        $result = $this->children($node, $state);
+        $originalSlots = $this->parameter->variadic && $node instanceof Expr\FuncCall && ! $node->name instanceof Expr
             && in_array($node->name->toLowerString(), ['func_get_arg', 'func_get_args'], true);
+        $result['used'] = $result['used'] || ($result['continues'] && ($result['alive'] || $originalSlots));
+
+        return $result;
     }
 
     /**
