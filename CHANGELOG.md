@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 3.0.78 - 2026-12-17
+
 - Skip leaf nodes when scanning conditions while retaining assignments inside computed variable names.
 - Reject malformed argument contract keys in project facts with the file and offending key.
 
