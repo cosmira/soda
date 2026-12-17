@@ -231,21 +231,41 @@ final class NoCatchAllExceptions extends Check
         }
 
         if (in_array($kind, ['Stmt_Break', 'Stmt_Continue'], true)) {
-            $jump = get_object_vars($node);
+            $level = get_object_vars($node)['num']->value ?? null;
 
-            return ($jump['num']->value ?? 1) > $depth;
+            return (is_int($level) ? $level : 1) > $depth;
         }
 
         $local = in_array($kind, ['Stmt_For', 'Stmt_Foreach', 'Stmt_While', 'Stmt_Do', 'Stmt_Switch'], true);
-        foreach (get_object_vars($node) as $value) {
-            foreach (is_array($value) ? $value : [$value] as $child) {
-                if ($child instanceof Node && $this->hasUnresolvedExit($child, $depth + (int) $local)) {
-                    return true;
-                }
+        foreach ($this->reachableChildren($node) as $child) {
+            if ($this->hasUnresolvedExit($child, $depth + (int) $local)) {
+                return true;
             }
         }
 
         return $kind === 'Stmt_Goto';
+    }
+
+    /**
+     * An exit ends its own statement list. Sibling branches still run on other paths.
+     *
+     * @return iterable<Node>
+     */
+    private function reachableChildren(Node $node): iterable
+    {
+        foreach (get_object_vars($node) as $key => $value) {
+            foreach (is_array($value) ? $value : [$value] as $child) {
+                if (! $child instanceof Node) {
+                    continue;
+                }
+
+                yield $child;
+
+                if ($key === 'stmts' && StatementLists::isExit($child)) {
+                    break;
+                }
+            }
+        }
     }
 
     /**

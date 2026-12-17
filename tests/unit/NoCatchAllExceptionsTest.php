@@ -59,6 +59,11 @@ final class NoCatchAllExceptionsTest extends TestCase
         yield 'unreachable bare return after exit' => ['exit(1); return;', 0];
         yield 'unreachable bare return after fallback' => ['return null; return;', 0];
         yield 'unreachable bare return after rethrow' => ['throw $error; return;', 0];
+        yield 'dead void return in branch' => ['if (failed()) { throw $error; return; } else { return false; }', 0];
+        yield 'dead void return in nested try' => ['try { return recover(); return; } catch (RuntimeException) { return []; }', 0];
+        yield 'dead jump in nested catch' => ['try { return recover(); } catch (RuntimeException) { throw $error; goto done; done: logError(); }', 0];
+        yield 'dead void return after local break' => ['foreach (items() as $item) { break; return; } return false;', 0];
+        yield 'reachable void return in alternative' => ['if (failed()) { throw $error; } else { return; }', 1];
         yield 'unreachable statement in fallback branch' => ['if (failed()) { return false; trace(); } else { throw $error; }', 0];
         yield 'finally always translates failure' => ['try { logFailure(); } finally { throw new Failure; }', 0];
         yield 'finally only sometimes translates failure' => ['try { logFailure(); } finally { if (failed()) { throw new Failure; } }', 1];

@@ -15,6 +15,8 @@ Creating a callable with `exit(...)` leaves the catch running.
 A ternary or `match` can also end the catch when every alternative throws or exits.
 Creating a closure that might exit later does not terminate the catch. Unreachable
 statements after an unconditional outcome do not replace that outcome.
+This also applies inside a branch or loop. Soda still checks sibling branches
+and any following `finally` block.
 
 A nested `try` also qualifies when its normal path and every catch return a value,
 throw, or terminate the process. An unconditional throw in its `finally`
