@@ -23,6 +23,7 @@ final class NoTemporaryReturnVariableTest extends TestCase
             'function run() { register(fn () => fn ($result) => $result); $result = load(); return $result; }',
             'function run($ok) { if ($ok) { $result = 42; return $result; } include "setup.php"; }',
             'function run() { $result = 42; return $result; }',
+            'function run() { try { $result = load(); return $result; } catch (Exception) { return null; } }',
             'function run() { $result = 42; /* note */ ; return $result; }',
             'function run($values) { extract($values); $result = load(); return $result; }',
             'function run() { register(extract(...)); $result = load(); return $result; }',
