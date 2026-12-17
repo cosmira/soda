@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+## 3.0.94 - 2026-12-17
+
+- Resolve aliases in method signatures, override attributes, call receivers and catch analysis when PHP-Parser preserves original names.
+
 ## 3.0.93 - 2026-12-17
 
 - Respect resolved names in inheritance, trait adaptations, property types and stream wrapper registrations when PHP-Parser preserves original nodes.

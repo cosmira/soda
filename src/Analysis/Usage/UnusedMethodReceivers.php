@@ -49,7 +49,7 @@ trait UnusedMethodReceivers
     private static function receiver(Node $node, array $bindings): ?string
     {
         if ($node instanceof Node\Name) {
-            return strtolower($node->toString());
+            return ClassFactsExtractor::resolvedName($node)->toLowerString();
         }
 
         $name = self::aliasName($node);
@@ -182,7 +182,7 @@ trait UnusedMethodReceivers
             $value = $argument->value;
             $isClassName = $value instanceof Expr\ClassConstFetch && $value->class instanceof Node\Name && $value->name instanceof Node\Identifier;
             if ($isClassName && $value->name->toLowerString() === 'class') {
-                return $value->class->toLowerString().'?';
+                return ClassFactsExtractor::resolvedName($value->class)->toLowerString().'?';
             }
         }
 

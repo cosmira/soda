@@ -5,11 +5,11 @@ declare(strict_types=1);
 namespace Cosmira\Soda\Analysis\Representation;
 
 use Cosmira\Soda\Analysis\CallableIdentity;
+use Cosmira\Soda\Analysis\ClassFactsExtractor;
 use PhpParser\Node;
 use PhpParser\Node\Expr;
 use PhpParser\Node\Name;
 use PhpParser\Node\Stmt;
-use PhpParser\NodeFinder;
 
 /**
  * Records exact call syntax and declared object storage for RepresentationFacts.
@@ -28,6 +28,18 @@ use PhpParser\NodeFinder;
 trait RepresentationCallSyntax
 {
     use RepresentationValueSyntax;
+
+    /**
+     * Resolve class aliases while preserving built-in type identifiers.
+     */
+    private static function nativeName(Node $type): string
+    {
+        return match (true) {
+            $type instanceof Name            => ClassFactsExtractor::resolvedName($type)->toLowerString(),
+            $type instanceof Node\Identifier => $type->toLowerString(),
+            default                          => throw new \LogicException('Unexpected native type '.$type->getType()),
+        };
+    }
 
     /**
      * Operation name marking resolved call syntax in the scalar IR.
@@ -128,11 +140,11 @@ trait RepresentationCallSyntax
     /**
      * Only the native function can overwrite the caller's local variables.
      */
-    private static function hasNativeExtraction(Node $attempt): bool
+    private static function isNativeExtraction(Node $node): bool
     {
-        return (new NodeFinder)->findFirst($attempt, static fn (Node $node): bool => $node instanceof Expr\FuncCall
-            && $node->name instanceof Name && $node->name->toLowerString() === 'extract'
-            && CallableIdentity::isInvocation($node)) instanceof Node;
+        return $node instanceof Expr\FuncCall
+            && $node->name instanceof Name && self::nativeName($node->name) === 'extract'
+            && CallableIdentity::isInvocation($node);
     }
 
     /**
@@ -204,16 +216,16 @@ trait RepresentationCallSyntax
     /**
      * Relative dispatch and argument unpacking do not identify one exact executed declaration.
      *
-     * @return CatchCall|null
+     * @return array{identity: ?string, class: string, method: string, arity: int}|null
      */
-    private static function catchCall(Stmt\Catch_ $catch, ?Node $call): ?array
+    private static function catchCall(?Node $call): ?array
     {
         if (! $call instanceof Expr\StaticCall || ! $call->class instanceof Name) {
             return null;
         }
 
         $method = self::literalMember($call->name);
-        $class = strtolower($call->class->toString());
+        $class = self::nativeName($call->class);
         if ($method === null || in_array($class, ['self', 'static', 'parent'], true)) {
             return null;
         }
@@ -222,9 +234,8 @@ trait RepresentationCallSyntax
             return null;
         }
 
-        return ['types' => array_map(static fn (Name $type): string => $type->toLowerString(), array_values($catch->types)),
-            'line'      => $catch->getStartLine(), 'identity' => CallableIdentity::enclosingMethod($catch),
-            'class'     => $class, 'method' => strtolower($method), 'arity' => count($call->args)];
+        return ['identity' => CallableIdentity::enclosingMethod($call),
+            'class'        => $class, 'method' => strtolower($method), 'arity' => count($call->args)];
     }
 
     /**

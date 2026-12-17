@@ -125,9 +125,12 @@ final class RepresentationFacts
             foreach ($try->catches as $catch) {
                 $position = $catch->getStartFilePos();
                 $body = StatementLists::executable($catch->stmts);
-                $call = self::catchCall($catch, count($body) === 1 && $body[0] instanceof Stmt\Expression ? $body[0]->expr : null);
+                $call = self::catchCall(count($body) === 1 && $body[0] instanceof Stmt\Expression ? $body[0]->expr : null);
                 if ($call !== null) {
-                    $calls[$position] = $call;
+                    $calls[$position] = [
+                        'types' => array_map(self::nativeName(...), array_values($catch->types)),
+                        'line'  => $catch->getStartLine(),
+                    ] + $call;
                 }
 
                 if (self::doesReturnCatchValue($body, $following)) {
@@ -234,7 +237,7 @@ final class RepresentationFacts
         $value = self::statement($attempt, null, $remaining);
 
         return $error['op'] === self::VALUE_VARIABLE && $error['name'] === $name && $remaining >= 0
-            && ! self::hasRetryBindingGap([$iterable, $value], $name) && ! self::hasNativeExtraction($attempt);
+            && ! self::hasRetryBindingGap([$iterable, $value], $name) && ! (new NodeFinder)->findFirst($attempt, self::isNativeExtraction(...)) instanceof Node;
     }
 
     /**

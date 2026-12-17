@@ -40,11 +40,29 @@ final class AstTraversalTest extends TestCase
 {
     use ParsesPhpSnippets;
 
+    #[TestWith(['use function extract as read;', 'read', 0])]
+    #[TestWith(['use function Other\read as extract;', 'extract', 1])]
+    public function testRetryRespectsImportedExtraction(string $imports, string $call, int $returned): void
+    {
+        $source = $imports.' function run($items) {
+            foreach ((array) $items as $item) {
+                try { return '.$call.'($item); } catch (\Exception $error) {}
+            }
+            throw $error;
+        }';
+        foreach ([true, false] as $replace) {
+            $resolver = new NameResolver(null, ['replaceNodes' => $replace]);
+            $nodes = (new NodeTraverser($resolver, new ParentConnectingVisitor))->traverse($this->parseSnippet($source));
+            self::assertCount($returned, RepresentationFacts::collect($nodes)['returnedCatches']);
+        }
+    }
+
     #[TestWith([ClassBehaviorFacts::class])]
     #[TestWith([InheritedParameterContracts::class])]
     #[TestWith([UnusedMethodDeclarations::class])]
     #[TestWith([PrivateStateFacts::class])]
     #[TestWith([InterfaceFacts::class])]
+    #[TestWith([RepresentationFacts::class])]
     #[TestWith([NamingVisitor::class])]
     #[TestWith([EfferentCouplingVisitor::class])]
     public function testImportedDeclarationsAgreeAcrossResolverModes(string $collector): void
@@ -52,9 +70,18 @@ final class AstTraversalTest extends TestCase
         $source = <<<'PHP'
             namespace App;
             use Domain\{Base as ParentType, Contract as Task, First as One, Second as Two};
+            use Override as Replaces;
             interface Local extends Task {}
             class Job extends ParentType implements Task {
                 use One, Two { One::run insteadof Two; Two::run as backup; }
+                public ?Task $task;
+                #[Replaces]
+                public function make(One|Two $input): Task {
+                    return One::make(new Two($input));
+                }
+                public function report() {
+                    try { run(); } catch (Two $error) { One::report($error); }
+                }
             }
             PHP;
         $results = [];

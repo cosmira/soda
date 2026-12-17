@@ -159,7 +159,7 @@ final class UnusedMethodDeclarations
     {
         foreach ($method->attrGroups as $group) {
             foreach ($group->attrs as $attribute) {
-                if ($attribute->name->toLowerString() === 'override') {
+                if (ClassFactsExtractor::resolvedName($attribute->name)->toLowerString() === 'override') {
                     return true;
                 }
             }

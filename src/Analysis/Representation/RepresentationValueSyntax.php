@@ -158,9 +158,9 @@ trait RepresentationValueSyntax
     /**
      * Normalize native contracts after name resolution; leave late static binding unknown.
      */
-    private static function nativeType(Node|string|null $type, ?string $class): ?string
+    private static function nativeType(?Node $type, ?string $class): ?string
     {
-        if ($type === null) {
+        if (! $type instanceof Node) {
             return null;
         }
 
@@ -172,10 +172,15 @@ trait RepresentationValueSyntax
             return implode($type instanceof Node\UnionType ? '|' : '&', array_map(static fn (Node $part): string => self::nativeType($part, $class) ?? '', $type->types));
         }
 
-        $name = strtolower((string) $type);
+        $name = self::nativeName($type);
 
-        return $name === 'self' ? $class : ltrim($name, '\\');
+        return $name === 'self' ? $class : $name;
     }
+
+    /**
+     * The enclosing call syntax resolves class imports and built-in identifiers.
+     */
+    abstract private static function nativeName(Node $type): string;
 
     /**
      * An assignment statement binds its target; other expressions only produce a value.

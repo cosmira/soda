@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Cosmira\Soda\Analysis\Naming;
 
+use Cosmira\Soda\Analysis\ClassFactsExtractor;
 use Cosmira\Soda\Analysis\FileFacts;
 
 use function implode;
@@ -79,7 +80,7 @@ final class NamingMethodFacts
     {
         foreach ($attributeGroups as $attributeGroup) {
             foreach ($attributeGroup->attrs as $attribute) {
-                if ($attribute->name->toLowerString() === 'override') {
+                if (ClassFactsExtractor::resolvedName($attribute->name)->toLowerString() === 'override') {
                     return true;
                 }
             }
@@ -119,7 +120,7 @@ final class NamingMethodFacts
     private static function fromTypeNode(Node $type): string
     {
         return match (true) {
-            $type instanceof Name         => $type->toString(),
+            $type instanceof Name         => ClassFactsExtractor::resolvedName($type)->toString(),
             $type instanceof Identifier   => $type->name,
             $type instanceof NullableType => self::fromTypeNode($type->type).'|null',
             $type instanceof UnionType    => self::unionLabel($type),
