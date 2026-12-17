@@ -55,7 +55,7 @@ final class InterfaceFacts
             (?<literal> \'(?:[^\'\\]|\\.)*\' | "(?:[^"\\]|\\.)*" | -?[0-9]+ )
             (?<type> \?? (?&atom) (?: \s* [|&] \s* \?? (?&atom) )* )
             (?<generic> < \s* (?&type) (?: \s*,\s* (?&type) )* \s* > )
-            (?<arguments> (?&type) (?: \s+ &? (?:\.\.\.)? \$(?&identifier) )? )
+            (?<arguments> (?&type) (?: \s* & )? (?: \s* \.\.\. )? (?: \s* \$(?&identifier) )? (?: \s* = )? )
             (?<entry> (?: (?: (?&name) | (?&literal) ) \?? \s* : \s* )? (?&type) )
             (?<object>
                 (?! (?:int|integer|string|bool|boolean|float|double|number|numeric|scalar|resource|mixed|array|iterable|list|null|true|false|void|never)(?![\w\x80-\xff]) )
@@ -470,7 +470,7 @@ final class InterfaceFacts
                 $readingType = false;
             }
 
-            if ($readingType && $token->id === ord('=')) {
+            if ($readingType && $boundary === ord('=')) {
                 return '';
             }
 

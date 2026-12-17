@@ -228,6 +228,11 @@ final class NoRedundantLocalInterfacesTest extends TestCase
         yield 'imports do not consume a type alone' => ['namespace App; use Contracts\\Subject as Entry; class Registry {}', 1];
         yield 'aliases do not match substrings' => ['namespace App; use Contracts\\Subject as Entry; /** @return OtherEntry */ function consume() {}', 1];
         yield 'prose after type' => ['namespace App; use Contracts\\Subject as Entry; /** @return string Entry description */ function consume() {}', 1];
+        yield 'optional callback argument' => ['namespace App; use Contracts\\Subject as Entry; /** @return callable(Entry=): void */ function consume() {}', 0];
+        yield 'unnamed variadic callback argument' => ['namespace App; use Contracts\\Subject as Entry; /** @return callable(Entry ...): void */ function consume() {}', 0];
+        yield 'reference before callback result' => ['namespace App; use Contracts\\Subject as Entry; /** @return callable(int &$count=): Entry */ function consume() {}', 0];
+        yield 'callback argument name is not a type' => ['namespace App; use Contracts\\Subject as Entry; /** @return callable(int $Entry=): void */ function consume() {}', 1];
+        yield 'invalid callback default' => ['namespace App; use Contracts\\Subject as Entry; /** @return callable(int=Entry): void */ function consume() {}', 1];
         yield 'array shape key is not a type' => ['namespace App; use Contracts\\Subject as Entry; /** @return array{Entry: string} */ function consume() {}', 1];
         yield 'literal generic argument is not a type' => ['namespace App; use Contracts\\Subject as Entry; /** @return array<string, "Entry"> */ function consume() {}', 1];
         yield 'unbalanced generic is not a type' => ['namespace App; use Contracts\\Subject as Entry; /** @return array<int, Entry */ function consume() {}', 1];
@@ -319,6 +324,7 @@ final class NoRedundantLocalInterfacesTest extends TestCase
         yield 'instance return contract' => ['/** @method \\Contracts\\Subject resolve() */ class Delegation {}', 0];
         yield 'trait return contract' => ['/** @method static \\Contracts\\Subject resolve() */ trait Delegation {}', 0];
         yield 'parameter contract' => ['/** @method static void replace(\\Contracts\\Subject $subject) */ class Delegation {}', 0];
+        yield 'optional argument inside a callback' => ['/** @method void replace(callable(\\Contracts\\Subject=): void $callback) */ class Delegation {}', 0];
         yield 'nested callback parameter contract' => ['/** @method static void replace(callable(\\Contracts\\Subject): void $callback) */ class Delegation {}', 0];
         yield 'second parameter after a default' => ['/** @method static void replace(string $text = "literal", ?\\Contracts\\Subject $subject = null) */ class Delegation {}', 0];
         yield 'return type does not consume a default expression' => ['/** @method static \\Contracts\\Subject resolve(string $type = \\Contracts\\Unused::class) */ class Delegation {}', 0];

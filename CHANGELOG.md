@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+## 3.0.106 - 2026-12-17
+
+- Preserve interface references in PHPDoc callable signatures with optional or unnamed variadic parameters, including nested callbacks in @method.
+
 ## 3.0.105 - 2026-12-17
 
 - Exclude attributes, parameter defaults and nested class declarations from the enclosing function’s boolean conditions.

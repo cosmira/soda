@@ -31,7 +31,8 @@ only in their lexical declaration scope.
 
 Balanced [PHPDoc types](https://phpstan.org/writing-php-code/phpdoc-types), including
 multiline generics, array shapes and callable signatures, retain their type
-references. Shape keys, literal values, unfinished types and malformed `class-string`
+references. Both `callable(Entry=): void` and `callable(Entry ...): void` consume
+`Entry` even when the argument has no name. Shape keys, literal values, unfinished types and malformed `class-string`
 bounds do not declare a type consumer. Conditional types and external PHPDoc type
 aliases remain outside this bounded analysis.
 Prose and tags on unrelated declaration kinds do not count. References owned by an
