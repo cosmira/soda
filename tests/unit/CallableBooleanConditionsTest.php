@@ -20,6 +20,44 @@ final class CallableBooleanConditionsTest extends TestCase
         return $visitor->booleanConditionsByMethod();
     }
 
+    public function testOnlyBodyConditionsBelongToTheFunction(): void
+    {
+        $conditions = $this->parseAndCollect(<<<'PHP'
+<?php
+#[Label(A && B ? 1 : 0)]
+function run($flag = A && B ? 1 : 0) {
+    class Local { const VALUE = A && B ? 1 : 0; }
+    return new class($flag && ready() ? 1 : 0) {};
+}
+PHP);
+
+        $this->assertSame([['line' => 5, 'count' => 2]], $conditions['run']);
+    }
+
+    public function testNamedFunctionInsideAnonymousMethodOwnsItsFlow(): void
+    {
+        $visitor = new CallableMetricsVisitor();
+        $this->traversePhpFile(<<<'PHP'
+<?php
+new class {
+    function run() {
+        function retry($ready) {
+            if ($ready) {
+                try { return 1; } catch (\Throwable $e) {}
+            }
+            return 0;
+        }
+    }
+};
+PHP, $visitor);
+
+        $this->assertSame(['retry' => 2], $visitor->returnsByMethod());
+        $this->assertSame(['retry' => 1], $visitor->tryCatchCountsByMethod());
+        $this->assertSame(2, $visitor->nestingByMethod()['retry']['depth']);
+        $this->assertCount(1, $visitor->booleanConditionsByMethod()['retry']);
+        $this->assertSame('retry', $visitor->emptyCatches()[0]['method']);
+    }
+
     public function testSimpleCondition(): void
     {
         $code = <<<'PHP'

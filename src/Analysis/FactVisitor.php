@@ -15,6 +15,15 @@ use PhpParser\NodeVisitorAbstract;
 abstract class FactVisitor extends NodeVisitorAbstract
 {
     /**
+     * Defaults and attributes can contain conditionals outside the executable body.
+     */
+    protected function isCallableBoundary(Node $node): bool
+    {
+        return $node instanceof Node\FunctionLike || $node instanceof Node\Stmt\ClassLike
+            || $node instanceof Node\Param || $node instanceof Node\Attribute;
+    }
+
+    /**
      * Visits a node before its children while keeping the AST unchanged.
      */
     #[\Override]

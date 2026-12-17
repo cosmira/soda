@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+## 3.0.105 - 2026-12-17
+
+- Exclude attributes, parameter defaults and nested class declarations from the enclosing function’s boolean conditions.
+- Track control flow in named functions declared inside anonymous class methods.
+
 ## 3.0.104 - 2026-12-17
 
 - Count do-while loops in method and function complexity, including rule expressions.

@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace Cosmira\Soda\Analysis;
 
 use PhpParser\Node;
-use PhpParser\Node\FunctionLike;
 use PhpParser\Node\Stmt\Catch_;
 use PhpParser\Node\Stmt\ClassMethod;
 use PhpParser\Node\Stmt\Function_;
@@ -63,13 +62,9 @@ final class CallableMetricsVisitor extends FactVisitor
     #[\Override]
     protected function doEnterNode(Node $node): void
     {
-        if ($node instanceof FunctionLike) {
+        if ($this->isCallableBoundary($node)) {
             $this->openCallable($node);
 
-            return;
-        }
-
-        if (AnonymousClassBoundary::isInside($node)) {
             return;
         }
 
@@ -84,7 +79,7 @@ final class CallableMetricsVisitor extends FactVisitor
     /**
      * Suspend the outer callable and initialize facts for the new lexical scope.
      */
-    private function openCallable(FunctionLike $node): void
+    private function openCallable(Node $node): void
     {
         $isNamed = $node instanceof ClassMethod || $node instanceof Function_;
         if (! $isNamed) {
@@ -138,6 +133,10 @@ final class CallableMetricsVisitor extends FactVisitor
         }
 
         $method = $this->currentMethod();
+        if ($method === null && AnonymousClassBoundary::isInside($node)) {
+            return;
+        }
+
         $owner = $method === null ? null : strstr($method, '::', true);
         $this->empty[] = [
             'line'   => $node->getStartLine(),
@@ -152,14 +151,10 @@ final class CallableMetricsVisitor extends FactVisitor
     #[\Override]
     protected function doLeaveNode(Node $node): void
     {
-        if ($node instanceof FunctionLike) {
+        if ($this->isCallableBoundary($node)) {
             $this->leaveMethodScope();
             $this->tracker->endMethod();
 
-            return;
-        }
-
-        if (AnonymousClassBoundary::isInside($node)) {
             return;
         }
 

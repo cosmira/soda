@@ -8,6 +8,8 @@
 
 A condition that chains many boolean operands hides several distinct decisions behind one expression. Readers must mentally evaluate every combination to know when the branch runs, and each new flag added to the chain makes that harder. The rule reports each condition whose boolean operand count exceeds the limit and advises giving a repeated or complex decision a name — usually a local value or a private predicate — instead of growing the chain.
 
+Soda counts conditions in the body of each named function or method. Attributes, parameter defaults and nested class declarations are excluded. Arguments passed to an anonymous class constructor still belong to the calling body.
+
 In a `for` loop with several expressions in the test, only the last one decides whether the loop continues. Soda checks that expression.
 
 ## Examples

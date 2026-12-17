@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace Cosmira\Soda\Analysis;
 
 use PhpParser\Node;
-use PhpParser\Node\Stmt;
 use PhpParser\Node\Stmt\ClassMethod;
 use PhpParser\Node\Stmt\Function_;
 
@@ -35,7 +34,7 @@ final class ComplexityVisitor extends FactVisitor
     #[\Override]
     protected function doEnterNode(Node $node): void
     {
-        if ($this->isBoundary($node)) {
+        if ($this->isCallableBoundary($node)) {
             $name = null;
             if (($node instanceof ClassMethod || $node instanceof Function_) && $node->getStmts() !== null) {
                 $name = AnonymousClassBoundary::isDirectMember($node) ? 'anonymous class' : CallableIdentity::name($node);
@@ -64,18 +63,9 @@ final class ComplexityVisitor extends FactVisitor
     #[\Override]
     protected function doLeaveNode(Node $node): void
     {
-        if ($this->isBoundary($node)) {
+        if ($this->isCallableBoundary($node)) {
             array_pop($this->scopes);
         }
-    }
-
-    /**
-     * Defaults and attributes can contain conditionals outside the executable body.
-     */
-    private function isBoundary(Node $node): bool
-    {
-        return $node instanceof Node\FunctionLike || $node instanceof Stmt\ClassLike
-            || $node instanceof Node\Param || $node instanceof Node\Attribute;
     }
 
     /**
