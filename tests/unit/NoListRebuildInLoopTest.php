@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Cosmira\Soda\Tests;
 
+use Cosmira\Soda\Analysis\FileFacts;
 use Cosmira\Soda\Config\RuleCatalog;
 use Cosmira\Soda\Rules\Complexity\NoListRebuildInLoop;
 use PHPUnit\Framework\Attributes\TestWith;
@@ -11,6 +12,38 @@ use PHPUnit\Framework\TestCase;
 
 final class NoListRebuildInLoopTest extends TestCase
 {
+    use ParsesPhpSnippets;
+
+    public function testPropertyGetter(): void
+    {
+        $source = '<?php class Batch { public array $items { get {
+            $items = [];
+            while (ready()) { $items = [...$items, 1]; }
+            return $items;
+        } } }';
+
+        self::assertCount(1, FiveRuleFixture::findings(new NoListRebuildInLoop, $source));
+    }
+
+    #[TestWith(['$value', 0])]
+    #[TestWith(['fn () => 1', 0])]
+    #[TestWith(['function () { $items = []; while (ready()) { $items = [...$items, 1]; } }', 1])]
+    public function testExpressionRoot(string $expression, int $count): void
+    {
+        $file = new FileFacts('example.php', '<?php '.$expression.';', [$this->firstExpression($expression.';')], []);
+
+        self::assertCount($count, [...(new NoListRebuildInLoop)->checkFile($file)]);
+    }
+
+    public function testExpressionSeparatesInitializationFromLoop(): void
+    {
+        $source = '<?php $items = []; mutate($items); while (ready()) { $items = [...$items, 1]; }';
+        [$initial, $call, $loop] = $this->parsePhpFile($source);
+        $file = new FileFacts('example.php', $source, [$initial, $call->expr, $loop], []);
+
+        self::assertSame([], [...(new NoListRebuildInLoop)->checkFile($file)]);
+    }
+
     #[TestWith(['foreach ($rows as $row) { %s }'])]
     #[TestWith(['for ($i = 0; $i < 10; ++$i) { %s }'])]
     #[TestWith(['while (ready()) { if ($ok) { %s } }'])]

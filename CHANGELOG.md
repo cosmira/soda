@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+## 3.0.136 - 2026-12-18
+
+- Check list rebuilds inside property hooks and accept expression roots without losing intervening writes.
+
 ## 3.0.135 - 2026-12-18
 
 - Read syntax fields once per node and skip merging unchanged parameter bindings during mode analysis.

@@ -19,13 +19,15 @@ final class StatementLists
      *
      * @internal
      *
-     * @param array<array-key, Stmt> $statements
+     * @template T of Node
      *
-     * @return list<Stmt>
+     * @param array<array-key, T> $statements
+     *
+     * @return list<T>
      */
     public static function executable(array $statements): array
     {
-        return array_values(array_filter($statements, static fn (Stmt $statement): bool => ! $statement instanceof Stmt\Nop));
+        return array_values(array_filter($statements, static fn (Node $statement): bool => ! $statement instanceof Stmt\Nop));
     }
 
     /**

@@ -4,6 +4,8 @@
 
 💼🚫 This rule is not enabled by default. Add it to your `soda.php` config to enable it.
 
+The rule also checks loops inside closures and property hooks.
+
 ## Why
 
 Each spread copies the entries collected so far. Building a list one item at a

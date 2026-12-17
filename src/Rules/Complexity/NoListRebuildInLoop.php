@@ -42,21 +42,34 @@ final class NoListRebuildInLoop extends Check
      */
     public function checkFile(FileFacts $file): iterable
     {
-        $finder = new NodeFinder;
-        $owners = $finder->find($file->nodes, static fn (Node $node): bool => property_exists($node, 'stmts'));
-        foreach ([$file->nodes, ...array_column($owners, 'stmts')] as $body) {
-            if (! is_array($body)) {
-                continue;
+        yield from $this->checkBody($file->nodes, $file);
+
+        $owners = (new NodeFinder)->find($file->nodes, static fn (Node $node): bool => $node instanceof Node\PropertyHook
+            || property_exists($node, 'stmts'));
+        foreach ($owners as $owner) {
+            $body = $owner instanceof Node\PropertyHook ? $owner->body : get_object_vars($owner)['stmts'];
+            if (is_array($body)) {
+                yield from $this->checkBody($body, $file);
+            }
+        }
+    }
+
+    /**
+     * An intervening expression can change the list keys.
+     *
+     * @param array<array-key, Node> $body
+     *
+     * @return iterable<Violation>
+     */
+    private function checkBody(array $body, FileFacts $file): iterable
+    {
+        $previous = null;
+        foreach (StatementLists::executable($body) as $statement) {
+            if ($previous instanceof Stmt\Expression && in_array($statement->getType(), ['Stmt_For', 'Stmt_Foreach', 'Stmt_While', 'Stmt_Do'], true)) {
+                yield from $this->checkLoop($previous, $statement, $file);
             }
 
-            $previous = null;
-            foreach (StatementLists::executable($body) as $statement) {
-                if ($previous instanceof Stmt\Expression && in_array($statement->getType(), ['Stmt_For', 'Stmt_Foreach', 'Stmt_While', 'Stmt_Do'], true)) {
-                    yield from $this->checkLoop($previous, $statement, $file);
-                }
-
-                $previous = $statement;
-            }
+            $previous = $statement;
         }
     }
 
