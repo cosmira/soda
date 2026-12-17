@@ -111,6 +111,38 @@ final class NoReassignedParametersTest extends TestCase
         self::assertStringContainsString('Parameter $label is rebound.', $findings[1]->message);
     }
 
+    #[TestWith(['$input =& $other; $input = 1;', 0])]
+    #[TestWith(['global $input; $input = 1;', 0])]
+    #[TestWith(['$input =& $items[$input++]; $input = 1;', 1])]
+    #[TestWith(['if ($swap) { $input =& $other; } $input = 1;', 1])]
+    #[TestWith(['$input =& $other; $f = function () use (&$input) { $input++; };', 0])]
+    #[TestWith(['foreach ($items[$input++] as &$input) { $input++; }', 1])]
+    #[TestWith(['foreach ($items as $input => &$other) { $input++; }', 2])]
+    #[TestWith(['foreach ($items as &$input) { $input++; }', 0])]
+    #[TestWith(['foreach ($items as &$input) {} $input++;', 1])]
+    #[TestWith(['foreach ($items as $input) { $input++; }', 2])]
+    public function testCapturedWritesFollowTheReferenceBinding(string $body, int $count): void
+    {
+        $source = '<?php function run($input) { $f = function () use (&$input) { '.$body.' }; }';
+
+        self::assertCount($count, FiveRuleFixture::findings(new NoReassignedParameters, $source));
+    }
+
+    public function testSelfReferenceKeepsTheOriginalCapture(): void
+    {
+        $findings = FiveRuleFixture::findings(new NoReassignedParameters, <<<'PHP'
+            <?php
+            function run($input) {
+                $f = function () use (&$input) {
+                    $input =& $input;
+                    $input++;
+                };
+            }
+            PHP);
+
+        self::assertSame([5], array_column($findings, 'line'));
+    }
+
     public function testRemovingACapturedReferenceOnlyDetachesTheLocalName(): void
     {
         $findings = FiveRuleFixture::findings(new NoReassignedParameters, <<<'PHP'

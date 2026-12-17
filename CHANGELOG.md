@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+## 3.0.119 - 2026-12-17
+
+- Distinguish writes through captured parameters from local reference rebinding in closures.
+
 ## 3.0.118 - 2026-12-17
 
 - Distinguish PHP 8.4 exit and die calls from callable creation in control flow and parameter analysis.

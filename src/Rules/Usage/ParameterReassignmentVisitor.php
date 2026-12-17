@@ -76,19 +76,38 @@ final class ParameterReassignmentVisitor extends NodeVisitorAbstract
             return null;
         }
 
-        $allowed = $this->normalizations === [] ? [] : $this->normalizations[array_key_last($this->normalizations)];
+        $allowed = end($this->normalizations);
         $identity = spl_object_id($node);
         if (isset($allowed[$identity])) {
             return null;
         }
 
-        $this->recordWrites($node);
+        if ($node instanceof Node\Stmt\Foreach_ && $node->byRef) {
+            // An empty iterable leaves the original capture attached after the loop.
+            $this->scopes[] = $this->activeParameters();
+        }
+
+        if (! $node instanceof Expr\AssignRef) {
+            $this->recordWrites($node);
+        }
 
         return null;
     }
 
     /**
-     * Both stacks must enter and leave the same lexical boundaries.
+     * File scope has no parameters to capture.
+     *
+     * @return array<string, bool>
+     */
+    private function activeParameters(): array
+    {
+        $parameters = end($this->scopes);
+
+        return $parameters === false ? [] : $parameters;
+    }
+
+    /**
+     * A nested callable or class starts a new parameter and normalization scope.
      */
     private function isScopeBoundary(Node $node): bool
     {
@@ -100,14 +119,15 @@ final class ParameterReassignmentVisitor extends NodeVisitorAbstract
      */
     private function recordWrites(Node $node): void
     {
-        if ($this->scopes === [] || $node instanceof Node\Stmt\Unset_) {
+        $scope = array_key_last($this->scopes);
+        if ($scope === null || $node instanceof Node\Stmt\Unset_) {
             return;
         }
 
-        $scope = array_key_last($this->scopes);
-        $active = $this->scopes[$scope];
+        $active = &$this->scopes[$scope];
         $parent = $node->getAttribute('parent');
         $unset = $node instanceof Expr\Variable && $parent instanceof Node\Stmt\Unset_;
+        $this->detachLoopValue($node, $parent, $active);
         $targets = $unset ? [$node] : ParameterWriteTargets::from($node);
         $bindings = [];
         foreach ($targets as $target) {
@@ -115,11 +135,9 @@ final class ParameterReassignmentVisitor extends NodeVisitorAbstract
         }
 
         foreach (array_intersect_key($bindings, $active) as $name => $line) {
-            if ($unset && ! $active[$name]) {
-                // A direct unset detaches the closure's reference for the remaining statements.
-                if ($parent->getAttribute('parent') instanceof Expr\Closure) {
+            if (! $active[$name] && $this->isLocalBinding($node, $name, $unset)) {
+                if ($this->doesDetach($node, $parent, $name)) {
                     unset($active[$name]);
-                    $this->scopes[$scope] = $active;
                 }
 
                 continue;
@@ -127,6 +145,50 @@ final class ParameterReassignmentVisitor extends NodeVisitorAbstract
 
             $this->writes[] = ['name' => $name, 'line' => $line, 'unset' => $unset];
         }
+    }
+
+    /**
+     * Replacing the local alias does not write through the original reference.
+     */
+    private function isLocalBinding(Node $node, string $name, bool $unset): bool
+    {
+        if ($node instanceof Node\Stmt\Foreach_) {
+            return $node->byRef && $node->valueVar instanceof Expr\Variable && $node->valueVar->name === $name;
+        }
+
+        return $unset || $node instanceof Node\Stmt\Global_ || $node instanceof Expr\AssignRef;
+    }
+
+    /**
+     * The iterable and key are evaluated before the loop value replaces a capture.
+     *
+     * @param array<string, bool> $active
+     */
+    private function detachLoopValue(Node $node, mixed $parent, array &$active): void
+    {
+        if (! $parent instanceof Node\Stmt\Foreach_ || ! $parent->byRef || $parent->valueVar !== $node) {
+            return;
+        }
+
+        if ($node instanceof Expr\Variable && is_string($node->name) && ($active[$node->name] ?? null) === false) {
+            unset($active[$node->name]);
+        }
+    }
+
+    /**
+     * Conditional rebinding can leave the original capture attached after the branch.
+     */
+    private function doesDetach(Node $node, mixed $parent, string $name): bool
+    {
+        if ($node instanceof Expr\AssignRef && $node->expr instanceof Expr\Variable && $node->expr->name === $name) {
+            return false;
+        }
+
+        if ($node instanceof Node\Stmt\Global_) {
+            return $parent instanceof Expr\Closure;
+        }
+
+        return $parent instanceof Node && $parent->getAttribute('parent') instanceof Expr\Closure;
     }
 
     /**
@@ -159,7 +221,7 @@ final class ParameterReassignmentVisitor extends NodeVisitorAbstract
             return [];
         }
 
-        $outer = $this->scopes === [] ? [] : $this->scopes[array_key_last($this->scopes)];
+        $outer = $this->activeParameters();
         $parameters = [];
         foreach ($node->uses as $use) {
             $name = $use->var->name;
@@ -176,6 +238,15 @@ final class ParameterReassignmentVisitor extends NodeVisitorAbstract
      */
     public function leaveNode(Node $node): ?int
     {
+        if ($node instanceof Expr\AssignRef) {
+            // The right-hand side can still write the original capture.
+            $this->recordWrites($node);
+        }
+
+        if ($node instanceof Node\Stmt\Foreach_ && $node->byRef) {
+            array_pop($this->scopes);
+        }
+
         if ($this->isScopeBoundary($node)) {
             array_pop($this->scopes);
             array_pop($this->normalizations);

@@ -10,6 +10,11 @@ A parameter is the documented name for the caller's input. Assigning to it (`$in
 
 Removing a parameter with `unset($input)` also loses the original binding. Soda reports the removal explicitly. Check for later reads. Keep an intentional release when it frees memory or breaks a reference cycle. Removing an array element with `unset($input['key'])` keeps the binding and passes this check. Inside a closure that captures `&$input`, assigning a new value changes the outer input. Calling `unset($input)` there only detaches the local name.
 
+Inside that closure, `$input =& $other` or `global $input` redirects later writes
+to a different binding. In `foreach ($items as &$input)`, writes in the loop
+body target the current element. The original capture can still be active
+after the loop when the iterable was empty.
+
 A native function can replace an input through an output argument.
 For example, `parse_str($query, $input)` replaces `$input` with the parsed array.
 Use a separate variable such as `$fields` for the result. Soda checks `result`
