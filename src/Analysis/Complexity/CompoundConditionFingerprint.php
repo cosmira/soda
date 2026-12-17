@@ -21,16 +21,37 @@ final class CompoundConditionFingerprint
      */
     public function encode(Expr $expression, array $properties): ?string
     {
-        return match (true) {
+        $keys = [];
+
+        return $this->key($expression, $properties, $keys);
+    }
+
+    /**
+     * Multiple reads of a snapshot share its operands. Expand each operand once per condition.
+     *
+     * @param array<string, true>     $properties
+     * @param array<int, string|null> $keys
+     */
+    private function key(Expr $expression, array $properties, array &$keys): ?string
+    {
+        $id = spl_object_id($expression);
+        if (array_key_exists($id, $keys)) {
+            return $keys[$id];
+        }
+
+        $key = match (true) {
             $expression instanceof Expr\PropertyFetch   => $this->property($expression, $properties),
             $expression instanceof Node\Scalar\Float_   => serialize([$expression->getType(), $expression->value]),
             $expression instanceof Expr\ClassConstFetch => $this->classConstant($expression),
             $expression instanceof Expr\BooleanNot,
             $expression instanceof Expr\UnaryMinus,
-            $expression instanceof Expr\UnaryPlus => $this->unary($expression, $properties),
-            $expression instanceof Expr\BinaryOp  => $this->binary($expression, $properties),
+            $expression instanceof Expr\UnaryPlus => $this->unary($expression, $properties, $keys),
+            $expression instanceof Expr\BinaryOp  => $this->binary($expression, $properties, $keys),
             default                               => (new LiteralDispatch)->literal($expression),
         };
+        $keys[$id] = $key;
+
+        return $key;
     }
 
     /**
@@ -65,26 +86,28 @@ final class CompoundConditionFingerprint
     /**
      * Allow logical negation and signed numeric literals only.
      *
-     * @param array<string, true> $properties
+     * @param array<string, true>     $properties
+     * @param array<int, string|null> $keys
      */
-    private function unary(Expr\BooleanNot|Expr\UnaryMinus|Expr\UnaryPlus $expression, array $properties): ?string
+    private function unary(Expr\BooleanNot|Expr\UnaryMinus|Expr\UnaryPlus $expression, array $properties, array &$keys): ?string
     {
         $isNumber = $expression->expr instanceof Node\Scalar\Int_ || $expression->expr instanceof Node\Scalar\Float_;
         if (! $expression instanceof Expr\BooleanNot && ! $isNumber) {
             return null;
         }
 
-        $operand = $this->encode($expression->expr, $properties);
+        $operand = $this->key($expression->expr, $properties, $keys);
 
-        return $operand === null ? null : serialize([$expression->getType(), $operand]);
+        return $operand === null ? null : hash('sha256', serialize([$expression->getType(), $operand]));
     }
 
     /**
      * Keep only boolean combinations and strict comparisons, preserving operand order.
      *
-     * @param array<string, true> $properties
+     * @param array<string, true>     $properties
+     * @param array<int, string|null> $keys
      */
-    private function binary(Expr\BinaryOp $expression, array $properties): ?string
+    private function binary(Expr\BinaryOp $expression, array $properties, array &$keys): ?string
     {
         $supported = in_array($expression->getType(), [
             'Expr_BinaryOp_BooleanAnd', 'Expr_BinaryOp_BooleanOr',
@@ -94,10 +117,10 @@ final class CompoundConditionFingerprint
             return null;
         }
 
-        $left = $this->encode($expression->left, $properties);
-        $right = $this->encode($expression->right, $properties);
+        $left = $this->key($expression->left, $properties, $keys);
+        $right = $this->key($expression->right, $properties, $keys);
 
-        return $left === null || $right === null ? null : serialize([$expression->getType(), $left, $right]);
+        return $left === null || $right === null ? null : hash('sha256', serialize([$expression->getType(), $left, $right]));
     }
 
     /**
@@ -105,19 +128,30 @@ final class CompoundConditionFingerprint
      */
     public function hasBooleanOperator(Expr $expression): bool
     {
-        $isBoolean = in_array($expression->getType(), ['Expr_BinaryOp_BooleanAnd', 'Expr_BinaryOp_BooleanOr'], true);
-        if ($isBoolean) {
-            return true;
+        $seen = [];
+
+        return $this->hasBooleanBranch($expression, $seen);
+    }
+
+    /**
+     * A shared branch without a boolean operator need only be searched once.
+     *
+     * @param array<int, true> $seen
+     */
+    private function hasBooleanBranch(Expr $expression, array &$seen): bool
+    {
+        $id = spl_object_id($expression);
+        if (isset($seen[$id])) {
+            return false;
         }
 
-        if ($expression instanceof Expr\BooleanNot) {
-            return $this->hasBooleanOperator($expression->expr);
-        }
+        $seen[$id] = true;
 
-        if ($expression instanceof Expr\BinaryOp) {
-            return $this->hasBooleanOperator($expression->left) || $this->hasBooleanOperator($expression->right);
-        }
-
-        return false;
+        return match (true) {
+            in_array($expression->getType(), ['Expr_BinaryOp_BooleanAnd', 'Expr_BinaryOp_BooleanOr'], true) => true,
+            $expression instanceof Expr\BooleanNot                                                          => $this->hasBooleanBranch($expression->expr, $seen),
+            $expression instanceof Expr\BinaryOp                                                            => $this->hasBooleanBranch($expression->left, $seen) || $this->hasBooleanBranch($expression->right, $seen),
+            default                                                                                         => false,
+        };
     }
 }

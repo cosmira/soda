@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+## 3.0.141 - 2026-12-18
+
+- Recognize local conditions in assigned ternaries and keep shared condition fingerprints compact.
+
 ## 3.0.140 - 2026-12-18
 
 - Prevent exponential growth of repeated unresolved references when multiple traits share a dependency.

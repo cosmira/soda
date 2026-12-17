@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Cosmira\Soda;
 
+use Cosmira\Soda\Analysis\Complexity\CompoundConditionScope;
 use Cosmira\Soda\Analysis\Composition\ClassBehaviorFacts;
 use Cosmira\Soda\Analysis\FileFacts;
 use Cosmira\Soda\Analysis\ProjectFacts;
@@ -250,16 +251,36 @@ final class ExplicitBehaviorCandidatesTest extends TestCase
         self::assertSame([], $this->findings(new NoRepeatedCompoundConditions, $source));
     }
 
+    public function testSharedSnapshotKeysStayCompactAndPreserveOperandOrder(): void
+    {
+        $body = '$ready = $this->active && ! $this->suspended;'.str_repeat('$ready = $ready || $ready;', 10);
+        $source = str_replace('if ($this->active && ! $this->suspended) {}', $body.'if ($ready) {}', $this->repeated());
+        $nodes = (new ParserFactory)->createForNewestSupportedVersion()->parse('<?php '.$source);
+        $types = ClassBehaviorFacts::collect($nodes);
+        $key = $types['subscription']['methods']['action0']['conditions'][0]['key'];
+        self::assertLessThan(strlen($source), strlen($key));
+        self::assertCount(1, $this->findings(new NoRepeatedCompoundConditions, $source));
+        $changed = preg_replace('/\\$this->active && ! \\$this->suspended/', '! $this->suspended && $this->active', $source, 1);
+        self::assertSame([], $this->findings(new NoRepeatedCompoundConditions, $changed));
+    }
+
+    public function testCopyingATernaryResultDoesNotRepeatItsCondition(): void
+    {
+        $nodes = (new ParserFactory)->createForNewestSupportedVersion()->parse('<?php $value = $a && $b ? 1 : 0; $copy = $value;');
+        self::assertCount(1, iterator_to_array((new CompoundConditionScope)->conditions($nodes), false));
+    }
+
+    #[TestWith(['$value = $ready ? 1 : 0;', 1])]
     #[TestWith(['do { $ready = false; } while ($ready);', 0])]
     #[TestWith(['for ($ready = false; $ready;) {}', 0])]
     #[TestWith(['for (; $ready = false, $ready;) {}', 0])]
     #[TestWith(['do { /* wait */ } while ($ready);', 1])]
     #[TestWith(['while ($ready) { break; }', 1])]
     #[TestWith(['for (; $ready;) { break; }', 1])]
-    public function testLoopConditionSnapshots(string $loop, int $expected): void
+    public function testConditionSnapshots(string $statement, int $expected): void
     {
         $condition = '$this->active && ! $this->suspended';
-        $body = '$ready = '.$condition.'; '.$loop;
+        $body = '$ready = '.$condition.'; '.$statement;
         $source = str_replace('if ('.$condition.') {}', $body, $this->repeated());
         $trait = str_replace('class Subscription', 'trait Decisions', $source).' class Subscription { use Decisions; }';
 

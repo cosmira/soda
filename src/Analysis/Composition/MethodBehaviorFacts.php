@@ -13,7 +13,6 @@ use Cosmira\Soda\Analysis\Usage\ParameterRead;
 use PhpParser\Node\Expr;
 use PhpParser\Node\Scalar\String_;
 use PhpParser\Node\Stmt;
-use PhpParser\NodeFinder;
 
 /**
  * Captures method behavior and lexical provenance before releasing the source AST.
@@ -122,21 +121,10 @@ final class MethodBehaviorFacts
         $result = [];
         $fingerprint = new CompoundConditionFingerprint;
         foreach ((new CompoundConditionScope)->conditions($method->stmts ?? []) as $condition) {
-            $properties = [];
-            foreach ((new NodeFinder)->findInstanceOf($condition, Expr\PropertyFetch::class) as $property) {
-                if ($property->name instanceof Expr) {
-                    continue;
-                }
-
-                $name = self::directProperty($property);
-                if ($name !== null) {
-                    $properties[$name] = true;
-                }
-            }
-
+            [$properties, $owners] = self::bindings($condition);
             $key = $fingerprint->encode($condition, $properties);
             if ($key !== null && $fingerprint->hasBooleanOperator($condition)) {
-                $result[] = ['key' => $key, 'properties' => array_keys($properties), 'relativeConstants' => self::relativeConstants($condition), 'line' => $condition->getStartLine()];
+                $result[] = ['key' => $key, 'properties' => array_keys($properties), 'relativeConstants' => array_keys($owners), 'line' => $condition->getStartLine()];
             }
         }
 
@@ -144,24 +132,57 @@ final class MethodBehaviorFacts
     }
 
     /**
-     * Preserve relative constant owners for binding after trait and parent composition.
+     * A snapshot used twice shares its subexpressions, including their lexical bindings.
      *
-     * @return list<string>
+     * @return array{array<string, true>, array<string, true>}
      */
-    private static function relativeConstants(Expr $condition): array
+    private static function bindings(Expr $condition): array
     {
+        $properties = [];
         $owners = [];
-        foreach ((new NodeFinder)->findInstanceOf($condition, Expr\ClassConstFetch::class) as $constant) {
-            if ($constant->class instanceof Expr) {
+        foreach (self::operands($condition) as $node) {
+            if ($node instanceof Expr\PropertyFetch && ! $node->name instanceof Expr) {
+                $properties[$node->name->toString()] = true;
+            }
+
+            if (! $node instanceof Expr\ClassConstFetch || $node->class instanceof Expr) {
                 continue;
             }
 
-            $owner = strtolower($constant->class->toString());
+            $owner = strtolower($node->class->toString());
             if (in_array($owner, ['self', 'parent', 'static'], true)) {
                 $owners[$owner] = true;
             }
         }
 
-        return array_keys($owners);
+        return [$properties, $owners];
+    }
+
+    /**
+     * Visit each operand once in source order without expanding shared subtrees.
+     *
+     * @return iterable<Expr>
+     */
+    private static function operands(Expr $condition): iterable
+    {
+        $seen = [];
+        $pending = [$condition];
+        while ($pending !== []) {
+            $node = array_pop($pending);
+            $id = spl_object_id($node);
+            if (isset($seen[$id])) {
+                continue;
+            }
+
+            $seen[$id] = true;
+            yield $node;
+
+            $fields = get_object_vars($node);
+            foreach (array_reverse($node->getSubNodeNames()) as $name) {
+                if ($fields[$name] instanceof Expr) {
+                    $pending[] = $fields[$name];
+                }
+            }
+        }
     }
 }

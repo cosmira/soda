@@ -70,16 +70,15 @@ final class CompoundConditionScope
     {
         $aliases = [];
         foreach ($nodes as $node) {
-            if (! $node instanceof Node || $node instanceof Node\FunctionLike || $node instanceof Stmt\ClassLike) {
-                continue;
-            }
-
+            $next = [];
             $assignment = $node instanceof Stmt\Expression ? $node->expr : null;
             if ($assignment instanceof Expr\Assign && $assignment->var instanceof Expr\Variable && is_string($assignment->var->name)) {
-                $value = ConditionSnapshot::normalize($assignment->expr, $aliases);
-                yield from $this->conditions([$value]);
-                // Keep only the immediately preceding snapshot or its direct alias chain.
-                $aliases = [$assignment->var->name => $value];
+                $node = $assignment->expr;
+                $next = [$assignment->var->name => ConditionSnapshot::normalize($node, $aliases)];
+            }
+
+            if (! $node instanceof Node || $node instanceof Node\FunctionLike || $node instanceof Stmt\ClassLike) {
+                $aliases = [];
 
                 continue;
             }
@@ -89,9 +88,8 @@ final class CompoundConditionScope
                 yield ConditionSnapshot::normalize($condition, $this->conditionAliases($node, $aliases));
             }
 
-            $aliases = [];
+            $aliases = $next;
             yield from $this->nestedConditions($node);
-
         }
     }
 
