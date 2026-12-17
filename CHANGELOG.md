@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+## 3.0.133 - 2026-12-18
+
+- Resolve imported class names when comparing ask-then-tell receivers on preserved PHP-Parser nodes.
+
 ## 3.0.132 - 2026-12-18
 
 - Track mode parameters through for and while conditions, body assignments and loop updates in execution order.

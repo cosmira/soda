@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Cosmira\Soda\Analysis\Structure;
 
 use Cosmira\Soda\Analysis\CallableIdentity;
+use Cosmira\Soda\Analysis\ClassFactsExtractor;
 
 use function is_string;
 
@@ -85,7 +86,7 @@ final class TellDontAskReceiverFingerprint
     public function forCall(MethodCall|NullsafeMethodCall|StaticCall $expr): ?string
     {
         if ($expr instanceof StaticCall) {
-            return $expr->class instanceof Name ? $expr->class->toString() : null;
+            return $expr->class instanceof Name ? ClassFactsExtractor::resolvedName($expr->class)->toString() : null;
         }
 
         if ($expr->var->getAttribute('sodaInternalReceiver') === true) {
@@ -117,7 +118,7 @@ final class TellDontAskReceiverFingerprint
     /**
      * Return a statically written member name, or null for a computed target.
      */
-    private function memberName(Node $name): ?string
+    private function memberName(Node\Identifier|Expr $name): ?string
     {
         if ($name instanceof Node\Scalar\String_ && preg_match('/^[a-zA-Z_\x80-\xff][a-zA-Z0-9_\x80-\xff]*$/D', $name->value)) {
             return $name->value;
@@ -170,7 +171,7 @@ final class TellDontAskReceiverFingerprint
             return null;
         }
 
-        return $expr->class->toString().'::$'.$name;
+        return ClassFactsExtractor::resolvedName($expr->class)->toString().'::$'.$name;
     }
 
     /**
@@ -199,7 +200,7 @@ final class TellDontAskReceiverFingerprint
 
         if ($value instanceof Expr\ClassConstFetch && $value->class instanceof Name
             && $value->name instanceof Node\Identifier && strtolower($value->name->toString()) === 'class') {
-            return $value->class->toString().'::class';
+            return ClassFactsExtractor::resolvedName($value->class)->toString().'::class';
         }
 
         if ($value instanceof Variable && is_string($value->getAttribute(self::RECEIVER_BINDING))) {
@@ -220,7 +221,7 @@ final class TellDontAskReceiverFingerprint
             return null;
         }
 
-        return $call->class->toString().'::'.$method.'('.$arguments.')';
+        return ClassFactsExtractor::resolvedName($call->class)->toString().'::'.$method.'('.$arguments.')';
     }
 
     /**
@@ -251,20 +252,20 @@ final class TellDontAskReceiverFingerprint
      *
      * @return list<string>|null
      */
-    private function receiverBindings(Expr $expr, bool $indexed = false): ?array
+    private function receiverBindings(Expr $expr, string $attribute = self::RECEIVER_VERSION): ?array
     {
         if ($expr instanceof Variable) {
-            $binding = $expr->getAttribute($indexed ? self::RECEIVER_BINDING : self::RECEIVER_VERSION);
+            $binding = $expr->getAttribute($attribute);
 
             return is_string($binding) ? [$binding] : null;
         }
 
         if ($expr instanceof ArrayDimFetch || $expr instanceof PropertyFetch) {
-            return $this->lookupBindings($expr, $indexed);
+            return $this->lookupBindings($expr, $attribute);
         }
 
         if ($expr instanceof MethodCall || $expr instanceof NullsafeMethodCall || $expr instanceof StaticCall) {
-            return $this->callBindings($expr, $indexed);
+            return $this->callBindings($expr, $attribute);
         }
 
         return [];
@@ -275,9 +276,9 @@ final class TellDontAskReceiverFingerprint
      *
      * @return list<string>|null
      */
-    private function lookupBindings(ArrayDimFetch|PropertyFetch $expr, bool $indexed): ?array
+    private function lookupBindings(ArrayDimFetch|PropertyFetch $expr, string $attribute): ?array
     {
-        $base = $this->receiverBindings($expr->var, $indexed || $expr instanceof ArrayDimFetch);
+        $base = $this->receiverBindings($expr->var, $expr instanceof ArrayDimFetch ? self::RECEIVER_BINDING : $attribute);
         if ($base === null) {
             return null;
         }
@@ -304,7 +305,7 @@ final class TellDontAskReceiverFingerprint
      *
      * @return list<string>|null
      */
-    private function callBindings(MethodCall|NullsafeMethodCall|StaticCall $expr, bool $indexed): ?array
+    private function callBindings(MethodCall|NullsafeMethodCall|StaticCall $expr, string $attribute): ?array
     {
         if (! CallableIdentity::isInvocation($expr)) {
             return null;
@@ -328,7 +329,7 @@ final class TellDontAskReceiverFingerprint
             return $bindings;
         }
 
-        $base = $this->receiverBindings($expr->var, $indexed);
+        $base = $this->receiverBindings($expr->var, $attribute);
 
         return $base === null ? null : [...$base, ...$bindings];
     }

@@ -8,6 +8,8 @@
 
 Asking an object for a fact and then deciding what to do moves the object's policy into its caller. Every new caller repeats the decision, and the object cannot protect its own invariants. The rule reports a query on a receiver followed by a command on that same receiver. Tell the object what outcome you want instead of querying its state and deciding for it.
 
+Soda follows class imports in static calls, static properties, factory calls and class names used as array keys.
+
 Soda checks `if`, `elseif`, `while` and the final condition in a `for` loop.
 It also checks standalone ternaries and short-circuit expressions (`&&`, `and`, `||`, `or`).
 In `$user->isActive() || $user->activate()`, the query controls whether the command runs.

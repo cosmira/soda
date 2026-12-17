@@ -9,6 +9,9 @@ use Cosmira\Soda\Analysis\Structure\TellDontAskVisitor;
 use Cosmira\Soda\Config\RuleCatalog;
 use Cosmira\Soda\Rules\Structure\NoAskThenTellPatterns;
 use Cosmira\Soda\Tests\ParsesPhpSnippets;
+use PhpParser\NodeTraverser;
+use PhpParser\NodeVisitor\NameResolver;
+use PhpParser\NodeVisitor\ParentConnectingVisitor;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
@@ -445,6 +448,24 @@ PHP;
         $this->assertSame('$order->customer', $result[0]['receiver']);
         $this->assertSame('isActive', $result[0]['question']);
         $this->assertSame('notify', $result[0]['command']);
+    }
+
+    #[TestWith(['Alias::', '\Vendor\Service::', 1])]
+    #[TestWith(['Alias::$current->', '\Vendor\Service::$current->', 1])]
+    #[TestWith(['Alias::current()->', '\Vendor\Service::current()->', 1])]
+    #[TestWith(['$services[Alias::class]->', '$services[\Vendor\Service::class]->', 1])]
+    #[TestWith(['Alias::', '\Alias::', 0])]
+    public function testReceiverImports(string $query, string $command, int $expected): void
+    {
+        $code = 'namespace App; use Vendor\Service as Alias; if ('.$query.'isReady()) { '.$command.'notify(); }';
+        foreach ([true, false] as $replace) {
+            $resolver = new NameResolver(null, ['replaceNodes' => $replace]);
+            $nodes = (new NodeTraverser($resolver, new ParentConnectingVisitor))->traverse($this->parseSnippet($code));
+            $visitor = new TellDontAskVisitor;
+            (new NodeTraverser($visitor))->traverse($nodes);
+
+            self::assertCount($expected, $visitor->violations());
+        }
     }
 
     public function testStaticMethodCalls(): void
