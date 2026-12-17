@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Cosmira\Soda;
 
 use Cosmira\Soda\Analysis\FactCollector;
+use Cosmira\Soda\Analysis\InheritedParameterContracts;
 use Cosmira\Soda\Analysis\NativeStreamContract;
 use Cosmira\Soda\Analysis\ProjectFacts;
 use Cosmira\Soda\Rules\Structure\MaxArguments;
@@ -20,6 +21,25 @@ use PHPUnit\Framework\TestCase;
 final class MaxArgumentsContractTest extends TestCase
 {
     use ParsesPhpSnippets;
+
+    public function testRepeatedWritesRemainGroupedByField(): void
+    {
+        $nodes = $this->parseSnippet(<<<'PHP'
+            class Target {
+                function __construct(private $id) {}
+                function change($a, $b) {
+                    $this->id = $a;
+                    $this->other = $a;
+                    $this->id = $b;
+                }
+            }
+            PHP);
+        $nodes = (new NodeTraverser(new NameResolver, new ParentConnectingVisitor))->traverse($nodes);
+        $flows = InheritedParameterContracts::collect($nodes)['target']['fieldFlows'];
+
+        self::assertSame(['id' => 2, 'other' => 1], array_map(count(...), $flows['change']['writes']));
+        self::assertTrue($flows['__construct']['writes']['id'][0]['constructor']);
+    }
 
     public function testOnlyExactConfiguredExternalSignaturesAreExempt(): void
     {

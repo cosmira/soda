@@ -295,6 +295,7 @@ final class BehaviorComposition
      */
     private function selectedTraitMethods(array $base, array $selected, array $own): array
     {
+        $methods = $base['methods'];
         foreach ($selected as $method => $candidates) {
             $concrete = array_filter($candidates, static fn (array $body): bool => ! ($body['abstract'] ?? false));
             $candidates = $concrete === [] ? $candidates : $concrete;
@@ -306,11 +307,11 @@ final class BehaviorComposition
 
             $body = reset($candidates);
             if (is_array($body)) {
-                $methods = $base['methods'];
                 $methods[$method] = $body;
-                $base['methods'] = $methods;
             }
         }
+
+        $base['methods'] = $methods;
 
         return $base;
     }

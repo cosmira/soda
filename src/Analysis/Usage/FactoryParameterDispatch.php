@@ -483,7 +483,7 @@ trait FactoryParameterDispatch
                 if ($parameter->isPromoted() && $variable instanceof Expr\Variable && is_string($variable->name)) {
                     $field = $variable->name;
                     $source = self::parameterSource($variable, $method);
-                    self::recordFieldWrite($flow, $field, ['source' => $source, 'constructor' => true, 'setter' => $statements === [], 'prefix' => []]);
+                    self::recordFieldWrite($flow['writes'], $field, ['source' => $source, 'constructor' => true, 'setter' => $statements === [], 'prefix' => []]);
                 }
             }
 
@@ -535,7 +535,7 @@ trait FactoryParameterDispatch
         $field = self::ownProperty($property) ?? '*';
         $parent = $property->getAttribute(self::PARENT_ATTRIBUTE);
         if ($parent instanceof Assign && $parent->var === $property && self::isOwnedBy($property, $method)) {
-            self::recordFieldWrite($flow, $field, self::fieldStore($parent, $method));
+            self::recordFieldWrite($flow['writes'], $field, self::fieldStore($parent, $method));
 
             return;
         }
@@ -625,14 +625,12 @@ trait FactoryParameterDispatch
     /**
      * Keep writes grouped by their declared field instead of conflating same-named methods.
      *
-     * @param FieldFlow  $flow
-     * @param FieldStore $write
+     * @param array<string, list<FieldStore>> $writes
+     * @param FieldStore                      $write
      */
-    private static function recordFieldWrite(array &$flow, string $field, array $write): void
+    private static function recordFieldWrite(array &$writes, string $field, array $write): void
     {
-        $writes = $flow['writes'];
         $writes[$field][] = $write;
-        $flow['writes'] = $writes;
     }
 
     /**
