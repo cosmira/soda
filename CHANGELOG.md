@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+## 3.0.115 - 2026-12-17
+
+- Track catch fallbacks and retries in one pass, including syntax trees without parent links.
+
 ## 3.0.114 - 2026-12-17
 
 - Resolve PHPDoc class constant owners and ignore member names when tracking imports.

@@ -18,6 +18,26 @@ use PHPUnit\Framework\TestCase;
 
 final class RepresentationFactsTest extends TestCase
 {
+    public function testCatchOutcomesFollowTheirOwnStatementListWithoutParentLinks(): void
+    {
+        $source = '<?php function run() {
+            try {} catch (Exception) {}
+            try {} catch (Throwable) { $fallback = 0; }
+            /** next */ return $fallback;
+        }
+        function retry($items) {
+            foreach ((array) $items as $item) {
+                try { return read($item); } catch (Exception $error) {}
+            }
+            throw $error;
+        }';
+
+        self::assertSame([
+            strpos($source, 'catch (Throwable)')        => true,
+            strpos($source, 'catch (Exception $error)') => true,
+        ], $this->collect($source)['returnedCatches']);
+    }
+
     public function testImplicitPromotionKeepsTheFieldButBlocksTransparentStorage(): void
     {
         $facts = $this->collect('<?php class Record {

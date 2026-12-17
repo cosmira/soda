@@ -69,11 +69,6 @@ final class RepresentationFacts
     private const CONDITIONAL_DECLARATION = 'Conditional or nested declaration.';
 
     /**
-     * AST parent link shared by same-list and own-callable outcome proofs.
-     */
-    private const PARENT_ATTRIBUTE = 'parent';
-
-    /**
      * Scalar IR discriminant for a plain local binding.
      */
     private const VALUE_VARIABLE = 'variable';
@@ -113,15 +108,14 @@ final class RepresentationFacts
     {
         $calls = [];
         $returned = [];
-        foreach ((new NodeFinder)->findInstanceOf($nodes, Stmt\TryCatch::class) as $try) {
-            $retry = self::retryCatch($try);
+        foreach (self::tries($nodes) as [$try, $following, $parent, $scope]) {
+            $retry = self::retryCatch($try, $parent, $scope);
             if ($retry !== null) {
                 $returned[$retry] = true;
 
                 continue;
             }
 
-            $following = self::followingReturn($try, $nodes);
             foreach ($try->catches as $catch) {
                 $position = $catch->getStartFilePos();
                 $body = StatementLists::executable($catch->stmts);
@@ -148,9 +142,8 @@ final class RepresentationFacts
     /**
      * A finite selector retry returns a value or reaches an explicit exhaustion throw.
      */
-    private static function retryCatch(Stmt\TryCatch $try): ?int
+    private static function retryCatch(Stmt\TryCatch $try, ?Node $loop, ?Node $scope): ?int
     {
-        $loop = $try->getAttribute(self::PARENT_ATTRIBUTE);
         if (! $loop instanceof Stmt\Foreach_) {
             return null;
         }
@@ -160,7 +153,6 @@ final class RepresentationFacts
             return null;
         }
 
-        $scope = $loop->getAttribute(self::PARENT_ATTRIBUTE);
         if (! $scope instanceof Stmt\ClassMethod && ! $scope instanceof Stmt\Function_) {
             return null;
         }
@@ -259,53 +251,55 @@ final class RepresentationFacts
     }
 
     /**
-     * Only the next statement in the same execution list can consume this catch's fallback.
+     * A fallback can reach only the next executable sibling in the same list.
      *
-     * @param Node[] $nodes
+     * @param array<array-key, mixed> $nodes
+     *
+     * @return iterable<array{Stmt\TryCatch, ?Return_, ?Node, ?Node}>
      */
-    private static function followingReturn(Stmt\TryCatch $try, array $nodes): ?Return_
+    private static function tries(array $nodes, ?Node $parent = null, ?Node $scope = null): iterable
+    {
+        $siblings = array_values($nodes);
+        foreach ($siblings as $index => $node) {
+            if (! $node instanceof Node) {
+                continue;
+            }
+
+            if ($node instanceof Stmt\TryCatch) {
+                yield [$node, self::followingReturn($node, $siblings, $index), $parent, $scope];
+            }
+
+            $fields = get_object_vars($node);
+            foreach ($node->getSubNodeNames() as $field) {
+                $child = $fields[$field];
+                if (! $child instanceof Node && ! is_array($child)) {
+                    continue;
+                }
+
+                yield from self::tries(is_array($child) ? $child : [$child], $node, $parent);
+            }
+        }
+    }
+
+    /**
+     * A finally block can change the binding before the next return.
+     *
+     * @param list<mixed> $siblings
+     */
+    private static function followingReturn(Stmt\TryCatch $try, array $siblings, int $index): ?Return_
     {
         if ($try->finally instanceof Node) {
             return null;
         }
 
-        $parent = $try->getAttribute(self::PARENT_ATTRIBUTE);
-        if (! $parent instanceof Node) {
-            return self::nextReturn($try, $nodes);
+        $next = $index + 1;
+        while (($siblings[$next] ?? null) instanceof Stmt\Nop) {
+            $next++;
         }
 
-        foreach ($parent->getSubNodeNames() as $field) {
-            $siblings = get_object_vars($parent)[$field];
-            if (! is_array($siblings)) {
-                continue;
-            }
+        $following = $siblings[$next] ?? null;
 
-            $following = self::nextReturn($try, $siblings);
-            if ($following instanceof Node) {
-                return $following;
-            }
-        }
-
-        return null;
-    }
-
-    /**
-     * Root files and nested statement lists share the same adjacent-return boundary.
-     *
-     * @param array<array-key, mixed> $siblings
-     */
-    private static function nextReturn(Stmt\TryCatch $try, array $siblings): ?Return_
-    {
-        $found = false;
-        foreach ($siblings as $statement) {
-            if ($found && ! $statement instanceof Stmt\Nop) {
-                return $statement instanceof Return_ ? $statement : null;
-            }
-
-            $found = $found || $statement === $try;
-        }
-
-        return null;
+        return $following instanceof Return_ ? $following : null;
     }
 
     /**
@@ -329,8 +323,12 @@ final class RepresentationFacts
 
         $remaining = self::MAX_FACTS;
         $assignment = self::statement($body[0], null, $remaining);
-        $target = $assignment['target'] ?? [];
-        if ($assignment['op'] !== 'assign' || ($target['op'] ?? null) !== self::VALUE_VARIABLE) {
+        if ($assignment['op'] !== 'assign') {
+            return false;
+        }
+
+        $target = $assignment['target'];
+        if ($target['op'] !== self::VALUE_VARIABLE) {
             return false;
         }
 
