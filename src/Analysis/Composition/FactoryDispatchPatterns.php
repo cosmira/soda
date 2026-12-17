@@ -20,6 +20,11 @@ use PhpParser\NodeFinder;
 trait FactoryDispatchPatterns
 {
     /**
+     * PHP reserves this variable name for the current instance.
+     */
+    private const THIS_VARIABLE = 'this';
+
+    /**
      * Lexical owners and captures are linked through parser parent attributes.
      */
     private const PARENT_ATTRIBUTE = 'parent';
@@ -175,6 +180,28 @@ trait FactoryDispatchPatterns
         }
 
         return $pattern;
+    }
+
+    /**
+     * compact() selects variables by value, including names nested in arrays.
+     */
+    private static function canSelectReceiver(Expr $name): bool
+    {
+        if ($name instanceof String_) {
+            return $name->value === self::THIS_VARIABLE;
+        }
+
+        if (! $name instanceof Expr\Array_) {
+            return true;
+        }
+
+        foreach ($name->items as $item) {
+            if (self::canSelectReceiver($item->value)) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     /**

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Cosmira\Soda\Analysis\Architecture;
 
 use Cosmira\Soda\Analysis\Composition\BehaviorComposition;
+use Cosmira\Soda\Analysis\Composition\TraitUseFacts;
 use PhpParser\Node;
 use PhpParser\Node\Expr;
 use PhpParser\Node\Stmt;
@@ -19,6 +20,8 @@ use PhpParser\Node\Stmt;
  */
 trait CohesionMethods
 {
+    use TraitUseFacts;
+
     /**
      * Local call edges include language protocols as well as named calls.
      */

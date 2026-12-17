@@ -203,6 +203,10 @@ return Soda::configure()
 
 A separate finite protocol recognizes a lexical by-value `foreach` over an inline string list or an unmodified non-public instance property default. The loop must be a direct method statement after a supported continuing prefix. It must contain exactly one positional `$this->{$task}(...)` invocation. The selected caller, property slot, and every listed method must resolve to source declarations.
 
+A call to `compact("line")` in a logging method leaves the task list intact.
+A call to `compact("this")` can expose the object and allow changes to that list.
+Soda checks nested arrays of names and treats computed names as possible access to `$this`.
+
 Only positions up to the last argument the loop supplies and the target reads are preserved. Every position in that prefix must also be read by some selected task. Trailing unused parameters and ordinary fixed-method calls remain eligible. A parent's private target stays bound to its lexical scope when a child reuses its name.
 
 For example, a loop passes two arguments to each task. One task reads both.

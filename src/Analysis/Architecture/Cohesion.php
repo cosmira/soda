@@ -6,7 +6,6 @@ namespace Cosmira\Soda\Analysis\Architecture;
 
 use Cosmira\Soda\Analysis\CallableIdentity;
 use Cosmira\Soda\Analysis\Composition\BehaviorComposition;
-use Cosmira\Soda\Analysis\Composition\TraitUseFacts;
 use Cosmira\Soda\Analysis\FileFacts;
 use Cosmira\Soda\Analysis\Usage\ParameterInputFacts;
 use PhpParser\Node;
@@ -42,7 +41,6 @@ use PhpParser\NodeFinder;
 final class Cohesion
 {
     use CohesionMethods;
-    use TraitUseFacts;
 
     /**
      * Private members belong to their declaring scope.

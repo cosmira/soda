@@ -23,11 +23,6 @@ trait NativeBindingGuards
     use FactoryDispatchPatterns;
 
     /**
-     * PHP reserves this variable name for the current instance.
-     */
-    private const THIS_VARIABLE = 'this';
-
-    /**
      * Native existence checks short-circuit their fallback for every declared target.
      */
     private const EXISTENCE_FUNCTION = 'method_exists';
@@ -322,12 +317,14 @@ trait NativeBindingGuards
     private static function hasTaskScopeSnapshot(Stmt\ClassMethod $method): bool
     {
         foreach ((new NodeFinder)->findInstanceOf($method->stmts ?? [], FuncCall::class) as $call) {
-            if (! $call->name instanceof Name || ! CallableIdentity::isInvocation($call) || ! self::isSameClassScope($call, $method)) {
+            if (! $call->name instanceof Name || $call->name->toLowerString() !== 'compact' || ! CallableIdentity::isInvocation($call) || ! self::isSameClassScope($call, $method)) {
                 continue;
             }
 
-            if ($call->name->toLowerString() === 'compact') {
-                return true;
+            foreach ($call->getArgs() as $argument) {
+                if (self::canSelectReceiver($argument->value)) {
+                    return true;
+                }
             }
         }
 

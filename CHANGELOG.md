@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Preserve shared task parameters when `compact()` only reads unrelated local variables.
+
 ## 3.0.68 - 2026-12-17
 
 - Detect repeated list copies even when another function or closure has a variable with the same name. Skip shared global bindings.
