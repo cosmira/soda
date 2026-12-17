@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Stop dependency analysis when Composer metadata confuses JSON objects and lists. Accept empty PSR-4 maps written by Composer in installed.json.
+
 ## 3.0.72 - 2026-12-17
 
 - Resolve numbered continues across nested loops and switches when checking for repeated list copies and loops that exit on the first pass.

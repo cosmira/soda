@@ -59,6 +59,15 @@ final class ExternalParameterContractsTest extends TestCase
     #[TestWith(['vendor/composer/installed.json', '{"packages":"incomplete"}', 'packages'])]
     #[TestWith(['vendor/composer/installed.json', '{"packages":[{"install-path":false}]}', 'packages[0].install-path'])]
     #[TestWith(['vendor/composer/installed.json', '{"packages":[{"install-path":"../api","autoload":{"psr-4":false}}]}', 'packages[0].autoload.psr-4'])]
+    #[TestWith(['composer.json', '{"autoload":[]}', 'autoload must be an object'])]
+    #[TestWith(['composer.json', '{"config":[]}', 'config must be an object'])]
+    #[TestWith(['composer.json', '{"replace":[]}', 'replace must be an object'])]
+    #[TestWith(['composer.json', '{"autoload":{"psr-4":[]}}', 'autoload.psr-4 must be an object'])]
+    #[TestWith(['composer.json', '{"autoload":{"psr-4":{"App\\\\":{"0":"src/"}}}}', 'autoload.psr-4[App\\]'])]
+    #[TestWith(['vendor/composer/installed.json', '{}', 'packages must be a list'])]
+    #[TestWith(['vendor/composer/installed.json', '{"packages":{}}', 'packages must be a list'])]
+    #[TestWith(['vendor/composer/installed.json', '{"packages":{"0":{}}}', 'packages must be a list'])]
+    #[TestWith(['vendor/composer/installed.json', '{"packages":[[]]}', 'packages[0] must be an object'])]
     public function testMalformedMetadataStopsAnalysisAtTheSource(string $file, string $json, string $reason): void
     {
         $this->withProject(function (string $root) use ($file, $json, $reason): void {
@@ -67,6 +76,22 @@ final class ExternalParameterContractsTest extends TestCase
             $this->expectException(ConfigException::class);
             $this->expectExceptionMessage($file.': '.$reason);
             $this->findings([$path]);
+        });
+    }
+
+    #[TestWith(['[]'])]
+    #[TestWith(['{"packages":[]}'])]
+    #[TestWith(['{"packages":[{"install-path":"../vendor/api","autoload":{"psr-4":[]}}]}'])]
+    public function testEmptyComposerMappingsPreserveLocalContracts(string $installed): void
+    {
+        $this->withProject(function (string $root) use ($installed): void {
+            $this->write($root, 'vendor/composer/installed.json', $installed);
+            $this->write($root, 'composer.json', '{"config":{},"autoload":{"psr-4":{"Local\\\\":"lib/","Empty\\\\":[]}}}');
+            $this->write($root, 'lib/Scope.php', '<?php namespace Local; interface Scope { function apply($item); }');
+            $path = $this->write($root, 'src/Job.php', '<?php class Job implements Local\Scope { function apply($item, $extra = null) {} }');
+            $findings = $this->findings([$path]);
+            self::assertCount(1, $findings);
+            self::assertStringContainsString('$extra', $findings[0]->message);
         });
     }
 

@@ -6,6 +6,7 @@ namespace Cosmira\Soda\Analysis\Dependencies;
 
 use Cosmira\Soda\Support\ConfigException;
 use JsonException;
+use stdClass;
 
 /**
  * Reads Composer's JSON package metadata without loading its executable autoloader.
@@ -115,12 +116,15 @@ final class ComposerTypeSources
      */
     private static function section(array $metadata, string $key, string $source): array
     {
-        $section = array_key_exists($key, $metadata) ? $metadata[$key] : [];
-        if (! is_array($section) || ($section !== [] && array_is_list($section))) {
+        if (! array_key_exists($key, $metadata)) {
+            return [];
+        }
+
+        if (! $metadata[$key] instanceof stdClass) {
             throw self::invalid($source.$key.' must be an object.');
         }
 
-        return $section;
+        return get_object_vars($metadata[$key]);
     }
 
     /**
@@ -150,18 +154,18 @@ final class ComposerTypeSources
     private static function installedPackages(string $path): iterable
     {
         $metadata = self::metadata($path);
-        $packages = $metadata['packages'] ?? $metadata;
-        if (! is_array($packages) || ! array_is_list($packages)) {
+        if (! is_array($metadata['packages'] ?? null)) {
             throw self::invalid($path.': packages must be a list.');
         }
 
-        foreach ($packages as $index => $package) {
+        foreach ($metadata['packages'] as $index => $package) {
             $source = $path.': packages['.$index.']';
-            if (! is_array($package)) {
+            if (! $package instanceof stdClass) {
                 throw self::invalid($source.' must be an object.');
             }
 
-            $location = $package['install-path'] ?? null;
+            $fields = get_object_vars($package);
+            $location = $fields['install-path'] ?? null;
             if ($location === null) {
                 continue;
             }
@@ -170,7 +174,13 @@ final class ComposerTypeSources
                 throw self::invalid($source.'.install-path must be a non-empty path.');
             }
 
-            yield $source => ['install-path' => $location, 'autoload' => self::section($package, 'autoload', $source.'.')];
+            $autoload = self::section($fields, 'autoload', $source.'.');
+            // Composer serializes empty PSR-4 maps as [] in installed.json.
+            if (($autoload['psr-4'] ?? null) === []) {
+                $autoload['psr-4'] = new stdClass;
+            }
+
+            yield $source => ['install-path' => $location, 'autoload' => $autoload];
         }
     }
 
@@ -205,7 +215,7 @@ final class ComposerTypeSources
      */
     private static function directories(mixed $roots, string $source): iterable
     {
-        if (is_array($roots) && ! array_is_list($roots)) {
+        if ($roots instanceof stdClass) {
             throw self::invalid($source.' must be a directory or a list of directories.');
         }
 
@@ -254,16 +264,20 @@ final class ComposerTypeSources
         }
 
         try {
-            $decoded = json_decode($content, true, flags: JSON_THROW_ON_ERROR);
+            $decoded = json_decode($content, flags: JSON_THROW_ON_ERROR);
         } catch (JsonException $jsonException) {
             throw new ConfigException($path.': '.$jsonException->getMessage(), 0, $jsonException);
         }
 
-        if (! is_array($decoded) || (basename($path) === 'composer.json' && ! str_starts_with(ltrim($content), '{'))) {
+        if (is_array($decoded) && basename($path) === 'installed.json') {
+            return ['packages' => $decoded];
+        }
+
+        if (! $decoded instanceof stdClass) {
             throw self::invalid($path.': expected Composer metadata.');
         }
 
-        return $decoded;
+        return get_object_vars($decoded);
     }
 
     /**
