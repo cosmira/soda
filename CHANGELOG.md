@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+## 3.0.116 - 2026-12-17
+
+- Identify the configuration file on validation errors and preserve the original exception.
+- Reject nonzero rule thresholds that would round to zero.
+
 ## 3.0.115 - 2026-12-17
 
 - Track catch fallbacks and retries in one pass, including syntax trees without parent links.

@@ -48,6 +48,18 @@ final class RuleExpressionTest extends TestCase
         new RuleExpression('file where loc == '.PHP_INT_MAX.'0');
     }
 
+    #[TestWith([''])]
+    #[TestWith(['-'])]
+    public function testNonzeroThresholdCannotSilentlyBecomeZero(string $sign): void
+    {
+        $prefix = 'file where loc == '.$sign.'0.'.str_repeat('0', 340);
+        self::assertTrue((new RuleExpression($prefix))->isMatch(['loc' => 0]));
+
+        $this->expectException(ConfigException::class);
+        $this->expectExceptionMessage('line 1, byte column 19');
+        new RuleExpression($prefix.'1');
+    }
+
     public function testInvalidUnicodeEscapeIdentifiesTheStringLiteral(): void
     {
         try {

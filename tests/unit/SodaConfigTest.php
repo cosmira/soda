@@ -177,6 +177,25 @@ PHP);
         }
     }
 
+    #[TestWith(['rule("MissingRule")', InvalidArgumentException::class])]
+    #[TestWith(['rule(\Cosmira\Soda\Rules\Structure\MaxArguments::class)', ConfigException::class])]
+    #[TestWith(['withPaths([""])', InvalidArgumentException::class])]
+    public function testInvalidConfigIdentifiesTheFileAndPreservesTheCause(string $call, string $cause): void
+    {
+        $path = sys_get_temp_dir().'/soda-invalid-'.uniqid().'.php';
+        file_put_contents($path, '<?php $path = "src"; return \Cosmira\Soda\Config\Soda::configure()->'.$call.';');
+
+        try {
+            (new ConfigLoader)->resolve([__FILE__], $path);
+            self::fail('Invalid configuration accepted.');
+        } catch (ConfigException $error) {
+            self::assertInstanceOf($cause, $error->getPrevious());
+            self::assertSame($path.': '.$error->getPrevious()->getMessage(), $error->getMessage());
+        } finally {
+            unlink($path);
+        }
+    }
+
     public function testFromPhpConfiguratorFileRejectsNonCallable(): void
     {
         $path = sys_get_temp_dir().'/soda-php-bad-'.uniqid().'.php';

@@ -142,7 +142,12 @@ final class RuleExpression
         }
 
         if (str_contains($text, '.')) {
-            return (float) $text;
+            $decimal = (float) $text;
+            if ($decimal === 0.0 && trim($text, '-0.') !== '') {
+                throw $this->error('Nonzero decimal is too small to represent.', $operand->offset);
+            }
+
+            return $decimal;
         }
 
         $integer = (int) $text;

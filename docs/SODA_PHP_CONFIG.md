@@ -20,6 +20,9 @@ Choose one starting point:
 Both approaches use the same `soda.php` format. `init` refuses to overwrite an
 existing file.
 
+If a rule or path is invalid during configuration, Soda reports the configuration
+file and the reason before scanning the project.
+
 ## Create a configuration
 
 Create `soda.php` in your project root:

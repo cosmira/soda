@@ -103,7 +103,12 @@ final class ConfigLoader
         $isReadable = is_file($path) && is_readable($path);
         throw_unless($isReadable, ConfigException::class, 'Config file not readable: '.$path);
 
-        $config = require $path;
+        try {
+            $config = (static fn () => require $path)();
+        } catch (ConfigException|\InvalidArgumentException $error) {
+            throw new ConfigException($path.': '.$error->getMessage(), previous: $error);
+        }
+
         if ($config instanceof SodaConfig) {
             return $config;
         }
