@@ -138,7 +138,14 @@ final class NoUnusedImports extends Check
      */
     private function documentedNames(Doc $comment): iterable
     {
-        $tags = strstr($comment->getText(), '@');
+        $text = $comment->getText();
+        if (! str_contains($text, '@')) {
+            return;
+        }
+
+        $doc = preg_replace('/(?<![\w.+-])[\w.+-]+@[\w.-]+/', ' ', $text)
+            ?? throw new ParserException('Cannot parse PHPDoc: '.preg_last_error_msg());
+        $tags = strstr($doc, '@');
         if ($tags === false) {
             return;
         }

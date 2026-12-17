@@ -42,6 +42,7 @@ A fully qualified call such as `\Billing\format()` bypasses imports.
 Class and function names ignore case. Constants preserve it. String literals,
 ordinary comments and method names do not count as references. Soda conservatively
 keeps type names found in PHPDoc tags, including annotations and multiline types.
+Email addresses in prose and tags do not count as type references.
 It can keep an unnecessary import if a tag description mentions its name.
 
 ## Configuration

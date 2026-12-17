@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Ignore email addresses when looking for imported names in PHPDoc. Preserve annotations and inline links.
+
 ## 3.0.80 - 2026-12-17
 
 - Compare nullable model signatures consistently in DuplicateMethods and group repeated name positions before calculating similarity.
