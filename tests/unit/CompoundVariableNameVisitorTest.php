@@ -40,7 +40,7 @@ final class CompoundVariableNameVisitorTest extends TestCase
 <?php
 final class Thermometer
 {
-    public function __construct(public float $valueInCelsius) {}
+    public function __construct(public float $valueInCelsius, float $minimumTemperature { set => abs($value); }) {}
 
     public function display(float $temperatureInFahrenheit): void
     {

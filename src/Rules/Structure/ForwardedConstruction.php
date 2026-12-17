@@ -162,8 +162,7 @@ trait ForwardedConstruction
     private static function parameterName(Node\Param $parameter): ?string
     {
         $hasContract = $parameter->default instanceof Expr || $parameter->byRef || $parameter->variadic;
-        $hasMetadata = $parameter->flags !== 0;
-        if ($hasContract || $hasMetadata || ! $parameter->var instanceof Expr\Variable) {
+        if ($hasContract || $parameter->isPromoted() || ! $parameter->var instanceof Expr\Variable) {
             return null;
         }
 

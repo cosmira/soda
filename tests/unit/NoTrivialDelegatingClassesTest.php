@@ -45,6 +45,21 @@ final class NoTrivialDelegatingClassesTest extends TestCase
         }
     }
 
+    #[TestWith(['function __construct(Repo $next { set => wrap($value); }) {}'])]
+    #[TestWith(['function __construct(public Repo $next { set => wrap($value); }) {}'])]
+    #[TestWith(['public Repo $next { get => resolve(); }'])]
+    #[TestWith(['public static Repo $next;'])]
+    public function testOnlyPlainInstancePropertiesProveWiring(string $property): void
+    {
+        $body = $property.' function save() { $this->next->save(); }';
+        self::assertSame([], FiveRuleFixture::findings(new NoTrivialDelegatingClasses, '<?php
+            class Plain { '.$body.' }
+            trait Forward { '.$body.' }
+            class Combined { use Forward; }
+            class Derived extends Plain {}
+        '));
+    }
+
     public function testQuotedMembersStillForwardToTheSameDependency(): void
     {
         $this->assertRulePipeline(

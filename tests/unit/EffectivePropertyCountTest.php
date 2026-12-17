@@ -48,6 +48,16 @@ PHP]);
         self::assertSame(6, ['value' => $violations[0]->value, 'threshold' => $violations[0]->threshold]['value']);
     }
 
+    public function testHookPromotesAPropertyWithoutVisibility(): void
+    {
+        $violations = $this->analyseSources(['<?php class Record {
+            public int $a, $b, $c, $d, $e;
+            function __construct(int $id { set => abs($value); }, int $ordinary) {}
+        }']);
+
+        self::assertSame([6], array_column($violations, 'value'));
+    }
+
     public function testCountsTraitComposedState(): void
     {
         $violations = $this->analyseSources([

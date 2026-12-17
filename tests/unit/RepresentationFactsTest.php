@@ -18,6 +18,16 @@ use PHPUnit\Framework\TestCase;
 
 final class RepresentationFactsTest extends TestCase
 {
+    public function testImplicitPromotionKeepsTheFieldButBlocksTransparentStorage(): void
+    {
+        $facts = $this->collect('<?php class Record {
+            function __construct(int $id { set => abs($value); }, int $ordinary) {}
+        }');
+
+        self::assertSame(['id' => 'int'], $facts['types']['record']['properties']);
+        self::assertFalse($facts['types']['record']['eligible']);
+    }
+
     public function testSignedLiteralsKeepTheirValueAndOnlyNormalizeAsKeys(): void
     {
         $facts = $this->collect('<?php function rows($key) { return [-2 => -1.5, +3 => +4, -$key]; }');

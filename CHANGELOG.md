@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+## 3.0.84 - 2026-12-17
+
+- Recognize constructor property promotion through PHP 8.4 hooks without explicit visibility.
+- Stop treating constructors that initialize fields and wrappers with property hooks as transparent forwarding.
+
 ## 3.0.83 - 2026-12-17
 
 - Treat an explicit first-level break like a plain break when checking a lazy iterable for its first item.

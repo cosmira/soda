@@ -28,6 +28,8 @@ preserve an inherited getter, so Soda still stops at that read.
 Soda treats `$this->{"repo"}->{"save"}()` like `$this->repo->save()`.
 A computed method or property name ends the trace.
 
+A constructor with promoted parameters initializes properties before its body runs. That write ends the chain even when the body only calls the parent constructor.
+
 ## Examples
 
 ```php

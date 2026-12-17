@@ -155,7 +155,7 @@ final class Cohesion
         }
 
         foreach ($type->getMethod('__construct')->params ?? [] as $parameter) {
-            if ($parameter->flags === 0 || ! $parameter->var instanceof Expr\Variable || ! is_string($parameter->var->name)) {
+            if (! $parameter->isPromoted() || ! $parameter->var instanceof Expr\Variable || ! is_string($parameter->var->name)) {
                 continue;
             }
 

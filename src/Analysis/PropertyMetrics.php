@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace Cosmira\Soda\Analysis;
 
-use PhpParser\Modifiers;
 use PhpParser\Node\Expr\Variable;
 use PhpParser\Node\Stmt\Class_;
 use PhpParser\Node\Stmt\ClassMethod;
@@ -45,7 +44,7 @@ final class PropertyMetrics
     }
 
     /**
-     * Qualify promoted constructor fields that declare an explicit visibility modifier.
+     * Private promoted fields belong to the declaring type. Hooks alone can promote a public field.
      *
      * @return list<string>
      */
@@ -54,12 +53,11 @@ final class PropertyMetrics
         $keys = [];
         foreach ($node->getMethod('__construct')->params ?? [] as $parameter) {
             $name = $parameter->var instanceof Variable ? $parameter->var->name : null;
-            if ($parameter->flags === 0 || ! is_string($name)) {
+            if (! $parameter->isPromoted() || ! is_string($name)) {
                 continue;
             }
 
-            $isPrivate = ($parameter->flags & Modifiers::PRIVATE) !== 0;
-            $keys[] = $isPrivate ? $declaringType.'::$'.$name : '$'.$name;
+            $keys[] = $parameter->isPrivate() ? $declaringType.'::$'.$name : '$'.$name;
         }
 
         return $keys;
@@ -82,8 +80,7 @@ final class PropertyMetrics
         }
 
         foreach ($method->params as $parameter) {
-            $isNonPublic = ($parameter->flags & Modifiers::PUBLIC) === 0;
-            if ($isNonPublic) {
+            if (! $parameter->isPublic()) {
                 return null;
             }
         }

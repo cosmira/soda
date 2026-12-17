@@ -271,7 +271,7 @@ trait RepresentationCallSyntax
             }
 
             $parameterName = self::parameterName($parameter->var);
-            if ($parameter->flags !== 0 && $parameterName !== null) {
+            if ($parameter->isPromoted() && $parameterName !== null) {
                 $readonly[$parameterName] = $parameter->isReadonly();
                 $properties[$parameterName] = self::nativeType($parameter->type, $class);
             }

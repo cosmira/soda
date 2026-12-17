@@ -19,6 +19,8 @@ A method that stores a parameter or a result in `$_SESSION` has an observable si
 Soda treats `$this->{"repo"}->{"save"}()` like `$this->repo->save()`.
 A computed method or property name ends the trace.
 
+The dependency must be an instance property without hooks. A setter can transform the dependency during construction, and a getter can run code on every call.
+
 ## Examples
 
 ```php

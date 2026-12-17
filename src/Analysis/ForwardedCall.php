@@ -63,7 +63,7 @@ final class ForwardedCall
     }
 
     /**
-     * A reference or variadic parameter changes how the original input is bound.
+     * Promotion writes a property before the body runs. References and variadics change binding.
      *
      * @param array<array-key, Node\Param> $parameters
      *
@@ -73,8 +73,12 @@ final class ForwardedCall
     {
         $inputs = [];
         foreach ($parameters as $parameter) {
+            if ($parameter->isPromoted() || $parameter->byRef || $parameter->variadic) {
+                return null;
+            }
+
             $name = self::localName($parameter->var);
-            if ($name === null || $parameter->byRef || $parameter->variadic || array_key_exists($name, $inputs)) {
+            if ($name === null || array_key_exists($name, $inputs)) {
                 return null;
             }
 

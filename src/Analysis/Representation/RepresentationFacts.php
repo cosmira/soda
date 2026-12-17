@@ -579,7 +579,7 @@ final class RepresentationFacts
                 $statements[] = self::barrier('variadic parameter', $parameter->getStartLine());
             }
 
-            if ($constructor && $parameter->flags !== 0) {
+            if ($constructor && $parameter->isPromoted()) {
                 $statements[] = self::promotion($parameterName, $parameter->getStartLine());
                 $remaining -= 4;
             }

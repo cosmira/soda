@@ -81,10 +81,9 @@ final class NoTrivialDelegatingClasses extends Check
         $constructor = $methods['__construct'] ?? ['constructor' => '*'];
         unset($methods['__construct']);
         $delegates = array_unique(array_column($methods, 'delegate'));
-        $delegate = reset($delegates);
-        $isSingleDelegate = count($delegates) === 1 && is_string($delegate);
+        $delegate = array_key_first($type['properties']);
 
-        return $isSingleDelegate && array_keys($type['properties']) === [$delegate]
+        return count($type['properties']) === 1 && $type['blockedReads'] === [] && $delegates === [$delegate]
             && in_array($constructor['constructor'], ['*', $delegate], true);
     }
 

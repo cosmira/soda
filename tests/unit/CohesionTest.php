@@ -220,6 +220,7 @@ PHP);
         yield 'shadowed private ancestor remains unknown' => ['class A { private function work() {} } class B extends A { public function work() {} } class C extends B {}', ['C' => [1, 0, 0, true]]];
         yield 'precedence does not qualify an alias' => ['trait A { function work() {} } trait B { function work() {} } class C { use A, B { A::work insteadof B; work as other; } }', ['C' => [1, 0, 0, true]]];
         yield 'cross-use conflicts remain unknown' => ['trait A { function a() {} } trait B { function a() {} } class C { use A; use B; }', ['C' => [1, 0, 0, true]]];
+        yield 'implicit property hooks remain unknown' => ['class C { function __construct(int $x { set => abs($value); }) {} function a() { return $this->x; } function b() { return $this->x; } }', ['C' => [1, 1, 1, true]]];
         yield 'promoted property hooks remain unknown' => ['class C { function __construct(public int $x { set => abs($value); }) {} function a() { return $this->x; } function b() { return $this->x; } }', ['C' => [1, 1, 1, true]]];
         yield 'property hooks remain unknown' => ['class C { public int $x { get => 1; } function a() { return $this->x; } function b() { return $this->x; } }', ['C' => [1, 1, 1, true]]];
         yield 'trait selection and excluded implementation alias' => ['trait A { private $x; function work() { return $this->x; } } trait B { private $y; function work() { return $this->y; } } class C { use A, B { A::work insteadof B; B::work as private other; } }', ['C' => [2, 0, 0, false]]];

@@ -12,7 +12,6 @@ use PhpParser\Node\Expr\Variable;
 use PhpParser\Node\Identifier;
 use PhpParser\Node\Name;
 use PhpParser\Node\Stmt\Class_;
-use PhpParser\Node\Stmt\ClassMethod;
 use PhpParser\Node\Stmt\Expression;
 
 /**
@@ -34,11 +33,33 @@ final class TrivialDelegatingClassPolicy
     }
 
     /**
-     * Check the supplied input for only delegate state.
+     * Hooks can transform the dependency during construction or access.
      */
     public function hasOnlyDelegateState(Class_ $class, string $delegate): bool
     {
-        return $this->propertyNames($class) === [$delegate];
+        $properties = [];
+
+        foreach ($class->getProperties() as $property) {
+            if ($property->isStatic() || $property->hooks !== []) {
+                return false;
+            }
+
+            foreach ($property->props as $item) {
+                $properties[] = $item->name->toString();
+            }
+        }
+
+        foreach ($class->getMethod('__construct')->params ?? [] as $parameter) {
+            if ($parameter->hooks !== []) {
+                return false;
+            }
+
+            if ($parameter->isPromoted() && $parameter->var instanceof Variable) {
+                $properties[] = $parameter->var->name;
+            }
+        }
+
+        return $properties === [$delegate];
     }
 
     /**
@@ -47,10 +68,6 @@ final class TrivialDelegatingClassPolicy
     public function doesConstructorOnlyWireDelegate(Class_ $class, string $delegate): bool
     {
         $constructor = $class->getMethod('__construct');
-        if (! $constructor instanceof ClassMethod) {
-            return true;
-        }
-
         $statements = StatementLists::executable($constructor->stmts ?? []);
 
         if ($statements === []) {
@@ -66,38 +83,13 @@ final class TrivialDelegatingClassPolicy
             return false;
         }
 
-        foreach ($constructor->params as $parameter) {
+        foreach ($constructor->params ?? [] as $parameter) {
             if (ParameterRead::isVariable($assignment->expr, $parameter)) {
                 return true;
             }
         }
 
         return false;
-    }
-
-    /**
-     * Collect property names used to distinguish owned state from forwarding dependencies.
-     *
-     * @return list<string>
-     */
-    private function propertyNames(Class_ $class): array
-    {
-        $properties = [];
-
-        foreach ($class->getProperties() as $property) {
-            foreach ($property->props as $item) {
-                $properties[$item->name->toString()] = true;
-            }
-        }
-
-        foreach ($class->getMethod('__construct')->params ?? [] as $parameter) {
-            $isPromotedName = $parameter->flags !== 0 && $parameter->var instanceof Variable && is_string($parameter->var->name);
-            if ($isPromotedName) {
-                $properties[$parameter->var->name] = true;
-            }
-        }
-
-        return array_keys($properties);
     }
 
     /**

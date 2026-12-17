@@ -96,11 +96,11 @@ final class CompoundVariableNameVisitor extends FactVisitor
     protected function doEnterNode(Node $node): void
     {
         match (true) {
-            $node instanceof ClassLike                         => $this->enterClass($node),
-            $this->isCallable($node)                           => $this->enterCallable($node),
-            $node instanceof Param && $node->flags !== 0       => $this->markPromotedProperty($node),
-            $node instanceof Variable                          => $this->recordVariable($node),
-            default                                            => null,
+            $node instanceof ClassLike                          => $this->enterClass($node),
+            $this->isCallable($node)                            => $this->enterCallable($node),
+            $node instanceof Param && $node->isPromoted()       => $this->markPromotedProperty($node),
+            $node instanceof Variable                           => $this->recordVariable($node),
+            default                                             => null,
         };
     }
 

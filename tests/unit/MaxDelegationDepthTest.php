@@ -7,6 +7,7 @@ namespace Cosmira\Soda;
 use Cosmira\Soda\Analysis\FactCollector;
 use Cosmira\Soda\Analysis\ProjectFacts;
 use Cosmira\Soda\Rules\Structure\MaxDelegationDepth;
+use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
 
 final class MaxDelegationDepthTest extends TestCase
@@ -52,6 +53,19 @@ final class MaxDelegationDepthTest extends TestCase
         self::assertSame('run', $findings[0]->method);
         self::assertSame(1, $findings[0]->line);
         self::assertStringContainsString('app\\first::run -> app\\second::send -> app\\third::write', $findings[0]->message);
+    }
+
+    #[TestWith(['public readonly int', 0])]
+    #[TestWith(['private int', 0])]
+    #[TestWith(['int', 1])]
+    public function testConstructorPromotionWritesBeforeForwarding(string $parameter, int $count): void
+    {
+        $findings = $this->findings(['<?php
+            class Base { function __construct(int $id) { Registry::register($id); } }
+            class Record extends Base { function __construct('.$parameter.' $id) { parent::__construct($id); } }
+        '], 1);
+
+        self::assertCount($count, $findings);
     }
 
     public function testSuperglobalWriteBreaksTheForwardingChain(): void
