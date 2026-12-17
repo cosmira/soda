@@ -40,9 +40,9 @@ trait OwnerRelations
     {
         $relations = ['fields' => [], 'calls' => [], 'writes' => [], 'foreign' => [], 'unknown' => false, 'meaningful' => false, 'foreignWrites' => false];
         foreach ($this->bodyNodes($statements) as $node) {
-            $relations = $this->memberRelations($node, $properties, $relations);
+            $this->memberRelations($node, $properties, $relations);
             foreach (ParameterWriteTargets::from($node) as $target) {
-                $relations = $this->mutationRelations($target, $relations);
+                $this->mutationRelations($target, $relations);
             }
 
             $relations['unknown'] = $relations['unknown'] || $this->isUncertain($node);
@@ -63,81 +63,80 @@ trait OwnerRelations
      *
      * @param array<string, bool> $properties
      * @param Relations           $relations
-     *
-     * @return Relations
      */
-    private function memberRelations(Node $node, array $properties, array $relations): array
+    private function memberRelations(Node $node, array $properties, array &$relations): void
     {
         if (! $this->isMemberAccess($node)) {
-            return $relations;
+            return;
         }
 
         $receiver = $node->var instanceof Expr\Variable ? $node->var->name : null;
         if (! is_string($receiver) || ! $node->name instanceof Node\Identifier) {
             $relations['unknown'] = true;
 
-            return $relations;
+            return;
         }
 
         $name = $node->name->toString();
         if ($receiver !== 'this') {
-            $foreign = $relations['foreign'];
-            $accesses = $foreign[$receiver] ?? [];
-            $accesses[] = [$node instanceof Expr\MethodCall ? 'method' : 'property', $name];
-            $foreign[$receiver] = $accesses;
-            $relations['foreign'] = $foreign;
+            $this->recordForeignAccess($relations['foreign'], $receiver, $node, $name);
 
-            return $relations;
+            return;
         }
 
         if ($node instanceof Expr\MethodCall) {
             $relations['calls'] += [strtolower($name) => true];
 
-            return $relations;
+            return;
         }
 
         $relations['fields'] += [$name => true];
         $relations['unknown'] = $relations['unknown'] || ! array_key_exists($name, $properties);
+    }
 
-        return $relations;
+    /**
+     * Repeated accesses on a receiver retain their source order.
+     *
+     * @param array<string, Accesses> $foreign
+     */
+    private function recordForeignAccess(array &$foreign, string $receiver, Node $node, string $name): void
+    {
+        $foreign[$receiver][] = [$node instanceof Expr\MethodCall ? 'method' : 'property', $name];
     }
 
     /**
      * Follow array bases and destructured values, leaving keys and offsets as reads.
      *
      * @param Relations $relations
-     *
-     * @return Relations
      */
-    private function mutationRelations(Node $target, array $relations): array
+    private function mutationRelations(Node $target, array &$relations): void
     {
         if ($target instanceof Expr\ArrayDimFetch) {
-            return $this->mutationRelations($target->var, $relations);
+            $this->mutationRelations($target->var, $relations);
+
+            return;
         }
 
         if ($target instanceof Expr\List_) {
-            $result = $relations;
             foreach (array_filter($target->items) as $item) {
-                $result = $this->mutationRelations($item->value, $result);
+                $this->mutationRelations($item->value, $relations);
             }
 
-            return $result;
+            return;
         }
 
         if (! $target instanceof Expr\PropertyFetch) {
-            return $relations;
+            return;
         }
 
         $field = $this->ownField($target);
         if ($field === null) {
             $relations['foreignWrites'] = true;
 
-            return $relations;
+            return;
         }
 
         $relations['writes'] += [$field => true];
-
-        return $relations;
     }
 
     /**

@@ -11,6 +11,7 @@ use Cosmira\Soda\Analysis\ProjectFacts;
 use Cosmira\Soda\Research\MaxDisconnectedMethodGroups;
 use PhpParser\NodeTraverser;
 use PhpParser\NodeVisitor\NameResolver;
+use PhpParser\NodeVisitor\ParentConnectingVisitor;
 use PhpParser\Parser;
 use PhpParser\ParserFactory;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -20,6 +21,30 @@ require_once dirname(__DIR__, 2).'/docs/research/MaxDisconnectedMethodGroups.php
 
 final class CohesionTest extends TestCase
 {
+    public function testMixedRelationsPreserveTraversalOrderAndIgnoreRepeatedCalls(): void
+    {
+        $nodes = (new ParserFactory)->createForNewestSupportedVersion()->parse(<<<'PHP'
+            <?php
+            class Target {
+                function run($name) {
+                    $this->first;
+                    $this->save();
+                    $this->$name();
+                    $this->second;
+                    self::SAVE();
+                    $this();
+                    parent::run();
+                }
+            }
+            PHP);
+        $nodes = (new NodeTraverser(new NameResolver, new ParentConnectingVisitor))->traverse($nodes);
+        $method = (new Cohesion)->collect($nodes)['Target']['methods']['run'];
+
+        self::assertSame(['second', 'first'], $method['fields']);
+        self::assertSame(['__invoke', 'save'], $method['calls']);
+        self::assertSame(['unresolved parent call', 'dynamic this member'], $method['unknown']);
+    }
+
     public function testFinalAliasPreservesProtectedVisibility(): void
     {
         $nodes = (new ParserFactory)->createForNewestSupportedVersion()->parse(<<<'PHP'

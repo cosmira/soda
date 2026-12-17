@@ -14,6 +14,7 @@ use PhpParser\Node\Stmt;
  *
  * @phpstan-import-type Methods from BehaviorComposition
  *
+ * @phpstan-type Relation array{'fields'|'calls'|'unknown', string}
  * @phpstan-type Relations array{fields: list<string>, calls: list<string>, unknown: list<string>}
  */
 trait CohesionMethods
@@ -22,6 +23,11 @@ trait CohesionMethods
      * Local call edges include language protocols as well as named calls.
      */
     private const CALLS = 'calls';
+
+    /**
+     * Unresolved relations prevent a definitive cohesion score.
+     */
+    private const UNKNOWN = 'unknown';
 
     /**
      * Constructors, abstract declarations and static methods are outside this variant.
@@ -71,7 +77,12 @@ trait CohesionMethods
                 continue;
             }
 
-            $result = $this->relation($node, $result);
+            $relation = $this->localRelation($node) ?? $this->staticRelation($node) ?? $this->thisUsage($node);
+            if ($relation !== null) {
+                [$category, $value] = $relation;
+                $result[$category][] = $value;
+            }
+
             array_push($nodes, ...$this->children($node));
         }
 
@@ -85,48 +96,24 @@ trait CohesionMethods
     }
 
     /**
-     * Keep each kind of evidence independent while sharing one method fact row.
-     *
-     * @param Relations $result
-     *
-     * @return Relations
-     */
-    private function relation(Node $node, array $result): array
-    {
-        $local = $this->localRelation($node, $result);
-        $static = $this->staticRelation($node, $local);
-
-        return $this->thisUsage($node, $static);
-    }
-
-    /**
      * Record literal instance accesses and preserve uncertainty about dynamic names.
      *
-     * @param Relations $result
-     *
-     * @return Relations
+     * @return Relation|null
      */
-    private function localRelation(Node $node, array $result): array
+    private function localRelation(Node $node): ?array
     {
         $isAccess = $node instanceof Expr\PropertyFetch || $node instanceof Expr\NullsafePropertyFetch
             || $node instanceof Expr\MethodCall || $node instanceof Expr\NullsafeMethodCall;
         $isLocal = $isAccess && $node->var instanceof Expr\Variable && $node->var->name === 'this';
         if (! $isLocal) {
-            return $result;
+            return null;
         }
 
         $isField = $node instanceof Expr\PropertyFetch || $node instanceof Expr\NullsafePropertyFetch;
         $key = $isField ? 'fields' : self::CALLS;
         $name = $this->literalMember($node->name);
-        if ($name !== null) {
-            $result[$key][] = $name;
 
-            return $result;
-        }
-
-        $result['unknown'][] = 'dynamic this member';
-
-        return $result;
+        return $name === null ? [self::UNKNOWN, 'dynamic this member'] : [$key, $name];
     }
 
     /**
@@ -144,62 +131,47 @@ trait CohesionMethods
     /**
      * Literal self calls can resolve locally; parent and late static binding need more scope.
      *
-     * @param Relations $result
-     *
-     * @return Relations
+     * @return Relation|null
      */
-    private function staticRelation(Node $node, array $result): array
+    private function staticRelation(Node $node): ?array
     {
         $isStatic = $node instanceof Expr\StaticCall && $node->class instanceof Node\Name;
         if (! $isStatic) {
-            return $result;
+            return null;
         }
 
         $receiver = strtolower($node->class->toString());
         $name = $this->literalMember($node->name);
         if ($receiver === 'self' && $name !== null) {
-            $result['calls'][] = $name;
-
-            return $result;
+            return [self::CALLS, $name];
         }
 
-        $isLateBound = in_array($receiver, ['self', 'parent', 'static'], true);
-        if ($isLateBound) {
-            $result['unknown'][] = 'unresolved '.$receiver.' call';
-        }
-
-        return $result;
+        return in_array($receiver, ['self', 'parent', 'static'], true)
+            ? [self::UNKNOWN, 'unresolved '.$receiver.' call']
+            : null;
     }
 
     /**
      * Classify uses of this by the parser's node discriminator, including implicit protocols.
      *
-     * @param Relations $result
-     *
-     * @return Relations
+     * @return Relation|null
      */
-    private function thisUsage(Node $node, array $result): array
+    private function thisUsage(Node $node): ?array
     {
         $parent = $node->getAttribute('parent');
         $isThis = $node instanceof Expr\Variable && $node->name === 'this';
         $isLocal = $isThis && $parent instanceof Node;
         if (! $isLocal) {
-            return $result;
+            return null;
         }
 
-        $evidence = match ($parent->getType()) {
+        return match ($parent->getType()) {
             'Expr_FuncCall'              => [self::CALLS, '__invoke'],
             'Expr_Cast_String'           => [self::CALLS, '__tostring'],
-            'Stmt_Foreach', 'Expr_Clone' => ['unknown', 'implicit iteration or clone of this'],
-            'Arg', 'Expr_Assign'         => ['unknown', 'this passed or aliased'],
+            'Stmt_Foreach', 'Expr_Clone' => [self::UNKNOWN, 'implicit iteration or clone of this'],
+            'Arg', 'Expr_Assign'         => [self::UNKNOWN, 'this passed or aliased'],
             default                      => null,
         };
-        if ($evidence !== null) {
-            [$category, $reason] = $evidence;
-            $result[$category][] = $reason;
-        }
-
-        return $result;
     }
 
     /**

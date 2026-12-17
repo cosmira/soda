@@ -48,6 +48,26 @@ final class OwnerDesignRulesTest extends TestCase
         self::assertSame(['service'], array_keys($facts['types']));
     }
 
+    public function testOwnerWritesAndForeignAccessesSurviveNestedDestructuring(): void
+    {
+        $nodes = (new ParserFactory)->createForNewestSupportedVersion()->parse('<?php
+            class Record {
+                private $values, $name;
+                function update($other, $data) {
+                    [$this->values[], [$other->status, $this->name]] = $data;
+                    $other->save();
+                    $other->save();
+                    $this->refresh();
+                }
+            }');
+        $method = DesignEvidence::collect($nodes)['types']['record']['methods']['update'];
+
+        self::assertSame(['values', 'name'], $method['writes']);
+        self::assertSame(['refresh'], $method['calls']);
+        self::assertTrue($method['foreignWrites']);
+        self::assertSame([['property', 'status'], ['method', 'save'], ['method', 'save']], $method['foreign']['other']);
+    }
+
     public function testArgumentOrderSurvivesSparseParserKeys(): void
     {
         $nodes = (new ParserFactory)->createForNewestSupportedVersion()->parse('<?php

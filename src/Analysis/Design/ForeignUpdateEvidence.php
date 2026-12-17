@@ -165,9 +165,7 @@ trait ForeignUpdateEvidence
             return null;
         }
 
-        $getters = $evidence['getters'];
-        $getters[] = $call->name->toLowerString();
-        $evidence['getters'] = $getters;
+        $evidence['getters'][] = $call->name->toLowerString();
 
         return ['state'];
     }
