@@ -279,7 +279,7 @@ final readonly class InheritedParameterContracts
         $owner = strtolower($class);
         $name = strtolower($method);
 
-        return max($this->inherited($owner, $name, []), $this->traitRequirement($owner, $name));
+        return max($this->inherited($owner, $name), $this->traitRequirement($owner, $name));
     }
 
     /**
@@ -308,7 +308,7 @@ final readonly class InheritedParameterContracts
                 $arities[$origin] = max(
                     $arities[$origin] ?? 0,
                     $native[$name] ?? 0,
-                    $this->inherited($class, $name, [], $inheritedFrom),
+                    $this->inherited($class, $name, $inheritedFrom),
                     $this->traitRequirement($class, $name),
                 );
             }
@@ -333,9 +333,9 @@ final readonly class InheritedParameterContracts
         $seen = [];
         while ($parent !== null && ! isset($seen[$parent])) {
             $seen[$parent] = true;
-            $signature = $this->signature($parent, self::CONSTRUCTOR, []);
+            $signature = $this->signature($parent, self::CONSTRUCTOR);
             if ($signature !== []) {
-                return ($signature['private'] ?? true) ? 0 : $signature['arity'];
+                return $signature['private'] ? 0 : $signature['arity'];
             }
 
             $declaration = $this->types[$parent] ?? [];
@@ -428,28 +428,23 @@ final readonly class InheritedParameterContracts
     /**
      * Find an ancestor's effective declaration, including its imported trait methods.
      *
-     * @param array<string, true> $seen
+     * @param array<string, Signature|array{}> $cache
      *
      * @return Signature|array{}
      */
-    private function signature(string $type, string $method, array $seen): array
+    private function signature(string $type, string $method, array &$cache = []): array
     {
-        if (isset($seen[$type])) {
-            return [];
-        }
-
-        $seen[$type] = true;
         if (! isset($this->types[$type])) {
             return $this->nativeSignature($type, $method);
         }
 
-        $declaration = $this->types[$type] ?? [];
-        $methods = $declaration['methods'] ?? [];
+        $declaration = $this->types[$type];
+        $methods = $declaration['methods'];
         if (isset($methods[$method])) {
             return $methods[$method] + ['origin' => $type.'::'.$method];
         }
 
-        $matches = $this->importedTraitSignatures($declaration, $method, $seen);
+        $matches = $this->importedTraitSignatures($declaration, $method, $cache);
         $concrete = array_filter($matches, static fn (array $signature): bool => ! ($signature['abstract'] ?? false));
         if ($concrete !== []) {
             $origins = array_unique(array_column($concrete, 'origin'));
@@ -491,7 +486,7 @@ final readonly class InheritedParameterContracts
      */
     private function traitRequirement(string $class, string $method): int
     {
-        $signatures = $this->importedTraitSignatures($this->types[$class] ?? [], $method, []);
+        $signatures = $this->importedTraitSignatures($this->types[$class] ?? [], $method);
         $required = array_filter($signatures, static fn (array $signature): bool => $signature['abstract'] ?? false);
 
         return max([0, ...array_column($required, self::ARITY)]);
@@ -500,34 +495,40 @@ final readonly class InheritedParameterContracts
     /**
      * An intermediate trait's concrete implementation discharges its exported abstract requirement.
      *
-     * @param array<string, true> $seen
+     * @param array<string, Signature|array{}> $cache
      *
      * @return Signature|array{}
      */
-    private function traitSignature(string $name, string $method, array $seen): array
+    private function traitSignature(string $name, string $method, array &$cache): array
     {
         $type = $this->types[$name] ?? [];
         if (! ($type['isTrait'] ?? false)) {
             return [];
         }
 
-        return $this->signature($name, $method, $seen);
+        $key = $name.'::'.$method;
+        if (! array_key_exists($key, $cache)) {
+            $cache[$key] = [];
+            $cache[$key] = $this->signature($name, $method, $cache);
+        }
+
+        return $cache[$key];
     }
 
     /**
      * Renamed imports retain their original use group's sources instead of borrowing another group's method.
      *
-     * @param ParameterType|array{} $type
-     * @param array<string, true>   $seen
+     * @param ParameterType|array{}            $type
+     * @param array<string, Signature|array{}> $cache
      *
      * @return list<Signature>
      */
-    private function importedTraitSignatures(array $type, string $method, array $seen): array
+    private function importedTraitSignatures(array $type, string $method, array &$cache = []): array
     {
         $signatures = [];
         foreach ($this->traitImports($type, $method) as $import) {
             foreach ($import['traits'] as $trait) {
-                $signature = $this->traitSignature(strtolower($trait), $import['method'], $seen);
+                $signature = $this->traitSignature(strtolower($trait), $import['method'], $cache);
                 $excluded = $import['excluded'] ?? [];
                 $isExcludedBody = isset($excluded[strtolower($trait)]) && ! ($signature['abstract'] ?? false);
                 if ($signature !== [] && ! $isExcludedBody) {
@@ -602,26 +603,22 @@ final readonly class InheritedParameterContracts
      *
      * @param array<string, true> $visited
      */
-    private function inherited(string $class, string $method, array $visited, ?string $inheritedFrom = null): int
+    private function inherited(string $class, string $method, ?string $inheritedFrom = null, array &$visited = []): int
     {
-        if (isset($visited[$class])) {
-            return 0;
-        }
-
         $visited[$class] = true;
         $arity = 0;
         $declaration = $this->types[$class] ?? [];
         foreach ($declaration['parents'] ?? [] as $parent) {
-            if ($parent === $inheritedFrom) {
+            if ($parent === $inheritedFrom || array_key_exists($parent, $visited)) {
                 continue;
             }
 
-            $signature = $this->signature($parent, $method, []);
+            $signature = $this->signature($parent, $method);
             if ($signature !== [] && ! $signature['private'] && ($method !== self::CONSTRUCTOR || $signature['constructorContract'])) {
                 $arity = max($arity, $signature['arity']);
             }
 
-            $arity = max($arity, $this->inherited($parent, $method, $visited));
+            $arity = max($arity, $this->inherited($parent, $method, null, $visited));
         }
 
         return $arity;

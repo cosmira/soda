@@ -42,14 +42,12 @@ final readonly class EfferentCouplingClassScanner
             return;
         }
 
-        $name = ($node->namespacedName ?? null)?->toString();
-        $hasNoName = $name === null || $name === '';
-
-        if ($hasNoName) {
+        $name = $node->namespacedName ?? null;
+        if (! $name instanceof Name) {
             return;
         }
 
-        $this->graph->pushFrame($name, $this->resolveExtends($node));
+        $this->graph->pushFrame($name->toString(), $this->resolveExtends($node));
         $this->captureDeclaredSupertypes($node);
     }
 
@@ -121,21 +119,7 @@ final readonly class EfferentCouplingClassScanner
      */
     public function leave(Node $node): void
     {
-        $isUnsupportedType = ! $node instanceof ClassLike;
-        if ($isUnsupportedType) {
-            return;
-        }
-
-        $isAnonymousClass = $node->getAttribute('parent') instanceof New_;
-
-        if ($isAnonymousClass) {
-            return;
-        }
-
-        $name = ($node->namespacedName ?? null)?->toString();
-        $hasNoName = $name === null || $name === '';
-
-        if ($hasNoName) {
+        if (! $node instanceof ClassLike || $node->getAttribute('parent') instanceof New_ || ! ($node->namespacedName ?? null) instanceof Name) {
             return;
         }
 

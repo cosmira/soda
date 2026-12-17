@@ -132,7 +132,7 @@ final class RepresentationFlow
 
         foreach ($this->callables as $id => $callable) {
             $type = $this->types[$callable['class'] ?? ''] ?? [];
-            if (($type['ambiguous'] ?? false) === true) {
+            if ($type['ambiguous'] ?? false) {
                 $this->quarantine($id, $callable['line'], 'Ambiguous duplicate type declaration.');
             }
         }

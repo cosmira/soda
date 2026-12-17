@@ -246,7 +246,7 @@ final class ProjectFacts
     private function effectivePropertyKeys(
         string $type,
         array $types,
-        array $seen = [],
+        array &$seen = [],
     ): array {
         $type = strtolower($type);
         if (array_key_exists($type, $seen)) {

@@ -77,6 +77,7 @@ final class AvoidRedundantNaming extends Check
 
         $types = $this->typeIndex($project);
         $contexts = [];
+        $resolved = [];
         foreach ($types as $name => $type) {
             $inherited = [];
             foreach ($type['inherits'] as $parent) {
@@ -90,7 +91,7 @@ final class AvoidRedundantNaming extends Check
                 'declarations' => $type['methodDeclarations'] ?? [],
                 'contracts'    => $inherited + $required,
                 'occupied'     => array_keys(($type['methodDeclarations'] ?? []) + $imports + $concrete),
-                'resolved'     => $this->hasCompleteAncestry($name, $types),
+                'resolved'     => $this->hasCompleteAncestry($name, $types, $resolved),
             ];
         }
 
@@ -182,21 +183,27 @@ final class AvoidRedundantNaming extends Check
      * A missing or ambiguous ancestor can still require the current public method name.
      *
      * @param Types               $types
-     * @param array<string, true> $seen
+     * @param array<string, bool> $resolved
      */
-    private function hasCompleteAncestry(string $name, array $types, array $seen = []): bool
+    private function hasCompleteAncestry(string $name, array $types, array &$resolved): bool
     {
+        if (array_key_exists($name, $resolved)) {
+            return $resolved[$name];
+        }
+
+        $resolved[$name] = false;
         $type = $types[$name] ?? null;
-        if (isset($seen[$name]) || $type === null || ! ($type['traitsResolved'] ?? false)) {
+        if ($type === null || ! ($type['traitsResolved'] ?? false)) {
             return false;
         }
 
-        $seen[$name] = true;
         foreach ([...$type['inherits'], ...($type['traits'] ?? [])] as $ancestor) {
-            if (! $this->hasCompleteAncestry(strtolower($ancestor), $types, $seen)) {
+            if (! $this->hasCompleteAncestry(strtolower($ancestor), $types, $resolved)) {
                 return false;
             }
         }
+
+        $resolved[$name] = true;
 
         return true;
     }
@@ -209,7 +216,7 @@ final class AvoidRedundantNaming extends Check
      *
      * @return Methods
      */
-    private function inheritedMethods(string $name, array $types, array $seen = []): array
+    private function inheritedMethods(string $name, array $types, array &$seen = []): array
     {
         $type = $types[$name] ?? null;
         if (isset($seen[$name]) || $type === null) {
@@ -241,7 +248,7 @@ final class AvoidRedundantNaming extends Check
      *
      * @return Methods
      */
-    private function traitMethods(array $type, array $types, array $seen = []): array
+    private function traitMethods(array $type, array $types, array &$seen = []): array
     {
         $seen[strtolower($type['name'])] = true;
         $imports = [];

@@ -458,12 +458,12 @@ final class NoUnusedParameters extends Check
             return array_filter($methods, static fn (array $method, string $name): bool => $method['visibility'] !== self::PRIVATE_VISIBILITY && preg_match($call['method'], $name) === 1, ARRAY_FILTER_USE_BOTH);
         }
 
-        if (($call['pattern'] ?? false) && $this->isReceiverFamily($class, $call['type'], $types, [])) {
+        if (($call['pattern'] ?? false) && $this->isReceiverFamily($class, $call['type'], $types)) {
             return array_filter($methods, static fn (array $method, string $name): bool => $method['visibility'] === self::PUBLIC_VISIBILITY && preg_match($call['method'], $name) === 1, ARRAY_FILTER_USE_BOTH);
         }
 
         $method = $methods[$call['method']] ?? null;
-        if ($method === null || $method['visibility'] !== self::PUBLIC_VISIBILITY || ! $this->isReceiverFamily($class, $call['type'], $types, [])) {
+        if ($method === null || $method['visibility'] !== self::PUBLIC_VISIBILITY || ! $this->isReceiverFamily($class, $call['type'], $types)) {
             return [];
         }
 
@@ -555,7 +555,7 @@ final class NoUnusedParameters extends Check
     {
         foreach ($prefix as $field => $input) {
             $native = ($surface['propertyTypes'] ?? [])[$field] ?? null;
-            if ($native === null || ! $this->isKnownField($field, $surface, $constructor) || ! $this->isReceiverFamily($input, $native, $types, [])) {
+            if ($native === null || ! $this->isKnownField($field, $surface, $constructor) || ! $this->isReceiverFamily($input, $native, $types)) {
                 return false;
             }
         }
@@ -605,7 +605,7 @@ final class NoUnusedParameters extends Check
     {
         $blocked = ($surface['blockedReads'] ?? []) + ($surface['ambiguousProperties'] ?? []);
 
-        $properties = $surface['properties'] ?? [];
+        $properties = $surface['properties'];
         $origins = $surface['propertyOrigins'] ?? [];
         $visible = ($properties[$field] ?? '') !== self::PRIVATE_VISIBILITY || ($origins[$field] ?? null) === $method['scope'];
 
@@ -640,7 +640,7 @@ final class NoUnusedParameters extends Check
     private function compatibleSources(array $bound, array $surfaces, array $types): iterable
     {
         foreach ($this->openSourceBounds($bound['source'], $surfaces, $types) as $source) {
-            if (! $this->isReceiverFamily($source, $bound['type'], $types, [])) {
+            if (! $this->isReceiverFamily($source, $bound['type'], $types)) {
                 continue;
             }
 
@@ -743,7 +743,7 @@ final class NoUnusedParameters extends Check
                 continue;
             }
 
-            if ($untyped || ($native !== null && $this->isReceiverFamily($input['type'], $native, $types, []))) {
+            if ($untyped || ($native !== null && $this->isReceiverFamily($input['type'], $native, $types))) {
                 yield $input['type'];
             }
         }
@@ -755,7 +755,7 @@ final class NoUnusedParameters extends Check
      * @param ParameterTypes      $types
      * @param array<string, true> $seen
      */
-    private function isReceiverFamily(string $class, string $bound, array $types, array $seen): bool
+    private function isReceiverFamily(string $class, string $bound, array $types, array &$seen = []): bool
     {
         if ($class === $bound) {
             return true;
@@ -787,7 +787,7 @@ final class NoUnusedParameters extends Check
     {
         $signatures = [];
         foreach ($types as $name => $type) {
-            if (! $this->hasUnknownAncestor($name, $types, [])) {
+            if (! $this->hasUnknownAncestor($name, $types)) {
                 continue;
             }
 
@@ -813,7 +813,7 @@ final class NoUnusedParameters extends Check
      * @param ParameterTypes      $types
      * @param array<string, true> $seen
      */
-    private function hasUnknownAncestor(string $name, array $types, array $seen): bool
+    private function hasUnknownAncestor(string $name, array $types, array &$seen = []): bool
     {
         if (isset($seen[$name])) {
             return false;
@@ -827,7 +827,7 @@ final class NoUnusedParameters extends Check
         }
 
         $type = $types[$name];
-        foreach ([...($type['parents'] ?? []), ...($type['traitNames'] ?? [])] as $parent) {
+        foreach ([...$type['parents'], ...$type['traitNames']] as $parent) {
             if ($this->hasUnknownAncestor(strtolower($parent), $types, $seen)) {
                 return true;
             }

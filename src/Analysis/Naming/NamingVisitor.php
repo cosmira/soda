@@ -110,8 +110,7 @@ final class NamingVisitor extends FactVisitor
     private function enterType(Class_|Trait_|Interface_ $node): void
     {
         $name = ($node->namespacedName ?? null)?->toString();
-        $hasNoName = $name === null || $name === '';
-        if ($hasNoName) {
+        if ($name === null) {
             return;
         }
 

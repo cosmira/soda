@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Avoid traversing shared interfaces and traits once per inheritance path when checking parameters, names, private state and effective class metrics.
+
 ## 3.0.70 - 2026-12-17
 
 - Resolve repeated abstract trait requirements against a single implementation across use groups. Avoid rescanning previously imported methods.

@@ -51,23 +51,22 @@ final class ComposedClassMetrics
      * Deduplicate trait diamonds and overridden method names; aliases add callable names only.
      *
      * @param array<string, array{name: string, file: string, facts: ClassFacts}> $types
-     * @param array<string, true>                                                 $seen
+     * @param array<string, Surface>                                              $cache
      *
      * @return Surface
      */
-    private function surface(string $name, array $types, array $seen = []): array
+    private function surface(string $name, array $types, array &$cache = []): array
     {
-        $result = ['methods' => [], 'sources' => []];
-        if (array_key_exists($name, $seen) || ! array_key_exists($name, $types)) {
-            return $result;
+        if (array_key_exists($name, $cache) || ! array_key_exists($name, $types)) {
+            return $cache[$name] ?? ['methods' => [], 'sources' => []];
         }
 
-        $seen[$name] = true;
+        $cache[$name] = ['methods' => [], 'sources' => []];
         ['facts' => $type] = $types[$name];
         $sources = [$name => $type['loc']];
         $methods = [];
         foreach ($type['trait_names'] ?? [] as $trait) {
-            $nested = $this->surface(strtolower($trait), $types, $seen);
+            $nested = $this->surface(strtolower($trait), $types, $cache);
             $methods += $nested['methods'];
             $sources += $nested['sources'];
         }
@@ -88,6 +87,8 @@ final class ComposedClassMetrics
             $methods[$method] = true;
         }
 
-        return ['methods' => $methods, 'sources' => $sources];
+        $cache[$name] = ['methods' => $methods, 'sources' => $sources];
+
+        return $cache[$name];
     }
 }

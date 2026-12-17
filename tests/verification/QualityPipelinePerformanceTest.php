@@ -7,7 +7,12 @@ namespace Cosmira\Soda\Verification;
 use Cosmira\Soda\Analysis\Runner;
 use Cosmira\Soda\Analyzer;
 use Cosmira\Soda\Config\Soda;
+use Cosmira\Soda\Rules\Naming\AvoidRedundantNaming;
+use Cosmira\Soda\Rules\Structure\MaxArguments;
+use Cosmira\Soda\Rules\Structure\MaxEffectiveMethodsPerClass;
 use Cosmira\Soda\Rules\Usage\NoUnusedMethods;
+use Cosmira\Soda\Rules\Usage\NoUnusedParameters;
+use Cosmira\Soda\Rules\Usage\NoUnusedPrivateState;
 use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\Attributes\RunInSeparateProcess;
 use PHPUnit\Framework\Attributes\TestWith;
@@ -17,6 +22,47 @@ use PHPUnit\Framework\TestCase;
 #[Group('performance')]
 final class QualityPipelinePerformanceTest extends TestCase
 {
+    #[TestWith(['interface'])]
+    #[TestWith(['trait'])]
+    public function testSharedAncestorsAreNotExpandedOncePerPath(string $kind): void
+    {
+        $interface = $kind === 'interface';
+        $source = $interface
+            ? '<?php interface Root { function clearPost($required, $other); }'
+            : '<?php trait Root { abstract public function clearPost($required, $other); private int $unused; public function run() {} }';
+        $parents = 'Root';
+        for ($i = 0; $i < 15; $i++) {
+            $edges = $interface ? "extends $parents {}" : "{ use $parents; }";
+            $source .= " $kind L$i $edges $kind R$i $edges";
+            $parents = "L$i, R$i";
+        }
+        $source .= ' class PostCollection '.($interface ? "implements $parents {" : "{ use $parents;")
+            .' public function clearPost($required, $other, $extra = null) {} public function addPost() {} }';
+
+        $file = tempnam(sys_get_temp_dir(), 'soda-ancestors-');
+
+        try {
+            file_put_contents($file, $source);
+            $rules = [new NoUnusedParameters, new MaxArguments(1), new AvoidRedundantNaming, new MaxEffectiveMethodsPerClass(2), new NoUnusedPrivateState];
+            $start = hrtime(true);
+            $hits = (new Runner)->check([$file], $rules)->violations;
+            $seconds = (hrtime(true) - $start) / 1e9;
+
+            self::assertCount($interface ? 3 : 5, $hits);
+            $byRule = $hits->keyBy('rule');
+            self::assertStringContainsString('$extra', $byRule['no_unused_parameters']->message);
+            self::assertSame(3, $byRule['max_arguments']->value);
+            self::assertSame('addPost', $byRule['avoid_redundant_naming']->method);
+            if (! $interface) {
+                self::assertSame(3, $byRule['max_effective_methods_per_class']->value);
+                self::assertStringContainsString('unused', $byRule['no_unused_private_state']->message);
+            }
+            self::assertLessThan(1.0, $seconds);
+        } finally {
+            unlink($file);
+        }
+    }
+
     #[RunInSeparateProcess]
     #[TestWith([false])]
     #[TestWith([true])]

@@ -264,14 +264,13 @@ final class BehaviorComposition
             $ambiguous[$property] = true;
         }
 
-        $base['ambiguousProperties'] = $ambiguous;
         $base['properties'] += $trait['properties'];
         $base['propertyTypes'] = ($base['propertyTypes'] ?? []) + ($trait['propertyTypes'] ?? []);
         $base['untypedProperties'] = ($base['untypedProperties'] ?? []) + ($trait['untypedProperties'] ?? []);
         $base['readonlyProperties'] = ($base['readonlyProperties'] ?? []) + ($trait['readonlyProperties'] ?? []);
         $base['blockedReads'] = ($base['blockedReads'] ?? []) + ($trait['blockedReads'] ?? []);
         $base['propertyOrigins'] = ($base['propertyOrigins'] ?? []) + ($trait['propertyOrigins'] ?? []);
-        $base['ambiguousProperties'] = ($base['ambiguousProperties'] ?? []) + ($trait['ambiguousProperties'] ?? []);
+        $base['ambiguousProperties'] = $ambiguous + ($trait['ambiguousProperties'] ?? []);
         array_push($base['unknown'], ...$trait['unknown']);
 
         foreach ($trait['methods'] as $method => $body) {

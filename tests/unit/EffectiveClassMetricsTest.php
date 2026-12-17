@@ -13,6 +13,19 @@ use PHPUnit\Framework\TestCase;
 
 final class EffectiveClassMetricsTest extends TestCase
 {
+    public function testBothBranchesCanAliasTheSameTraitMethod(): void
+    {
+        $project = $this->project([
+            '<?php trait Shared { function run() {} }',
+            '<?php trait Left { use Shared { run as start; } }',
+            '<?php trait Right { use Shared { run as finish; } }',
+            '<?php class Workflow { use Left, Right; }',
+        ]);
+
+        self::assertSame([], iterator_to_array((new MaxEffectiveMethodsPerClass(3))->checkProject($project)));
+        self::assertCount(1, iterator_to_array((new MaxEffectiveMethodsPerClass(2))->checkProject($project)));
+    }
+
     public function testMovingMethodsToTraitsDoesNotReduceEffectiveCount(): void
     {
         $project = $this->project([

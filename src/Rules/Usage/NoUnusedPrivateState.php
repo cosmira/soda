@@ -159,18 +159,22 @@ final class NoUnusedPrivateState extends Check
      * Compose only trait state: a parent's private members remain owned by the parent.
      *
      * @param array<string, array{file: string, traits: list<string>, declarations: array<string, int>, reads: array<string, true>, ...}> $types
-     * @param array<string, true>                                                                                                         $seen
+     * @param array<string, bool>                                                                                                         $seen
      *
      * @return array{declarations: array<string, array{line: int, file: string}>, reads: array<string, true>, missing: list<string>}
      */
-    private function surface(string $name, array $types, array $seen = []): array
+    private function surface(string $name, array $types, array &$seen = []): array
     {
         $key = strtolower($name);
+        if ($seen[$key] ?? false) {
+            return ['declarations' => [], 'reads' => [], 'missing' => []];
+        }
+
         if (array_key_exists($key, $seen) || ! array_key_exists($key, $types)) {
             return ['declarations' => [], 'reads' => [], 'missing' => [$name]];
         }
 
-        $seen[$key] = true;
+        $seen[$key] = false;
         $type = $types[$key];
         $reads = $type['reads'];
         $declarations = [];
@@ -185,6 +189,8 @@ final class NoUnusedPrivateState extends Check
             $reads += $composed['reads'];
             array_push($missing, ...$composed['missing']);
         }
+
+        $seen[$key] = true;
 
         return ['declarations' => $declarations, 'reads' => $reads, 'missing' => $missing];
     }
