@@ -41,6 +41,16 @@ final class NoDependencyCyclesTest extends TestCase
         self::assertStringContainsString('billing, sales', $findings[0]->message);
     }
 
+    public function testNestedAnonymousBaseDoesNotCloseAModuleCycle(): void
+    {
+        $findings = $this->findings([
+            '<?php namespace Sales; class Order { function make() { return new class { function item() { return new class extends \Billing\Invoice {}; } }; } }',
+            '<?php namespace Billing; class Invoice { function order(\Sales\Order $order) {} }',
+        ]);
+
+        self::assertCount(0, $findings);
+    }
+
     public function testCrossFileCycleHasEvidence(): void
     {
         $findings = $this->findings([

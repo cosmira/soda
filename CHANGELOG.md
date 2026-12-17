@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+## 3.0.107 - 2026-12-17
+
+- Prevent false module cycles through nested anonymous classes and retain dependencies of named classes declared inside them.
+
 ## 3.0.106 - 2026-12-17
 
 - Preserve interface references in PHPDoc callable signatures with optional or unnamed variadic parameters, including nested callbacks in @method.

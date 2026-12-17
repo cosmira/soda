@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace Cosmira\Soda\Analysis;
 
 use PhpParser\Node;
-use PhpParser\Node\Expr\New_;
 use PhpParser\Node\Name;
 use PhpParser\Node\Stmt\Class_;
 use PhpParser\Node\Stmt\ClassLike;
@@ -35,8 +34,7 @@ final readonly class EfferentCouplingClassScanner
      */
     public function enter(ClassLike $node): void
     {
-        $isAnonymousClass = $node->getAttribute('parent') instanceof New_;
-        if ($isAnonymousClass) {
+        if (AnonymousClassBoundary::isAnonymousClass($node)) {
             $this->captureDeclaredSupertypes($node);
 
             return;
@@ -119,7 +117,7 @@ final readonly class EfferentCouplingClassScanner
      */
     public function leave(Node $node): void
     {
-        if (! $node instanceof ClassLike || $node->getAttribute('parent') instanceof New_ || ! ($node->namespacedName ?? null) instanceof Name) {
+        if (! $node instanceof ClassLike || AnonymousClassBoundary::isAnonymousClass($node) || ! ($node->namespacedName ?? null) instanceof Name) {
             return;
         }
 

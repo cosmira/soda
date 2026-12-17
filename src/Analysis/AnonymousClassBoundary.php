@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace Cosmira\Soda\Analysis;
 
 use PhpParser\Node;
-use PhpParser\Node\Expr\New_;
 use PhpParser\Node\Stmt\Class_;
 
 /**
@@ -49,7 +48,6 @@ final class AnonymousClassBoundary
      */
     public static function isAnonymousClass(mixed $node): bool
     {
-        return $node instanceof Class_
-            && $node->getAttribute(self::PARENT) instanceof New_;
+        return $node instanceof Class_ && $node->isAnonymous();
     }
 }

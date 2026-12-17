@@ -107,6 +107,31 @@ PHP;
         $this->assertSame(2, $result['App\Foo']);
     }
 
+    public function testOnlyTheNearestClassOwnsMemberDependencies(): void
+    {
+        $visitor = new EfferentCouplingVisitor;
+        $this->traversePhpFile(<<<'PHP'
+<?php
+class Factory {
+    function make() {
+        new class(new Input) extends Base {
+            function run() {
+                new class implements Hidden {};
+                function register() {
+                    class Local { public Service $service; }
+                }
+                new Internal;
+            }
+        };
+        return new Output;
+    }
+}
+PHP, $visitor);
+
+        self::assertSame(['Service'], $visitor->dependenciesByClass()['Local']);
+        self::assertEqualsCanonicalizing(['Base', 'Input', 'Output'], $visitor->dependenciesByClass()['Factory']);
+    }
+
     public function testAnonymousClassBodyDoesNotInflateOuterClassCoupling(): void
     {
         $code = <<<'PHP'

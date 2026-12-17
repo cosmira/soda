@@ -15,6 +15,13 @@ use PhpParser\Node\Stmt\ClassLike;
 final class EfferentCouplingVisitor extends FactVisitor
 {
     /**
+     * Only the nearest class determines whether its members have a named owner.
+     *
+     * @var list<bool>
+     */
+    private array $anonymous = [];
+
+    /**
      * Dependency edges accumulated while the traversal owns a named type.
      */
     private readonly EfferentCouplingGraph $graph;
@@ -51,20 +58,18 @@ final class EfferentCouplingVisitor extends FactVisitor
     #[\Override]
     protected function doEnterNode(Node $node): void
     {
-        $isType = $node instanceof ClassLike;
-        if ($isType) {
-            $this->classScanner->enter($node);
+        if ($node instanceof ClassLike) {
+            $anonymous = AnonymousClassBoundary::isAnonymousClass($node);
+            if (! $anonymous || ! end($this->anonymous)) {
+                $this->classScanner->enter($node);
+            }
+
+            $this->anonymous[] = $anonymous;
 
             return;
         }
 
-        $hasNoOwner = $this->graph->currentOwner() === null;
-
-        if ($hasNoOwner) {
-            return;
-        }
-
-        if (AnonymousClassBoundary::isInside($node)) {
+        if (end($this->anonymous) || $this->graph->currentOwner() === null) {
             return;
         }
 
@@ -81,7 +86,10 @@ final class EfferentCouplingVisitor extends FactVisitor
     #[\Override]
     protected function doLeaveNode(Node $node): void
     {
-        $this->classScanner->leave($node);
+        if ($node instanceof ClassLike) {
+            array_pop($this->anonymous);
+            $this->classScanner->leave($node);
+        }
     }
 
     /**

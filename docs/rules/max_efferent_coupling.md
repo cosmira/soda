@@ -10,6 +10,8 @@ Efferent coupling (Ce) counts the distinct outside types a class depends on: eve
 
 Types declared on class constants and property setter parameters count even when the body never instantiates them. References to the same fully qualified type count once, even when their capitalization differs.
 
+When a factory creates an anonymous class, its constructor arguments, base class, interfaces and traits count toward the factory. Dependencies inside its methods belong to that anonymous class. A nested named class has its own dependency count.
+
 ## Examples
 
 ```php
