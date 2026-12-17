@@ -342,6 +342,8 @@ Limits the number of boolean operands a single condition inside a method may com
 ### Research cohesion facts
 
 Observed method components and public TCC counts are available for research.
+When multiple traits depend on the same missing type, Soda records that reason
+once per consuming type.
 The proposed disconnected-groups threshold was rejected after inspecting real
 fluent objects, concerns and protocol implementations; it is not a built-in rule.
 Constructor/static/abstract exclusions, trait composition and unknown cases are

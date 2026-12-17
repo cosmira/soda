@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+## 3.0.140 - 2026-12-18
+
+- Prevent exponential growth of repeated unresolved references when multiple traits share a dependency.
+
 ## 3.0.139 - 2026-12-18
 
 - Detect retry attempts that read an earlier caught exception through compact() or get_defined_vars().

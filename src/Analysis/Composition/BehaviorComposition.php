@@ -377,7 +377,7 @@ final class BehaviorComposition
             'propertyOrigins'     => array_replace($base['propertyOrigins'] ?? [], $own['propertyOrigins'] ?? []),
             'methods'             => $base['methods'],
             'properties'          => array_replace($base['properties'], $own['properties']),
-            'unknown'             => $unknown,
+            'unknown'             => array_values(array_unique($unknown)),
         ];
     }
 

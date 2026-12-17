@@ -45,6 +45,24 @@ final class CohesionTest extends TestCase
         self::assertSame(['unresolved parent call', 'dynamic this member'], $method['unknown']);
     }
 
+    public function testSharedTraitsKeepEachUnresolvedTypeOnce(): void
+    {
+        $nodes = (new ParserFactory)->createForNewestSupportedVersion()->parse(<<<'PHP'
+            <?php
+            trait Common { use External; }
+            trait Left { use Common, Another; }
+            trait Right { use Common; }
+            class ParentType { use Left, Right; }
+            class Child extends ParentType { use Common; }
+            PHP);
+        $types = (new Cohesion)->collect($nodes);
+        $resolved = (new BehaviorComposition)->resolve(array_change_key_case($types));
+
+        $expected = ['unresolved or cyclic type external', 'unresolved or cyclic type another'];
+        self::assertSame($expected, $resolved['parenttype']['unknown']);
+        self::assertSame($expected, $resolved['child']['unknown']);
+    }
+
     public function testFinalAliasPreservesProtectedVisibility(): void
     {
         $nodes = (new ParserFactory)->createForNewestSupportedVersion()->parse(<<<'PHP'
