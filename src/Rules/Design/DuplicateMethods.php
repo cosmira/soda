@@ -107,8 +107,12 @@ final class DuplicateMethods extends Check
         $original = $first['names'];
         $changes = [];
         foreach ($copies as $copy) {
-            foreach (array_diff_assoc($copy['names'], $original) as $index => $name) {
-                $changes[] = $original[$index].' → '.$name;
+            foreach (array_combine($original, $copy['names']) as $from => $to) {
+                if ($from === $to) {
+                    continue;
+                }
+
+                $changes[] = $from.' → '.$to;
             }
         }
 
@@ -136,7 +140,7 @@ final class DuplicateMethods extends Check
     }
 
     /**
-     * Partition by control flow before comparing replaceable names.
+     * Match control flow and repeated-name positions before comparing spellings.
      *
      * @return array<string, non-empty-list<Copy>>
      */
@@ -150,7 +154,13 @@ final class DuplicateMethods extends Check
                     continue;
                 }
 
-                $buckets[$row['key']][] = [...$row, 'file' => $file, 'name' => $name];
+                $positions = [];
+                foreach ($row['names'] as $index => $field) {
+                    $positions[$field][] = $index;
+                }
+
+                $key = $row['key'].serialize(array_values($positions));
+                $buckets[$key][] = [...$row, 'file' => $file, 'name' => $name];
             }
         }
 
@@ -212,36 +222,18 @@ final class DuplicateMethods extends Check
     }
 
     /**
-     * Repeated names must occupy the same positions. A shared name cannot switch roles.
+     * The bucket fixes repeated positions. A shared name still cannot switch roles.
      *
      * @param Copy $candidate
      * @param Copy $member
      */
     private function pairScore(array $candidate, array $member): int
     {
-        $left = $candidate['names'];
-        $right = $member['names'];
-
-        $leftPositions = array_flip($left);
-        $rightPositions = array_flip($right);
-        $changes = 0;
-        foreach ($left as $index => $name) {
-            $other = $right[$index];
-            if ($leftPositions[$name] !== $rightPositions[$other]) {
-                return 0;
-            }
-
-            if ($name === $other) {
-                continue;
-            }
-
-            if (array_key_exists($name, $rightPositions) || array_key_exists($other, $leftPositions)) {
-                return 0;
-            }
-
-            $changes++;
+        $changes = array_diff_assoc($candidate['names'], $member['names']);
+        if (array_intersect($changes, $member['names']) !== []) {
+            return 0;
         }
 
-        return intdiv(100 * ($candidate['size'] - $changes), $candidate['size']);
+        return intdiv(100 * ($candidate['size'] - count($changes)), $candidate['size']);
     }
 }

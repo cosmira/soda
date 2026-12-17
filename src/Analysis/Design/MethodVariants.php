@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Cosmira\Soda\Analysis\Design;
 
+use Cosmira\Soda\Analysis\ClassFactsExtractor;
 use PhpParser\Node;
 use PhpParser\Node\Expr;
 use PhpParser\Node\Stmt;
@@ -38,8 +39,8 @@ trait MethodVariants
         $sources = [];
         foreach ($nodes as $node) {
             $parent = $node->getAttribute('parent');
-            if ($node instanceof Node\Name\FullyQualified && ($parent instanceof Node\Param || $parent instanceof Node\FunctionLike)) {
-                $names[spl_object_id($node)] = $node->toString();
+            if ($node instanceof Node\Name\FullyQualified && $parent instanceof Node) {
+                $names += $this->typeSlot($node, $parent);
             }
 
             if ($node instanceof Expr\Assign && $parent instanceof Stmt\Expression) {
@@ -61,6 +62,22 @@ trait MethodVariants
         }
 
         return $names;
+    }
+
+    /**
+     * Keep the original spelling, but compare a nullable declaration as a single slot.
+     *
+     * @return array<int, string>
+     */
+    private function typeSlot(Node\Name\FullyQualified $name, Node $parent): array
+    {
+        $slot = match ($parent->getType()) {
+            'Param', 'Stmt_ClassMethod', 'Expr_Closure' => $name,
+            'NullableType', 'UnionType'                 => ClassFactsExtractor::namedType($parent) === null ? null : $parent,
+            default                                     => null,
+        };
+
+        return $slot instanceof Node ? [spl_object_id($slot) => $name->toString()] : [];
     }
 
     /**

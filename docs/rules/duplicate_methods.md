@@ -135,9 +135,11 @@ Soda compares whole methods in named classes, traits and enums. It ignores forma
 
 Soda allows differences in these positions:
 
-- Direct class types on parameters and return values.
+- Direct class types on parameters and return values, including nullable classes.
 - Properties passed to method calls, including a matching string key immediately before the property.
 - A method that supplies a local variable later used as the receiver of another method call.
+
+The spellings `?Person`, `Person|null` and `null|Person` count as the same two syntax nodes. Changing whether a type accepts null prevents a match. Unions with several class names must match exactly.
 
 These renames also work with `?->`. Changing `->` to `?->` prevents a match.
 

@@ -168,6 +168,32 @@ final class DuplicateMethodsTest extends TestCase
         self::assertCount(1, (new Runner)->check($files, [new DuplicateMethods])->violations);
     }
 
+    #[TestWith(['?Person', 'Person|null', 1, 100])]
+    #[TestWith(['?Person', '?Device', 1])]
+    #[TestWith(['Person|null', 'Device|null', 1])]
+    #[TestWith(['?Person', 'null|Device', 1])]
+    #[TestWith(['?Person', 'Device', 0])]
+    #[TestWith(['Person|Group', 'Device|Group', 0])]
+    public function testNullableModelRoles(string $left, string $right, int $expected, int $similarity = 1): void
+    {
+        $method = <<<'PHP'
+            function select(Model $owner, array $items): Model {
+                foreach ($items as $item) {
+                    if ($item === $owner) { return $item; }
+                }
+                return $owner;
+            }
+            PHP;
+        $files = $this->files([
+            'People'  => str_replace('Model', $left, $method),
+            'Devices' => str_replace('Model', $right, $method),
+        ]);
+
+        foreach ([$files, array_reverse($files)] as $paths) {
+            self::assertCount($expected, (new Runner)->check($paths, [new DuplicateMethods(similarity: $similarity)])->violations);
+        }
+    }
+
     public function testInversionsCannotBeEnabledByLoweringSimilarity(): void
     {
         $inverse = str_replace('if ($item', 'if (! $item', self::LOOKUP);

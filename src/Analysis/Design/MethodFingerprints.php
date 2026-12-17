@@ -87,15 +87,46 @@ final class MethodFingerprints
         }
 
         $names = $this->adaptableNames($nodes);
+        [$slots, $size] = $this->signatureSlots($nodes, $names);
         $variables = ['this' => 'owner'];
-        $syntax = $this->syntax([$method->flags, $method->attrGroups, $method->params, $method->returnType, $body], $variables, $names);
+        $syntax = $this->syntax([$method->flags, $method->attrGroups, $method->params, $method->returnType, $body], $variables, $slots);
 
         return [
             'key'       => hash('sha256', serialize($syntax)),
             'names'     => array_values($names),
-            'size'      => count($nodes),
+            'size'      => $size,
             'usesOwner' => array_filter($nodes, $this->isOwnerReference(...)) !== [],
         ];
+    }
+
+    /**
+     * Count a nullable model as two nodes in either spelling so the score is symmetric.
+     *
+     * @param Node[]             $nodes
+     * @param array<int, string> $names
+     *
+     * @return array{array<int, string>, int}
+     */
+    private function signatureSlots(array $nodes, array $names): array
+    {
+        $slots = [];
+        $size = count($nodes);
+        foreach ($nodes as $node) {
+            $id = spl_object_id($node);
+            if (! array_key_exists($id, $names)) {
+                continue;
+            }
+
+            $kind = $node->getType();
+            if ($kind === 'UnionType') {
+                $size--;
+                $kind = 'NullableType';
+            }
+
+            $slots[$id] = $kind;
+        }
+
+        return [$slots, $size];
     }
 
     /**

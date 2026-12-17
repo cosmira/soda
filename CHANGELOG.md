@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Compare nullable model signatures consistently in DuplicateMethods and group repeated name positions before calculating similarity.
+
 ## 3.0.79 - 2026-12-17
 
 - Preserve factory parameter contracts when an array reads the receiver or class name. Keep treating references and destructuring targets as possible writes.

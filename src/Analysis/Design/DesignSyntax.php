@@ -79,7 +79,7 @@ trait DesignSyntax
      * Encode structural syntax and variable roles without comments or source positions.
      *
      * @param array<string, int|string> $variables
-     * @param array<int, string>        $slots     Object IDs of leaves compared separately by the caller.
+     * @param array<int, string>        $slots     Syntax markers indexed by object ID.
      */
     private function syntax(mixed $value, array &$variables, array $slots = []): mixed
     {
@@ -90,8 +90,9 @@ trait DesignSyntax
         }
 
         if ($value instanceof Node) {
-            if (isset($slots[spl_object_id($value)])) {
-                return [$value->getType()];
+            $slot = $slots[spl_object_id($value)] ?? null;
+            if ($slot !== null) {
+                return [$slot];
             }
 
             $parts = [$value->getType()];
