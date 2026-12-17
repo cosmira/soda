@@ -220,8 +220,7 @@ final readonly class ParameterInputFacts
             return null;
         }
 
-        $literal = $call->name instanceof Node\Scalar\String_ ? $call->name->value : $call->name;
-        if ($literal instanceof Expr || strcasecmp((string) $literal, $method) !== 0) {
+        if (self::methodName($call->name) !== $method) {
             return null;
         }
 

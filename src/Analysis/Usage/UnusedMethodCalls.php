@@ -201,58 +201,69 @@ final class UnusedMethodCalls
             return null;
         }
 
-        $name = match (true) {
-            $method instanceof Node\Identifier     => $method->toString(),
-            $method instanceof Node\Scalar\String_ => $method->value,
-            default                                => null,
-        };
-
-        $uncertain = str_ends_with($receiver, '?');
-
-        return ['receiver' => rtrim($receiver, '?'), 'method' => $name === null || $uncertain ? null : strtolower($name)];
+        return [
+            'receiver' => rtrim($receiver, '?'),
+            'method'   => str_ends_with($receiver, '?') ? null : self::methodName($method),
+        ];
     }
 
     /**
-     * Literal callbacks can name a class and method in one string.
+     * Parameters shadow outer names even when the closure captures other receivers.
      *
-     * @return MethodCall|null
+     * @param array<string, string|null>       $bindings
+     * @param array<string, list<string|null>> $reads
+     * @param array<string, list<string|null>> $outer
      */
-    private static function stringCallback(Node $node): ?array
+    private static function mergeCapturedReads(Node\FunctionLike $node, array $bindings, array $reads, array &$outer): void
     {
-        if (! $node instanceof Expr\FuncCall || ! $node->name instanceof Node\Name) {
-            return null;
+        $visible = $node instanceof Expr\Closure ? array_intersect_key($reads, $bindings) : $reads;
+        foreach (array_diff_key($visible, self::parameters($node->getParams())) as $name => $methods) {
+            foreach ($methods as $method) {
+                $outer[$name][] = $method;
+            }
         }
-
-        $callbacks = ['call_user_func', 'call_user_func_array', 'forward_static_call', 'forward_static_call_array'];
-        $name = $node->name->toLowerString();
-        if (! in_array($name, $callbacks, true)) {
-            return null;
-        }
-
-        $value = self::callbackArgument($node);
-        $parts = $value !== null ? explode('::', $value, 2) : [];
-        [$receiver, $method] = array_pad($parts, 2, null);
-
-        return $receiver !== null && $method !== null ? ['receiver' => strtolower(ltrim($receiver, '\\')), 'method' => strtolower($method)] : null;
     }
 
     /**
-     * Named payload arguments can precede the callback and contain method names.
+     * Only explicit captures cross a regular closure boundary.
+     *
+     * @param array<string, string|null>       $outer
+     * @param array<string, list<string|null>> $reads
+     *
+     * @return array<string, string|null>
      */
-    private static function callbackArgument(Expr\FuncCall $call): ?string
+    private static function scopeBindings(Node\FunctionLike $node, array $outer, array &$reads): array
     {
-        foreach (array_values($call->getRawArgs()) as $position => $argument) {
-            if (! $argument instanceof Node\Arg || $argument->unpack) {
+        $bindings = self::parameters($node->getParams());
+        $static = ($node instanceof Expr\Closure || $node instanceof Expr\ArrowFunction) && $node->static;
+        $bindings['this'] = $static ? null : ($outer['this'] ?? null);
+        if (! $node instanceof Expr\Closure) {
+            return $bindings + $outer;
+        }
+
+        foreach ($node->uses as $use) {
+            $name = $use->var->name;
+            if (! is_string($name)) {
                 continue;
             }
 
-            $name = $argument->name?->toString();
-            if ($name === 'callback' || ($name === null && $position === 0)) {
-                return $argument->value instanceof Node\Scalar\String_ ? $argument->value->value : null;
+            $bindings[$name] = $outer[$name] ?? null;
+            if ($use->byRef) {
+                $reads[$name][] = null;
             }
         }
 
-        return null;
+        return $bindings;
+    }
+
+    /**
+     * Only a direct receiver read identifies the method selected through an alias.
+     */
+    private static function aliasMethod(Node $variable, Node $parent): ?string
+    {
+        $call = self::methodParts($parent);
+
+        return $call !== null && $call[0] === $variable ? self::methodName($call[1]->name) : null;
     }
 
     /**

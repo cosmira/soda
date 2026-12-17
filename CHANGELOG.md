@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+## 3.0.128 - 2026-12-17
+
+- Resolve quoted method names through local aliases without hiding unused methods. Recognize imported callback functions when PHP-Parser preserves original names.
+
 ## 3.0.127 - 2026-12-17
 
 - Exclude callable references, partial applications and unrelated selector assignments from observed factory calls.

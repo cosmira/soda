@@ -226,6 +226,14 @@ final class ProjectMethodUsageTest extends TestCase
         ], []];
         yield 'nested assignment exposes the receiver' => [['class Owner { private function save() {} function run() { consume($alias = $this); $alias->run(); } }'], []];
         yield 'escaping alias stays uncertain' => [['class Owner { private function save() {} function run() { $alias = $this; $alias->run(); consume($alias); } }'], []];
+        foreach (['$alias->{"SAVE"}()', '$alias?->{"save"}()', '$alias->{"save"}(...)', 'fn () => $alias->{"save"}()', 'function () use ($alias) { $alias->{"save"}(); }'] as $call) {
+            yield 'quoted alias '.$call => [[
+                'class Owner { private function save() {} private function dead() {} function run() { $alias = $this; return '.$call.'; } }',
+            ], ['Owner::dead']];
+        }
+        yield 'quoted alias static call' => [[
+            'class Owner { private static function save() {} private static function dead() {} function run() { $alias = self::class; $alias::{"save"}(); } }',
+        ], ['Owner::dead']];
         yield 'dynamic alias call stays uncertain' => [['class Owner { private function save() {} function run($method) { $alias = $this; $alias->$method(); } }'], []];
         yield 'coalescing assignment can pass a receiver' => [['class Owner { private function save() {} function run(self $item) { $alias ??= $item; $alias->save(); } }'], []];
         yield 'concatenation cannot pass a receiver' => [['class Owner { private function save() {} function __toString() { return ""; } function run(self $item) { $text = ""; $text .= $item; } }'], ['Owner::save']];

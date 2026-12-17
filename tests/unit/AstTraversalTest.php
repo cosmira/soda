@@ -232,6 +232,7 @@ final class AstTraversalTest extends TestCase
             namespace App;
             use Domain\{Base as ParentType, Contract as Task, First as One, Second as Two};
             use Override as Replaces;
+            use function call_user_func as invoke;
             interface Local extends Task {}
             class Job extends ParentType implements Task {
                 use One, Two { One::run insteadof Two; Two::run as backup; }
@@ -241,7 +242,9 @@ final class AstTraversalTest extends TestCase
                     return One::make(new Two($input));
                 }
                 public function forward($item) { return One::run($item); }
+                public static function receive($item) {}
                 public function report() {
+                    invoke("App\\Job::receive", null);
                     try { run(); } catch (Two $error) { One::report($error); }
                 }
             }

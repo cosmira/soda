@@ -22,15 +22,15 @@ trait UnusedMethodReceivers
     }
 
     /**
-     * Only a direct receiver read identifies the method selected through an alias.
+     * Braced string literals identify one method just like bare identifiers.
      */
-    private static function aliasMethod(Node $variable, Node $parent): ?string
+    private static function methodName(Node $name): ?string
     {
-        $call = self::methodParts($parent);
-
-        return $call !== null && $call[0] === $variable && $call[1]->name instanceof Node\Identifier
-            ? $call[1]->name->toLowerString()
-            : null;
+        return match (true) {
+            $name instanceof Node\Identifier     => $name->toLowerString(),
+            $name instanceof Node\Scalar\String_ => strtolower($name->value),
+            default                              => null,
+        };
     }
 
     /**
@@ -100,53 +100,6 @@ trait UnusedMethodReceivers
     }
 
     /**
-     * Parameters shadow outer names even when the closure captures other receivers.
-     *
-     * @param array<string, string|null>       $bindings
-     * @param array<string, list<string|null>> $reads
-     * @param array<string, list<string|null>> $outer
-     */
-    private static function mergeCapturedReads(Node\FunctionLike $node, array $bindings, array $reads, array &$outer): void
-    {
-        $visible = $node instanceof Expr\Closure ? array_intersect_key($reads, $bindings) : $reads;
-        foreach (array_diff_key($visible, self::parameters($node->getParams())) as $name => $methods) {
-            $outer[$name] = [...($outer[$name] ?? []), ...$methods];
-        }
-    }
-
-    /**
-     * Only explicit captures cross a regular closure boundary.
-     *
-     * @param array<string, string|null>       $outer
-     * @param array<string, list<string|null>> $reads
-     *
-     * @return array<string, string|null>
-     */
-    private static function scopeBindings(Node\FunctionLike $node, array $outer, array &$reads): array
-    {
-        $bindings = self::parameters($node->getParams());
-        $static = property_exists($node, 'static') && $node->static === true;
-        $bindings['this'] = $static ? null : ($outer['this'] ?? null);
-        if (! $node instanceof Expr\Closure) {
-            return $bindings + $outer;
-        }
-
-        foreach ($node->uses as $use) {
-            $name = $use->var->name;
-            if (! is_string($name)) {
-                continue;
-            }
-
-            $bindings[$name] = $outer[$name] ?? null;
-            if ($use->byRef) {
-                $reads[$name][] = null;
-            }
-        }
-
-        return $bindings;
-    }
-
-    /**
      * Parameter declarations establish known receivers; an untyped shadow clears a capture.
      *
      * @param Node\Param[] $params
@@ -163,6 +116,49 @@ trait UnusedMethodReceivers
         }
 
         return $bindings;
+    }
+
+    /**
+     * Literal callbacks can name a class and method in one string.
+     *
+     * @return array{receiver: string, method: string}|null
+     */
+    private static function stringCallback(Node $node): ?array
+    {
+        if (! $node instanceof Expr\FuncCall || ! $node->name instanceof Node\Name) {
+            return null;
+        }
+
+        $callbacks = ['call_user_func', 'call_user_func_array', 'forward_static_call', 'forward_static_call_array'];
+        $name = ClassFactsExtractor::resolvedName($node->name)->toLowerString();
+        if (! in_array($name, $callbacks, true)) {
+            return null;
+        }
+
+        $value = self::callbackArgument($node);
+        $parts = $value !== null ? explode('::', $value, 2) : [];
+        [$receiver, $method] = array_pad($parts, 2, null);
+
+        return $receiver !== null && $method !== null ? ['receiver' => strtolower(ltrim($receiver, '\\')), 'method' => strtolower($method)] : null;
+    }
+
+    /**
+     * Named payload arguments can precede the callback and contain method names.
+     */
+    private static function callbackArgument(Expr\FuncCall $call): ?string
+    {
+        foreach (array_values($call->getRawArgs()) as $position => $argument) {
+            if (! $argument instanceof Node\Arg || $argument->unpack) {
+                continue;
+            }
+
+            $name = $argument->name?->toString();
+            if ($name === 'callback' || ($name === null && $position === 0)) {
+                return $argument->value instanceof Node\Scalar\String_ ? $argument->value->value : null;
+            }
+        }
+
+        return null;
     }
 
     /**
