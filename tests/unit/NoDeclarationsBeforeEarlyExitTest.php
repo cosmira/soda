@@ -23,6 +23,7 @@ final class NoDeclarationsBeforeEarlyExitTest extends TestCase
 
     public static function bodies(): iterable
     {
+        yield 'finally always exits' => ['function run($ready) { $value = 1; if (!$ready) { try { logFailure(); } finally { throw new Failure; } } save($value); }', 1];
         yield 'property hook may change state' => ['class State { public int $value { get { audit(); return 42; } } } function run(State $state, bool $ready) { $snapshot = $state->value; if (!$ready) { return; } save($snapshot); }', 0];
         yield 'static snapshot precedes an explicit field write' => ['function run($ready) { $snapshot = State::$value; State::$value = 42; if (!$ready) { return; } save($snapshot); }', 0];
         yield 'property getter may change state' => ['function run($state, $field, $ready) { $snapshot = $state->value; if (!$ready) { return; } save($snapshot); }', 0];

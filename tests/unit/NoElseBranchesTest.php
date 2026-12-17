@@ -36,6 +36,22 @@ PHP);
         $this->assertStringContainsString('Avoid else', (string) $result['violations'][1]->message);
     }
 
+    public function testFinallyCanExitEvenWhenTheTryAndCatchFallThrough(): void
+    {
+        $result = $this->analyze(<<<'PHP'
+            <?php
+            if ($invalid) {
+                try { logFailure(); }
+                catch (Exception $error) { report($error); }
+                finally { throw new Failure; /* done */ }
+            } else {
+                save();
+            }
+            PHP);
+
+        self::assertSame([['line' => 6, 'kind' => 'else']], $result['metrics']['elseBranches']);
+    }
+
     public function testEveryCatchMustExitBeforeAnAlternativeCanMove(): void
     {
         $result = $this->analyze(<<<'PHP'

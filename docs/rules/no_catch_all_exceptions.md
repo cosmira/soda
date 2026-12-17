@@ -13,8 +13,9 @@ Soda resolves imports and compares fully qualified class names case-insensitivel
 Native `exit` and `die` are explicit process boundaries and are accepted. Creating
 a closure that might exit later does not terminate the catch. Unreachable
 statements after an unconditional outcome do not replace that outcome. A nested
-`try` with no `finally` also qualifies when its normal path and every catch
-return a value, throw, or terminate the process. A jump that leaves the handler can bypass a later fallback.
+`try` also qualifies when its normal path and every catch return a value,
+throw, or terminate the process. An unconditional throw in its `finally`
+block also supplies an explicit outcome. A jump that leaves the handler can bypass a later fallback.
 Soda counts loops and switches inside the handler when checking numbered jumps.
 For example, `break 2` leaves a single local loop and skips the fallback, but
 exiting a switch inside that loop still reaches the fallback after the loop.

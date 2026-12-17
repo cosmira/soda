@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+## 3.0.98 - 2026-12-17
+
+- Recognize unconditional exits in finally blocks across loop, guard and exception checks.
+- Collect nested statement lists in one pass and avoid copying a block to inspect its last statement.
+
 ## 3.0.97 - 2026-12-17
 
 - Preserve integer precision in rule expressions. Reject non-ASCII digits and out-of-range integers before analysis.

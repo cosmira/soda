@@ -15,7 +15,10 @@ Comments and empty statements after an exit do not affect the decision.
 
 An `elseif` is reported only when every preceding branch in that chain exits.
 A return in a later branch does not justify moving the final `else` across an
-earlier non-exiting branch. Loops alone do not prove an exit. A `try` block and every catch must exit before Soda suggests removing the alternative. Cleanup in `finally` does not undo those exits.
+earlier non-exiting branch. Loops alone do not prove an exit.
+A `try` statement exits when the try block and every catch exit, or when
+`finally` always exits. A conditional throw in `finally` alone leaves a path
+to the next statement.
 
 ## Examples
 

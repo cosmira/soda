@@ -35,6 +35,18 @@ final class StatementLists
     public function within(Node $root): array
     {
         $bodies = [];
+        $this->collect($root, $bodies);
+
+        return $bodies;
+    }
+
+    /**
+     * Append each body once in traversal order, regardless of nesting depth.
+     *
+     * @param list<list<Stmt>> $bodies
+     */
+    private function collect(Node $root, array &$bodies): void
+    {
         foreach ($this->children($root) as $node) {
             if ($node instanceof Node\FunctionLike || $node instanceof Stmt\ClassLike) {
                 continue;
@@ -46,10 +58,8 @@ final class StatementLists
                 $bodies[] = array_values($statements);
             }
 
-            array_push($bodies, ...$this->within($node));
+            $this->collect($node, $bodies);
         }
-
-        return $bodies;
     }
 
     /**
@@ -78,10 +88,13 @@ final class StatementLists
     public static function doesEndWithExit(array $statements): bool
     {
         while ($statements !== []) {
-            $last = array_pop($statements);
+            $key = array_key_last($statements);
+            $last = $statements[$key];
             if (! $last instanceof Stmt\Nop) {
                 return self::isExit($last);
             }
+
+            unset($statements[$key]);
         }
 
         return false;
@@ -102,7 +115,8 @@ final class StatementLists
         }
 
         if ($node instanceof Stmt\TryCatch) {
-            return self::doesEveryBranchExit([$node, ...$node->catches]);
+            return self::doesEndWithExit($node->finally->stmts ?? [])
+                || self::doesEveryBranchExit([$node, ...$node->catches]);
         }
 
         return $node instanceof Stmt\Return_

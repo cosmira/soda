@@ -24,7 +24,8 @@ works for a list. A generator or keyed array can require a different approach.
 
 If a counted loop exits before its update expression, check whether a retry
 was intended. A return from the try block and a throw from every catch leave
-no path to the next attempt. A catch that continues the loop can still retry.
+no path to the next attempt. An unconditional throw in `finally` also ends
+the loop. Soda leaves a possible retry alone when a catch can continue the loop.
 When a loop returns the first value, keeping foreach can be appropriate
 for lazy iterables. Replacing it with a list lookup may change how null values
 and empty inputs are handled.
