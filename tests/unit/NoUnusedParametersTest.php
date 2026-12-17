@@ -453,6 +453,7 @@ final class NoUnusedParametersTest extends TestCase
             yield 'partial argument expression still reads' => ['return compact($input, ?);', 0];
         }
 
+        yield 'terminal match prevents later read' => ['match (code()) { default => throw new Failure }; return $input;', 1];
         yield 'selected incoming argument' => ['return func_get_arg(0);', 0];
         yield 'another argument position' => ['return func_get_arg(1);', 1];
         yield 'input used by exception recovery' => ['try { return attempt(); } catch (Exception $error) { return $input; }', 0];

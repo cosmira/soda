@@ -415,14 +415,4 @@ final class ParameterControlAnalysis
 
         return $this->joinedOrigins($paths);
     }
-
-    /**
-     * Terminal expressions are inspected for dispatch before ending their callable path.
-     */
-    private function isTerminating(Node $node): bool
-    {
-        $expression = $this->expression($node);
-
-        return $node->getType() === 'Stmt_Return' || in_array($expression?->getType(), ['Expr_Throw', 'Expr_Exit'], true);
-    }
 }

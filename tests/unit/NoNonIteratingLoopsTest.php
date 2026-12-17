@@ -13,6 +13,9 @@ use PHPUnit\Framework\TestCase;
 
 final class NoNonIteratingLoopsTest extends TestCase
 {
+    #[TestWith(['while (ready()) { fatal() ? exit : throw new Failure; }', 1])]
+    #[TestWith(['while (ready()) { fatal() ? exit : work(); }', 0])]
+    #[TestWith(['while (ready()) { match (code()) {}; }', 1])]
     #[TestWith(['while (ready()) { try { send(); } finally { throw new Failure; } }', 1])]
     #[TestWith(['while (ready()) { try { send(); } finally { if (failed()) { throw new Failure; } } }', 0])]
     #[TestWith(['while (ready()) { try { send(); } finally { $later = function () { return; }; } }', 0])]

@@ -37,6 +37,7 @@ final class NoNullableCollectionsTest extends TestCase
 
     public static function cases(): iterable
     {
+        yield 'collection or terminal alternatives' => ['function run($x): ?array { if ($x) { return []; } fatal() ? exit : throw new Failure; }', 1];
         yield 'empty array' => ['function run(): ?array { return []; }', 1];
         yield 'array union' => ['function run(): array|null { return [1]; }', 1];
         yield 'reverse union' => ['function run(): null|array { return []; }', 1];

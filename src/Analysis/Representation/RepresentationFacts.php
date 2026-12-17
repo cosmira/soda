@@ -6,7 +6,6 @@ namespace Cosmira\Soda\Analysis\Representation;
 
 use Cosmira\Soda\Analysis\Complexity\StatementLists;
 use PhpParser\Node;
-use PhpParser\Node\Expr;
 use PhpParser\Node\Expr\Throw_;
 use PhpParser\Node\Stmt;
 use PhpParser\Node\Stmt\Return_;
@@ -512,7 +511,7 @@ final class RepresentationFacts
         return ['id'                                => strtolower($name), 'name' => $name, 'class' => $class, 'line' => $node->getStartLine(),
             ...self::modifiers($node), 'parameters' => $parameters,
             'returnType'                            => $returnType, 'byRef' => $node->byRef, 'statements' => $statements,
-            'terminal'                              => $remaining >= 0 && self::isTerminal($last, $returnType, $statements, $class, $remaining)];
+            'terminal'                              => $remaining >= 0 && self::isTerminal($last, $returnType, $statements)];
     }
 
     /**
@@ -520,14 +519,12 @@ final class RepresentationFacts
      *
      * @param list<Statement> $statements
      */
-    private static function isTerminal(?Node $last, ?string $returnType, array $statements, ?string $class, int $remaining): bool
+    private static function isTerminal(?Node $last, ?string $returnType, array $statements): bool
     {
-        $terminal = $last instanceof Stmt\Expression ? $last->expr : null;
-        if ($terminal instanceof Expr\Exit_ || $terminal instanceof Throw_) {
-            $prefix = array_slice($statements, 0, -1);
-            $operand = $terminal->expr instanceof Node ? [self::expression($terminal->expr, $class, $remaining)] : [];
+        if ($last instanceof Stmt\Expression && StatementLists::isExit($last)) {
+            $yield = (new NodeFinder)->findFirst($last, static fn (Node $node): bool => in_array($node->getType(), ['Expr_Yield', 'Expr_YieldFrom'], true));
 
-            return ! self::hasOutcomeGap([...$prefix, ...$operand]);
+            return ! $yield instanceof Node && ! self::hasOutcomeGap(array_slice($statements, 0, -1));
         }
 
         return $returnType === 'never' && ! self::hasOutcomeGap($statements);

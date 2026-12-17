@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+## 3.0.117 - 2026-12-17
+
+- Recognize standalone match and ternary expressions whose alternatives all throw or exit.
+
 ## 3.0.116 - 2026-12-17
 
 - Identify the configuration file on validation errors and preserve the original exception.

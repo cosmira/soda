@@ -128,7 +128,11 @@ final class StatementLists
     public static function isExit(Node $node): bool
     {
         if ($node instanceof Stmt\Expression) {
-            return $node->expr instanceof Expr\Throw_ || $node->expr instanceof Expr\Exit_;
+            return self::doesExpressionExit($node->expr);
+        }
+
+        if ($node instanceof Expr) {
+            return self::doesExpressionExit($node);
         }
 
         if ($node instanceof Stmt\If_) {
@@ -141,9 +145,31 @@ final class StatementLists
                 || self::doesEveryBranchExit([$node, ...$node->catches]);
         }
 
-        return $node instanceof Stmt\Return_
-            || $node instanceof Stmt\Break_
-            || $node instanceof Stmt\Continue_;
+        return in_array($node->getType(), ['Stmt_Return', 'Stmt_Break', 'Stmt_Continue'], true);
+    }
+
+    /**
+     * An unmatched subject throws UnhandledMatchError, even with no arms.
+     */
+    private static function doesExpressionExit(Expr $expression): bool
+    {
+        if ($expression instanceof Expr\Ternary) {
+            return $expression->if instanceof Expr
+                && self::doesExpressionExit($expression->if)
+                && self::doesExpressionExit($expression->else);
+        }
+
+        if (! $expression instanceof Expr\Match_) {
+            return $expression instanceof Expr\Throw_ || $expression instanceof Expr\Exit_;
+        }
+
+        foreach ($expression->arms as $arm) {
+            if (! self::doesExpressionExit($arm->body)) {
+                return false;
+            }
+        }
+
+        return true;
     }
 
     /**

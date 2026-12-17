@@ -23,6 +23,7 @@ final class PreferContinueTest extends TestCase
 
     public static function loops(): iterable
     {
+        yield 'nested work before terminal alternatives' => ['while (ready()) { if (failed()) { if (debug()) { logFailure(); } fatal() ? exit : throw new Failure; } }', 0];
         yield 'try returns and catch already continues' => ['foreach ($steps as $step) { if ($children = $step->getSteps()) { try { return resolve($children); } catch (LogicException) { continue; } } }', 0];
         yield 'foreach wrapping the remainder' => ['function save(array $items): void { foreach ($items as $item) { mark($item); if ($item->active) { store($item); index($item); } } }', 0];
         yield 'for wrapping the remainder' => ['function save(array $items): void { for ($i = 0; $i < count($items); $i++) { mark($items[$i]); if ($items[$i]->active) { store($items[$i]); } } }', 0];

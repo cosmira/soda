@@ -9,6 +9,8 @@
 A loop suggests that processing can reach another item. An unconditional
 `return`, `break`, `throw` or `exit` at the end of the body rules that out. A final
 `if` also qualifies when every branch exits, including the else branch.
+The same applies when every arm of a `match` or both sides of a ternary
+throw or exit.
 
 Soda checks `foreach`, `for`, `while` and `do-while`. It skips explicit
 `do ... while` blocks with a falsy literal condition such as `false`, `0` or `"0"`,

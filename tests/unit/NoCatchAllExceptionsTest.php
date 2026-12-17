@@ -35,6 +35,11 @@ final class NoCatchAllExceptionsTest extends TestCase
 
     public static function catchBodies(): \Iterator
     {
+        yield 'nested failure alternatives' => ['match (code()) { 1 => fatal() ? exit : throw $error, default => throw new Failure };', 0];
+        yield 'unmatched values also throw' => ['match (code()) { 1 => throw $error };', 0];
+        yield 'one normal arm' => ['match (code()) { 1 => throw $error, default => logFailure() };', 1];
+        yield 'short ternary can fall through' => ['valid() ?: throw $error;', 1];
+        yield 'deferred failure' => ['match (code()) { default => fn () => throw $error };', 1];
         yield 'explicit failure exit' => ['report($error); exit(1);', 0];
         yield 'explicit success exit is a chosen outcome' => ['exit(0);', 0];
         yield 'explicit exit message' => ['die("Failed");', 0];
@@ -208,6 +213,10 @@ final class NoCatchAllExceptionsTest extends TestCase
     {
         $exit = 'class Terminator { public static function stop($error) { report($error); exit(1); } }';
 
+        yield 'terminal match in static method' => ['class Terminator { public static function stop($error) { match (code()) { 1 => exit, default => throw $error }; } }', 'Terminator::stop($error);', 0];
+        yield 'terminal ternary in static method' => ['class Terminator { public static function stop($error) { fatal() ? exit : throw $error; } }', 'Terminator::stop($error);', 0];
+        yield 'yield in terminal subject defers execution' => ['class Terminator { public static function stop($error) { match (yield 1) { default => throw $error }; } }', 'Terminator::stop($error);', 1];
+        yield 'yield from in terminal operand defers execution' => ['class Terminator { public static function stop($error) { exit(yield from errors()); } }', 'Terminator::stop($error);', 1];
         yield 'terminal at the fact limit with trailing comment' => ['class Terminator { public static function stop() { '.str_repeat('report();', 255).'exit; /* unreachable */ } }', 'Terminator::stop();', 0];
         yield 'enum in another file can return' => [$exit, 'Terminator::stop($error);', 1, false, 'enum TERMINATOR { public static function stop($error) {} }'];
         yield 'trait in another file shares the same name' => [$exit, 'Terminator::stop($error);', 1, false, 'trait Terminator {}'];

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Cosmira\Soda\Analysis\Control;
 
+use Cosmira\Soda\Analysis\Complexity\StatementLists;
 use PhpParser\Node;
 use PhpParser\Node\Expr;
 use PhpParser\Node\Stmt;
@@ -23,7 +24,7 @@ trait RecognizesModeParameters
      */
     private function isBooleanInput(Node\FunctionLike $callable, Node\Param $parameter): bool
     {
-        return ($callable instanceof Stmt\ClassMethod || $callable instanceof Stmt\Function_)
+        return in_array($callable->getType(), ['Stmt_ClassMethod', 'Stmt_Function'], true)
             && ! $parameter->variadic
             && $parameter->type instanceof Node\Identifier
             && $parameter->type->toLowerString() === 'bool';
@@ -178,14 +179,23 @@ trait RecognizesModeParameters
             return [$this->directOperation($node->if), $this->directOperation($node->else)];
         }
 
-        $executable = static fn (Node $statement): bool => $statement->getType() !== 'Stmt_Nop';
-        $then = array_values(array_filter($node->stmts, $executable));
-        $otherwise = array_values(array_filter($node->else->stmts ?? [], $executable));
+        $then = StatementLists::executable($node->stmts);
+        $otherwise = StatementLists::executable($node->else->stmts ?? []);
         if ($node->elseifs !== [] || count($then) !== 1 || count($otherwise) !== 1) {
             return [null, null];
         }
 
         return [$this->directOperation($then[0]), $this->directOperation($otherwise[0])];
+    }
+
+    /**
+     * Terminal expressions are inspected for dispatch before ending their callable path.
+     */
+    private function isTerminating(Node $node): bool
+    {
+        $expression = $this->expression($node);
+
+        return $node instanceof Stmt\Return_ || ($expression instanceof Expr && StatementLists::isExit($expression));
     }
 
     /**

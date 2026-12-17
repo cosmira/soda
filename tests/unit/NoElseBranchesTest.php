@@ -198,6 +198,10 @@ PHP);
 
     public static function pipelineRegressions(): iterable
     {
+        yield 'all match arms exit' => [
+            'if ($x) { match ($x) { 1 => exit, default => work() }; } else { skip(); }',
+            'if ($x) { match ($x) { 1 => exit, default => throw new Failure }; } else { skip(); }',
+        ];
         yield 'comments do not change whether a branch exits' => [
             'function label($x) { if ($x) { mark(); /* recorded */ } else { skip(); } }',
             'function label($x) { if ($x) { return true; /* found */ } else { return false; } }',

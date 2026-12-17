@@ -25,6 +25,7 @@ final class NoListRebuildInLoopTest extends TestCase
         self::assertSame(2, $hits[0]->line);
     }
 
+    #[TestWith(['$items = []; while (ready()) { $items = [...$items, 1]; match (code()) { default => exit }; }', 0])]
     #[TestWith(['$items = []; while (ready()) { try { $items = [...$items, 1]; } finally { throw new Failure; } }', 0])]
     #[TestWith(['$items = []; while (ready()) { try { $items = [...$items, 1]; } finally { cleanup(); } }', 1])]
     #[TestWith(['$items = []; foreach ($rows as $row) { $items = [...$items, $row]; }', 1])]
