@@ -179,7 +179,11 @@ final readonly class FileFacts
             $fields = get_object_vars($node);
             foreach ($node->getSubNodeNames() as $field) {
                 $child = $fields[$field];
-                if (! self::hasParents(is_array($child) ? $child : [$child], $node)) {
+                if ($child instanceof Node) {
+                    $child = [$child];
+                }
+
+                if (is_array($child) && ! self::hasParents($child, $node)) {
                     return false;
                 }
             }

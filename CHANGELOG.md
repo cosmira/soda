@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+## 3.0.135 - 2026-12-18
+
+- Read syntax fields once per node and skip merging unchanged parameter bindings during mode analysis.
+
 ## 3.0.134 - 2026-12-18
 
 - Recognize private state reads through an object used as a class in static access, factory calls and construction.

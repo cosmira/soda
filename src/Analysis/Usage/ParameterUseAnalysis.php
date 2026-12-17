@@ -118,18 +118,19 @@ final readonly class ParameterUseAnalysis
      */
     private function loop(Node $loop, array $state): array
     {
+        $fields = get_object_vars($loop);
         $isFor = $loop->getType() === 'Stmt_For';
         $isDo = $loop->getType() === 'Stmt_Do';
-        $conditions = $this->operands($loop, 'cond');
+        $conditions = $this->operands($fields, 'cond');
         $condition = $this->isConditionTrue(end($conditions));
-        $initial = $isFor ? $this->scan($this->operands($loop, 'init'), $state) : $state;
+        $initial = $isFor ? $this->scan($this->operands($fields, 'init'), $state) : $state;
         $entry = $isDo ? $initial : $this->scan($conditions, $initial);
         if (! $isDo && $condition === false) {
             return $entry;
         }
 
-        $body = $this->resume($this->scan($this->operands($loop, 'stmts'), $entry), -1);
-        $update = $isFor ? $this->operands($loop, 'loop') : [];
+        $body = $this->resume($this->scan($this->operands($fields, 'stmts'), $entry), -1);
+        $update = $isFor ? $this->operands($fields, 'loop') : [];
         $next = $this->scan($isDo ? $conditions : $update, $body);
         if ($condition === true) {
             $next['alive'] = false;
@@ -173,7 +174,7 @@ final readonly class ParameterUseAnalysis
             return null;
         }
 
-        $items = $this->operands($source, 'items');
+        $items = $this->operands(get_object_vars($source), 'items');
         if ($items === []) {
             return false;
         }
@@ -653,11 +654,13 @@ final readonly class ParameterUseAnalysis
     /**
      * A syntax field can hold a single node or a sequence with omitted entries.
      *
+     * @param array<array-key, mixed> $fields
+     *
      * @return list<Node>
      */
-    private function operands(Node $node, string $field): array
+    private function operands(array $fields, string $field): array
     {
-        $child = get_object_vars($node)[$field];
+        $child = $fields[$field];
         if (! is_array($child)) {
             return $child instanceof Node ? [$child] : [];
         }
@@ -675,8 +678,9 @@ final readonly class ParameterUseAnalysis
     private function children(Node $node, array $state): array
     {
         $result = $state;
+        $fields = get_object_vars($node);
         foreach ($node->getSubNodeNames() as $field) {
-            $children = $this->operands($node, $field);
+            $children = $this->operands($fields, $field);
             if ($node->getType() === 'Stmt_Expression' && ($children[0] ?? null)?->getType() === 'Expr_Variable') {
                 continue;
             }

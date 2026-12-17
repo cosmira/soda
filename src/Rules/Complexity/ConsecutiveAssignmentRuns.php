@@ -88,8 +88,9 @@ final class ConsecutiveAssignmentRuns
     private function childNames(Node $node): array
     {
         $names = [];
+        $fields = get_object_vars($node);
         foreach ($node->getSubNodeNames() as $name) {
-            $children = get_object_vars($node)[$name];
+            $children = $fields[$name];
             foreach (is_array($children) ? $children : [$children] as $child) {
                 if ($child instanceof Node) {
                     $names += $this->localNames($child);

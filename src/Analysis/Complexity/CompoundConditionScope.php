@@ -118,8 +118,9 @@ final class CompoundConditionScope
      */
     private function nestedConditions(Node $node): iterable
     {
+        $fields = get_object_vars($node);
         foreach ($node->getSubNodeNames() as $name) {
-            $child = get_object_vars($node)[$name];
+            $child = $fields[$name];
             yield from $this->conditions(is_array($child) ? $child : [$child]);
         }
     }

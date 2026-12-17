@@ -154,8 +154,9 @@ final class NoDeclarationsBeforeEarlyExit extends Check
             return true;
         }
 
+        $fields = get_object_vars($node);
         foreach ($node->getSubNodeNames() as $name) {
-            $value = get_object_vars($node)[$name];
+            $value = $fields[$name];
             foreach (is_array($value) ? $value : [$value] as $child) {
                 if ($child instanceof Node && $this->hasEagerEffect($child)) {
                     return true;

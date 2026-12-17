@@ -70,8 +70,8 @@ final class ParameterControlAnalysis
     /**
      * Sequential assignments replace aliases; branches conservatively merge possible origins.
      *
-     * @param array<array-key, mixed> $nodes
-     * @param Origins                 $origins
+     * @param Node[]  $nodes
+     * @param Origins $origins
      *
      * @return Origins|null
      */
@@ -79,7 +79,7 @@ final class ParameterControlAnalysis
     {
         $current = $origins;
         foreach ($nodes as $node) {
-            if (! $node instanceof Node || $node instanceof Node\FunctionLike || $node instanceof Stmt\ClassLike) {
+            if ($node instanceof Node\FunctionLike || $node instanceof Stmt\ClassLike) {
                 continue;
             }
 
@@ -152,9 +152,10 @@ final class ParameterControlAnalysis
         }
 
         $current = $origins;
+        $fields = get_object_vars($node);
         foreach ($node->getSubNodeNames() as $field) {
-            $branch = $this->scan($this->operands($node, $field), $current);
-            if ($branch === null) {
+            $branch = $this->scan($this->operands($fields, $field), $current);
+            if ($branch === null || $branch === $current) {
                 continue;
             }
 
@@ -211,11 +212,13 @@ final class ParameterControlAnalysis
     /**
      * A while condition is a single expression. A for condition is a list.
      *
+     * @param array<array-key, mixed> $fields
+     *
      * @return list<Node>
      */
-    private function operands(Node $node, string $field): array
+    private function operands(array $fields, string $field): array
     {
-        $child = get_object_vars($node)[$field];
+        $child = $fields[$field];
         if (! is_array($child)) {
             return $child instanceof Node ? [$child] : [];
         }
@@ -232,13 +235,14 @@ final class ParameterControlAnalysis
      */
     private function iterationOrigins(Node $node, array $origins): ?array
     {
+        $fields = get_object_vars($node);
         $isFor = $node->getType() === 'Stmt_For';
-        $init = $isFor ? $this->operands($node, 'init') : [];
-        $updates = $isFor ? $this->operands($node, 'loop') : [];
-        $conditions = $this->operands($node, 'cond');
+        $init = $isFor ? $this->operands($fields, 'init') : [];
+        $updates = $isFor ? $this->operands($fields, 'loop') : [];
+        $conditions = $this->operands($fields, 'cond');
         $entry = $this->scan([...$init, ...$conditions], $origins);
         $pass = [];
-        foreach ($this->operands($node, 'stmts') as $statement) {
+        foreach ($this->operands($fields, 'stmts') as $statement) {
             if ($statement->getType() === 'Stmt_Break') {
                 return $entry === null ? null : $this->joinedOrigins([$entry, $this->scan($pass, $entry)]);
             }

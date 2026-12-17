@@ -58,12 +58,13 @@ final class TypeDispatchAnalysis
         }
 
         $this->record($node, $groups);
+        $fields = get_object_vars($node);
         foreach ($node->getSubNodeNames() as $field) {
             if ($field === 'stmts') {
                 $this->bind($node);
             }
 
-            $child = get_object_vars($node)[$field];
+            $child = $fields[$field];
             foreach (is_array($child) ? $child : [$child] as $part) {
                 if ($part instanceof Node) {
                     $this->visit($part, $groups);

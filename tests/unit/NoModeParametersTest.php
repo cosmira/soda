@@ -103,6 +103,8 @@ final class NoModeParametersTest extends TestCase
         yield 'empty loop retains flag' => ['foreach (flags() as $queued) {} return $queued ? send() : enqueue();', 1];
         yield 'copied flag survives loop binding' => ['$now = $queued; foreach (flags() as $queued) { return $now ? send() : enqueue(); }', 1];
         yield 'caught exception replaces flag' => ['try { work(); } catch (Throwable $queued) { return $queued ? send() : enqueue(); }', 0];
+        yield 'omitted slot before flag' => ['[, [$queued]] = flags(); return $queued ? send() : enqueue();', 0];
+        yield 'choice after omitted slot' => ['[, $other] = flags(); return $queued ? send() : enqueue();', 1];
         yield 'destructured flag' => ['[$queued] = flags(); return $queued ? send() : enqueue();', 0];
         yield 'detached flag' => ['unset($queued); return $queued ? send() : enqueue();', 0];
         if (class_exists(ArgPlaceholder::class)) {
