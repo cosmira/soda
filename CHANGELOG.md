@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 3.0.81 - 2026-12-17
+
 - Ignore email addresses when looking for imported names in PHPDoc. Preserve annotations and inline links.
 
 ## 3.0.80 - 2026-12-17
