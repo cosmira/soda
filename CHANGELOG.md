@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 3.0.77 - 2026-12-17
+
 - Report chained assignments once and detect assignments in conditions when checks receive PHP-Parser trees without parent attributes.
 
 ## 3.0.76 - 2026-12-17
