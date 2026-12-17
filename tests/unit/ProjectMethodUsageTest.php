@@ -111,6 +111,32 @@ final class ProjectMethodUsageTest extends TestCase
         yield 'inherited protected invocation' => [
             ['namespace App; class Base { protected function save() {} }', 'namespace App; class Middle extends Base {}', 'namespace App; class Child extends Middle { public function run() { $this->SAVE(); } }'], [],
         ];
+        foreach (['$child->save()', '$child?->save()', '$child->save(...)', '[$child, "save"]()', '(new Child)->save()', '$alias = $child; $alias->save()', '$alias = $child; return fn () => $alias->save()'] as $call) {
+            yield 'lexical private on descendant '.$call => [[
+                'class Base { private function save() {} function run(Child $child) { '.$call.'; } }',
+                'class Child extends Base { protected function save() {} }',
+            ], ['Child::save']];
+        }
+        foreach (['Child::save()', '$child::save()', '$alias = $child; $alias::save()', '[Child::class, "save"]()'] as $call) {
+            yield 'explicit child scope '.$call => [[
+                'class Base { private static function save() {} function run(Child $child) { '.$call.'; } }',
+                'class Child extends Base { protected static function save() {} }',
+            ], ['Base::save']];
+        }
+        yield 'lexical private trait on grandchild' => [[
+            'trait Concern { private function save() {} }',
+            'class Base { use Concern; function run(Child $child) { $child->save(); } }',
+            'class Middle extends Base {}',
+            'class Child extends Middle { protected function save() {} }',
+        ], ['Child::save']];
+        yield 'unrelated receiver cannot use lexical private' => [[
+            'class Base { private function save() {} function run(Other $other) { $other->save(); } }',
+            'class Other { public function save() {} }',
+        ], ['Base::save']];
+        yield 'static call on this selects child override' => [[
+            'class Base { private static function save() {} function run() { $this::save(); } }',
+            'class Child extends Base { protected static function save() {} }',
+        ], []];
         yield 'private names have lexical identity' => [
             ['class Base { private function save() {} public function run() { $this->save(); } }', 'class Child extends Base { private function save() {} }'], ['Child::save'],
         ];

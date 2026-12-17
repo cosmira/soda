@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+## 3.0.129 - 2026-12-17
+
+- Resolve private methods in the caller’s scope for calls on descendant objects. Look up named methods directly instead of scanning the entire class on each call.
+
 ## 3.0.128 - 2026-12-17
 
 - Resolve quoted method names through local aliases without hiding unused methods. Recognize imported callback functions when PHP-Parser preserves original names.

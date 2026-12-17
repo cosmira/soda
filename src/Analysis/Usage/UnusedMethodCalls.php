@@ -11,7 +11,8 @@ use PhpParser\Node\Stmt;
 /**
  * Collect lexical receivers without keeping syntax nodes in project facts.
  *
- * @phpstan-type MethodCall array{receiver: string, method: string|null}
+ * @phpstan-type MethodRead array{method: ?string, instance?: bool}
+ * @phpstan-type MethodCall array{receiver: string, method: ?string, instance?: bool}
  */
 final class UnusedMethodCalls
 {
@@ -37,9 +38,9 @@ final class UnusedMethodCalls
     /**
      * Resolve assignments against reads in the same lexical scope.
      *
-     * @param Node[]                           $nodes
-     * @param array<string, string|null>       $bindings
-     * @param array<string, list<string|null>> $methods
+     * @param Node[]                          $nodes
+     * @param array<string, string|null>      $bindings
+     * @param array<string, list<MethodRead>> $methods
      *
      * @return list<MethodCall>
      */
@@ -49,8 +50,8 @@ final class UnusedMethodCalls
         $calls = self::calls($nodes, $bindings, $receivers, $methods);
         foreach ($receivers as $name => $targets) {
             foreach (array_unique($targets) as $receiver) {
-                foreach ($methods[$name] ?? [null] as $method) {
-                    $calls[] = ['receiver' => $receiver, 'method' => $method];
+                foreach ($methods[$name] ?? [['method' => null]] as $read) {
+                    $calls[] = ['receiver' => $receiver] + $read;
                 }
             }
         }
@@ -61,10 +62,10 @@ final class UnusedMethodCalls
     /**
      * Nested functions inherit only the bindings visible at their declaration.
      *
-     * @param Node[]                           $nodes
-     * @param array<string, string|null>       $bindings
-     * @param array<string, list<string>>      $receivers
-     * @param array<string, list<string|null>> $methods
+     * @param Node[]                          $nodes
+     * @param array<string, string|null>      $bindings
+     * @param array<string, list<string>>     $receivers
+     * @param array<string, list<MethodRead>> $methods
      *
      * @return list<MethodCall>
      */
@@ -125,7 +126,7 @@ final class UnusedMethodCalls
         if ($call !== null) {
             [$target, $method] = $call;
 
-            return self::reference(self::receiver($target, $bindings), $method->name);
+            return self::reference(self::receiver($target, $bindings), self::methodRead($method->name, $method));
         }
 
         if ($node instanceof Expr\Array_ && count($node->items) >= 2) {
@@ -159,7 +160,10 @@ final class UnusedMethodCalls
             return null;
         }
 
-        return self::reference(self::receiver($slots[0], $bindings), $slots[1]);
+        return self::reference(self::receiver($slots[0], $bindings), [
+            'method'   => self::methodName($slots[1]),
+            'instance' => in_array($slots[0]->getType(), ['Expr_Variable', 'Expr_New'], true),
+        ]);
     }
 
     /**
@@ -193,26 +197,39 @@ final class UnusedMethodCalls
     /**
      * A dynamic name affects its known receiver only; foreign unknown objects are not this.
      *
+     * @param MethodRead $read
+     *
      * @return MethodCall|null
      */
-    private static function reference(?string $receiver, Node $method): ?array
+    private static function reference(?string $receiver, array $read): ?array
     {
         if ($receiver === null) {
             return null;
         }
 
-        return [
-            'receiver' => rtrim($receiver, '?'),
-            'method'   => str_ends_with($receiver, '?') ? null : self::methodName($method),
-        ];
+        if (str_ends_with($receiver, '?')) {
+            return ['receiver' => rtrim($receiver, '?'), 'method' => null];
+        }
+
+        return ['receiver' => $receiver] + $read;
+    }
+
+    /**
+     * Only object calls can select a private method in the caller's lexical scope.
+     *
+     * @return MethodRead
+     */
+    private static function methodRead(Node $name, Node $call): array
+    {
+        return ['method' => self::methodName($name), 'instance' => $call->getType() !== 'Expr_StaticCall'];
     }
 
     /**
      * Parameters shadow outer names even when the closure captures other receivers.
      *
-     * @param array<string, string|null>       $bindings
-     * @param array<string, list<string|null>> $reads
-     * @param array<string, list<string|null>> $outer
+     * @param array<string, string|null>      $bindings
+     * @param array<string, list<MethodRead>> $reads
+     * @param array<string, list<MethodRead>> $outer
      */
     private static function mergeCapturedReads(Node\FunctionLike $node, array $bindings, array $reads, array &$outer): void
     {
@@ -227,8 +244,8 @@ final class UnusedMethodCalls
     /**
      * Only explicit captures cross a regular closure boundary.
      *
-     * @param array<string, string|null>       $outer
-     * @param array<string, list<string|null>> $reads
+     * @param array<string, string|null>      $outer
+     * @param array<string, list<MethodRead>> $reads
      *
      * @return array<string, string|null>
      */
@@ -249,7 +266,7 @@ final class UnusedMethodCalls
 
             $bindings[$name] = $outer[$name] ?? null;
             if ($use->byRef) {
-                $reads[$name][] = null;
+                $reads[$name][] = ['method' => null];
             }
         }
 
@@ -258,18 +275,20 @@ final class UnusedMethodCalls
 
     /**
      * Only a direct receiver read identifies the method selected through an alias.
+     *
+     * @return MethodRead
      */
-    private static function aliasMethod(Node $variable, Node $parent): ?string
+    private static function aliasMethod(Node $variable, Node $parent): array
     {
         $call = self::methodParts($parent);
 
-        return $call !== null && $call[0] === $variable ? self::methodName($call[1]->name) : null;
+        return $call !== null && $call[0] === $variable ? self::methodRead($call[1]->name, $parent) : ['method' => null];
     }
 
     /**
      * Traverse syntax children only; parent attributes must never retain or recurse the AST.
      *
-     * @param array<string, list<string|null>> $methods
+     * @param array<string, list<MethodRead>> $methods
      *
      * @return list<Node>
      */

@@ -16,16 +16,15 @@ use Cosmira\Soda\Analysis\Usage\UnusedMethodDeclarations;
  * @phpstan-import-type Declaration from UnusedMethodDeclarations
  * @phpstan-import-type BehaviorTypes from BehaviorComposition
  * @phpstan-import-type MethodCall from UnusedMethodCalls
- * @phpstan-import-type Methods from BehaviorComposition
- * @phpstan-import-type Method from BehaviorComposition
  * @phpstan-import-type Declaration from BehaviorComposition as LocatedType
  *
  * @phpstan-type UsageType LocatedType&array{abstract: bool, interfaces: list<string>, ...}
  * @phpstan-type Body array{
  *   origin: string, scope: string, name: string, declaredName: string, class: string, file: string,
- *   visibility: string, line: int, candidate: bool, calls: list<MethodCall>, ...
+ *   visibility: string, line: int, abstract: bool, candidate: bool, calls: list<MethodCall>, ...
  * }
- * @phpstan-type LocalBodies array<string, array{parent: ?string, methods: array<string, Body>}>
+ * @phpstan-type LocalBody array{parent: ?string, methods: array<string, Body>}
+ * @phpstan-type LocalBodies array<string, LocalBody>
  * @phpstan-type Finding array{file: string, class: string, method: string, visibility: string, line: int}
  */
 final class UnusedMethodAnalyzer
@@ -75,7 +74,7 @@ final class UnusedMethodAnalyzer
                 continue;
             }
 
-            $candidates += $this->candidates($name, $local);
+            $candidates += $this->candidates($name, $local, $type['unknown']);
         }
 
         return array_values(array_diff_key($candidates, $this->used));
@@ -137,7 +136,7 @@ final class UnusedMethodAnalyzer
      *
      * @param LocalBodies $local
      *
-     * @return iterable<Body>
+     * @return iterable<array{Body, LocalBody}>
      */
     private function bodies(string $consumer, array $local): iterable
     {
@@ -146,7 +145,9 @@ final class UnusedMethodAnalyzer
         while ($scope !== null && array_key_exists($scope, $local) && ! array_key_exists($scope, $seen)) {
             $seen[$scope] = true;
             $declaration = $local[$scope];
-            yield from $declaration['methods'];
+            foreach ($declaration['methods'] as $method) {
+                yield [$method, $declaration];
+            }
 
             $scope = $declaration['parent'];
         }
@@ -155,21 +156,21 @@ final class UnusedMethodAnalyzer
     /**
      * Inspect every alias before deduplicating findings at the original declaration.
      *
-     * @param LocalBodies $local
+     * @param LocalBodies  $local
+     * @param list<string> $unknown
      *
      * @return array<string, Finding>
      */
-    private function candidates(string $consumer, array $local): array
+    private function candidates(string $consumer, array $local, array $unknown): array
     {
         $candidates = [];
-        $surface = $this->surfaces[$consumer];
-        foreach ($this->bodies($consumer, $local) as $method) {
+        foreach ($this->bodies($consumer, $local) as [$method, $declaration]) {
             foreach ($method['calls'] as $call) {
-                $this->markCall($consumer, $method['scope'], $call);
+                $this->markCall($consumer, $method['scope'], $declaration, $call);
             }
 
             $origin = $method['origin'];
-            if ($surface['unknown'] !== [] || $method['visibility'] === 'public') {
+            if ($unknown !== [] || $method['visibility'] === 'public') {
                 $this->used[$origin] = true;
             }
 
@@ -223,11 +224,11 @@ final class UnusedMethodAnalyzer
     /**
      * Lexical self and parent differ from late-bound this/static receivers.
      *
+     * @param LocalBody  $type
      * @param MethodCall $call
      */
-    private function markCall(string $consumer, string $scope, array $call): void
+    private function markCall(string $consumer, string $scope, array $type, array $call): void
     {
-        $type = $this->surfaces[$scope];
         $target = match ($call['receiver']) {
             'this', 'static' => $consumer,
             'self'           => $scope,
@@ -239,12 +240,13 @@ final class UnusedMethodAnalyzer
         }
 
         $receiver = $this->surfaces[$target] ?? [];
-        $methods = $receiver['methods'] ?? [];
-        if (in_array($call['receiver'], ['this', 'self'], true)) {
-            $methods = array_replace($methods, $this->privateMethods($type['methods'], $scope));
+        $name = $call['method'];
+        $selected = $this->select($receiver['methods'] ?? [], $name);
+        if (($call['instance'] ?? false) && $this->isAncestor($target, $scope)) {
+            $private = $this->select($type['methods'], $name);
+            $selected = array_filter($private, static fn (array $method): bool => $method['visibility'] === 'private') + $selected;
         }
 
-        $selected = $call['method'] === null ? $methods : array_intersect_key($methods, [$call['method'] => true]);
         foreach ($selected as $method) {
             if ($this->isVisible($method, $scope)) {
                 $this->used[$method['origin']] = true;
@@ -253,21 +255,27 @@ final class UnusedMethodAnalyzer
     }
 
     /**
-     * Private dispatch uses the declaring lexical scope even on a child instance.
+     * Only dynamic names require scanning the entire receiver.
      *
-     * @param Methods $methods
+     * @template T
      *
-     * @return Methods
+     * @param array<string, T> $methods
+     *
+     * @return array<string, T>
      */
-    private function privateMethods(array $methods, string $scope): array
+    private function select(array $methods, ?string $name): array
     {
-        return array_filter($methods, static fn (array $method): bool => $method['visibility'] === 'private' && $method['scope'] === $scope);
+        if ($name === null) {
+            return $methods;
+        }
+
+        return array_key_exists($name, $methods) ? [$name => $methods[$name]] : [];
     }
 
     /**
      * Foreign calls cannot reach private methods; protected access requires related types.
      *
-     * @param Method $method
+     * @param array{visibility: string, scope: ?string, ...} $method
      */
     private function isVisible(array $method, string $scope): bool
     {
@@ -289,7 +297,7 @@ final class UnusedMethodAnalyzer
     {
         $seen = [];
         $current = $child;
-        while (array_key_exists($current, $this->types) && ! array_key_exists($current, $seen)) {
+        while ($current !== $ancestor && array_key_exists($current, $this->types) && ! array_key_exists($current, $seen)) {
             $seen[$current] = true;
             $type = $this->types[$current];
             $parent = $type['parent'];
