@@ -122,7 +122,7 @@ final class ProjectFacts
                 $types[$key] = ($types[$key] ?? []) + $declaration;
             }
 
-            $interfaceParents += array_change_key_case($data['interfaceParents'] ?? []);
+            $interfaceParents += array_change_key_case($data['interfaceParents']);
         }
 
         $publicMethods = $this->publicMethodCounts($types);
@@ -224,7 +224,7 @@ final class ProjectFacts
             }
 
             $declarations[$name] = [
-                'kind'    => $type['kind'] ?? 'class', 'parent' => $type['parent'] ?? null, 'uses' => $groups,
+                'kind'    => $type['kind'], 'parent' => $type['parent'] ?? null, 'uses' => $groups,
                 'methods' => $methods, 'properties' => [], 'unknown' => [],
             ];
         }

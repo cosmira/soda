@@ -128,7 +128,7 @@ final class CheckFixture
         $violations = [];
         $project = new ProjectFacts();
         foreach ($files as $path => $metrics) {
-            $metrics += ['file_loc' => 0, 'classes_count' => 0, 'classes' => [], 'methods' => [], 'namespaces' => []];
+            $metrics += ['file_loc' => 0, 'classes_count' => 0, 'classes' => [], 'methods' => [], 'namespaces' => [], 'interfaceParents' => []];
             foreach ($metrics['methods'] as $name => &$method) {
                 $method += ['complexity' => $flow['complexity'][$name] ?? 1, 'nesting' => $flow['nesting'][$name]['depth'] ?? 0,
                     'nesting_line'       => $flow['nesting'][$name]['line'] ?? null, 'returns' => $flow['returns'][$name] ?? 0,

@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Resolve repeated abstract trait requirements against a single implementation across use groups. Avoid rescanning previously imported methods.
+- Read required analysis fields directly so incomplete records no longer produce invented diagnostic details.
+
 ## 3.0.69 - 2026-12-17
 
 - Preserve shared task parameters when `compact()` only reads unrelated local variables.

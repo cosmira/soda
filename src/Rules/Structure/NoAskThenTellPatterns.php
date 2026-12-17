@@ -44,9 +44,9 @@ final class NoAskThenTellPatterns extends Check
     public function checkFile(FileFacts $file): iterable
     {
         foreach ($file->metrics['askThenTell'] ?? [] as $index => $entry) {
-            yield new Violation($this->id(), $file->path, $index + 1, 0, method: $entry['method'] ?? null, class: $entry['class'] ?? null,
-                line: $entry['line'] ?? null,
-                message: sprintf('Asked %s via %s(), then told it via %s()', $entry['receiver'] ?? 'object', $entry['question'] ?? 'query', $entry['command'] ?? 'command'),
+            yield new Violation($this->id(), $file->path, $index + 1, 0, method: $entry['method'], class: $entry['class'],
+                line: $entry['line'],
+                message: sprintf('Asked %s via %s(), then told it via %s()', $entry['receiver'], $entry['question'], $entry['command']),
             );
         }
     }

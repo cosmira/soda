@@ -164,7 +164,7 @@ final class NoUnusedParameters extends Check
             $owner = CallableIdentity::contractKey($path, $candidate['contractClass'] ?? $candidate['class'] ?? '');
             $arity = max($signatures[strtolower($identity)] ?? 0, $inherited->arity($owner, $candidate['method']));
             $registered = isset($middleware[strtolower($candidate['class'] ?? '')]);
-            $terminate = $registered && strtolower($candidate['method'] ?? '') === 'terminate' && ($candidate['publicInstance'] ?? false);
+            $terminate = $registered && strtolower($candidate['method'] ?? '') === 'terminate' && $candidate['publicInstance'];
             $arity = max($arity, $terminate ? 2 : 0);
             $isExternal = isset($contracts[strtolower($identity)]);
             $isPolymorphic = $inherited->isUsedByOverride($owner, $candidate['method'], $candidate['position']);
@@ -791,7 +791,7 @@ final class NoUnusedParameters extends Check
                 continue;
             }
 
-            foreach ($type['methods'] ?? [] as $method => $signature) {
+            foreach ($type['methods'] as $method => $signature) {
                 if (! $signature['private']) {
                     $signatures[$name.'::'.$method] = null;
                 }

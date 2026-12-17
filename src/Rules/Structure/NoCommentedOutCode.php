@@ -45,8 +45,8 @@ final class NoCommentedOutCode extends Check
     {
         foreach ($file->metrics['commentedCode'] ?? [] as $index => $entry) {
             yield new Violation($this->id(), $file->path, $index + 1, 0,
-                line: $entry['line'] ?? null,
-                message: 'Commented-out code: '.($entry['text'] ?? ''),
+                line: $entry['line'],
+                message: 'Commented-out code: '.$entry['text'],
             );
         }
     }

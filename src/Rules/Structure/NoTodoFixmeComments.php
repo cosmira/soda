@@ -45,8 +45,8 @@ final class NoTodoFixmeComments extends Check
     {
         foreach ($file->metrics['todoFixme'] ?? [] as $index => $entry) {
             yield new Violation($this->id(), $file->path, $index + 1, 0,
-                line: $entry['line'] ?? null,
-                message: sprintf('%s comment: %s', $entry['kind'] ?? 'TODO', $entry['text'] ?? ''),
+                line: $entry['line'],
+                message: sprintf('%s comment: %s', $entry['kind'], $entry['text']),
             );
         }
     }

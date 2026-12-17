@@ -22,6 +22,7 @@ final class EffectiveTraitPublicMethodsTest extends TestCase
                 'App\Workflow',
                 $this->names('workflow', 10),
                 ['App\CompositeConcern'],
+                kind: 'class',
             ),
         ]));
 
@@ -38,6 +39,7 @@ final class EffectiveTraitPublicMethodsTest extends TestCase
                 [],
                 ['App\Concern'],
                 ['legacyOperation'],
+                kind: 'class',
             ),
         ]));
 
@@ -54,6 +56,7 @@ final class EffectiveTraitPublicMethodsTest extends TestCase
                 'App\Workflow',
                 ['save', 'release'],
                 ['App\FirstConcern', 'App\SecondConcern'],
+                kind: 'class',
             ),
         ], 4));
 
@@ -69,6 +72,7 @@ final class EffectiveTraitPublicMethodsTest extends TestCase
                 'App\Order',
                 ['place', 'cancel', 'total'],
                 ['App\ScopesOrders', 'App\HasFactory'],
+                kind: 'class',
             ),
         ]));
 
@@ -88,6 +92,7 @@ final class EffectiveTraitPublicMethodsTest extends TestCase
                 ['App\Concern'],
                 [],
                 ['internalHelper'],
+                kind: 'class',
             ),
         ], 21));
         self::assertSame([], $hidden->all());
@@ -100,6 +105,7 @@ final class EffectiveTraitPublicMethodsTest extends TestCase
                 ['App\Concern'],
                 [],
                 ['internalHelper'],
+                kind: 'class',
             ),
         ], 21));
         self::assertCount(1, $overridden);
@@ -128,12 +134,14 @@ final class EffectiveTraitPublicMethodsTest extends TestCase
         array $traits = [],
         array $aliases = [],
         array $nonPublicMethods = [],
+        string $kind = 'trait',
     ): array {
         return [
             'file_loc'              => 10,
             'classes_count'         => 1,
             'classes'               => [$type => [
                 ...$this->classRow(count($methods), count($traits)),
+                'kind'                 => $kind,
                 'public_method_names'  => $methods,
                 'trait_names'          => $traits,
                 'public_trait_aliases' => $aliases,

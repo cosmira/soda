@@ -77,7 +77,7 @@ final readonly class BooleanMethodPrefixInspector
                 continue;
             }
 
-            if (! ($method['hasOverrideAttribute'] ?? false) && ! $this->hasDeclaredMethod(strtolower($owner), strtolower($name))) {
+            if (! $method['hasOverrideAttribute'] && ! $this->hasDeclaredMethod(strtolower($owner), strtolower($name))) {
                 $badMethods[] = $method;
             }
         }

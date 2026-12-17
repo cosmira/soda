@@ -126,7 +126,8 @@ final class BehaviorComposition
         $base = $this->parentSurface($type, $types, $seen);
         $base = $this->importedSurfaces($base, $type, $types, $seen);
 
-        $surface = $this->mergeSurface($base, $type);
+        $surface = $this->mergeState($base, $type);
+        $surface['methods'] = array_replace($base['methods'], $type['methods']);
         if ($type['kind'] === 'class') {
             $surface = $this->bindScope($surface, $name, $types);
         }
@@ -170,7 +171,7 @@ final class BehaviorComposition
         $composed = $base;
         foreach ($type['uses'] as $use) {
             $import = $this->traitSurface($use, $types, $seen, $type['methods']);
-            $concrete = array_filter($import['methods'], static fn (array $method): bool => ! ($method['abstract'] ?? false));
+            $concrete = array_filter($import['methods'], static fn (array $method): bool => ! $method['abstract']);
             foreach (array_diff_key($concrete, $type['methods']) as $method => $body) {
                 $previous = $imported[$method] ?? null;
                 if ($previous === null || $this->hasSingleImplementation([$previous, $body])) {
@@ -181,8 +182,8 @@ final class BehaviorComposition
             }
 
             $imported += $concrete;
-            $import['methods'] = $this->concreteImports($composed['methods'], $import['methods']);
-            $composed = $this->mergeSurface($composed, $import);
+            $this->importMethods($composed['methods'], $import['methods']);
+            $composed = $this->mergeState($composed, $import);
         }
 
         return $composed;
@@ -193,20 +194,20 @@ final class BehaviorComposition
      *
      * @param Methods $existing
      * @param Methods $incoming
-     *
-     * @return Methods
      */
-    private function concreteImports(array $existing, array $incoming): array
+    private function importMethods(array &$existing, array $incoming): void
     {
-        foreach ($existing as $name => $method) {
-            $candidate = $incoming[$name] ?? [];
-            $inheritedPrivate = $method['visibility'] === 'private' && $method['scope'] !== null;
-            if (! ($method['abstract'] ?? false) && ($candidate['abstract'] ?? false) && ! $inheritedPrivate) {
-                $incoming[$name] = $method;
+        foreach ($incoming as $name => $candidate) {
+            $method = $existing[$name] ?? null;
+            if ($candidate['abstract'] && $method !== null && ! $method['abstract']) {
+                $inheritedPrivate = $method['visibility'] === 'private' && $method['scope'] !== null;
+                if (! $inheritedPrivate) {
+                    continue;
+                }
             }
-        }
 
-        return $incoming;
+            $existing[$name] = $candidate;
+        }
     }
 
     /**
@@ -242,7 +243,7 @@ final class BehaviorComposition
         $sources = [];
         $base = ['methods' => [], 'properties' => [], 'unknown' => []];
         foreach ($use['traits'] as $name) {
-            [$base, $sources] = $this->mergedTrait($base, $sources, $name, $this->surface($name, $types, $seen));
+            $this->mergeTrait($base, $sources, $name, $this->surface($name, $types, $seen));
         }
 
         return [$base, $sources];
@@ -254,10 +255,8 @@ final class BehaviorComposition
      * @param Surface $base
      * @param Sources $sources
      * @param Surface $trait
-     *
-     * @return array{Surface, Sources}
      */
-    private function mergedTrait(array $base, array $sources, string $name, array $trait): array
+    private function mergeTrait(array &$base, array &$sources, string $name, array $trait): void
     {
         $ambiguous = $base['ambiguousProperties'] ?? [];
         foreach ($this->redeclarations($base, $trait) as $property) {
@@ -280,8 +279,6 @@ final class BehaviorComposition
             $candidates[$name] = $body;
             $sources[$method] = $candidates;
         }
-
-        return [$base, $sources];
     }
 
     /**
@@ -297,15 +294,14 @@ final class BehaviorComposition
     {
         $methods = $base['methods'];
         foreach ($selected as $method => $candidates) {
-            $concrete = array_filter($candidates, static fn (array $body): bool => ! ($body['abstract'] ?? false));
-            $candidates = $concrete === [] ? $candidates : $concrete;
-            if (! isset($own[$method]) && ! $this->hasSingleImplementation($candidates)) {
+            $concrete = array_filter($candidates, static fn (array $body): bool => ! $body['abstract']);
+            if ($concrete !== [] && ! isset($own[$method]) && ! $this->hasSingleImplementation($concrete)) {
                 $base['unknown'][] = 'trait method conflict '.$method;
 
                 continue;
             }
 
-            $body = reset($candidates);
+            $body = $concrete === [] ? reset($candidates) : reset($concrete);
             if (is_array($body)) {
                 $methods[$method] = $body;
             }
@@ -335,7 +331,7 @@ final class BehaviorComposition
      *
      * @return Surface
      */
-    private function mergeSurface(array $base, array $own): array
+    private function mergeState(array $base, array $own): array
     {
         $unknown = [...$base['unknown'], ...$own['unknown']];
         $ambiguous = ($base['ambiguousProperties'] ?? []) + ($own['ambiguousProperties'] ?? []);
@@ -359,7 +355,7 @@ final class BehaviorComposition
             'blockedReads'        => ($own['blockedReads'] ?? []) + $inheritedReads,
             'ambiguousProperties' => $ambiguous,
             'propertyOrigins'     => array_replace($base['propertyOrigins'] ?? [], $own['propertyOrigins'] ?? []),
-            'methods'             => array_replace($base['methods'], $own['methods']),
+            'methods'             => $base['methods'],
             'properties'          => array_replace($base['properties'], $own['properties']),
             'unknown'             => $unknown,
         ];

@@ -10,6 +10,7 @@ use Cosmira\Soda\Contracts\Check;
 use Cosmira\Soda\Rules\Architecture\NoRepeatedTypeDispatch;
 use Cosmira\Soda\Rules\Complexity\NoRepeatedCompoundConditions;
 use Cosmira\Soda\Rules\Structure\NoTrivialDelegatingClasses;
+use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
 
 final class ComposedBehaviorRulesTest extends TestCase
@@ -25,6 +26,24 @@ final class ComposedBehaviorRulesTest extends TestCase
         foreach ([[$first, $second], [$second, $first], [$first.' else { '.$forward.' }']] as $files) {
             self::assertSame([], $this->findings(new NoTrivialDelegatingClasses, [...$files, $wrapper]));
         }
+    }
+
+    #[TestWith(['use First, Second; use Forwarding;', 1])]
+    #[TestWith(['use Forwarding; use First, Second;', 1])]
+    #[TestWith(['use First, Second, Forwarding;', 1])]
+    #[TestWith(['use Forwarding, Other;', 0])]
+    #[TestWith(['use Forwarding; use Other;', 0])]
+    public function testTraitMethodSelection(string $imports, int $expected): void
+    {
+        $findings = $this->findings(new NoTrivialDelegatingClasses, [
+            '<?php trait First { abstract public function run($item); }
+            trait Second { abstract public function run($item); }
+            trait Forwarding { function run($item) { return $this->next->save($item); } }
+            trait Other { function run($item) { return $this->next->send($item); } }',
+            '<?php class Wrapper { '.$imports.' function __construct(private Service $next) {} }',
+        ]);
+
+        self::assertCount($expected, $findings);
     }
 
     public function testForwardingTraitCannotHideAWrapper(): void
