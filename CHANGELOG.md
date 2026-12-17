@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+## 3.0.91 - 2026-12-17
+
+- Index direct descendants once so unused parameter checks only search relevant overrides.
+
 ## 3.0.90 - 2026-12-17
 
 - Report unused parameters on inherited methods and trait bodies. Preserve positions required by interfaces or abstract traits introduced by descendants.

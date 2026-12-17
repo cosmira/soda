@@ -55,6 +55,13 @@ final readonly class InheritedParameterContracts
     private const ARITY = 'arity';
 
     /**
+     * Direct descendants keyed by the class or interface they extend or implement.
+     *
+     * @var array<string, list<string>>
+     */
+    private array $children;
+
+    /**
      * Store signatures and parent edges without retaining AST nodes.
      *
      * @param Node[] $nodes
@@ -267,7 +274,17 @@ final readonly class InheritedParameterContracts
      *
      * @param ParameterTypes $types
      */
-    public function __construct(private array $types) {}
+    public function __construct(private array $types)
+    {
+        $children = [];
+        foreach ($types as $name => $type) {
+            foreach ($type['parents'] as $parent) {
+                $children[$parent][] = $name;
+            }
+        }
+
+        $this->children = $children;
+    }
 
     /**
      * A declared ancestor signature protects only its own existing positions.
@@ -381,13 +398,18 @@ final readonly class InheritedParameterContracts
     private function overrides(string $owner, string $name, string $origin): iterable
     {
         $cache = [];
-        foreach ($this->types as $typeName => $type) {
-            if ($type['parents'] === []) {
+        $pending = $this->children[$owner] ?? [];
+        $visited = [$owner => true];
+        while ($pending !== []) {
+            $typeName = array_pop($pending);
+            if (array_key_exists($typeName, $visited)) {
                 continue;
             }
 
+            $visited[$typeName] = true;
+            array_push($pending, ...($this->children[$typeName] ?? []));
             $signature = $this->signature($typeName, $name, $cache);
-            if (($signature['private'] ?? true) || ($signature['origin'] ?? $origin) === $origin || ! $this->hasAncestor($typeName, $owner)) {
+            if (($signature['private'] ?? true) || ($signature['origin'] ?? $origin) === $origin) {
                 continue;
             }
 
@@ -415,32 +437,6 @@ final readonly class InheritedParameterContracts
         }
 
         return in_array($childPosition, $reads, true);
-    }
-
-    /**
-     * Follow real inheritance edges rather than matching unrelated method names.
-     */
-    private function hasAncestor(string $type, string $ancestor): bool
-    {
-        $pending = [$type];
-        $visited = [];
-        while ($pending !== []) {
-            $name = array_pop($pending);
-            if (isset($visited[$name])) {
-                continue;
-            }
-
-            $visited[$name] = true;
-            $declaration = $this->types[$name] ?? [];
-            $parents = $declaration['parents'] ?? [];
-            if (in_array($ancestor, $parents, true)) {
-                return true;
-            }
-
-            array_push($pending, ...$parents);
-        }
-
-        return false;
     }
 
     /**

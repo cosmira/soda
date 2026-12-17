@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Cosmira\Soda\Verification;
 
 use Cosmira\Soda\Analysis\FactCollector;
+use Cosmira\Soda\Analysis\InheritedParameterContracts;
 use Cosmira\Soda\Analysis\ProjectFacts;
 use Cosmira\Soda\Analysis\Runner;
 use Cosmira\Soda\Analyzer;
@@ -17,6 +18,7 @@ use Cosmira\Soda\Rules\Structure\MaxEffectiveMethodsPerClass;
 use Cosmira\Soda\Rules\Usage\NoUnusedMethods;
 use Cosmira\Soda\Rules\Usage\NoUnusedParameters;
 use Cosmira\Soda\Rules\Usage\NoUnusedPrivateState;
+use PhpParser\ParserFactory;
 use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\Attributes\RunInSeparateProcess;
 use PHPUnit\Framework\Attributes\TestWith;
@@ -26,6 +28,27 @@ use PHPUnit\Framework\TestCase;
 #[Group('performance')]
 final class QualityPipelinePerformanceTest extends TestCase
 {
+    #[RunInSeparateProcess]
+    public function testIndependentOverridesOnlySearchTheirOwnHierarchy(): void
+    {
+        $source = '<?php ';
+        for ($i = 0; $i < 1000; $i++) {
+            $body = $i % 2 === 0 ? '' : 'echo $input;';
+            $source .= "class Base$i { function run(\$input = null) {} }
+                class Child$i extends Base$i { function run(\$input = null) { $body } }";
+        }
+
+        $nodes = (new ParserFactory)->createForNewestSupportedVersion()->parse($source);
+        $types = InheritedParameterContracts::collect($nodes);
+        $start = hrtime(true);
+        $contracts = new InheritedParameterContracts($types);
+        for ($i = 0; $i < 1000; $i++) {
+            self::assertSame($i % 2 === 1, $contracts->isUsedByOverride("Base$i", 'run', 0));
+        }
+
+        self::assertLessThan(0.3, (hrtime(true) - $start) / 1e9);
+    }
+
     #[RunInSeparateProcess]
     public function testIndependentOwnerMethodsDoNotRescanTheClassForEachGroup(): void
     {
