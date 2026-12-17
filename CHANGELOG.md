@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 3.0.76 - 2026-12-17
+
 - Avoid suggesting ??= for static properties when computing the class name can run user code twice.
 
 ## 3.0.75 - 2026-12-17
