@@ -173,9 +173,8 @@ final class InterfaceFacts
                 continue;
             }
 
-            $outgoing = $dependencies[$owner] ?? [];
-            $outgoing[$target] = true;
-            $dependencies[$owner] = $outgoing;
+            $dependencies[$owner] ??= [];
+            $dependencies[$owner] += [$target => true];
         }
 
         return [$references, $dependencies, $typeTests];
@@ -214,7 +213,8 @@ final class InterfaceFacts
                 continue;
             }
 
-            $dependencies[$owner] = ($dependencies[$owner] ?? []) + $documented;
+            $dependencies[$owner] ??= [];
+            $dependencies[$owner] += $documented;
         }
 
         return [$free, $dependencies];

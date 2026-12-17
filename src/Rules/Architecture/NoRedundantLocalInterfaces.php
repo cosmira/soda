@@ -40,17 +40,17 @@ final class NoRedundantLocalInterfaces extends Check
     {
         $declarations = [];
         $references = array_fill_keys(array_map(strtolower(...), $this->contracts), true);
-        $dependencies = [];
+        $maps = [];
         foreach ($project->files as $file => $facts) {
             $usage = $facts['interfaceUsage'] ?? [];
             $references += $usage['references'] ?? [];
-            $dependencies = array_replace_recursive($dependencies, $usage['dependencies'] ?? []);
+            $maps[] = $usage['dependencies'] ?? [];
             foreach ($usage['declarations'] ?? [] as $declaration) {
                 $declarations[] = $declaration + ['file' => $file];
             }
         }
 
-        $references = $this->reachable($references, $dependencies);
+        $references = $this->reachable($references, array_replace_recursive([], ...$maps));
         foreach ($declarations as $declaration) {
             if (array_key_exists(strtolower($declaration['name']), $references)) {
                 continue;

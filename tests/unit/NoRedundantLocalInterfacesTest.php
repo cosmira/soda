@@ -15,6 +15,34 @@ final class NoRedundantLocalInterfacesTest extends TestCase
 {
     use ParsesPhpSnippets;
 
+    public function testAlternativeDeclarationsContributeAllReachableTypes(): void
+    {
+        $sources = [
+            '<?php if ($legacy) { interface Port { function send(Input $value): Output; } }',
+            '<?php if (!$legacy) { interface Port { /** @return Receipt */ function send(); } }',
+            '<?php interface Input {} interface Output {} interface Receipt {} interface Unused {}',
+        ];
+
+        $files = [];
+
+        try {
+            foreach ($sources as $source) {
+                $path = tempnam(sys_get_temp_dir(), 'soda-port-');
+                $files[] = $path;
+                file_put_contents($path, $source);
+            }
+
+            foreach ([$files, array_reverse($files)] as $paths) {
+                $result = (new Runner)->check($paths, [new NoRedundantLocalInterfaces(['Port'])]);
+                self::assertSame(['Unused'], $result->violations->pluck('class')->all());
+            }
+        } finally {
+            foreach ($files as $file) {
+                unlink($file);
+            }
+        }
+    }
+
     #[DataProvider('pipelineRegressions')]
     public function testPipelinePreservesValidCodeAndDetectsControl(string $valid, string $invalid): void
     {
