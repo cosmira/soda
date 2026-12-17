@@ -10,10 +10,24 @@ use Cosmira\Soda\Rules\Usage\NoReassignedParameters;
 use InvalidArgumentException;
 use PhpParser\Node\ArgPlaceholder;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
 
 final class NoReassignedParametersTest extends TestCase
 {
+    #[TestWith(['string', 0])]
+    #[TestWith(['int', 0])]
+    #[TestWith(['float', 0])]
+    #[TestWith(['bool', 0])]
+    #[TestWith(['array', 1])]
+    #[TestWith(['object', 1])]
+    public function testOnlyScalarCastsNormalizeAnInput(string $cast, int $expected): void
+    {
+        $source = '<?php function run($input) { $input = ('.$cast.') $input; }';
+
+        self::assertCount($expected, FiveRuleFixture::findings(new NoReassignedParameters, $source));
+    }
+
     public function testCreatingACallableDoesNotNormalizeTheInput(): void
     {
         $calls = ['trim(...)'];
@@ -24,6 +38,29 @@ final class NoReassignedParametersTest extends TestCase
         foreach ($calls as $call) {
             self::assertCount(1, FiveRuleFixture::findings(new NoReassignedParameters, '<?php function run($input) { $input = '.$call.'; }'));
         }
+    }
+
+    #[TestWith(['?string $column = null, int $id', 1])]
+    #[TestWith(['?string $column = null, int $limit = 1, int $id', 1])]
+    #[TestWith(['int $id, ?string $column = null, int ...$values', 0])]
+    #[TestWith(['?string $column = null, int $limit = 1', 0])]
+    public function testCoalescingRequiresAnOmittableParameter(string $parameters, int $expected): void
+    {
+        $source = '<?php function run('.$parameters.') { $column ??= column(); }';
+
+        self::assertCount($expected, FiveRuleFixture::findings(new NoReassignedParameters, $source));
+    }
+
+    #[TestWith(['trim', 1])]
+    #[TestWith(['\trim', 0])]
+    #[TestWith(['clean', 0])]
+    public function testLocalFunctionOnlyShadowsTheUnqualifiedCall(string $function, int $expected): void
+    {
+        $source = '<?php namespace App; use function trim as clean;
+            function trim($text) { return $text; }
+            function run($input) { $input = '.$function.'($input); }';
+
+        self::assertCount($expected, FiveRuleFixture::findings(new NoReassignedParameters, $source));
     }
 
     public function testOptionalInputMayBeInitializedOnceAtEntry(): void

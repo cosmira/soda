@@ -189,19 +189,15 @@ final class ClassFactsExtractor
 
         foreach ($node->getTraitUses() as $traitUse) {
             foreach ($traitUse->traits as $trait) {
-                $resolved = $trait->getAttribute(self::RESOLVED_NAME);
-                if ($resolved instanceof Name) {
-                    $names[] = $resolved->toString();
+                $name = self::resolvedName($trait);
+                if ($name->isFullyQualified() || $name !== $trait) {
+                    $names[] = $name->toString();
 
                     continue;
                 }
 
-                $traitName = $trait->toString();
                 [$namespace] = self::extractNamespace($node);
-                $isQualifiedTrait = $namespace === '' || $trait->isFullyQualified();
-                $names[] = $isQualifiedTrait
-                    ? $traitName
-                    : $namespace.'\\'.$traitName;
+                $names[] = $namespace === '' ? $name->toString() : $namespace.'\\'.$name->toString();
             }
         }
 

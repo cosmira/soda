@@ -49,7 +49,7 @@ final readonly class NativeStreamContract
         $locals = array_fill_keys(array_map(static fn (Stmt\Function_ $function): string => strtolower(CallableIdentity::name($function)), $functions), true);
         $registered = [];
         foreach ($calls as $call) {
-            if (self::isShadowed($call, $locals)) {
+            if (array_key_exists(strtolower(CallableIdentity::name($call)), $locals)) {
                 continue;
             }
 
@@ -112,18 +112,6 @@ final readonly class NativeStreamContract
         return $call->name instanceof Node\Name
             && in_array(ClassFactsExtractor::resolvedName($call->name)->toLowerString(), ['stream_wrapper_register', 'stream_register_wrapper'], true)
             && CallableIdentity::isInvocation($call);
-    }
-
-    /**
-     * Direct file checks may have only PHP-Parser's namespace fallback annotation.
-     *
-     * @param array<string, true> $locals
-     */
-    private static function isShadowed(Expr\FuncCall $call, array $locals): bool
-    {
-        $local = $call->name->getAttribute('namespacedName');
-
-        return $local instanceof Node\Name && array_key_exists($local->toLowerString(), $locals);
     }
 
     /**

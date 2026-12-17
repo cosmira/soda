@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace Cosmira\Soda\Analysis;
 
-use PhpParser\Node\Name;
 use PhpParser\Node\Stmt\Class_;
 use PhpParser\Node\Stmt\ClassMethod;
 
@@ -21,22 +20,12 @@ final class LaravelMigrationConvention
      */
     public static function isMigration(Class_ $class): bool
     {
-        $isDifferentBase = ! $class->extends instanceof Name || self::baseClassName($class->extends) !== self::BASE_CLASS;
+        $isDifferentBase = ClassFactsExtractor::namedType($class->extends) !== self::BASE_CLASS;
         if ($isDifferentBase) {
             return false;
         }
 
         return self::hasPublicHook($class, 'up') && self::hasPublicHook($class, 'down');
-    }
-
-    /**
-     * Resolve the normalized base-class name, including imported aliases.
-     */
-    private static function baseClassName(Name $name): string
-    {
-        $resolved = $name->getAttribute('resolvedName');
-
-        return strtolower($resolved instanceof Name ? $resolved->toString() : $name->toString());
     }
 
     /**

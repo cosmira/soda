@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+## 3.0.111 - 2026-12-17
+
+- Report coalescing assignments to required parameters even when a null default precedes a required argument.
+
 ## 3.0.110 - 2026-12-17
 
 - Stop representation analysis at the first unresolved argument or default expression, including ignored constructor arguments.

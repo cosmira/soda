@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Cosmira\Soda\Rules\Usage;
 
+use Cosmira\Soda\Analysis\CallableIdentity;
+use Cosmira\Soda\Analysis\Usage\ParameterRead;
 use PhpParser\Node;
 use PhpParser\Node\Expr;
 use PhpParser\Node\Stmt;
@@ -79,7 +81,15 @@ final readonly class ParameterInputNormalization
      */
     private function hasNullDefault(Node\FunctionLike $callable, string $name): bool
     {
-        foreach ($callable->getParams() as $param) {
+        foreach (array_reverse($callable->getParams()) as $param) {
+            if ($param->variadic) {
+                continue;
+            }
+
+            if (! $param->default instanceof Expr) {
+                break;
+            }
+
             if ($param->var instanceof Expr\Variable && $param->var->name === $name) {
                 return $param->default instanceof Expr\ConstFetch && $param->default->name->toLowerString() === 'null';
             }
@@ -107,8 +117,9 @@ final readonly class ParameterInputNormalization
      */
     private function isScalarCast(Expr $expression): bool
     {
-        return $expression instanceof Expr\Cast\String_ || $expression instanceof Expr\Cast\Int_
-            || $expression instanceof Expr\Cast\Double || $expression instanceof Expr\Cast\Bool_;
+        return $expression instanceof Expr\Cast && in_array($expression->getType(), [
+            'Expr_Cast_String', 'Expr_Cast_Int', 'Expr_Cast_Double', 'Expr_Cast_Bool',
+        ], true);
     }
 
     /**
@@ -142,18 +153,12 @@ final readonly class ParameterInputNormalization
      */
     private function normalizerParameters(Expr\FuncCall $call): ?array
     {
-        if (! $call->name instanceof Node\Name) {
+        $name = ParameterRead::functionName($call);
+        if (! $name instanceof Node\Name || in_array(strtolower(CallableIdentity::name($call)), $this->declaredFunctions, true)) {
             return null;
         }
 
-        $local = $call->name->getAttribute('namespacedName');
-        if ($local instanceof Node\Name && in_array($local->toLowerString(), $this->declaredFunctions, true)) {
-            return null;
-        }
-
-        $name = $call->name->getAttribute('resolvedName', $call->name);
-
-        return $name instanceof Node\Name ? self::NORMALIZERS[$name->toLowerString()] ?? null : null;
+        return self::NORMALIZERS[$name->toLowerString()] ?? null;
     }
 
     /**
