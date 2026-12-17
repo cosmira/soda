@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 3.0.70 - 2026-12-17
+
 - Resolve repeated abstract trait requirements against a single implementation across use groups. Avoid rescanning previously imported methods.
 - Read required analysis fields directly so incomplete records no longer produce invented diagnostic details.
 
