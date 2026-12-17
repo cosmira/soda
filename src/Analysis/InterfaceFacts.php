@@ -35,6 +35,11 @@ final class InterfaceFacts
     private const PARENT_ATTRIBUTE = 'parent';
 
     /**
+     * Both classes and callables may introduce bounded type variables.
+     */
+    private const TEMPLATES = ['template', 'template-covariant', 'template-contravariant'];
+
+    /**
      * PHP accepts bytes above 0x7F in identifiers regardless of the source encoding.
      */
     private const IDENTIFIER = '[A-Za-z_\x80-\xff][\w\x80-\xff]*';
@@ -360,6 +365,10 @@ final class InterfaceFacts
             return self::genericArguments($node, $tag, $text, $resolver);
         }
 
+        if ($node instanceof Node\FunctionLike && ! in_array($tag, self::TEMPLATES, true)) {
+            return self::callableType($node, $tag, trim($text));
+        }
+
         if (! self::isDeclarationTag($node, $tag)) {
             return '';
         }
@@ -373,6 +382,31 @@ final class InterfaceFacts
             : $text;
 
         return self::typePrefix($type);
+    }
+
+    /**
+     * Assertions and output parameters require a target after the type.
+     *
+     * @throws ParserException
+     */
+    private static function callableType(Node\FunctionLike $node, string $tag, string $text): string
+    {
+        if (in_array($tag, ['param', 'return', 'throws', 'phpstan-throws'], true)) {
+            return self::typePrefix($text);
+        }
+
+        if (in_array($tag, ['phpstan-this-out', 'phpstan-self-out', 'psalm-this-out', 'psalm-self-out'], true)) {
+            return $node instanceof Stmt\ClassMethod && ! $node->isStatic() ? self::typePrefix($text) : '';
+        }
+
+        $modifier = match ($tag) {
+            'phpstan-assert', 'phpstan-assert-if-true', 'phpstan-assert-if-false',
+            'psalm-assert', 'psalm-assert-if-true', 'psalm-assert-if-false' => '!? =? \s* \K',
+            'param-out', 'param-closure-this'                               => '',
+            default                                                         => null,
+        };
+
+        return $modifier === null ? '' : self::prefix(self::TYPE_GRAMMAR.' ^ '.$modifier.' (?&type) (?= \s+ \$ (?&identifier) ) ~ix', $text);
     }
 
     /**
@@ -580,13 +614,18 @@ final class InterfaceFacts
      */
     private static function isDeclarationTag(Node $node, string $tag): bool
     {
-        return match ($tag) {
-            'var'                                                             => $node instanceof Stmt\Property || ($node instanceof Node\Param && $node->isPromoted()),
-            'param', 'return'                                                 => $node instanceof Node\FunctionLike,
-            'mixin', 'method', 'property', 'property-read', 'property-write'  => $node instanceof Stmt\ClassLike,
-            'template', 'template-covariant', 'template-contravariant'        => $node instanceof Stmt\ClassLike || $node instanceof Node\FunctionLike,
-            'phpstan-require-implements'                                      => $node instanceof Stmt\Trait_,
-            default                                                           => false,
+        if (in_array($tag, self::TEMPLATES, true)) {
+            return $node instanceof Node\FunctionLike || $node instanceof Stmt\ClassLike;
+        }
+
+        if ($node instanceof Stmt\ClassLike && in_array($tag, ['mixin', 'method', 'property', 'property-read', 'property-write'], true)) {
+            return true;
+        }
+
+        return match ($node->getType()) {
+            'Stmt_Trait'    => $tag === 'phpstan-require-implements',
+            'Stmt_Property' => $tag === 'var',
+            default         => $tag === 'var' && $node instanceof Node\Param && $node->isPromoted(),
         };
     }
 }

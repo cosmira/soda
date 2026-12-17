@@ -52,6 +52,14 @@ defaults and tags attached to functions or native properties do not consume type
 
 Soda also reads PHPStan and Psalm variants of these declarations. For example, `@phpstan-return list<Entry>` consumes the imported interface, while `@psalm-template Entry` binds a local type variable.
 
+On a function or method, `@throws Failure` uses the `Failure` interface.
+In `@throws RuntimeException Failure`, the same name is only a description.
+Soda also reads `@phpstan-throws`, `@param-out`, `@param-closure-this` and PHPStan
+and Psalm assertions such as `@phpstan-assert-if-true Entry $item`. Assertions
+and parameter tags for output or closure binding require a target variable.
+Only instance methods can use receiver types in `@phpstan-self-out`,
+`@phpstan-this-out` and their Psalm equivalents.
+
 Conditional declarations of the same interface share consumers. Without a consumer, Soda reports each declaration at its own source location.
 
 ## Examples

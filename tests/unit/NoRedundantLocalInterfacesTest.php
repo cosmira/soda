@@ -51,6 +51,10 @@ final class NoRedundantLocalInterfacesTest extends TestCase
 
     public static function pipelineRegressions(): iterable
     {
+        yield 'exception interface used by a method contract' => [
+            'namespace App; interface Failure extends \Throwable {} class Job { /** @phpstan-throws Failure */ function run() {} }',
+            'namespace App; interface Failure extends \Throwable {} class Job { /** @throws \Exception Failure */ function run() {} }',
+        ];
         yield 'Serializable Closure: PHPDoc property is a type consumer' => [
             'namespace App; interface Signer { function sign(); } class Signed { /** @var \\App\\Signer|null */ private $signer; }',
             'namespace App; interface Signer { function sign(); } /** Documents \\App\\Signer. */ class Signed {}',
@@ -189,6 +193,22 @@ final class NoRedundantLocalInterfacesTest extends TestCase
         yield 'generic trait with shadowed alias' => ['namespace App; use Contracts\Subject as Entry; /** @template Entry */ class Box { /** @use Items<Entry> */ use Items; }', 1];
         yield 'generic description' => ['namespace App; use Contracts\Subject as Entry; /** @extends Collection<string> Entry */ class Box extends Collection {}', 1];
         yield 'LSP registry property' => ['namespace App; use Contracts\\Subject; class Registry { /** @var array<int, class-string<Subject>> */ public array $entries = []; }', 0];
+        yield 'throws union' => ['namespace App; use Contracts\Subject as Entry; /** @throws \RuntimeException|Entry */ function run() {}', 0];
+        yield 'throws description' => ['namespace App; use Contracts\Subject as Entry; /** @throws \RuntimeException Entry */ function run() {}', 1];
+        yield 'throws on class' => ['namespace App; use Contracts\Subject as Entry; /** @throws Entry */ class Box {}', 1];
+        yield 'output parameter' => ['namespace App; use Contracts\Subject as Entry; /** @param-out list<Entry> $items */ function fill(&$items) {}', 0];
+        yield 'Psalm output' => ['namespace App; use Contracts\Subject as Entry; /** @psalm-param-out Entry $item */ function fill(&$item) {}', 0];
+        yield 'closure receiver' => ['namespace App; use Contracts\Subject as Entry; /** @param-closure-this Entry $fn */ function bind(\Closure $fn) {}', 0];
+        yield 'narrowing assertion' => ['namespace App; use Contracts\Subject as Entry; /** @phpstan-assert Entry $item */ function check($item) {}', 0];
+        yield 'negative assertion' => ['namespace App; use Contracts\Subject as Entry; /** @psalm-assert-if-false !Entry $item */ function check($item) {}', 0];
+        yield 'exact assertion' => ['namespace App; use Contracts\Subject as Entry; /** @phpstan-assert-if-true =Entry $this->item */ class Box {}', 1];
+        yield 'asserted property' => ['namespace App; use Contracts\Subject as Entry; class Box { /** @phpstan-assert-if-true =Entry $this->item */ function valid() {} }', 0];
+        yield 'assertion description' => ['namespace App; use Contracts\Subject as Entry; /** @phpstan-assert string $item Entry */ function check($item) {}', 1];
+        yield 'missing assertion target' => ['namespace App; use Contracts\Subject as Entry; /** @phpstan-assert Entry */ function check() {}', 1];
+        yield 'unsupported assertion tag' => ['namespace App; use Contracts\Subject as Entry; /** @assert Entry $item */ function check($item) {}', 1];
+        yield 'method output' => ['namespace App; use Contracts\Subject as Entry; class Box { /** @phpstan-self-out self<Entry> */ function fill() {} }', 0];
+        yield 'static method has no receiver' => ['namespace App; use Contracts\Subject as Entry; class Box { /** @phpstan-self-out self<Entry> */ static function fill() {} }', 1];
+        yield 'free function has no receiver' => ['namespace App; use Contracts\Subject as Entry; /** @psalm-this-out Box<Entry> */ function fill() {}', 1];
         yield 'PHPStan return' => ['namespace App; use Contracts\\Subject as Entry; /** @phpstan-return list<Entry> */ function entries() {}', 0];
         yield 'Psalm parameter' => ['namespace App; use Contracts\\Subject as Entry; /** @psalm-param array{item: Entry} $data */ function consume($data) {}', 0];
         yield 'PHPStan template bound' => ['namespace App; use Contracts\\Subject as Entry; /** @phpstan-template T of Entry */ class Registry {}', 0];

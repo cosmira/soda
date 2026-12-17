@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Keep local interfaces referenced by PHPDoc exception types, assertions, output types and closure bindings.
+
 ## 3.0.66 - 2026-12-17
 
 - Avoid repeated array copies when collecting method relationships, field writes, trait methods and interface dependencies.
