@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 3.0.67 - 2026-12-17
+
 - Keep local interfaces referenced by PHPDoc exception types, assertions, output types and closure bindings.
 
 ## 3.0.66 - 2026-12-17
