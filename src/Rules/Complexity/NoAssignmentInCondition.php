@@ -103,7 +103,7 @@ final class NoAssignmentInCondition extends Check
         foreach ($node->getSubNodeNames() as $key) {
             $value = $properties[$key];
             foreach (is_array($value) ? $value : [$value] as $child) {
-                if (! $child instanceof Node) {
+                if (! $child instanceof Node || $this->isLeaf($child)) {
                     continue;
                 }
 
@@ -112,5 +112,14 @@ final class NoAssignmentInCondition extends Check
         }
 
         return $children;
+    }
+
+    /**
+     * A variable variable can evaluate an assignment while resolving its name.
+     */
+    private function isLeaf(Node $node): bool
+    {
+        return $node instanceof Node\Identifier || $node instanceof Node\Name
+            || ($node instanceof Node\Expr\Variable && is_string($node->name));
     }
 }

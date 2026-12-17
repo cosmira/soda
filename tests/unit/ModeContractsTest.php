@@ -4,6 +4,9 @@ declare(strict_types=1);
 
 namespace Cosmira\Soda;
 
+use Cosmira\Soda\Analysis\Composition\BehaviorComposition;
+use Cosmira\Soda\Analysis\FileFacts;
+use Cosmira\Soda\Analysis\ProjectFacts;
 use Cosmira\Soda\Analysis\Runner;
 use Cosmira\Soda\Config\RuleCatalog;
 use Cosmira\Soda\Rules\Architecture\NoModeParameters;
@@ -496,6 +499,20 @@ final class ModeContractsTest extends TestCase
         $rule = (new NoModeParameters)->exclude([$this->files[0]]);
 
         self::assertCount(0, (new Runner)->check($this->files, [$rule])->violations);
+    }
+
+    #[TestWith(['stream_open'])]
+    #[TestWith(['::stream_open'])]
+    #[TestWith(['Stream::'])]
+    #[TestWith(['Stream::stream_open::extra'])]
+    public function testRejectsMalformedStreamContracts(string $identity): void
+    {
+        $project = new ProjectFacts;
+        $project->add(new FileFacts('stream.php', '', [], ['argumentContracts' => [$identity => 4]]));
+
+        $this->expectException(\InvalidArgumentException::class);
+        $this->expectExceptionMessage("Invalid argument contract '$identity' in stream.php");
+        (new BehaviorComposition)->project($project);
     }
 
     public function testARegistrationCannotBindAnotherAnonymousStreamInTheSameFile(): void

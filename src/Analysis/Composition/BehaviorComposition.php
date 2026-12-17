@@ -55,6 +55,8 @@ final class BehaviorComposition
     /**
      * Attach declaration provenance once before composing a complete analyzed project.
      *
+     * @throws \InvalidArgumentException When an argument contract lacks a single owner and method pair.
+     *
      * @return ProjectTypes
      */
     public function project(ProjectFacts $project): array
@@ -65,9 +67,16 @@ final class BehaviorComposition
             $local = $facts['classBehavior'] ?? [];
             $native = [];
             foreach ($facts['argumentContracts'] ?? [] as $identity => $arity) {
-                [$owner, $hook] = explode('::', $identity, 2);
-                $native[$owner] ??= [];
-                $native[$owner] += [$hook => $arity];
+                $parts = explode('::', $identity, 3);
+                if (array_key_exists(1, $parts) && ! array_key_exists(2, $parts) && ! in_array('', $parts, true)) {
+                    [$owner, $hook] = $parts;
+                    $native[$owner] ??= [];
+                    $native[$owner] += [$hook => $arity];
+
+                    continue;
+                }
+
+                throw new \InvalidArgumentException("Invalid argument contract '{$identity}' in {$file}");
             }
 
             array_push($names, ...($facts['typeDeclarations'] ?? array_keys($local)));

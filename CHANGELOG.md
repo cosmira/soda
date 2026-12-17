@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Skip leaf nodes when scanning conditions while retaining assignments inside computed variable names.
+- Reject malformed argument contract keys in project facts with the file and offending key.
+
 ## 3.0.77 - 2026-12-17
 
 - Report chained assignments once and detect assignments in conditions when checks receive PHP-Parser trees without parent attributes.

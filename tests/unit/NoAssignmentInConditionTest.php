@@ -259,6 +259,10 @@ PHP);
 
     public static function pipelineRegressions(): iterable
     {
+        yield 'computed variable name' => [
+            'if ($$key) {}',
+            'if (${$key = selectName()}) {}',
+        ];
         yield 'Prompts: callback body is outside the surrounding condition' => [
             'function currentLine(array $lines): int { $total = 0; return search($lines, function ($line) use (&$total) { $total += strlen($line); return $total > 10; }) ?: 0; }',
             'function currentLine(array $lines): int { return ($total = count($lines)) ? $total : 0; }',
