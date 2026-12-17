@@ -30,14 +30,17 @@ trait FactoryDispatchPatterns
     private const THIS_VARIABLE = 'this';
 
     /**
-     * Lexical owners and captures are linked through parser parent attributes.
-     */
-    private const PARENT_ATTRIBUTE = 'parent';
-
-    /**
      * PHP method names ignore case and must match through the selector's final byte.
      */
     private const PATTERN_END = '$/iD';
+
+    /**
+     * Only the root of a connected syntax tree has no lexical parent.
+     */
+    private static function parentOf(Node $node): ?Node
+    {
+        return $node->getAttribute('parent');
+    }
 
     /**
      * A nested callable owns independent local variables and receiver bindings.
@@ -52,12 +55,12 @@ trait FactoryDispatchPatterns
      */
     private static function bindingOwner(Node $node): ?Node
     {
-        $owner = $node->getAttribute(self::PARENT_ATTRIBUTE);
+        $owner = self::parentOf($node);
         while ($owner instanceof Node && ! $owner instanceof Node\FunctionLike) {
-            $owner = $owner->getAttribute(self::PARENT_ATTRIBUTE);
+            $owner = self::parentOf($owner);
         }
 
-        return $owner instanceof Node ? $owner : null;
+        return $owner;
     }
 
     /**
@@ -238,10 +241,10 @@ trait FactoryDispatchPatterns
     private static function storageReference(Node $property): Node
     {
         $reference = $property;
-        $parent = $reference->getAttribute(self::PARENT_ATTRIBUTE);
+        $parent = self::parentOf($reference);
         while ($parent instanceof Expr\ArrayDimFetch && $parent->var === $reference) {
             $reference = $parent;
-            $parent = $reference->getAttribute(self::PARENT_ATTRIBUTE);
+            $parent = self::parentOf($reference);
         }
 
         return $reference;

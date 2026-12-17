@@ -82,21 +82,40 @@ trait NativeBindingGuards
             return null;
         }
 
-        $argument = $variable->getAttribute(self::PARENT_ATTRIBUTE);
+        $argument = self::parentOf($variable);
         if (! $argument instanceof Node\Arg) {
             return '';
         }
 
-        return self::guardShadow($argument->getAttribute(self::PARENT_ATTRIBUTE));
+        return self::guardShadow(self::parentOf($argument));
     }
 
     /**
      * Null rejects a non-native call. An empty name means no namespace can shadow it.
      */
-    private static function guardShadow(mixed $call): ?string
+    private static function guardShadow(?Node $call): ?string
     {
-        $name = $call instanceof FuncCall ? ParameterRead::functionName($call) : null;
+        if (! $call instanceof FuncCall || count($call->args) !== 2) {
+            return null;
+        }
+
+        $name = ParameterRead::functionName($call);
         if (! $name instanceof Name || $name->toLowerString() !== self::EXISTENCE_FUNCTION) {
+            return null;
+        }
+
+        $slots = [];
+        foreach ($call->getArgs() as $argument) {
+            if ($argument->unpack || $argument->byRef) {
+                return null;
+            }
+
+            $slots[] = $argument->name?->toString();
+        }
+
+        $object = 'object_or_class';
+        $method = 'method';
+        if (! in_array($slots, [[null, null], [null, $method], [$object, $method], [$method, $object]], true)) {
             return null;
         }
 
@@ -116,7 +135,7 @@ trait NativeBindingGuards
         }
 
         $child = $reference;
-        for ($owner = $reference->getAttribute(self::PARENT_ATTRIBUTE); $owner instanceof Node; $owner = $owner->getAttribute(self::PARENT_ATTRIBUTE)) {
+        for ($owner = self::parentOf($reference); $owner instanceof Node; $owner = self::parentOf($owner)) {
             if ($owner instanceof Expr\BinaryOp && $owner->right === $child && in_array($owner->getOperatorSigil(), ['||', 'or'], true)) {
                 $guard = self::matchingExistenceFallback($owner, $invocation);
                 if ($guard instanceof Node) {
@@ -137,7 +156,7 @@ trait NativeBindingGuards
     {
         $fields = get_object_vars($condition);
         $child = $node;
-        for ($owner = $node->getAttribute(self::PARENT_ATTRIBUTE); $owner instanceof Node; $owner = $owner->getAttribute(self::PARENT_ATTRIBUTE)) {
+        for ($owner = self::parentOf($node); $owner instanceof Node; $owner = self::parentOf($owner)) {
             if ($owner === $condition) {
                 return in_array($child, $fields['stmts'] ?? [], true);
             }
@@ -153,7 +172,7 @@ trait NativeBindingGuards
      */
     private static function matchingExistenceFallback(Expr\BinaryOp $expression, Expr\MethodCall|Expr\NullsafeMethodCall $invocation): ?FuncCall
     {
-        $condition = $expression->getAttribute(self::PARENT_ATTRIBUTE);
+        $condition = self::parentOf($expression);
         if (! $condition instanceof Stmt\If_ || $condition->cond !== $expression || ! self::isInsideCondition($invocation, $condition)) {
             return null;
         }
@@ -200,14 +219,14 @@ trait NativeBindingGuards
      */
     private static function assignmentGuard(Expr\Assign $assignment): ?array
     {
-        $argument = $assignment->getAttribute(self::PARENT_ATTRIBUTE);
-        $call = $argument instanceof Node\Arg ? $argument->getAttribute(self::PARENT_ATTRIBUTE) : null;
+        $argument = self::parentOf($assignment);
+        $call = $argument instanceof Node\Arg ? self::parentOf($argument) : null;
         $shadow = self::guardShadow($call);
         if ($shadow === null || ! $call instanceof FuncCall) {
             return null;
         }
 
-        $condition = $call->getAttribute(self::PARENT_ATTRIBUTE);
+        $condition = self::parentOf($call);
         if (! $condition instanceof Node || (get_object_vars($condition)['cond'] ?? null) !== $call) {
             return null;
         }

@@ -56,7 +56,7 @@ trait FactoryReceiverBinding
      */
     private static function isBindingReference(Expr\Variable $variable, Stmt\ClassMethod $method): bool
     {
-        $parent = $variable->getAttribute(self::PARENT_ATTRIBUTE);
+        $parent = self::parentOf($variable);
 
         return self::isOwnedBy($variable, $method) || ($parent instanceof Node\ClosureUse && $parent->byRef && self::doesCaptureOuterBinding($parent, $method));
     }
@@ -67,7 +67,7 @@ trait FactoryReceiverBinding
     private static function doesCaptureOuterBinding(Node\ClosureUse $use, Stmt\ClassMethod $method): bool
     {
         /** @var Expr\Closure $closure */
-        $closure = $use->getAttribute(self::PARENT_ATTRIBUTE);
+        $closure = self::parentOf($use);
         $owner = self::bindingOwner($closure);
         if ($owner === $method) {
             return true;
@@ -91,8 +91,7 @@ trait FactoryReceiverBinding
      */
     private static function isBindingWrite(Node $variable, ?Expr\Assign $assignment): bool
     {
-        /** @var Node|null $parent */
-        $parent = $variable->getAttribute(self::PARENT_ATTRIBUTE);
+        $parent = self::parentOf($variable);
         if ($parent === $assignment) {
             return false;
         }
@@ -153,7 +152,7 @@ trait FactoryReceiverBinding
      */
     private static function doesEscapeInput(Expr\Variable $variable): bool
     {
-        return self::isBindingWrite($variable, null) || $variable->getAttribute(self::PARENT_ATTRIBUTE) instanceof Node\Arg;
+        return self::isBindingWrite($variable, null) || self::parentOf($variable) instanceof Node\Arg;
     }
 
     /**
@@ -249,7 +248,7 @@ trait FactoryReceiverBinding
      */
     private static function isArrayWrite(Node $variable, Node\ArrayItem $item): bool
     {
-        return $item->value === $variable && ($item->byRef || $item->getAttribute(self::PARENT_ATTRIBUTE) instanceof Expr\List_);
+        return $item->value === $variable && ($item->byRef || self::parentOf($item) instanceof Expr\List_);
     }
 
     /**

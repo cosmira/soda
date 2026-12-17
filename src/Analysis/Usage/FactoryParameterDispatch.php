@@ -338,8 +338,8 @@ trait FactoryParameterDispatch
      */
     private static function doesAssignmentDominate(Assign $assignment, Node $call): bool
     {
-        $statement = $assignment->getAttribute(self::PARENT_ATTRIBUTE);
-        $block = $statement instanceof Stmt\Expression ? $statement->getAttribute(self::PARENT_ATTRIBUTE) : null;
+        $statement = self::parentOf($assignment);
+        $block = $statement instanceof Stmt\Expression ? self::parentOf($statement) : null;
         if (! $block instanceof Node) {
             return false;
         }
@@ -459,7 +459,7 @@ trait FactoryParameterDispatch
                 continue;
             }
 
-            $parent = $variable->getAttribute(self::PARENT_ATTRIBUTE);
+            $parent = self::parentOf($variable);
             $isReceiver = self::isMemberAccess($parent) && $parent->var === $variable;
             if (! $isReceiver) {
                 return true;
@@ -549,7 +549,7 @@ trait FactoryParameterDispatch
         }
 
         $field = self::ownProperty($property) ?? '*';
-        $parent = $property->getAttribute(self::PARENT_ATTRIBUTE);
+        $parent = self::parentOf($property);
         if ($parent instanceof Assign && $parent->var === $property && self::isOwnedBy($property, $method)) {
             self::recordFieldWrite($flow['writes'], $field, self::fieldStore($parent, $method));
 
@@ -569,12 +569,12 @@ trait FactoryParameterDispatch
      */
     private static function isSameClassScope(Node $node, ClassMethod $method): bool
     {
-        $owner = $node->getAttribute(self::PARENT_ATTRIBUTE);
+        $owner = self::parentOf($node);
         while ($owner instanceof Node && ! $owner instanceof Stmt\ClassLike) {
-            $owner = $owner->getAttribute(self::PARENT_ATTRIBUTE);
+            $owner = self::parentOf($owner);
         }
 
-        return $owner === $method->getAttribute(self::PARENT_ATTRIBUTE);
+        return $owner === self::parentOf($method);
     }
 
     /**
@@ -589,7 +589,7 @@ trait FactoryParameterDispatch
         $body = self::executable($method->stmts ?? []);
         $last = count($body) === 2 ? end($body) : null;
         $returnsThis = $last instanceof Stmt\Return_ && $last->expr instanceof Expr\Variable && $last->expr->name === self::THIS_VARIABLE;
-        $pure = ($body[0] ?? null) === $assignment->getAttribute(self::PARENT_ATTRIBUTE) && (count($body) === 1 || $returnsThis);
+        $pure = ($body[0] ?? null) === self::parentOf($assignment) && (count($body) === 1 || $returnsThis);
 
         return ['source' => $source, 'constructor' => $method->name->toLowerString() === '__construct', 'setter' => $pure && ! isset($source['getter']), 'prefix' => $prefix ?? []];
     }
@@ -701,7 +701,7 @@ trait FactoryParameterDispatch
     private static function doesParameterEscape(Expr\Variable $value, ClassMethod $method): bool
     {
         foreach ((new NodeFinder)->findInstanceOf($method->stmts ?? [], Expr\Variable::class) as $variable) {
-            $parent = $variable->getAttribute(self::PARENT_ATTRIBUTE);
+            $parent = self::parentOf($variable);
             $escapes = self::doesEscapeInput($variable) || self::isMemberAccess($parent);
             if ($variable->name === $value->name && $variable->getStartFilePos() < $value->getStartFilePos() && self::isBindingReference($variable, $method) && $escapes) {
                 return true;
