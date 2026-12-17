@@ -91,6 +91,15 @@ final class NoModeParametersTest extends TestCase
         yield 'native result keeps earlier copy' => ['$later = $queued; parse_str($address, $queued); return $later ? send() : enqueue();', 1];
         yield 'comments after choices' => ['if ($queued) { enqueue(); /* deferred */ } else { send(); /* synchronous */ }', 1];
         yield 'loop value replaces flag' => ['foreach (flags() as $queued) { return $queued ? send() : enqueue(); }', 0];
+        yield 'initializer replaces flag' => ['for ($queued = false; ready();) {} return $queued ? send() : enqueue();', 0];
+        yield 'first condition replaces flag' => ['while ($queued = nextFlag()) { return $queued ? send() : enqueue(); }', 0];
+        yield 'conditions run in order' => ['for (; $queued = false, ready();) {} return $queued ? send() : enqueue();', 0];
+        yield 'optional body retains flag' => ['while (ready()) { $queued = false; } return $queued ? send() : enqueue();', 1];
+        yield 'update sees body alias' => ['for (; ready(); $now ? send() : enqueue()) { $now = $queued; }', 1];
+        yield 'break skips update' => ['for (; ready(); $queued ? send() : enqueue()) { break; }', 0];
+        yield 'continue reaches update' => ['for (; ready(); $queued ? send() : enqueue()) { continue; }', 1];
+        yield 'return skips update' => ['for (; ready(); $now = $queued) { return $now ? send() : enqueue(); }', 0];
+        yield 'next iteration sees update' => ['for (; ready(); $now = $queued) { $now ? send() : enqueue(); }', 1];
         yield 'empty loop retains flag' => ['foreach (flags() as $queued) {} return $queued ? send() : enqueue();', 1];
         yield 'copied flag survives loop binding' => ['$now = $queued; foreach (flags() as $queued) { return $now ? send() : enqueue(); }', 1];
         yield 'caught exception replaces flag' => ['try { work(); } catch (Throwable $queued) { return $queued ? send() : enqueue(); }', 0];

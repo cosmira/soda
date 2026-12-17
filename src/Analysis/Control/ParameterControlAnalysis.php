@@ -147,28 +147,20 @@ final class ParameterControlAnalysis
             return $this->tryOrigins($node, $origins);
         }
 
+        if (in_array($node->getType(), ['Stmt_For', 'Stmt_While'], true)) {
+            return $this->iterationOrigins($node, $origins);
+        }
+
         $current = $origins;
         foreach ($node->getSubNodeNames() as $field) {
-            $child = get_object_vars($node)[$field];
-            $children = is_array($child) ? $child : [];
-            if ($child instanceof Node) {
-                $children = [$child];
-            }
-
-            $branch = $this->scan($children, $current);
+            $branch = $this->scan($this->operands($node, $field), $current);
             if ($branch === null) {
                 continue;
             }
 
-            if (AssignmentSyntax::hasSequentialChildren($node)) {
-                $current = $branch;
-
-                continue;
-            }
-
-            foreach ($branch as $name => $sources) {
-                $current[$name] = array_values(array_unique([...($current[$name] ?? []), ...$sources]));
-            }
+            $current = AssignmentSyntax::hasSequentialChildren($node)
+                ? $branch
+                : $this->joinedOrigins([$current, $branch]);
         }
 
         return $current;
@@ -214,6 +206,74 @@ final class ParameterControlAnalysis
         $current[$assignment->var->name] = $this->aliasOrigins($assignment->expr, $current, $this->booleanInputs);
 
         return $current;
+    }
+
+    /**
+     * A while condition is a single expression. A for condition is a list.
+     *
+     * @return list<Node>
+     */
+    private function operands(Node $node, string $field): array
+    {
+        $child = get_object_vars($node)[$field];
+        if (! is_array($child)) {
+            return $child instanceof Node ? [$child] : [];
+        }
+
+        return array_values(array_filter($child, static fn (mixed $value): bool => $value instanceof Node));
+    }
+
+    /**
+     * The first condition runs even on an empty loop. Later passes can introduce new aliases.
+     *
+     * @param Origins $origins
+     *
+     * @return Origins|null
+     */
+    private function iterationOrigins(Node $node, array $origins): ?array
+    {
+        $isFor = $node->getType() === 'Stmt_For';
+        $init = $isFor ? $this->operands($node, 'init') : [];
+        $updates = $isFor ? $this->operands($node, 'loop') : [];
+        $conditions = $this->operands($node, 'cond');
+        $entry = $this->scan([...$init, ...$conditions], $origins);
+        $pass = [];
+        foreach ($this->operands($node, 'stmts') as $statement) {
+            if ($statement->getType() === 'Stmt_Break') {
+                return $entry === null ? null : $this->joinedOrigins([$entry, $this->scan($pass, $entry)]);
+            }
+
+            if ($statement->getType() === 'Stmt_Continue') {
+                break;
+            }
+
+            $pass[] = $statement;
+        }
+
+        return $this->repeatedOrigins([...$pass, ...$updates, ...$conditions], $entry);
+    }
+
+    /**
+     * A later pass matters only when another binding can carry an input into it.
+     *
+     * @param list<Node>   $pass
+     * @param Origins|null $entry
+     *
+     * @return Origins|null
+     */
+    private function repeatedOrigins(array $pass, ?array $entry): ?array
+    {
+        $current = $entry;
+        while ($current !== null) {
+            $next = $this->joinedOrigins([$current, $this->scan($pass, $current)]);
+            if ($next === $current) {
+                return $current;
+            }
+
+            $current = $next;
+        }
+
+        return null;
     }
 
     /**
@@ -377,7 +437,7 @@ final class ParameterControlAnalysis
      *
      * @param list<Origins|null> $paths
      *
-     * @return Origins|null
+     * @return ($paths is array{Origins, Origins|null} ? Origins : Origins|null)
      */
     private function joinedOrigins(array $paths): ?array
     {
@@ -410,7 +470,7 @@ final class ParameterControlAnalysis
         $paths = [$success];
 
         foreach ($node->catches as $catch) {
-            $paths[] = $this->scan($catch->stmts, $this->withoutBindings($catch, $failure ?? $origins));
+            $paths[] = $this->scan($catch->stmts, $this->withoutBindings($catch, $failure));
         }
 
         return $this->joinedOrigins($paths);

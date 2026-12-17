@@ -17,6 +17,8 @@ A `null` check alone often supplies a default for an optional input. For example
 Choosing between two callable references or partial applications selects data.
 For example, `$queued ? enqueue(?) : send(?)` creates a callable without invoking either operation.
 
+A `for` initializer and the first condition of a `for` or `while` loop can replace a flag even when the body never runs. The update runs after the body and can carry a copy into the next iteration.
+
 A foreach key or value, a caught exception and a destructured variable can replace a flag. An earlier copy can still select an operation. After a loop, Soda also considers the path where the iterable was empty.
 
 Check who makes the decision. A caller that knows whether to send or enqueue a message can use the matching method directly. A connection factory that reads a driver name from configuration should own that choice. Moving its dispatch to each caller would duplicate the decision. Soda sees different operations in both cases and leaves this distinction to the reviewer.

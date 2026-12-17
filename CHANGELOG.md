@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+## 3.0.132 - 2026-12-18
+
+- Track mode parameters through for and while conditions, body assignments and loop updates in execution order.
+
 ## 3.0.131 - 2026-12-17
 
 - Track parameter reads in PHP loop execution order, including loop updates, skipped bodies and jumps through nested statements.
