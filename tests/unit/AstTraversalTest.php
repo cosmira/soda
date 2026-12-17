@@ -7,6 +7,7 @@ namespace Cosmira\Soda\Tests;
 use Cosmira\Soda\Analysis\CallableIdentity;
 use Cosmira\Soda\Analysis\CallableMetricsVisitor;
 use Cosmira\Soda\Analysis\ClassFactsExtractor;
+use Cosmira\Soda\Analysis\Complexity\CognitiveComplexity;
 use Cosmira\Soda\Analysis\Composition\ClassBehaviorFacts;
 use Cosmira\Soda\Analysis\EfferentCouplingVisitor;
 use Cosmira\Soda\Analysis\FileFacts;
@@ -37,6 +38,23 @@ use PHPUnit\Framework\TestCase;
 final class AstTraversalTest extends TestCase
 {
     use ParsesPhpSnippets;
+
+    #[TestWith(['use function App\run as again;', 'again', 'app\\run', 1])]
+    #[TestWith(['use function Other\run as again;', 'again', 'other\\run', 0])]
+    #[TestWith(['', 'run', 'app\\run', 1])]
+    #[TestWith(['', '\\run', 'run', 0])]
+    public function testFunctionTargetsSurviveBothResolverModes(string $imports, string $call, string $target, int $score): void
+    {
+        foreach ([true, false] as $replace) {
+            $nodes = $this->parseSnippet('namespace App; '.$imports.' function run() { return '.$call.'(); }');
+            $resolver = new NameResolver(null, ['replaceNodes' => $replace]);
+            $nodes = (new NodeTraverser($resolver))->traverse($nodes);
+            $rows = (new CognitiveComplexity)->collect($nodes);
+            $facts = RepresentationFacts::collect($nodes);
+            self::assertSame([$score], array_column($rows, 'cognitive_complexity'));
+            self::assertSame($target, $facts['callables']['app\\run']['statements'][0]['value']['name']);
+        }
+    }
 
     #[TestWith([PrivateStateFacts::class])]
     #[TestWith([ClassBehaviorFacts::class])]

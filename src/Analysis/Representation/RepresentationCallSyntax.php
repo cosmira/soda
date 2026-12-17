@@ -121,9 +121,7 @@ trait RepresentationCallSyntax
             return self::unknown($node->getType(), $node->getStartLine());
         }
 
-        $name = $node->name->getAttribute('namespacedName') ?? $node->name;
-
-        return ['op' => self::CALL, 'receiver' => null, 'class' => null, 'name' => strtolower($name->toString()),
+        return ['op' => self::CALL, 'receiver' => null, 'class' => null, 'name' => strtolower(CallableIdentity::name($node)),
             'kind'   => 'function', 'args' => self::arguments($node->getArgs(), $class, $remaining), 'line' => $node->getStartLine()];
     }
 

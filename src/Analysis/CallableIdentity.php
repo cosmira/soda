@@ -38,7 +38,7 @@ final class CallableIdentity
     }
 
     /**
-     * Use resolved names for declarations and source identities for anonymous scopes.
+     * Use resolved names for declarations and named function calls, and source positions for anonymous scopes.
      */
     public static function name(Node $node): string
     {
@@ -50,6 +50,12 @@ final class CallableIdentity
             }
 
             return self::type($owner).'::'.$node->name->toString();
+        }
+
+        if ($node instanceof Node\Expr\FuncCall && $node->name instanceof Node\Name) {
+            $name = $node->name->getAttribute('resolvedName') ?? $node->name->getAttribute('namespacedName');
+
+            return ($name instanceof Node\Name ? $name : $node->name)->toString();
         }
 
         if ($node instanceof Stmt\Function_) {

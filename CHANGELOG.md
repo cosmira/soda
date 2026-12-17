@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+## 3.0.92 - 2026-12-17
+
+- Resolve function aliases consistently in cognitive complexity and representation analysis when PHP-Parser preserves original names.
+
 ## 3.0.91 - 2026-12-17
 
 - Index direct descendants once so unused parameter checks only search relevant overrides.

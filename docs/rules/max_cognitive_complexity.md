@@ -73,7 +73,9 @@ final class BatchRunner
 ## Scope and exceptions
 
 Soda's PHP cognitive metric counts nesting, boolean operator runs, jumps, and
-recursion. Every contribution appears with its line and reason in the diagnostic.
+recursion. A call through a function alias counts as direct recursion when
+the alias resolves to the enclosing function. Every contribution appears with
+its line and reason in the diagnostic.
 See [the metric definition](../RESEARCH_METRICS.md#soda-php-cognitive-v1) for the
 counting rules and limits of this measurement.
 

@@ -145,9 +145,7 @@ final class CognitiveComplexity
     {
         $isFunction = $node instanceof Expr\FuncCall && $node->name instanceof Node\Name;
         if ($isFunction) {
-            $name = $node->name->getAttribute('namespacedName') ?? $node->name;
-
-            return strtolower($name->toString()) === strtolower($this->name);
+            return strtolower(CallableIdentity::name($node)) === strtolower($this->name);
         }
 
         $calledMethod = $this->localMethodName($node);
