@@ -22,6 +22,13 @@ use Cosmira\Soda\Support\ConfigException;
 final class MaxArguments extends ExpressionCheck
 {
     /**
+     * External signatures ignore case and the optional leading namespace separator.
+     *
+     * @var array<string, true>
+     */
+    private readonly array $contracts;
+
+    /**
      * Set the maximum accepted value; non-positive limits preserve the disabled policy.
      *
      * @param list<string>           $contracts  Exact Class::method signatures imposed by external APIs.
@@ -31,8 +38,10 @@ final class MaxArguments extends ExpressionCheck
     public function __construct(
         private readonly int $limit,
         private readonly ?MaxPropertiesPerClass $properties = null,
-        private readonly array $contracts = [],
-    ) {}
+        array $contracts = [],
+    ) {
+        $this->contracts = array_fill_keys(array_map(static fn (string $name): string => strtolower(ltrim($name, '\\')), $contracts), true);
+    }
 
     /**
      * Preserve the standard bundle's readonly data constructor policy.
@@ -56,12 +65,11 @@ final class MaxArguments extends ExpressionCheck
     private function findings(FileFacts $file): iterable
     {
         $nativeContracts = $file->metrics['argumentContracts'] ?? NativeStreamContract::signatures($file->nodes);
-        $contracts = array_fill_keys(array_map(static fn (string $name): string => strtolower(ltrim($name, '\\')), $this->contracts), true);
         foreach (parent::checkFile($file) as $violation) {
             $name = $violation->method ?? '';
             $identity = strtolower(ltrim($name, '\\'));
             $nativeArity = $nativeContracts[$identity] ?? 0;
-            if (array_key_exists($identity, $contracts) || $violation->value <= $nativeArity) {
+            if (array_key_exists($identity, $this->contracts) || $violation->value <= $nativeArity) {
                 continue;
             }
 

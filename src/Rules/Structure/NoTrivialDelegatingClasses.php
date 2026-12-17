@@ -26,11 +26,21 @@ use Cosmira\Soda\Rules\Structure\Delegation\TrivialDelegatingClassAnalyzer;
 final class NoTrivialDelegatingClasses extends Check
 {
     /**
+     * Both a wrapper and its implemented interfaces can identify a required boundary.
+     *
+     * @var array<string, true>
+     */
+    private readonly array $contracts;
+
+    /**
      * Preserve exact established boundary classes or interfaces supplied by the owning project.
      *
      * @param list<string> $contracts Qualified boundary class or interface names.
      */
-    public function __construct(private readonly array $contracts = []) {}
+    public function __construct(array $contracts = [])
+    {
+        $this->contracts = array_fill_keys(array_map(strtolower(...), $contracts), true);
+    }
 
     /**
      * Request effective class behavior facts before this rule runs.
@@ -134,9 +144,13 @@ final class NoTrivialDelegatingClasses extends Check
      */
     private function isContract(string $name, array $contracts): bool
     {
-        $identities = [strtolower($name), ...$contracts];
+        foreach ([strtolower($name), ...$contracts] as $identity) {
+            if (array_key_exists($identity, $this->contracts)) {
+                return true;
+            }
+        }
 
-        return array_intersect($identities, array_map(strtolower(...), $this->contracts)) !== [];
+        return false;
     }
 
     /**

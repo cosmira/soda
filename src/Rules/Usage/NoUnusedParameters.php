@@ -48,6 +48,13 @@ use PhpParser\NodeVisitor\CloningVisitor;
 final class NoUnusedParameters extends Check
 {
     /**
+     * External callables keep every input even when local code never reads it.
+     *
+     * @var array<string, true>
+     */
+    private readonly array $contracts;
+
+    /**
      * Composed visibility values retain PHP's public and private storage boundaries.
      */
     private const PUBLIC_VISIBILITY = 'public';
@@ -62,12 +69,10 @@ final class NoUnusedParameters extends Check
      *
      * @param list<string> $contracts Exact qualified method/function names with externally fixed signatures.
      */
-    public function __construct(
-        /**
-         * External callable contracts exempted from unused-parameter diagnostics.
-         */
-        private readonly array $contracts = [],
-    ) {}
+    public function __construct(array $contracts = [])
+    {
+        $this->contracts = array_fill_keys(array_map(strtolower(...), $contracts), true);
+    }
 
     /**
      * Direct file checks resolve local declarations; the runner defers to complete project facts.
@@ -188,17 +193,13 @@ final class NoUnusedParameters extends Check
      */
     private function findings(string $path, iterable $candidates, InheritedParameterContracts $inherited, array $middleware, array $signatures): iterable
     {
-        $contracts = array_fill_keys(array_map(strtolower(...), $this->contracts), true);
-        $unresolved = array_fill_keys(array_keys($signatures, null, true), true);
         foreach ($candidates as $candidate) {
-            $identity = $candidate['identity'];
-            $owner = CallableIdentity::contractKey($path, $candidate['contractClass'] ?? $candidate['class'] ?? '');
-            $arity = max($signatures[strtolower($identity)] ?? 0, $inherited->arity($owner, $candidate['method']));
-            $registered = isset($middleware[strtolower($candidate['class'] ?? '')]);
-            $terminate = $registered && strtolower($candidate['method'] ?? '') === 'terminate' && $candidate['publicInstance'];
-            $arity = max($arity, $terminate ? 2 : 0);
-            $isExternal = isset($contracts[strtolower($identity)]);
-            $isUnresolved = $candidate['method'] !== null && isset($unresolved[strtolower($owner.'::'.$candidate['method'])]);
+            $identity = strtolower($candidate['identity']);
+            $owner = CallableIdentity::contractKey($path, $candidate['contractClass'] ?? '');
+            $arity = max($signatures[$identity] ?? 0, $inherited->arity($owner, $candidate['method']), $this->middlewareArity($candidate, $middleware));
+            $isExternal = array_key_exists($identity, $this->contracts);
+            $signature = $candidate['method'] === null ? $identity : strtolower($owner.'::'.$candidate['method']);
+            $isUnresolved = array_key_exists($signature, $signatures) && $signatures[$signature] === null;
             if ($isExternal || $candidate['position'] < $arity || $isUnresolved || $inherited->isUsedByOverride($owner, $candidate['method'], $candidate['position'])) {
                 continue;
             }
@@ -209,6 +210,18 @@ final class NoUnusedParameters extends Check
                 message: $this->message($candidate),
             );
         }
+    }
+
+    /**
+     * Laravel passes the request and response to registered middleware after delivery.
+     *
+     * @param ParameterInput      $candidate
+     * @param array<string, true> $middleware
+     */
+    private function middlewareArity(array $candidate, array $middleware): int
+    {
+        return $candidate['publicInstance'] && strtolower($candidate['method'] ?? '') === 'terminate'
+            && array_key_exists(strtolower($candidate['class'] ?? ''), $middleware) ? 2 : 0;
     }
 
     /**

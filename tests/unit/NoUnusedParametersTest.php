@@ -930,6 +930,19 @@ PHP);
         }
     }
 
+    public function testOnlyConfiguredContractsSurviveAcrossProjects(): void
+    {
+        $rule = new NoUnusedParameters(contracts: ['APP\JOB::HANDLE', 'app\job::handle']);
+        foreach ([' extends MissingBase' => [], '' => ['run']] as $parent => $expected) {
+            $source = '<?php namespace App; class Job'.$parent.' {
+                public function handle($event) {}
+                public function run($input) {}
+            }';
+            $file = new FileFacts('job.php', $source, $this->parsePhpFile($source), []);
+            self::assertSame($expected, array_column([...$rule->checkFile($file)], 'method'));
+        }
+    }
+
     public function testStandardRunnerRequiresCompleteInheritedContracts(): void
     {
         $root = sys_get_temp_dir().'/soda-unknown-inputs-'.bin2hex(random_bytes(6));

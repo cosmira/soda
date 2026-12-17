@@ -28,11 +28,21 @@ use Cosmira\Soda\Support\ConfigException;
 final class NoTrivialFactories extends Check
 {
     /**
+     * Published factory entry points remain available even when they only forward arguments.
+     *
+     * @var array<string, true>
+     */
+    private readonly array $contracts;
+
+    /**
      * Preserve explicitly identified published entry points, never decorative source markers.
      *
      * @param list<string> $contracts Qualified Class::method names whose API must remain available.
      */
-    public function __construct(private readonly array $contracts = []) {}
+    public function __construct(array $contracts = [])
+    {
+        $this->contracts = array_fill_keys(array_map(strtolower(...), $contracts), true);
+    }
 
     use ForwardedConstruction;
 
@@ -162,9 +172,8 @@ final class NoTrivialFactories extends Check
      */
     private function violations(string $file, array $construction, array $hooks, array $observed, array $declared): iterable
     {
-        $contracts = array_fill_keys(array_map(strtolower(...), $this->contracts), true);
         foreach ($construction['candidates'] as $candidate) {
-            if (array_key_exists($candidate['identity'], $contracts) || array_key_exists($candidate['identity'], $observed)
+            if (array_key_exists($candidate['identity'], $this->contracts) || array_key_exists($candidate['identity'], $observed)
                 || $this->isRequired($hooks, $declared, $candidate['class'], $candidate['method'])) {
                 continue;
             }

@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+## 3.0.124 - 2026-12-17
+
+- Index configured contracts once per rule and avoid rescanning project signatures for every file in NoUnusedParameters.
+
 ## 3.0.123 - 2026-12-17
 
 - Resolve imported names consistently in dispatch, forwarding, compound conditions and PHPUnit data sets when PHP-Parser preserves original nodes.

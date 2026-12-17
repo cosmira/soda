@@ -30,6 +30,13 @@ use PhpParser\NodeFinder;
 final class NoCatchAllExceptions extends Check
 {
     /**
+     * The same cleanup exemptions apply to immediate and project-deferred catches.
+     *
+     * @var array<string, true>
+     */
+    private readonly array $contracts;
+
+    /**
      * Only the two global types cover entire exception families.
      */
     private const BROAD_TYPES = ['throwable', 'exception'];
@@ -39,7 +46,10 @@ final class NoCatchAllExceptions extends Check
      *
      * @param list<string> $contracts Exact qualified Class::method identities; masks and inherited overrides do not match.
      */
-    public function __construct(private readonly array $contracts = []) {}
+    public function __construct(array $contracts = [])
+    {
+        $this->contracts = array_fill_keys(array_map(strtolower(...), $contracts), true);
+    }
 
     /**
      * Report each matching PHP construct at its original source position.
@@ -49,7 +59,6 @@ final class NoCatchAllExceptions extends Check
     #[\Override]
     public function checkFile(FileFacts $file): iterable
     {
-        $contracts = array_fill_keys(array_map(strtolower(...), $this->contracts), true);
         $nodes = (new NodeFinder)->findInstanceOf($file->nodes, Stmt\Catch_::class);
         $outcomes = $file->metrics['terminalOutcomes'] ?? [];
         $deferred = $outcomes['catches'] ?? [];
@@ -63,7 +72,7 @@ final class NoCatchAllExceptions extends Check
 
             $identity = CallableIdentity::enclosingMethod($node);
             $key = $identity !== null ? strtolower($identity) : null;
-            if ($key !== null && array_key_exists($key, $contracts)) {
+            if ($key !== null && array_key_exists($key, $this->contracts)) {
                 continue;
             }
 
@@ -94,10 +103,9 @@ final class NoCatchAllExceptions extends Check
     public function checkProject(ProjectFacts $project): iterable
     {
         $declarations = $this->projectDeclarations($project);
-        $contracts = array_fill_keys(array_map(strtolower(...), $this->contracts), true);
         foreach ($project->files as $file => $facts) {
             $outcomes = $facts['terminalOutcomes'] ?? [];
-            yield from $this->deferredCatches($file, $outcomes['catches'] ?? [], $declarations, $contracts);
+            yield from $this->deferredCatches($file, $outcomes['catches'] ?? [], $declarations);
         }
     }
 
@@ -129,16 +137,15 @@ final class NoCatchAllExceptions extends Check
      *
      * @param array<int, CatchCall> $catches
      * @param Declarations          $declarations
-     * @param array<string, true>   $contracts
      *
      * @return iterable<Violation>
      */
-    private function deferredCatches(string $file, array $catches, array $declarations, array $contracts): iterable
+    private function deferredCatches(string $file, array $catches, array $declarations): iterable
     {
         ['types' => $types, 'callables' => $callables] = $declarations;
         foreach ($catches as $catch) {
             $identity = strtolower($catch['identity'] ?? '');
-            if (array_intersect($catch['types'], self::BROAD_TYPES) === [] || array_key_exists($identity, $contracts) || $this->hasTerminalTarget($catch, $types, $callables)) {
+            if (array_intersect($catch['types'], self::BROAD_TYPES) === [] || array_key_exists($identity, $this->contracts) || $this->hasTerminalTarget($catch, $types, $callables)) {
                 continue;
             }
 
