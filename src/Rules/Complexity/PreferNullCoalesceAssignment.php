@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Cosmira\Soda\Rules\Complexity;
 
+use Cosmira\Soda\Analysis\CallableIdentity;
 use Cosmira\Soda\Analysis\FileFacts;
 use Cosmira\Soda\Contracts\Check;
 use Cosmira\Soda\Reporting\Rule;
@@ -13,7 +14,6 @@ use PhpParser\Node\Expr;
 use PhpParser\Node\Expr\Assign;
 use PhpParser\Node\Expr\BinaryOp\Coalesce;
 use PhpParser\Node\FunctionLike;
-use PhpParser\Node\Identifier;
 use PhpParser\NodeFinder;
 use PhpParser\PrettyPrinter\Standard;
 
@@ -92,13 +92,20 @@ final class PreferNullCoalesceAssignment extends Check
             $scope = $scope->getAttribute(self::PARENT);
         }
 
-        foreach ($scope?->getParams() ?? [] as $parameter) {
-            if (! $parameter->byRef && $parameter->var instanceof Expr\Variable && $parameter->var->name === $variable->name) {
-                return true;
-            }
-        }
+        return $scope instanceof FunctionLike && is_string($variable->name)
+            && $this->input($scope, $variable->name) !== null;
+    }
 
-        return false;
+    /**
+     * Reference inputs can expose writes to the caller.
+     *
+     * @return array{byRef: bool, type: ?string}|null
+     */
+    private function input(FunctionLike $scope, string $name): ?array
+    {
+        $input = CallableIdentity::inputs($scope)[$name] ?? null;
+
+        return $input !== null && ! $input['byRef'] ? $input : null;
     }
 
     /**
@@ -127,20 +134,7 @@ final class PreferNullCoalesceAssignment extends Check
             return false;
         }
 
-        return (array_values($scope->getStmts() ?? [])[0] ?? null) === $statement && $this->isArrayInput($name, $scope);
-    }
-
-    /**
-     * Entry proof cannot be borrowed from a reference input or another lexical callable.
-     */
-    private function isArrayInput(string $name, FunctionLike $scope): bool
-    {
-        foreach ($scope->getParams() as $parameter) {
-            if ($parameter->var instanceof Expr\Variable && $parameter->var->name === $name) {
-                return ! $parameter->byRef && $parameter->type instanceof Identifier && $parameter->type->toString() === 'array';
-            }
-        }
-
-        return false;
+        return (array_values($scope->getStmts() ?? [])[0] ?? null) === $statement
+            && ($this->input($scope, $name)['type'] ?? null) === 'array';
     }
 }

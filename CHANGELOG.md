@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+## 3.0.137 - 2026-12-18
+
+- Recognize implicit setter inputs in parameter reassignment, local assignment runs and null coalescing suggestions.
+
 ## 3.0.136 - 2026-12-18
 
 - Check list rebuilds inside property hooks and accept expression roots without losing intervening writes.

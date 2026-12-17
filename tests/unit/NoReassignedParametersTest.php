@@ -15,6 +15,19 @@ use PHPUnit\Framework\TestCase;
 
 final class NoReassignedParametersTest extends TestCase
 {
+    #[TestWith(['set', 1])]
+    #[TestWith(['set(string $value)', 1])]
+    #[TestWith(['set(string $input)', 0])]
+    #[TestWith(['get', 0])]
+    public function testPropertyHookInput(string $hook, int $expected): void
+    {
+        $body = $hook === 'get' ? 'return $value;' : '$this->title = $value;';
+        $source = '<?php class Book { public string $title { '.$hook.' { $value = "fixed"; '.$body.' } } }';
+
+        self::assertCount($expected, FiveRuleFixture::findings(new NoReassignedParameters, $source));
+        self::assertSame([], FiveRuleFixture::findings(new NoReassignedParameters(['value']), $source));
+    }
+
     #[TestWith(['string', 0])]
     #[TestWith(['int', 0])]
     #[TestWith(['float', 0])]

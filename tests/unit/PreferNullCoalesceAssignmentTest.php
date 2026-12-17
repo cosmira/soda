@@ -25,6 +25,12 @@ final class PreferNullCoalesceAssignmentTest extends TestCase
 
     public static function assignments(): iterable
     {
+        yield 'implicit setter input' => ['class Book { public ?string $title { set { $value = $value ?? "draft"; } } }', 0];
+        yield 'uppercase array input' => ['function fill(ARRAY $data) { $data[0] = $data[0] ?? 1; }', 1];
+        yield 'untyped setter' => ['class Book { public $tags { set { $value[0] = $value[0] ?? "draft"; } } }', 0];
+        yield 'implicit array setter' => ['class Book { public array $tags { set { $value[0] = $value[0] ?? "draft"; } } }', 1];
+        yield 'promoted array setter' => ['class Book { function __construct(public array $tags { set { $value[0] = $value[0] ?? "draft"; } }) {} }', 1];
+        yield 'explicit setter input wins' => ['class Book { public array $tags { set(mixed $value) { $value[0] = $value[0] ?? "draft"; } } }', 0];
         yield 'plain variable' => ['$value = $value ?? "draft";', 1];
         yield 'fallback to null literal' => ['$value = $value ?? null;', 1];
         yield 'array dimension' => ['function initialize(array $cache) { $cache["key"] = $cache["key"] ?? []; }', 1];

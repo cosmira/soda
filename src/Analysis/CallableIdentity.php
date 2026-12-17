@@ -18,6 +18,44 @@ final class CallableIdentity
     private const PARENT_ATTRIBUTE = 'parent';
 
     /**
+     * A setter without an explicit parameter receives $value with the property's type.
+     *
+     * @internal
+     *
+     * @return array<string, array{byRef: bool, type: ?string}>
+     */
+    public static function inputs(Node\FunctionLike $scope): array
+    {
+        $parameters = $scope->getParams();
+        if ($parameters === [] && $scope instanceof Node\PropertyHook && $scope->name->toLowerString() === 'set') {
+            $owner = $scope->getAttribute(self::PARENT_ATTRIBUTE);
+            $type = $owner instanceof Stmt\Property || $owner instanceof Node\Param ? $owner->type : null;
+
+            return ['value' => ['byRef' => false, 'type' => self::builtinType($type)]];
+        }
+
+        $inputs = [];
+        foreach ($parameters as $parameter) {
+            if ($parameter->var instanceof Node\Expr\Variable && is_string($parameter->var->name)) {
+                $inputs[$parameter->var->name] = [
+                    'byRef' => $parameter->byRef,
+                    'type'  => self::builtinType($parameter->type),
+                ];
+            }
+        }
+
+        return $inputs;
+    }
+
+    /**
+     * Nullable and union declarations cannot guarantee a single built-in type.
+     */
+    private static function builtinType(?Node $type): ?string
+    {
+        return $type instanceof Node\Identifier ? $type->toLowerString() : null;
+    }
+
+    /**
      * PHP-Parser 5.0 predates isPartialFunctionApplication(). A placeholder creates a callable.
      *
      * @internal

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Cosmira\Soda\Rules\Usage;
 
+use Cosmira\Soda\Analysis\CallableIdentity;
 use Cosmira\Soda\Analysis\Usage\ParameterWriteTargets;
 use PhpParser\Node;
 use PhpParser\Node\Expr;
@@ -192,9 +193,8 @@ final class ParameterReassignmentVisitor extends NodeVisitorAbstract
     {
         $parameters = $this->referenceCaptures($node);
 
-        foreach ($node->getParams() as $parameter) {
-            $name = $parameter->var instanceof Expr\Variable ? $parameter->var->name : null;
-            if (! $parameter->byRef && is_string($name) && ! in_array($name, $this->ignoredParameters, true)) {
+        foreach (CallableIdentity::inputs($node) as $name => $input) {
+            if (! $input['byRef'] && ! in_array($name, $this->ignoredParameters, true)) {
                 $parameters[$name] = true;
             }
         }

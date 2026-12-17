@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Cosmira\Soda\Rules\Complexity;
 
+use Cosmira\Soda\Analysis\CallableIdentity;
 use Cosmira\Soda\Analysis\Usage\AssignmentSyntax;
 use PhpParser\Node;
 use PhpParser\Node\Expr;
@@ -108,12 +109,7 @@ final class ConsecutiveAssignmentRuns
      */
     private function inputs(Node\FunctionLike $node): array
     {
-        $names = [];
-        foreach ($node->getParams() as $parameter) {
-            if ($parameter->var instanceof Expr\Variable && is_string($parameter->var->name)) {
-                $names[$parameter->var->name] = true;
-            }
-        }
+        $names = array_fill_keys(array_keys(CallableIdentity::inputs($node)), true);
 
         if ($node instanceof Expr\Closure) {
             foreach ($node->uses as $use) {

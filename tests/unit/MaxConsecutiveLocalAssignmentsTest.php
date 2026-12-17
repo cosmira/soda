@@ -11,6 +11,13 @@ use PHPUnit\Framework\TestCase;
 
 final class MaxConsecutiveLocalAssignmentsTest extends TestCase
 {
+    public function testImplicitSetterInputIsNotALocal(): void
+    {
+        $source = '<?php class Book { public int $pages { set { $value = 1; $count = 2; $this->pages = $count; } } }';
+
+        self::assertSame([], FiveRuleFixture::findings(new MaxConsecutiveLocalAssignments(1), $source));
+    }
+
     public function testInclusiveDefaultAndEachMaximalRun(): void
     {
         $assignments = static fn (int $count): string => implode(' ', array_map(fn ($i): string => '$value'.$i.' = calculate();', range(1, $count)));
