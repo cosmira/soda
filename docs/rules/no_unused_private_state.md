@@ -12,6 +12,8 @@ Soda skips duplicate class declarations and treats duplicate traits as unresolve
 
 A literal such as `$this->{"id"}` counts as a read of `id` alone. A variable name such as `$this->{$field}` can refer to any instance property. A computed static access covers only static properties.
 
+PHP also accepts an object before `::`. Soda counts reads such as `$this::TOKEN` and `$peer::$shared` when it can identify the object as an instance of the declaring class.
+
 For a partial scan, Soda reads missing traits from unambiguous Composer sources without executing them. Files declaring a different qualified name do not count as matches. If a candidate cannot be parsed, analysis stops and identifies the file. Soda reports only declarations in the scan. If a trait cannot be resolved, check it for reads before removing the member.
 
 The rule composes each class with its traits; a trait member belongs to every class using that trait. It reports private properties or constants with no read anywhere in the composed surface. Public and protected state is exempt because external code may read it. Ordinary writes, including array element writes, do not protect a field. Reads and explicit releases do: assigning `null` or unsetting a slot releases the previous value and can end a resource or allocation lifetime.

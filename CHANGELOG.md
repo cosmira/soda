@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+## 3.0.134 - 2026-12-18
+
+- Recognize private state reads through an object used as a class in static access, factory calls and construction.
+
 ## 3.0.133 - 2026-12-18
 
 - Resolve imported class names when comparing ask-then-tell receivers on preserved PHP-Parser nodes.

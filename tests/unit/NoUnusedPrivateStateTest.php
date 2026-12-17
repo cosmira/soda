@@ -16,6 +16,29 @@ use PHPUnit\Framework\TestCase;
 
 final class NoUnusedPrivateStateTest extends TestCase
 {
+    #[TestWith(['return $this::TOKEN;', 2])]
+    #[TestWith(['$alias = $this; return $alias::$shared;', 2])]
+    #[TestWith(['return $peer::TOKEN + $peer::$shared;', 1])]
+    #[TestWith(['return (new self)::TOKEN;', 2])]
+    #[TestWith(['return self::make()::$shared;', 2])]
+    #[TestWith(['return $peer::make()->value;', 2])]
+    #[TestWith(['return (new $peer)->value;', 2])]
+    #[TestWith(['$peer::$shared = 3;', 3])]
+    #[TestWith(['return $other::TOKEN + $other::$shared;', 3])]
+    #[TestWith(['$peer = $other; return $peer::TOKEN;', 3])]
+    public function testObjectClassReferences(string $body, int $count): void
+    {
+        $source = '<?php class Owner {
+            private const TOKEN = 1;
+            private static $shared = 2;
+            private $value = 3;
+            static function make(): self { return new self; }
+            function run(self $peer, Other $other) { '.$body.' }
+        }';
+
+        self::assertCount($count, $this->findings([$source]));
+    }
+
     #[TestWith(['[$this->value] = $items;', 1])]
     #[TestWith(['list($this->value) = $items;', 1])]
     #[TestWith(['[[$this->value[]]] = $items;', 1])]

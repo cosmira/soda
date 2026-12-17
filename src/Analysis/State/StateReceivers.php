@@ -26,11 +26,16 @@ final class StateReceivers
             return $receivers[$expression->name] ?? false;
         }
 
-        if ($expression instanceof Expr\StaticCall && self::isOwnerType($expression->class, $owner)) {
-            return self::isOwnerFactory($expression, $owner);
+        if (! $expression instanceof Expr\StaticCall && ! $expression instanceof Expr\New_) {
+            return false;
         }
 
-        return $expression instanceof Expr\New_ && self::isOwnerType($expression->class, $owner);
+        $class = $expression->class;
+        $matches = $class instanceof Expr
+            ? self::isReceiver($class, $owner, $receivers)
+            : self::isOwnerType($class, $owner);
+
+        return $matches && ($expression instanceof Expr\New_ || self::isOwnerFactory($expression, $owner));
     }
 
     /**

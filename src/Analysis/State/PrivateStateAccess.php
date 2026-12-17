@@ -19,7 +19,7 @@ final class PrivateStateAccess
      */
     public static function member(Node $node, string $owner, array $receivers): ?string
     {
-        if ($node instanceof Expr\ClassConstFetch && StateReceivers::isOwnerType($node->class, $owner)) {
+        if ($node instanceof Expr\ClassConstFetch && self::isOwner($node->class, $owner, $receivers)) {
             return self::memberKey('constant', $node->name);
         }
 
@@ -38,13 +38,22 @@ final class PrivateStateAccess
      */
     private static function property(Expr\PropertyFetch|Expr\NullsafePropertyFetch|Expr\StaticPropertyFetch $node, string $owner, array $receivers): ?string
     {
-        $isOwner = $node instanceof Expr\StaticPropertyFetch
-            ? StateReceivers::isOwnerType($node->class, $owner)
-            : StateReceivers::isReceiver($node->var, $owner, $receivers);
-
+        $receiver = $node instanceof Expr\StaticPropertyFetch ? $node->class : $node->var;
         $kind = $node instanceof Expr\StaticPropertyFetch ? 'static property' : 'property';
 
-        return $isOwner ? self::memberKey($kind, $node->name) : null;
+        return self::isOwner($receiver, $owner, $receivers) ? self::memberKey($kind, $node->name) : null;
+    }
+
+    /**
+     * PHP accepts both a class name and an object before the scope resolution operator.
+     *
+     * @param array<string, bool> $receivers
+     */
+    private static function isOwner(Node $receiver, string $owner, array $receivers): bool
+    {
+        return $receiver instanceof Expr
+            ? StateReceivers::isReceiver($receiver, $owner, $receivers)
+            : StateReceivers::isOwnerType($receiver, $owner);
     }
 
     /**
@@ -75,7 +84,9 @@ final class PrivateStateAccess
         }
 
         if ($parent instanceof Node\ArrayItem) {
-            return $parent->value === $node && $parent->getAttribute('parent') instanceof Expr\List_;
+            $container = $parent->getAttribute('parent');
+
+            return $parent->value === $node && $container instanceof Node && self::isWriteOnly($container);
         }
 
         return self::isAssignmentTarget($parent, $node);
