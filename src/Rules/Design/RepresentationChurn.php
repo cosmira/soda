@@ -31,7 +31,7 @@ final class RepresentationChurn extends ResearchCheck
          */
         private readonly int $maxDepth = 12,
         /**
-         * Maximum interpreted IR operations across the run.
+         * Maximum interpreted operations, including dependency copies in binary expressions and arrays.
          */
         private readonly int $maxSteps = 2000,
         /**

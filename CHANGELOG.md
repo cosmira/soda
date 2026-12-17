@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+## 3.0.143 - 2026-12-18
+
+- Bound dependency copies and nested array descriptors in representation research. Report truncated analysis when copies exceed the work budget.
+
 ## 3.0.142 - 2026-12-18
 
 - Match exclusion paths, filename masks and basenames consistently with either directory separator.

@@ -118,7 +118,7 @@ This is a research check, not a gate: it reports structural witnesses, never vio
 | Option | Default | Description |
 | --- | --- | --- |
 | `maxDepth` | `12` | Maximum nested callable expansions per witness. |
-| `maxSteps` | `2000` | Maximum interpreted IR operations across the run. |
+| `maxSteps` | `2000` | Maximum interpreted operations, including dependency copies in binary expressions and arrays. |
 | `maxCandidates` | `100` | Maximum distinct retained reconstruction witnesses. |
 
 All limits must be positive; exhausting one is disclosed explicitly as truncation in the report rather than silently dropping paths.

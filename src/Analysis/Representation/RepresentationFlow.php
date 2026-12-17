@@ -292,7 +292,7 @@ final class RepresentationFlow
     private function evaluateBody(array $statements, array &$env, array $frame): array
     {
         foreach ($statements as $statement) {
-            if (! $this->checkStep($frame, $statement)) {
+            if (! $this->trySpend()) {
                 return $this->unknown('Interpretation budget exhausted.', $this->point($frame, $statement), self::LIMIT_STEPS);
             }
 

@@ -330,6 +330,18 @@ final class RepresentationChurnTest extends TestCase
         self::assertNotEmpty($report['limits']);
     }
 
+    #[TestWith(['$value . $value'])]
+    #[TestWith(['[$value, $value]'])]
+    public function testRepeatedOperandsConsumeTheWorkBudget(string $expression): void
+    {
+        $body = '$value = $input->value();'.str_repeat('$value = '.$expression.';', 10);
+        $report = $this->sourceReport('function run(Str $input) { '.$body.' return $value; }', new RepresentationChurn(maxSteps: 128));
+
+        self::assertTrue($report['coverage']['truncated']);
+        self::assertContains('maxSteps', array_column($report['partial'], 'limit'));
+        self::assertLessThanOrEqual(128, $report['coverage']['operations']);
+    }
+
     public function testCandidateLimitDisclosesOmittedPaths(): void
     {
         $report = $this->sourceReport(

@@ -154,7 +154,7 @@ trait RepresentationExpressions
      */
     private function expression(array $node, array &$env, array $frame): array
     {
-        if (! $this->checkStep($frame, $node)) {
+        if (! $this->trySpend()) {
             return $this->unknown('Expression work budget exhausted.', $this->point($frame, $node), self::LIMIT_STEPS);
         }
 
@@ -242,14 +242,13 @@ trait RepresentationExpressions
     {
         $types = $this->types;
         $declaration = $types[$type ?? ''] ?? null;
-        if ($this->work >= $this->maxSteps) {
+        if (! $this->trySpend()) {
             $location = $declaration['file'] ?? '';
             $this->gap(self::STATUS_TRUNCATED, 'Entry state budget exhausted.', ['file' => $location, 'line' => 1, 'callable' => $origin, 'operation' => 'entry state'], self::LIMIT_STEPS);
 
             return $this->value(self::TYPE_UNKNOWN);
         }
 
-        $this->work++;
         if ($type === null || $depth > 4) {
             return $this->value(self::TYPE_UNKNOWN);
         }
@@ -290,6 +289,10 @@ trait RepresentationExpressions
     {
         if ($value['type'] === self::TYPE_OBJECT) {
             return ($value['exact'] ?? false) ? 'object:'.$value['class'] : self::TYPE_UNKNOWN;
+        }
+
+        if ($value['type'] === self::TYPE_ARRAY && $value['descriptor'] !== self::TYPE_UNKNOWN) {
+            return hash('sha256', $value['descriptor']);
         }
 
         return $value['descriptor'];
@@ -643,8 +646,11 @@ trait RepresentationExpressions
 
         $type = $node['operator'] === '.' ? self::TYPE_STRING : self::TYPE_FLOAT;
         $value = $this->value($type);
+        if (! $this->trySpend(count($left['traces']) + count($right['traces']))) {
+            return $this->unknown('Binary dependency budget exhausted.', $this->point($frame, $node), self::LIMIT_STEPS);
+        }
+
         $value['traces'] = [...$left['traces'], ...$right['traces']];
-        $value['history'] = [...$left['history'], ...$right['history']];
 
         return $this->processed($value, $this->point($frame, $node, 'binary '.$node['operator']));
     }
@@ -706,6 +712,10 @@ trait RepresentationExpressions
         foreach ($node['items'] as $item) {
             $key = $item['key'] === null ? $this->value(self::TYPE_INT) : $this->expression($item['key'], $env, $frame);
             $element = $this->expression($item['value'], $env, $frame);
+            if (! $this->trySpend(count($element['traces']))) {
+                return $this->unknown('Array dependency budget exhausted.', $this->point($frame, $node), self::LIMIT_STEPS);
+            }
+
             $keys[] = $key['type'];
             $elements[] = $this->descriptor($element);
             array_push($value['traces'], ...$element['traces']);
@@ -768,20 +778,15 @@ trait RepresentationExpressions
     }
 
     /**
-     * Count every interpreted operation and disclose global exhaustion.
-     *
-     * @param Frame $frame
-     * @param Site  $site
+     * A single operation can copy many dependencies when both operands reuse a value.
      */
-    private function checkStep(array $frame, array $site): bool
+    private function trySpend(int $steps = 1): bool
     {
-        if ($this->work >= $this->maxSteps) {
-            $this->gap(self::STATUS_TRUNCATED, 'Global interpretation budget exhausted.', $this->point($frame, $site), self::LIMIT_STEPS);
-
+        if ($steps > $this->maxSteps - $this->work) {
             return false;
         }
 
-        $this->work++;
+        $this->work += $steps;
 
         return true;
     }
