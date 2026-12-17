@@ -114,6 +114,13 @@ PHP);
         }
     }
 
+    public function testInvalidStringReportsTheRuleAndOpeningQuote(): void
+    {
+        $this->expectException(ConfigException::class);
+        $this->expectExceptionMessage("Rule 'bad_rule': Rule at line 2, byte column 25: Invalid string in rule");
+        new ExpressionProbe('bad_rule', "file where\npath == \"é\" or path == \"\\ud800\"");
+    }
+
     public function testUnknownFieldReportsRuleId(): void
     {
         $this->expectException(ConfigException::class);

@@ -76,8 +76,8 @@ return new class implements \Phplrt\Contracts\Parser\ParserInterface {
         false,
         false,
         false,
-        true,
-        true,
+        false,
+        false,
         false,
         false,
         false,
@@ -212,7 +212,7 @@ return new class implements \Phplrt\Contracts\Parser\ParserInterface {
     public function __construct()
     {
         $this->lexer = new \Phplrt\Lexer\Lexer(
-            pattern: '/\\G(?|(?:(?:\\s++)(*MARK:0))|(?:(?:(?:file|class|method)\\b)(*MARK:1))|(?:(?:where\\b)(*MARK:2))|(?:(?:or\\b)(*MARK:3))|(?:(?:and\\b)(*MARK:4))|(?:(?:not\\b)(*MARK:5))|(?:(?:>=|<=|!=|==|>|<|matches\\b)(*MARK:6))|(?:(?:-?\\d++(?:\\.\\d++)?)(*MARK:7))|(?:(?:"(?:[^"\\\\\\x00-\\x1f]|\\\\["\\\\\\/bfnrt]|\\\\u[0-9a-fA-F]{4})*")(*MARK:8))|(?:(?:[a-z_][a-z_0-9]*)(*MARK:9))|(?:(?:\\()(*MARK:10))|(?:(?:\\))(*MARK:11))|(?:(?:[^\\s]++)(*MARK:12)))/Ssum',
+            pattern: '/\\G(?|(?:(?:\\s++)(*MARK:0))|(?:(?:(?:file|class|method)\\b)(*MARK:1))|(?:(?:where\\b)(*MARK:2))|(?:(?:or\\b)(*MARK:3))|(?:(?:and\\b)(*MARK:4))|(?:(?:not\\b)(*MARK:5))|(?:(?:>=|<=|!=|==|>|<|matches\\b)(*MARK:6))|(?:(?:-?[0-9]++(?:\\.[0-9]++)?)(*MARK:7))|(?:(?:"(?:[^"\\\\\\x00-\\x1f]|\\\\["\\\\\\/bfnrt]|\\\\u[0-9a-fA-F]{4})*")(*MARK:8))|(?:(?:[a-z_][a-z_0-9]*)(*MARK:9))|(?:(?:\\()(*MARK:10))|(?:(?:\\))(*MARK:11))|(?:(?:[^\\s]++)(*MARK:12)))/Ssum',
             channels: [
                 'Hidden',
                 12 => 'Unknown',
@@ -268,8 +268,6 @@ return new class implements \Phplrt\Contracts\Parser\ParserInterface {
                 6 => self::reduceNegation(...),
                 8 => self::reduceGroup(...),
                 11 => self::reduceComparison(...),
-                15 => self::reduceNumber(...),
-                16 => self::reduceText(...),
             ],
             expectations: self::PARSER_EXPECTATIONS,
             kept: self::PARSER_KEPT_TABLE,
@@ -312,15 +310,5 @@ return new class implements \Phplrt\Contracts\Parser\ParserInterface {
     private static function reduceComparison(\Phplrt\Parser\Context $ctx, mixed $children): mixed
     {
         return (object) ['field' => $children[0]->value, 'operator' => $children[1]->value, 'value' => $children[2], 'offset' => $children[0]->offset];
-    }
-
-    private static function reduceNumber(\Phplrt\Parser\Context $ctx, mixed $children): mixed
-    {
-        return (float) $children->value;
-    }
-
-    private static function reduceText(\Phplrt\Parser\Context $ctx, mixed $children): mixed
-    {
-        return json_decode($children->value, true, 512, JSON_THROW_ON_ERROR);
     }
 };

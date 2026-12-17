@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+## 3.0.97 - 2026-12-17
+
+- Preserve integer precision in rule expressions. Reject non-ASCII digits and out-of-range integers before analysis.
+- Report the line and byte column of a string containing an unpaired Unicode surrogate.
+
 ## 3.0.96 - 2026-12-17
 
 - Follow function aliases when checking parameter reads, output arguments and local variable references in trees that preserve original names.

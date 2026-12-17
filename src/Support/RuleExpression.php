@@ -16,7 +16,7 @@ use stdClass;
 /**
  * Compiles a validated expression once, without evaluating user-supplied PHP.
  *
- * @phpstan-type Comparison stdClass&object{field: string, operator: '=='|'!='|'>'|'>='|'<'|'<='|'matches', value: string|float, offset: int}
+ * @phpstan-type Comparison stdClass&object{field: string, operator: '=='|'!='|'>'|'>='|'<'|'<='|'matches', value: Token, offset: int}
  * @phpstan-type Group stdClass&object{operator: 'and'|'or'|'not', children: non-empty-list<stdClass>}
  * @phpstan-type Predicate Closure(array<array-key, mixed>): bool
  */
@@ -71,14 +71,12 @@ final class RuleExpression
         try {
             /** @var stdClass&object{scope: string, expression: stdClass} $rule */
             $rule = self::$parser->parse(new StringSource($source));
-        } catch (ParserExceptionInterface $error) {
-            if ($error instanceof ParserRuntimeException && $error->token instanceof Token) {
-                throw $this->error($error->getMessage(), $error->token->offset, $error);
+        } catch (ParserExceptionInterface $parserException) {
+            if ($parserException instanceof ParserRuntimeException && $parserException->token instanceof Token) {
+                throw $this->error($parserException->getMessage(), $parserException->token->offset, $parserException);
             }
 
-            throw new ConfigException($error->getMessage(), previous: $error);
-        } catch (\JsonException $error) {
-            throw new ConfigException('Invalid string in rule: '.$error->getMessage(), 0, $error);
+            throw new ConfigException($parserException->getMessage(), previous: $parserException);
         }
 
         $this->scope = $rule->scope;
@@ -128,6 +126,34 @@ final class RuleExpression
     }
 
     /**
+     * Preserve integer thresholds and point decoding errors at the offending literal.
+     *
+     * @throws ConfigException
+     */
+    private function literal(Token $operand): int|float|string
+    {
+        $text = $operand->value;
+        if ($operand->name === 'T_STRING') {
+            try {
+                return json_decode($text, true, 512, JSON_THROW_ON_ERROR);
+            } catch (\JsonException $error) {
+                throw $this->error('Invalid string in rule: '.$error->getMessage(), $operand->offset, $error);
+            }
+        }
+
+        if (str_contains($text, '.')) {
+            return (float) $text;
+        }
+
+        $integer = (int) $text;
+        if (ltrim((string) $integer, '-0') !== ltrim($text, '-0')) {
+            throw $this->error('Integer outside the PHP integer range.', $operand->offset);
+        }
+
+        return $integer;
+    }
+
+    /**
      * Validate the field and operands before any rows are visited.
      *
      * @param Comparison $node
@@ -141,7 +167,7 @@ final class RuleExpression
         $field = $node->field;
         $type = $this->fieldType($field, $node->offset);
         $operator = $node->operator;
-        $value = $node->value;
+        $value = $this->literal($node->value);
         if (! in_array($operator, self::OPERATORS[$type], true)) {
             throw $this->error(sprintf("Operator '%s' is not supported for '%s'.", $operator, $field), $node->offset);
         }
@@ -151,7 +177,7 @@ final class RuleExpression
         }
 
         $numeric = $type === 'number';
-        $valid = $numeric ? is_float($value) && is_finite($value) : is_string($value);
+        $valid = $numeric ? ! is_string($value) && is_finite($value) : is_string($value);
         if (! $valid) {
             throw $this->error(sprintf("Field '%s' requires a %s.", $field, $numeric ? 'finite number' : 'string'), $node->offset);
         }
@@ -166,23 +192,23 @@ final class RuleExpression
      *
      * @return Predicate
      */
-    private function scalarComparison(string $field, string $operator, float|string $value): Closure
+    private function scalarComparison(string $field, string $operator, int|float|string $value): Closure
     {
         return static function (array $row) use ($field, $operator, $value): bool {
             $actual = $row[$field] ?? throw new LogicException(sprintf("Missing rule fact '%s'.", $field));
-            $measured = match (true) {
-                is_float($value) && (is_int($actual) || (is_float($actual) && is_finite($actual))) => (float) $actual,
-                is_string($value) && is_string($actual)                                            => $actual,
-                default                                                                            => throw new LogicException(sprintf("Invalid rule fact '%s'.", $field)),
+            $order = match (true) {
+                ! is_string($value) && (is_int($actual) || (is_float($actual) && is_finite($actual))) => $actual <=> $value,
+                is_string($value) && is_string($actual)                                               => strcmp($actual, $value),
+                default                                                                               => throw new LogicException(sprintf("Invalid rule fact '%s'.", $field)),
             };
 
             return match ($operator) {
-                '==' => $measured === $value,
-                '!=' => $measured !== $value,
-                '>'  => $measured > $value,
-                '>=' => $measured >= $value,
-                '<'  => $measured < $value,
-                '<=' => $measured <= $value,
+                '==' => $order === 0,
+                '!=' => $order !== 0,
+                '>'  => $order > 0,
+                '>=' => $order >= 0,
+                '<'  => $order < 0,
+                '<=' => $order <= 0,
             };
         };
     }
@@ -195,7 +221,7 @@ final class RuleExpression
      *
      * @return Predicate
      */
-    private function glob(string $field, string|float $pattern, string $type, int $offset): Closure
+    private function glob(string $field, string|int|float $pattern, string $type, int $offset): Closure
     {
         if (! is_string($pattern)) {
             throw $this->error(sprintf("Field '%s' requires a string.", $field), $offset);
@@ -227,7 +253,7 @@ final class RuleExpression
     /**
      * Translate a source byte offset into a rule diagnostic with line and column.
      */
-    private function error(string $message, int $offset, ?ParserRuntimeException $previous = null): ConfigException
+    private function error(string $message, int $offset, ?\Throwable $previous = null): ConfigException
     {
         $prefix = str_replace(["\r\n", "\r"], "\n", substr($this->source, 0, $offset));
         $line = substr_count($prefix, "\n") + 1;

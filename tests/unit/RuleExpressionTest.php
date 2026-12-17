@@ -25,6 +25,40 @@ final class RuleExpressionTest extends TestCase
         new RuleExpression($expression);
     }
 
+    #[TestWith(['١٢'])]
+    #[TestWith(['1２'])]
+    #[TestWith(['0.５'])]
+    public function testNonAsciiDigitsCannotChangeThresholds(string $literal): void
+    {
+        $this->expectException(ConfigException::class);
+        new RuleExpression('method where args == '.$literal);
+    }
+
+    public function testIntegerThresholdsKeepAdjacentValuesDistinct(): void
+    {
+        $limit = PHP_INT_MAX;
+        self::assertTrue((new RuleExpression('file where loc == '.$limit))->isMatch(['loc' => $limit]));
+        self::assertFalse((new RuleExpression('file where loc == '.$limit))->isMatch(['loc' => $limit - 1]));
+        self::assertTrue((new RuleExpression('file where loc < '.$limit))->isMatch(['loc' => $limit - 1]));
+    }
+
+    public function testOverflowingIntegerCannotBecomeARoundedThreshold(): void
+    {
+        $this->expectException(ConfigException::class);
+        new RuleExpression('file where loc == '.PHP_INT_MAX.'0');
+    }
+
+    public function testInvalidUnicodeEscapeIdentifiesTheStringLiteral(): void
+    {
+        try {
+            new RuleExpression("file where path == \"valid\" or\r\n  path == \"\\ud800\"");
+            self::fail('Expected an invalid string.');
+        } catch (ConfigException $error) {
+            self::assertStringContainsString('line 2, byte column 11', $error->getMessage());
+            self::assertInstanceOf(\JsonException::class, $error->getPrevious());
+        }
+    }
+
     #[DataProvider('expressions')]
     public function testExpressions(string $source, array $row, bool $expected): void
     {
@@ -33,6 +67,11 @@ final class RuleExpressionTest extends TestCase
 
     public static function expressions(): iterable
     {
+        yield ['file where loc == -0002', ['loc' => -2], true];
+        yield ['file where loc == -0', ['loc' => 0], true];
+        yield ['file where loc == '.PHP_INT_MIN, ['loc' => PHP_INT_MIN], true];
+        yield ['method where args == 002', ['args' => 2.0], true];
+        yield ['method where args == 2.0', ['args' => 2], true];
         yield ['method where complexity > 10 and nesting > 2', ['complexity' => 11, 'nesting' => 3], true];
         yield ['method where complexity > 10 and nesting > 2', ['complexity' => 10, 'nesting' => 3], false];
         yield ['method where args == 1 or args == 2 and loc > 10', ['args' => 1, 'loc' => 0], true];
