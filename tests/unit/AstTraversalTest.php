@@ -19,8 +19,11 @@ use Cosmira\Soda\Analysis\Representation\RepresentationFacts;
 use Cosmira\Soda\Analysis\StructureVisitor;
 use Cosmira\Soda\Rules\Complexity\MaxStatementsPerCallable;
 use Cosmira\Soda\Rules\Complexity\NoDeclarationsBeforeEarlyExit;
+use Cosmira\Soda\Rules\Complexity\NoRedundantBooleanReturns;
 use Cosmira\Soda\Rules\Complexity\NoRepeatedStringLiterals;
+use Cosmira\Soda\Rules\Complexity\NoReturnInFinally;
 use Cosmira\Soda\Rules\Complexity\PreferCombinedGuards;
+use Cosmira\Soda\Rules\Complexity\PreferNullCoalesceAssignment;
 use Cosmira\Soda\Rules\Usage\NoReassignedParameters;
 use PhpParser\Node;
 use PhpParser\NodeFinder;
@@ -152,6 +155,59 @@ final class AstTraversalTest extends TestCase
 
         self::assertSame(['Box'], array_column($literals, 'class'));
         self::assertSame(['Box::show', 'size'], array_column($methods, 'method'));
+    }
+
+    #[TestWith([NoReturnInFinally::class, 'try { work(); } finally { return false; }', 1])]
+    #[TestWith([NoReturnInFinally::class, 'try { work(); } finally { $later = function () { return false; }; }', 0])]
+    #[TestWith([NoRedundantBooleanReturns::class, 'if ($input) { return true; } return false;', 1])]
+    #[TestWith([PreferNullCoalesceAssignment::class, '$input = $input ?? fallback();', 0])]
+    #[TestWith([NoReassignedParameters::class, 'unset($input);', 1])]
+    public function testDirectFileChecksMatchTheRunner(string $rule, string $body, int $count): void
+    {
+        $source = '<?php function run($input) { '.$body.' }';
+        $nodes = $this->parsePhpFile($source);
+        $before = serialize($nodes);
+        $file = new FileFacts('run.php', $source, $nodes, []);
+        $expected = FiveRuleFixture::findings(new $rule, $source);
+        self::assertCount($count, $expected);
+        $actual = iterator_to_array((new $rule)->checkFile($file));
+        self::assertSame(array_column($expected, 'message'), array_column($actual, 'message'));
+        self::assertSame($before, serialize($nodes));
+    }
+
+    public function testDirectFileChecksPreserveTheMethodOwner(): void
+    {
+        $source = '<?php class Box { function show() { open(); close(); } }';
+        $file = new FileFacts('box.php', $source, $this->parsePhpFile($source), []);
+        $findings = iterator_to_array((new MaxStatementsPerCallable(1))->checkFile($file));
+        self::assertSame(['Box::show'], array_column($findings, 'method'));
+    }
+
+    public function testDirectFileChecksConnectNewStatementsInsideAnExistingTree(): void
+    {
+        $nodes = (new NodeTraverser(new ParentConnectingVisitor))->traverse($this->parseSnippet('class Job { function run() {} }'));
+        $method = $nodes[0]->getMethod('run');
+        $method->stmts = $this->parseSnippet('try { work(); } finally { return; }');
+        $before = serialize($nodes);
+        $file = new FileFacts('job.php', '', $nodes, []);
+        self::assertCount(1, iterator_to_array((new NoReturnInFinally)->checkFile($file)));
+        self::assertSame($before, serialize($nodes));
+    }
+
+    public function testDirectFileChecksDetachExtractedRoots(): void
+    {
+        $nodes = (new NodeTraverser(new ParentConnectingVisitor))->traverse($this->parseSnippet('try { work(); } finally { return; }'));
+        $returned = $nodes[0]->finally->stmts;
+        $file = new FileFacts('return.php', '', $returned, []);
+        self::assertSame([], iterator_to_array((new NoReturnInFinally)->checkFile($file)));
+        self::assertSame($nodes[0]->finally, $returned[0]->getAttribute('parent'));
+    }
+
+    public function testConnectedFileKeepsItsOriginalNodes(): void
+    {
+        $nodes = (new NodeTraverser(new ParentConnectingVisitor))->traverse($this->parseSnippet('class Box { function show() { send(); } }'));
+        $file = new FileFacts('box.php', '', $nodes, []);
+        self::assertSame($nodes, $file->nodes);
     }
 
     public function testTraverseRunsVisitorOverNodes(): void

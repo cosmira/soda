@@ -7,6 +7,9 @@ namespace Cosmira\Soda\Analysis;
 use Cosmira\Soda\Analysis\Naming\CompoundVariableNameOccurrence;
 use Cosmira\Soda\Analysis\Usage\ParameterInputFacts;
 use PhpParser\Node;
+use PhpParser\NodeTraverser;
+use PhpParser\NodeVisitor\CloningVisitor;
+use PhpParser\NodeVisitor\ParentConnectingVisitor;
 
 /**
  * Class/trait measurements and their declared relationships share one row.
@@ -124,6 +127,13 @@ use PhpParser\Node;
 final readonly class FileFacts
 {
     /**
+     * Lexical checks follow parent links without modifying the caller’s syntax tree.
+     *
+     * @var list<Node>
+     */
+    public array $nodes;
+
+    /**
      * Keep the source and AST only for the lifetime of the current file's checks.
      *
      * @param list<Node>  $nodes
@@ -134,9 +144,49 @@ final readonly class FileFacts
     public function __construct(
         public string $path,
         public string $source,
-        public array $nodes,
+        array $nodes,
         public array $metrics,
-    ) {}
+    ) {
+        if (self::hasParents($nodes)) {
+            $this->nodes = $nodes;
+
+            return;
+        }
+
+        $traverser = new NodeTraverser(new CloningVisitor, new ParentConnectingVisitor);
+        $this->nodes = array_values($traverser->traverse($nodes));
+        foreach ($this->nodes as $root) {
+            $root->setAttribute('parent', null);
+        }
+    }
+
+    /**
+     * A transformed tree can mix linked declarations and freshly parsed statements.
+     *
+     * @param array<array-key, mixed> $nodes
+     */
+    private static function hasParents(array $nodes, ?Node $owner = null): bool
+    {
+        foreach ($nodes as $node) {
+            if (! $node instanceof Node) {
+                continue;
+            }
+
+            if ($node->getAttribute('parent') !== $owner) {
+                return false;
+            }
+
+            $fields = get_object_vars($node);
+            foreach ($node->getSubNodeNames() as $field) {
+                $child = $fields[$field];
+                if (! self::hasParents(is_array($child) ? $child : [$child], $node)) {
+                    return false;
+                }
+            }
+        }
+
+        return true;
+    }
 
     /**
      * Expose expression rows without duplicating the stored method/class facts.

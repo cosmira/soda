@@ -54,6 +54,9 @@ Register `new NoVarDump()` in `with([...])`. A project rule receives scalar
 metrics in `$project->files`, keyed by path, after known inheritance and trait
 composition are resolved. Project facts contain no source or AST. Treat the
 shared file AST as read-only and do not retain it between calls.
+When constructing `FileFacts` directly, read nodes from `$file->nodes`. Soda copies
+trees with missing or stale parent links to repair them without changing your
+input. This does not resolve names or collect metrics.
 
 Rule sets are ordinary arrays of `Check` instances. No plugin class or interface
 is needed. Use the catalog for the standard set or a selected section:

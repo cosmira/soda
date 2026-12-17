@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+## 3.0.88 - 2026-12-17
+
+- Repair missing or stale parent links for direct file checks without modifying the supplied syntax tree.
+
 ## 3.0.87 - 2026-12-17
 
 - Count repeated strings in promoted property hooks while excluding parameter defaults. Respect the array key policy on syntax trees without parent links.
