@@ -25,6 +25,13 @@ final class ClassStringLiterals extends NodeVisitorAbstract
     private array $groups = [];
 
     /**
+     * Nested offsets visit the innermost key first, so pending exclusions form a stack.
+     *
+     * @var list<Node>
+     */
+    private array $excluded = [];
+
+    /**
      * Keep data-shape keys outside the ordinary repeated-value policy.
      */
     public function __construct(
@@ -42,6 +49,7 @@ final class ClassStringLiterals extends NodeVisitorAbstract
     public function collect(Stmt\ClassLike $class): array
     {
         $this->groups = [];
+        $this->excluded = [];
         (new NodeTraverser($this))->traverse($class->stmts);
 
         return array_values($this->groups);
@@ -52,11 +60,22 @@ final class ClassStringLiterals extends NodeVisitorAbstract
      */
     public function enterNode(Node $node): ?int
     {
+        if (end($this->excluded) === $node) {
+            array_pop($this->excluded);
+
+            return NodeVisitor::DONT_TRAVERSE_CHILDREN;
+        }
+
         if ($this->isExcluded($node)) {
             return NodeVisitor::DONT_TRAVERSE_CHILDREN;
         }
 
-        if ($node instanceof Node\Scalar\String_ && ! $this->isArrayKey($node)) {
+        $excluded = $this->excludedChild($node);
+        if ($excluded instanceof Node) {
+            $this->excluded[] = $excluded;
+        }
+
+        if ($node instanceof Node\Scalar\String_) {
             $key = 'literal:'.$node->value;
             $this->groups[$key] ??= ['value' => $node->value, 'lines' => []];
             $group = &$this->groups[$key];
@@ -67,18 +86,21 @@ final class ClassStringLiterals extends NodeVisitorAbstract
     }
 
     /**
-     * Exclude only the literal key itself, preserving values and computed key expressions.
+     * A promoted parameter can contain executable hooks. A computed key can contain ordinary values.
      */
-    private function isArrayKey(Node\Scalar\String_ $node): bool
+    private function excludedChild(Node $node): ?Node
     {
-        if ($this->includeArrayKeys) {
-            return false;
+        if ($node instanceof Node\Param) {
+            return $node->default;
         }
 
-        $parent = $node->getAttribute('parent');
+        $key = match (true) {
+            $node instanceof Node\ArrayItem          => $node->key,
+            $node instanceof Node\Expr\ArrayDimFetch => $node->dim,
+            default                                  => null,
+        };
 
-        return ($parent instanceof Node\ArrayItem && $parent->key === $node)
-            || ($parent instanceof Node\Expr\ArrayDimFetch && $parent->dim === $node);
+        return ! $this->includeArrayKeys && $key instanceof Node\Scalar\String_ ? $key : null;
     }
 
     /**
@@ -88,7 +110,7 @@ final class ClassStringLiterals extends NodeVisitorAbstract
     {
         return $node instanceof Stmt\ClassLike || $node instanceof Stmt\Function_
             || $node instanceof Stmt\ClassConst || $node instanceof Node\PropertyItem
-            || $node instanceof Stmt\EnumCase || $node instanceof Node\Param
+            || $node instanceof Stmt\EnumCase
             || $node instanceof Node\Attribute || $node instanceof Node\Scalar\InterpolatedString;
     }
 }

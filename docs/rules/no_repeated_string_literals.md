@@ -8,7 +8,9 @@
 
 Repeated strings couple several locations to one unnamed protocol value. Changing the value requires finding every copy, and a typo can fail silently. The rule groups equal strings within each class, trait, enum, interface, or anonymous class. It decodes escapes and heredocs, so `'ready'`, `"\x72eady"`, and a heredoc containing `ready` count as one value. Soda displays strings containing invalid UTF-8 as hexadecimal bytes so distinct binary values stay distinguishable. Each group is reported at the occurrence that crosses the threshold. Name a repeated protocol value when it has one meaning. Literal array keys are excluded by default, and intentional repetitions can be listed explicitly.
 
-Soda counts expressions in method bodies and closures. It skips parameter defaults, property initializers, class constants, enum cases, attributes and interpolated strings. A nested class has its own count. For example, a default argument of `'mysql'` and two calls to `connect('mysql')` count as two occurrences.
+Soda counts expressions in methods, closures and property hooks, including hooks on promoted constructor properties. It skips parameter defaults, property initializers, class constants, enum cases, attributes and interpolated strings. A nested class has its own count. For example, a default argument of `'mysql'` and two calls to `connect('mysql')` count as two occurrences.
+
+A literal key in `$row['status']` or `['status' => $value]` counts only with `includeArrayKeys: true`. The argument in `$row[keyOf('status')]` counts in both modes because it is passed to a function.
 
 ## Examples
 

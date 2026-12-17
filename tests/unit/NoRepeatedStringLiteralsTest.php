@@ -4,9 +4,12 @@ declare(strict_types=1);
 
 namespace Cosmira\Soda\Tests;
 
+use Cosmira\Soda\Analysis\FileFacts;
 use Cosmira\Soda\Rules\Complexity\NoRepeatedStringLiterals;
 use InvalidArgumentException;
+use PhpParser\ParserFactory;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
 
 final class NoRepeatedStringLiteralsTest extends TestCase
@@ -63,6 +66,50 @@ PHP;
         self::assertCount(1, FiveRuleFixture::findings(new NoRepeatedStringLiterals, '<?php trait Shared { function first() { send("ready"); } function second() { send("ready"); send("ready"); } }'));
         self::assertCount(1, FiveRuleFixture::findings(new NoRepeatedStringLiterals, '<?php enum State: string { case A="ready"; case B="other"; function run() { send("ready"); send("ready"); send("ready"); } }'));
         self::assertSame([], FiveRuleFixture::findings(new NoRepeatedStringLiterals, '<?php interface Contract { const A="ready", B="ready", C="ready"; } function run() { send("ready"); send("ready"); send("ready"); }'));
+    }
+
+    #[TestWith(['public string'])]
+    #[TestWith(['string'])]
+    public function testPromotedHookCountsOnlyItsExecutableStrings(string $type): void
+    {
+        $source = '<?php class Worker {
+            function __construct('.$type.' $status = "ready" {
+                set { send("ready"); send("ready"); $this->status = $value; }
+            }) { send("ready"); }
+        }';
+
+        $findings = FiveRuleFixture::findings(new NoRepeatedStringLiterals, $source);
+        self::assertSame([3], array_column($findings, 'value'));
+        self::assertSame([4], array_column($findings, 'line'));
+    }
+
+    #[TestWith(['send(["status" => 1], ["status" => 2], ["status" => 3]);', [], [3]])]
+    #[TestWith(['send($row["status"]["status"]["status"]);', [], [3]])]
+    #[TestWith(['send($row[keyOf("status")], ["status" => "status"], "status");', [3], [4]])]
+    public function testKeyPolicyWithoutParentAttributes(string $body, array $regular, array $strict): void
+    {
+        $source = '<?php class Worker { function run($row) { '.$body.' } }';
+        $nodes = (new ParserFactory)->createForNewestSupportedVersion()->parse($source);
+        $file = new FileFacts('Worker.php', $source, $nodes, []);
+        $before = serialize($nodes);
+
+        foreach ([$regular, $strict] as $index => $expected) {
+            $rule = new NoRepeatedStringLiterals(includeArrayKeys: $index === 1);
+            self::assertSame($expected, array_column(iterator_to_array($rule->checkFile($file)), 'value'));
+            self::assertSame($before, serialize($nodes));
+        }
+    }
+
+    public function testNestedDefaultsStayOutsideBothKeyPolicies(): void
+    {
+        $source = '<?php class Worker {
+            function __construct(array $settings = ["ready" => ["ready", "ready"]] {
+                set { send("ready"); $this->settings = $value; }
+            }) { send("ready"); }
+        }';
+
+        self::assertSame([], FiveRuleFixture::findings(new NoRepeatedStringLiterals, $source));
+        self::assertSame([], FiveRuleFixture::findings(new NoRepeatedStringLiterals(includeArrayKeys: true), $source));
     }
 
     public function testPropertyHookBehaviorIsIncludedButDefaultsAreNot(): void

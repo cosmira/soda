@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+## 3.0.87 - 2026-12-17
+
+- Count repeated strings in promoted property hooks while excluding parameter defaults. Respect the array key policy on syntax trees without parent links.
+
 ## 3.0.86 - 2026-12-17
 
 - Recognize output arguments of preg_match, preg_match_all, similar_text and parse_str when checking parameter reads, reassignments and mode selections.
