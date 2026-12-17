@@ -21,6 +21,16 @@ use PhpParser\NodeVisitor\NameResolver;
 trait FactorySignatures
 {
     /**
+     * Exclude computed names from positional forwarding.
+     */
+    abstract private static function variableName(Node $value): ?string;
+
+    /**
+     * Only direct positional variables can forward a constructor input.
+     */
+    abstract private static function argument(Node $argument): ?string;
+
+    /**
      * Preserve property case until the caller knows it has a method.
      */
     private static function literalMember(Node $name): ?string

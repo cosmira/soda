@@ -20,6 +20,11 @@ use PhpParser\NodeFinder;
 trait FactoryDispatchPatterns
 {
     /**
+     * A selector assignment must reach the invocation on every path.
+     */
+    abstract private static function doesAssignmentDominate(Expr\Assign $assignment, Node $call): bool;
+
+    /**
      * PHP reserves this variable name for the current instance.
      */
     private const THIS_VARIABLE = 'this';

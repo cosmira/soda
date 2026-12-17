@@ -29,6 +29,21 @@ trait FactoryParameterDispatch
     use FactoryReceiverBinding, FactorySignatures;
 
     /**
+     * Distinguish late binding from a fixed class call.
+     */
+    abstract private static function isReplaceableClassCall(?Node $owner, Stmt\ClassLike $class): bool;
+
+    /**
+     * Check whether a receiver may replace a named implementation.
+     */
+    abstract private static function canVaryByReceiver(Stmt\ClassLike $class, string $name, bool $lateBound): bool;
+
+    /**
+     * Exclude sealed declarations from runtime selection.
+     */
+    abstract private static function isOverridable(Stmt\ClassLike $class, ClassMethod $target, bool $lateBound): bool;
+
+    /**
      * Both operators supply the same positional arguments when the receiver exists.
      *
      * @return array<int, Expr\MethodCall|Expr\NullsafeMethodCall>
@@ -415,7 +430,8 @@ trait FactoryParameterDispatch
      */
     private static function hasOpenConstruction(Expr\New_ $instance, ClassMethod $factory, Expr\MethodCall|Expr\NullsafeMethodCall $call, Stmt\ClassLike $class): bool
     {
-        if (! $instance->class instanceof Expr\Variable) {
+        $selector = $instance->class;
+        if (! $selector instanceof Expr\Variable) {
             return false;
         }
 
@@ -424,7 +440,7 @@ trait FactoryParameterDispatch
         }
 
         $parameters = array_column(array_column($factory->params, 'var'), 'name');
-        $position = array_search($instance->class->name, $parameters, true);
+        $position = array_search($selector->name, $parameters, true);
 
         return count(self::executable($factory->stmts ?? [])) === 1 && $position !== false && $position < count($call->args);
     }

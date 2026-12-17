@@ -79,6 +79,10 @@ It preserves only observed public positions on real descendants and selected tra
 methods. This records possible signature ownership, not proof that every descendant
 is constructed or that its body reads the argument.
 
+Copying a receiver into an array or using the class name as an array key
+preserves the binding. Storing a reference or assigning to the receiver through
+destructuring can replace it.
+
 Concrete factories, finite or aliased class selections, receiver reassignment,
 reference escapes, and writes through local symbol tables do not establish this
 family protocol. Calling `extract($values)` can overwrite a receiver regardless of

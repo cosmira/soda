@@ -6,7 +6,6 @@ namespace Cosmira\Soda\Analysis\Usage;
 
 use PhpParser\Node;
 use PhpParser\Node\Expr;
-use PhpParser\Node\Expr\MethodCall;
 use PhpParser\Node\Stmt;
 use PhpParser\NodeFinder;
 
@@ -102,6 +101,10 @@ trait FactoryReceiverBinding
             return $parent->var === $variable;
         }
 
+        if ($parent instanceof Node\ArrayItem) {
+            return self::isArrayWrite($variable, $parent);
+        }
+
         if ($parent instanceof Stmt\Foreach_) {
             return self::isIterationWrite($variable, $parent);
         }
@@ -112,7 +115,7 @@ trait FactoryReceiverBinding
 
         return match ($parent?->getType()) {
             'Stmt_Catch', 'Stmt_Unset', 'Stmt_Global', 'StaticVar', 'Expr_AssignRef',
-            'Expr_PreInc', 'Expr_PostInc', 'Expr_PreDec', 'Expr_PostDec', 'ArrayItem' => true,
+            'Expr_PreInc', 'Expr_PostInc', 'Expr_PreDec', 'Expr_PostDec'              => true,
             default                                                                   => false,
         };
     }
@@ -166,15 +169,15 @@ trait FactoryReceiverBinding
 
         $calls = [];
         foreach ((new NodeFinder)->findInstanceOf($method->stmts ?? [], Stmt\Foreach_::class) as $loop) {
-            $call = self::sharedTaskCall($loop, $method);
-            if (! $call instanceof Node) {
+            $arity = self::sharedTaskArity($loop, $method);
+            if ($arity === null) {
                 continue;
             }
 
             $names = self::literalTasks($loop->expr);
             $property = self::ownProperty($loop->expr);
             if ($names !== [] || $property !== null) {
-                $calls[] = ['names' => $names, 'property' => $property, 'arity' => count($call->args)];
+                $calls[] = ['names' => $names, 'property' => $property, 'arity' => $arity];
             }
         }
 
@@ -184,7 +187,7 @@ trait FactoryReceiverBinding
     /**
      * Selector writes, keys, nested callables and argument transformations are outside this protocol.
      */
-    private static function sharedTaskCall(Stmt\Foreach_ $loop, Stmt\ClassMethod $method): MethodCall|Expr\NullsafeMethodCall|null
+    private static function sharedTaskArity(Stmt\Foreach_ $loop, Stmt\ClassMethod $method): ?int
     {
         $selector = self::taskIterationName($loop, $method);
         if ($selector === null) {
@@ -200,19 +203,7 @@ trait FactoryReceiverBinding
 
         $arguments = array_map(self::argument(...), $call->args);
 
-        return self::hasDistinctTaskArguments($arguments, $method) ? $call : null;
-    }
-
-    /**
-     * A local selector on this instance distinguishes dispatch from collaborator calls.
-     */
-    private static function dispatchVariable(MethodCall|Expr\NullsafeMethodCall $call, Stmt\ClassMethod $method): ?string
-    {
-        if (! $call->var instanceof Expr\Variable || $call->var->name !== self::THIS_VARIABLE || ! self::isOwnedBy($call, $method)) {
-            return null;
-        }
-
-        return $call->name instanceof Expr\Variable && is_string($call->name->name) ? $call->name->name : null;
+        return self::hasDistinctTaskArguments($arguments, $method) ? count($arguments) : null;
     }
 
     /**
@@ -251,6 +242,14 @@ trait FactoryReceiverBinding
         }
 
         return true;
+    }
+
+    /**
+     * Array literals copy values while references and destructuring expose the binding.
+     */
+    private static function isArrayWrite(Node $variable, Node\ArrayItem $item): bool
+    {
+        return $item->value === $variable && ($item->byRef || $item->getAttribute(self::PARENT_ATTRIBUTE) instanceof Expr\List_);
     }
 
     /**

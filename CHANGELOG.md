@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Preserve factory parameter contracts when an array reads the receiver or class name. Keep treating references and destructuring targets as possible writes.
+
 ## 3.0.78 - 2026-12-17
 
 - Skip leaf nodes when scanning conditions while retaining assignments inside computed variable names.

@@ -23,6 +23,21 @@ trait NativeBindingGuards
     use FactoryDispatchPatterns;
 
     /**
+     * Resolve a field only on the current instance.
+     */
+    abstract private static function ownProperty(?Node $property): ?string;
+
+    /**
+     * Ignore the original binding when checking for subsequent writes.
+     */
+    abstract private static function isBindingWrite(Node $variable, ?Expr\Assign $assignment): bool;
+
+    /**
+     * Keep nested anonymous classes separate from the caller.
+     */
+    abstract private static function isSameClassScope(Node $node, Stmt\ClassMethod $method): bool;
+
+    /**
      * Native existence checks short-circuit their fallback for every declared target.
      */
     private const EXISTENCE_FUNCTION = 'method_exists';
@@ -40,6 +55,18 @@ trait NativeBindingGuards
     private static function isInstanceCall(mixed $node): bool
     {
         return $node instanceof Expr\MethodCall || $node instanceof Expr\NullsafeMethodCall;
+    }
+
+    /**
+     * A local selector on this instance distinguishes dispatch from collaborator calls.
+     */
+    private static function dispatchVariable(Expr\MethodCall|Expr\NullsafeMethodCall $call, Stmt\ClassMethod $method): ?string
+    {
+        if (! $call->var instanceof Expr\Variable || $call->var->name !== self::THIS_VARIABLE || ! self::isOwnedBy($call, $method)) {
+            return null;
+        }
+
+        return self::variableName($call->name);
     }
 
     /**
