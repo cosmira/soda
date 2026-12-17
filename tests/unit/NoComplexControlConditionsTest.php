@@ -7,9 +7,12 @@ namespace Cosmira\Soda;
 use Cosmira\Soda\Analysis\AstFacts;
 use Cosmira\Soda\Analysis\FileFacts;
 use Cosmira\Soda\Analysis\LogicalLineMap;
+use Cosmira\Soda\Analysis\StructureVisitor;
 use Cosmira\Soda\Rules\Complexity\MaxBooleanConditions;
 use Cosmira\Soda\Rules\Complexity\NoComplexControlConditions;
 use Cosmira\Soda\Tests\ParsesPhpSnippets;
+use PhpParser\NodeTraverser;
+use PhpParser\NodeVisitor\NameResolver;
 use PhpParser\ParserFactory;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
@@ -93,6 +96,17 @@ for (; $a && $b || $c, $ready; ) {}
 PHP);
         self::assertSame([2, 3, 4, 5, 6, 7], array_column($file->metrics['complexControlConditions'], 'line'));
         self::assertCount(6, [...(new NoComplexControlConditions)->checkFile($file)]);
+    }
+
+    public function testStructureAloneProvidesNoBooleanMeasurements(): void
+    {
+        $source = '<?php function run() { if ($a && $b && $c) {} }';
+        $structure = new StructureVisitor(1);
+        $nodes = (new NodeTraverser(new NameResolver, $structure))->traverse($this->parsePhpFile($source));
+        $file = new FileFacts('run.php', $source, $nodes, $structure->metrics());
+
+        self::assertCount(1, $file->metrics['methods']);
+        self::assertSame([], [...(new MaxBooleanConditions(2))->checkFile($file)]);
     }
 
     public function testLengthRemainsTheBooleanCountRulesResponsibility(): void

@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+## 3.0.99 - 2026-12-17
+
+- Skip unmeasured conditions when checking structural facts directly with MaxBooleanConditions.
+- Use the required class map from project facts when counting directory roles.
+
 ## 3.0.98 - 2026-12-17
 
 - Recognize unconditional exits in finally blocks across loop, guard and exception checks.

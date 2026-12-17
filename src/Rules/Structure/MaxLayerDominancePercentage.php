@@ -4,11 +4,16 @@ declare(strict_types=1);
 
 namespace Cosmira\Soda\Rules\Structure;
 
+use Cosmira\Soda\Analysis\FileFacts;
 use Cosmira\Soda\Analysis\ProjectFacts;
 use Cosmira\Soda\Contracts\Check;
 use Cosmira\Soda\Reporting\Rule;
 use Cosmira\Soda\Reporting\Violation;
 
+/**
+ * @phpstan-import-type FileMetrics from FileFacts
+ * @phpstan-import-type ClassFacts from FileFacts
+ */
 #[Rule(
     label: 'Layer mixing:',
     advice: 'This is a naming and directory convention, not a dependency analysis. Inspect actual responsibilities and call paths; renaming a folder alone does not improve architecture.',
@@ -65,7 +70,7 @@ final class MaxLayerDominancePercentage extends Check
     /**
      * Count file roles within each directory while retaining unclassified files in its total.
      *
-     * @param array<string, array<string, mixed>> $files
+     * @param array<string, FileMetrics> $files
      *
      * @return array<string, array{file: string, fileCount: int, roleCounts: array<string, int>}>
      */
@@ -82,7 +87,7 @@ final class MaxLayerDominancePercentage extends Check
 
             $row = $directories[$directory];
             $row['fileCount']++;
-            $role = $this->fileRole($metrics['classes'] ?? []);
+            $role = $this->fileRole($metrics['classes']);
             $counts = $row['roleCounts'];
             $counts[$role] = ($counts[$role] ?? 0) + 1;
             $row['roleCounts'] = $counts;
@@ -95,7 +100,7 @@ final class MaxLayerDominancePercentage extends Check
     /**
      * Infer only explicit class-name roles, retaining other files in the directory total.
      *
-     * @param array<string, array> $classes
+     * @param array<string, ClassFacts> $classes
      */
     private function fileRole(array $classes): string
     {
