@@ -4,15 +4,45 @@ declare(strict_types=1);
 
 namespace Cosmira\Soda;
 
+use Cosmira\Soda\Analysis\Complexity\ElseBranchVisitor;
 use Cosmira\Soda\Rules\Complexity\NoElseBranches;
 use Cosmira\Soda\Tests\CheckFixture;
 use Cosmira\Soda\Tests\ParsesPhpSnippets;
+use PhpParser\NodeTraverser;
+use PhpParser\ParserFactory;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
 final class NoElseBranchesTest extends TestCase
 {
     use ParsesPhpSnippets;
+
+    public function testNestedChainsKeepSourceOrderWithoutParentAttributes(): void
+    {
+        $nodes = (new ParserFactory)->createForNewestSupportedVersion()->parse(<<<'PHP'
+<?php
+if ($a) {
+    if ($b) { return; }
+    else { throw new Failure; }
+} elseif ($c) {
+    save();
+} elseif ($d) {
+    return;
+} else {
+    if ($e) { return; }
+    else { logFailure(); }
+}
+PHP);
+
+        $visitor = new ElseBranchVisitor;
+        (new NodeTraverser($visitor))->traverse($nodes);
+
+        self::assertSame([
+            ['line' => 4, 'kind' => 'else'],
+            ['line' => 5, 'kind' => 'elseif'],
+            ['line' => 11, 'kind' => 'else'],
+        ], $visitor->occurrences());
+    }
 
     public function testReportsElseifAndElseAtTheirExactLines(): void
     {

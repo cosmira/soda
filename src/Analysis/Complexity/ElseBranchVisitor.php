@@ -27,31 +27,46 @@ final class ElseBranchVisitor extends FactVisitor
     private array $occurrences = [];
 
     /**
-     * Collect facts before traversing the children of this syntax node.
+     * Each nested if tracks whether all preceding branches exit.
+     *
+     * @var list<bool>
+     */
+    private array $exits = [];
+
+    /**
+     * The first fallthrough makes every later alternative in this chain necessary.
      */
     #[\Override]
     protected function doEnterNode(Node $node): void
     {
-        if (! $node instanceof Else_ && ! $node instanceof ElseIf_) {
+        if ($node instanceof If_) {
+            $hasAlternative = $node->elseifs !== [] || $node->else instanceof Else_;
+            $this->exits[] = $hasAlternative && StatementLists::doesEndWithExit($node->stmts);
+
             return;
         }
 
-        $parent = $node->getAttribute('parent');
-        if (! $parent instanceof If_) {
+        if ((! $node instanceof Else_ && ! $node instanceof ElseIf_) || ! end($this->exits)) {
             return;
         }
 
-        foreach ([$parent, ...$parent->elseifs] as $branch) {
-            if ($branch === $node) {
-                break;
-            }
-
-            if (! StatementLists::doesEndWithExit($branch->stmts)) {
-                return;
-            }
+        if ($node instanceof ElseIf_) {
+            array_pop($this->exits);
+            $this->exits[] = StatementLists::doesEndWithExit($node->stmts);
         }
 
         $this->occurrences[] = ['line' => $node->getStartLine(), 'kind' => $node instanceof ElseIf_ ? 'elseif' : 'else'];
+    }
+
+    /**
+     * Nested conditions must leave the enclosing chain’s exit status intact.
+     */
+    #[\Override]
+    protected function doLeaveNode(Node $node): void
+    {
+        if ($node instanceof If_) {
+            array_pop($this->exits);
+        }
     }
 
     /**

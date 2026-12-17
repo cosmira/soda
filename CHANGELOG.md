@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+## 3.0.108 - 2026-12-17
+
+- Check each elseif chain once and preserve source order for nested alternatives even without parent attributes.
+
 ## 3.0.107 - 2026-12-17
 
 - Prevent false module cycles through nested anonymous classes and retain dependencies of named classes declared inside them.
