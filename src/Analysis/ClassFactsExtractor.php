@@ -60,6 +60,18 @@ final class ClassFactsExtractor
     }
 
     /**
+     * PHP-Parser can replace the name node or keep its target in an attribute.
+     *
+     * @internal
+     */
+    public static function resolvedName(Name $name): Name
+    {
+        $resolved = $name->getAttribute(self::RESOLVED_NAME);
+
+        return $resolved instanceof Name ? $resolved : $name;
+    }
+
+    /**
      * Count properties in the supplied syntax.
      */
     private static function countProperties(Class_|Trait_ $node): int
@@ -85,7 +97,7 @@ final class ClassFactsExtractor
 
         $name = $type instanceof Node\NullableType ? $type->type : $type;
 
-        return $name instanceof Name ? $name->toLowerString() : null;
+        return $name instanceof Name ? self::resolvedName($name)->toLowerString() : null;
     }
 
     /**
@@ -93,14 +105,7 @@ final class ClassFactsExtractor
      */
     public static function parentType(Class_ $node): ?string
     {
-        $isName = $node->extends instanceof Name;
-        if (! $isName) {
-            return null;
-        }
-
-        $resolved = $node->extends->getAttribute(self::RESOLVED_NAME);
-
-        return $resolved instanceof Name ? $resolved->toString() : $node->extends->toString();
+        return $node->extends instanceof Name ? self::resolvedName($node->extends)->toString() : null;
     }
 
     /**
@@ -134,8 +139,7 @@ final class ClassFactsExtractor
     {
         $result = [];
         foreach ($names as $name) {
-            $resolved = $name->getAttribute(self::RESOLVED_NAME);
-            $result[] = $resolved instanceof Name ? $resolved->toString() : $name->toString();
+            $result[] = self::resolvedName($name)->toString();
         }
 
         return $result;

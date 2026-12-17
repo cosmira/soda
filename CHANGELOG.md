@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+## 3.0.93 - 2026-12-17
+
+- Respect resolved names in inheritance, trait adaptations, property types and stream wrapper registrations when PHP-Parser preserves original nodes.
+
 ## 3.0.92 - 2026-12-17
 
 - Resolve function aliases consistently in cognitive complexity and representation analysis when PHP-Parser preserves original names.

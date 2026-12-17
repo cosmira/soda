@@ -18,6 +18,7 @@ use Cosmira\Soda\Analysis\PrivateStateFacts;
 use Cosmira\Soda\Analysis\PropertyMetrics;
 use Cosmira\Soda\Analysis\Representation\RepresentationFacts;
 use Cosmira\Soda\Analysis\StructureVisitor;
+use Cosmira\Soda\Analysis\Usage\UnusedMethodDeclarations;
 use Cosmira\Soda\Rules\Complexity\MaxStatementsPerCallable;
 use Cosmira\Soda\Rules\Complexity\NoDeclarationsBeforeEarlyExit;
 use Cosmira\Soda\Rules\Complexity\NoRedundantBooleanReturns;
@@ -38,6 +39,62 @@ use PHPUnit\Framework\TestCase;
 final class AstTraversalTest extends TestCase
 {
     use ParsesPhpSnippets;
+
+    #[TestWith([ClassBehaviorFacts::class])]
+    #[TestWith([InheritedParameterContracts::class])]
+    #[TestWith([UnusedMethodDeclarations::class])]
+    #[TestWith([PrivateStateFacts::class])]
+    #[TestWith([InterfaceFacts::class])]
+    #[TestWith([NamingVisitor::class])]
+    #[TestWith([EfferentCouplingVisitor::class])]
+    public function testImportedDeclarationsAgreeAcrossResolverModes(string $collector): void
+    {
+        $source = <<<'PHP'
+            namespace App;
+            use Domain\{Base as ParentType, Contract as Task, First as One, Second as Two};
+            interface Local extends Task {}
+            class Job extends ParentType implements Task {
+                use One, Two { One::run insteadof Two; Two::run as backup; }
+            }
+            PHP;
+        $results = [];
+        foreach ([true, false] as $replace) {
+            $resolver = new NameResolver(null, ['replaceNodes' => $replace]);
+            $naming = new NamingVisitor;
+            $coupling = new EfferentCouplingVisitor;
+            $nodes = (new NodeTraverser($resolver, new ParentConnectingVisitor, $naming, $coupling))->traverse($this->parseSnippet($source));
+            $results[] = match ($collector) {
+                NamingVisitor::class           => $naming->facts(),
+                EfferentCouplingVisitor::class => $coupling->dependenciesByClass(),
+                default                        => $collector::collect($nodes),
+            };
+        }
+
+        self::assertSame($results[0], $results[1]);
+    }
+
+    #[TestWith([true])]
+    #[TestWith([false])]
+    public function testImportedFieldTypesUseTheDeclaredClass(bool $replace): void
+    {
+        $nodes = $this->parseSnippet(<<<'PHP'
+            namespace App;
+            use Domain\Account as Owner;
+            class Invoice {
+                public ?Owner $payer;
+                public Owner|null $recipient;
+                public function __construct(public Owner $creator) {}
+            }
+            PHP);
+        $resolver = new NameResolver(null, ['replaceNodes' => $replace]);
+        $nodes = (new NodeTraverser($resolver, new ParentConnectingVisitor))->traverse($nodes);
+        $facts = ClassBehaviorFacts::collect($nodes);
+        self::assertSame([
+            'payer'     => 'domain\\account',
+            'recipient' => 'domain\\account',
+            'creator'   => 'domain\\account',
+        ], $facts['app\\invoice']['propertyTypes']);
+    }
 
     #[TestWith(['use function App\run as again;', 'again', 'app\\run', 1])]
     #[TestWith(['use function Other\run as again;', 'again', 'other\\run', 0])]

@@ -42,7 +42,7 @@ final class UnusedMethodDeclarations
                 'name'       => CallableIdentity::type($type),
                 'kind'       => $type instanceof Stmt\Trait_ ? 'trait' : 'class',
                 'abstract'   => $type instanceof Stmt\Interface_ || ($type instanceof Stmt\Class_ && $type->isAbstract()),
-                'parent'     => $type instanceof Stmt\Class_ ? $type->extends?->toLowerString() : null,
+                'parent'     => $type instanceof Stmt\Class_ ? ClassFactsExtractor::namedType($type->extends) : null,
                 'interfaces' => self::interfaces($type),
                 'methods'    => self::methods($type),
                 'uses'       => self::traitUses($type),
@@ -65,7 +65,7 @@ final class UnusedMethodDeclarations
             default                                                   => [],
         };
 
-        return array_map(static fn (Node\Name $name): string => $name->toLowerString(), array_values($names));
+        return array_map(static fn (Node\Name $name): string => ClassFactsExtractor::resolvedName($name)->toLowerString(), array_values($names));
     }
 
     /**

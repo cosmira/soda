@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Cosmira\Soda\Analysis\Usage;
 
+use Cosmira\Soda\Analysis\ClassFactsExtractor;
+use Cosmira\Soda\Analysis\Composition\TraitUseFacts;
 use Cosmira\Soda\Analysis\ParserException;
 use PhpParser\Node;
 use PhpParser\Node\Expr;
@@ -14,12 +16,12 @@ use PhpParser\NodeVisitor\NameResolver;
 /**
  * Reads construction forwarding and return bounds from declared factory signatures.
  *
- * @phpstan-import-type TraitImport from \Cosmira\Soda\Analysis\InheritedParameterContracts
- *
  * @internal
  */
 trait FactorySignatures
 {
+    use TraitUseFacts;
+
     /**
      * Exclude computed names from positional forwarding.
      */
@@ -88,7 +90,7 @@ trait FactorySignatures
      */
     private static function nativeClass(?Node $type): ?string
     {
-        return $type instanceof Name && ! $type->isSpecialClassName() ? $type->toLowerString() : null;
+        return $type instanceof Name && ! $type->isSpecialClassName() ? ClassFactsExtractor::resolvedName($type)->toLowerString() : null;
     }
 
     /**
@@ -204,32 +206,5 @@ trait FactorySignatures
         $name = self::literalMember($call->name);
 
         return $name !== null && strcasecmp($name, '__construct') === 0 ? $call : null;
-    }
-
-    /**
-     * An abstract method alias adds a separate requirement within the exact importing use group.
-     *
-     * @return array<string, list<TraitImport>>
-     */
-    private static function traitAliases(Stmt\ClassLike $class): array
-    {
-        $aliases = [];
-        foreach ($class->getTraitUses() as $use) {
-            foreach ($use->adaptations as $adaptation) {
-                if (! $adaptation instanceof Stmt\TraitUseAdaptation\Alias) {
-                    continue;
-                }
-
-                $name = ($adaptation->newName ?? $adaptation->method)->toLowerString();
-                $sources = $adaptation->trait instanceof Node ? [$adaptation->trait] : array_values($use->traits);
-                $aliases[$name][] = [
-                    'method'   => $adaptation->method->toLowerString(),
-                    'modifier' => $adaptation->newModifier,
-                    'traits'   => array_map(static fn (Name $trait): string => $trait->toLowerString(), $sources),
-                ];
-            }
-        }
-
-        return $aliases;
     }
 }

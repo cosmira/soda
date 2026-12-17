@@ -64,7 +64,7 @@ final class ClassBehaviorFacts
      */
     private static function declaration(Stmt\ClassLike $class, array $type, string $name): array
     {
-        $type['contracts'] = $class instanceof Stmt\Class_ ? array_map(static fn (Node\Name $contract): string => strtolower($contract->toString()), array_values($class->implements)) : [];
+        $type['contracts'] = $class instanceof Stmt\Class_ ? array_map(strtolower(...), ClassFactsExtractor::implementedInterfaceNames($class)) : [];
         $type['abstract'] = $class instanceof Stmt\Class_ && $class->isAbstract();
         $type['readonly'] = $class instanceof Stmt\Class_ && $class->isReadonly();
         $fields = iterator_to_array(self::fields($class));

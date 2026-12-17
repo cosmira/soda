@@ -6,6 +6,7 @@ namespace Cosmira\Soda\Analysis\Naming;
 
 use function array_values;
 
+use Cosmira\Soda\Analysis\ClassFactsExtractor;
 use Cosmira\Soda\Analysis\FactVisitor;
 use Cosmira\Soda\Analysis\FileFacts;
 
@@ -172,7 +173,7 @@ final class NamingVisitor extends FactVisitor
         $resolved = true;
         foreach ($node->getTraitUses() as $use) {
             foreach ($use->traits as $trait) {
-                $traits[] = $trait->toString();
+                $traits[] = ClassFactsExtractor::resolvedName($trait)->toString();
             }
 
             $resolved = $resolved && $use->adaptations === [];
@@ -266,6 +267,6 @@ final class NamingVisitor extends FactVisitor
             array_unshift($parents, $node->extends);
         }
 
-        return array_map(static fn (Node\Name $name): string => $name->toString(), array_values($parents));
+        return array_map(static fn (Node\Name $name): string => ClassFactsExtractor::resolvedName($name)->toString(), array_values($parents));
     }
 }

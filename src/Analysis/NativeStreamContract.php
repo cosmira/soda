@@ -110,7 +110,7 @@ final readonly class NativeStreamContract
     private static function isRegistration(Expr\FuncCall $call): bool
     {
         return $call->name instanceof Node\Name
-            && in_array($call->name->toLowerString(), ['stream_wrapper_register', 'stream_register_wrapper'], true)
+            && in_array(ClassFactsExtractor::resolvedName($call->name)->toLowerString(), ['stream_wrapper_register', 'stream_register_wrapper'], true)
             && CallableIdentity::isInvocation($call);
     }
 
@@ -165,11 +165,11 @@ final readonly class NativeStreamContract
         }
 
         if (! $value instanceof Expr\ClassConstFetch || ! $value->class instanceof Node\Name
-            || ! $value->name instanceof Node\Identifier || $value->name->toLowerString() !== 'class') {
+            || $value->name instanceof Expr || $value->name->toLowerString() !== 'class') {
             return null;
         }
 
-        return $value->class->toLowerString();
+        return ClassFactsExtractor::resolvedName($value->class)->toLowerString();
     }
 
     /**

@@ -16,6 +16,7 @@ use PhpParser\NodeTraverser;
 use PhpParser\NodeVisitor\NameResolver;
 use PhpParser\NodeVisitor\ParentConnectingVisitor;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
 
 final class MaxArgumentsContractTest extends TestCase
@@ -103,6 +104,24 @@ PHP;
 
         self::assertCount(1, $this->findings($source.$call));
         self::assertSame([], $this->findings($source.'\\'.$call));
+    }
+
+    #[TestWith(['use function stream_wrapper_register as bind;', 'bind', 'Stream::class', 4])]
+    #[TestWith(['use App\Stream as Wrapper;', 'stream_register_wrapper', 'Wrapper::class', 4])]
+    #[TestWith(['', 'stream_wrapper_register', 'Stream::class', 4])]
+    #[TestWith(['use function Other\register as stream_wrapper_register;', 'stream_wrapper_register', '"App\\\\Stream"', 0])]
+    #[TestWith(['function stream_wrapper_register() {}', 'stream_wrapper_register', '"App\\\\Stream"', 0])]
+    public function testRegistrationUsesResolvedNamesInBothParserModes(string $imports, string $function, string $argument, int $arity): void
+    {
+        foreach ([true, false] as $replace) {
+            $nodes = $this->parseSnippet('namespace App; '.$imports.'
+                class Stream { public function stream_open($path, $mode, $options, &$opened) {} }
+                '.$function.'("demo", '.$argument.');');
+            $resolver = new NameResolver(null, ['replaceNodes' => $replace]);
+            $nodes = (new NodeTraverser($resolver, new ParentConnectingVisitor))->traverse($nodes);
+            $hooks = NativeStreamContract::signatures($nodes);
+            self::assertSame($arity, $hooks['app\\stream::stream_open'] ?? 0);
+        }
     }
 
     public function testOnlyPublicInstanceHooksReceiveNativeArguments(): void

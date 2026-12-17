@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Cosmira\Soda\Analysis\Architecture;
 
 use Cosmira\Soda\Analysis\CallableIdentity;
+use Cosmira\Soda\Analysis\ClassFactsExtractor;
 use Cosmira\Soda\Analysis\Composition\BehaviorComposition;
 use Cosmira\Soda\Analysis\FileFacts;
 use Cosmira\Soda\Analysis\Usage\ParameterInputFacts;
@@ -131,7 +132,7 @@ final class Cohesion
     {
         return [
             'kind'   => $type instanceof Stmt\Trait_ ? 'trait' : 'class',
-            'parent' => $type instanceof Stmt\Class_ ? $type->extends?->toString() : null,
+            'parent' => $type instanceof Stmt\Class_ ? ClassFactsExtractor::parentType($type) : null,
             'uses'   => self::traitUses($type),
         ];
     }

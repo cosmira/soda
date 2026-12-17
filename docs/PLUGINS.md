@@ -58,6 +58,11 @@ When constructing `FileFacts` directly, read nodes from `$file->nodes`. Soda cop
 trees with missing or stale parent links to repair them without changing your
 input. This does not resolve names or collect metrics.
 
+If your plugin runs PHP-Parser's `NameResolver` with `replaceNodes` disabled,
+Soda reads the resolved names of parent classes, interfaces, imported traits
+and named properties from the node attributes. Trait aliases and precedence
+rules use the same names in both resolver modes.
+
 Rule sets are ordinary arrays of `Check` instances. No plugin class or interface
 is needed. Use the catalog for the standard set or a selected section:
 

@@ -131,7 +131,7 @@ final readonly class EfferentCouplingReferences
      */
     public function className(Name $name): ?string
     {
-        $s = ltrim($name->toString(), '\\');
+        $s = ltrim(ClassFactsExtractor::resolvedName($name)->toString(), '\\');
 
         return $s !== '' ? $s : null;
     }

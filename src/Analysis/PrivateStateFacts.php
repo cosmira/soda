@@ -37,7 +37,7 @@ final class PrivateStateFacts
             $traits = [];
             foreach ($type->getTraitUses() as $use) {
                 foreach ($use->traits as $trait) {
-                    $traits[] = $trait->toString();
+                    $traits[] = ClassFactsExtractor::resolvedName($trait)->toString();
                 }
             }
 

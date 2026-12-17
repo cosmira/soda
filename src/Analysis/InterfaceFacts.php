@@ -122,7 +122,7 @@ final class InterfaceFacts
         $interfaces = [];
         foreach ((new NodeFinder)->findInstanceOf($nodes, Stmt\Interface_::class) as $index => $interface) {
             $name = self::interfaceName($interface);
-            $parents = array_map(static fn (Node\Name $parent): string => $parent->toString(), array_values($interface->extends));
+            $parents = ClassFactsExtractor::extendedInterfaceNames($interface);
             $methods = [];
             foreach ($interface->getMethods() as $method) {
                 $methods[] = strtolower($method->name->toString());
@@ -166,7 +166,7 @@ final class InterfaceFacts
                 continue;
             }
 
-            $target = strtolower($reference->toString());
+            $target = ClassFactsExtractor::resolvedName($reference)->toLowerString();
             if ($reference->getAttribute(self::PARENT_ATTRIBUTE)?->getType() === 'Expr_Instanceof') {
                 $typeTests[$target] = true;
             }
@@ -553,7 +553,7 @@ final class InterfaceFacts
 
         $name = self::documentedName($root, $resolver, []);
         foreach (self::genericTargets($node)[$tag] ?? [] as $target) {
-            if ($target->toLowerString() === $name) {
+            if (ClassFactsExtractor::resolvedName($target)->toLowerString() === $name) {
                 return substr($type, strlen($root) + 1, -1);
             }
         }

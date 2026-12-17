@@ -98,17 +98,18 @@ final readonly class InheritedParameterContracts
             $methods[strtolower($method->name->toString())] = self::methodSignature($class, $method);
         }
 
-        $parentNames = array_map(static fn (Name $parent): string => $parent->toString(), self::parents($class));
+        $parentNames = array_map(static fn (Name $parent): string => ClassFactsExtractor::resolvedName($parent)->toString(), self::parents($class));
+        [$traits, $aliases, $excluded] = self::traitBindings($class);
 
         return [
             'name'              => CallableIdentity::type($class),
             'isInterface'       => $class instanceof Stmt\Interface_,
             'isTrait'           => $class instanceof Stmt\Trait_,
-            'traitAliases'      => self::traitAliases($class),
-            'traitExclusions'   => self::traitExclusions($class),
+            'traitAliases'      => $aliases,
+            'traitExclusions'   => $excluded,
             'hasProperties'     => $class->getProperties() !== [],
             'parentClass'       => self::parentClass($class),
-            'traitNames'        => self::traitNames($class),
+            'traitNames'        => $traits,
             'parentNames'       => $parentNames,
             'parents'           => array_map(strtolower(...), $parentNames),
             'methods'           => $methods,
@@ -225,48 +226,11 @@ final readonly class InheritedParameterContracts
     }
 
     /**
-     * Collect the plain names of traits imported by this declaration.
-     *
-     * @return list<string>
-     */
-    private static function traitNames(Stmt\ClassLike $class): array
-    {
-        $traitNames = [];
-        foreach ($class->getTraitUses() as $use) {
-            foreach ($use->traits as $trait) {
-                $traitNames[] = $trait->toString();
-            }
-        }
-
-        return $traitNames;
-    }
-
-    /**
-     * Excluding a concrete trait body cannot discharge an abstract requirement exported in its place.
-     *
-     * @return array<string, array<string, true>>
-     */
-    private static function traitExclusions(Stmt\ClassLike $class): array
-    {
-        $excluded = [];
-        foreach ($class->getTraitUses() as $use) {
-            foreach ($use->adaptations as $adaptation) {
-                if ($adaptation instanceof Stmt\TraitUseAdaptation\Precedence) {
-                    $name = $adaptation->method->toLowerString();
-                    $excluded[$name] = ($excluded[$name] ?? []) + array_fill_keys(array_map(static fn (Name $trait): string => $trait->toLowerString(), $adaptation->insteadof), true);
-                }
-            }
-        }
-
-        return $excluded;
-    }
-
-    /**
      * Distinguish a concrete parent edge from implemented interface contracts.
      */
     private static function parentClass(Stmt\ClassLike $class): ?string
     {
-        return $class instanceof Stmt\Class_ ? $class->extends?->toLowerString() : null;
+        return $class instanceof Stmt\Class_ ? ClassFactsExtractor::namedType($class->extends) : null;
     }
 
     /**
