@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 3.0.72 - 2026-12-17
+
 - Resolve numbered continues across nested loops and switches when checking for repeated list copies and loops that exit on the first pass.
 - Recognize an explicit first jump level as equivalent to the default in adjacent guards.
 
