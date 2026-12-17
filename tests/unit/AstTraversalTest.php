@@ -9,6 +9,7 @@ use Cosmira\Soda\Analysis\CallableMetricsVisitor;
 use Cosmira\Soda\Analysis\ClassFactsExtractor;
 use Cosmira\Soda\Analysis\Complexity\CognitiveComplexity;
 use Cosmira\Soda\Analysis\Composition\ClassBehaviorFacts;
+use Cosmira\Soda\Analysis\Design\MethodFingerprints;
 use Cosmira\Soda\Analysis\EfferentCouplingVisitor;
 use Cosmira\Soda\Analysis\FileFacts;
 use Cosmira\Soda\Analysis\InheritedParameterContracts;
@@ -18,6 +19,7 @@ use Cosmira\Soda\Analysis\PrivateStateFacts;
 use Cosmira\Soda\Analysis\PropertyMetrics;
 use Cosmira\Soda\Analysis\Representation\RepresentationFacts;
 use Cosmira\Soda\Analysis\StructureVisitor;
+use Cosmira\Soda\Analysis\Usage\ParameterInputFacts;
 use Cosmira\Soda\Analysis\Usage\UnusedMethodDeclarations;
 use Cosmira\Soda\Rules\Complexity\MaxStatementsPerCallable;
 use Cosmira\Soda\Rules\Complexity\NoDeclarationsBeforeEarlyExit;
@@ -27,6 +29,8 @@ use Cosmira\Soda\Rules\Complexity\NoReturnInFinally;
 use Cosmira\Soda\Rules\Complexity\PreferCombinedGuards;
 use Cosmira\Soda\Rules\Complexity\PreferNullCoalesceAssignment;
 use Cosmira\Soda\Rules\Usage\NoReassignedParameters;
+use Cosmira\Soda\Rules\Usage\NoTemporaryReturnVariable;
+use Cosmira\Soda\Rules\Usage\UselessVariableAnalyzer;
 use PhpParser\Node;
 use PhpParser\NodeFinder;
 use PhpParser\NodeTraverser;
@@ -39,6 +43,49 @@ use PHPUnit\Framework\TestCase;
 final class AstTraversalTest extends TestCase
 {
     use ParsesPhpSnippets;
+
+    #[TestWith([NoTemporaryReturnVariable::class, 'extract as bind', 'bind($data, EXTR_REFS); $result = load(); return $result;'])]
+    #[TestWith([UselessVariableAnalyzer::class, 'compact as snapshot', '$alias = $this; consume(snapshot("alias")); return $alias;'])]
+    #[TestWith([MethodFingerprints::class, 'get_defined_vars as locals', '$x = load(); if ($x) return locals(); return [];'])]
+    public function testImportedFunctionsCanObserveLocalBindings(string $analysis, string $import, string $body): void
+    {
+        $source = '<?php namespace App; use function '.$import.'; class Job { function run($data) { '.$body.' } }';
+        foreach ([true, false] as $replace) {
+            $resolver = new NameResolver(null, ['replaceNodes' => $replace]);
+            $nodes = (new NodeTraverser($resolver, new ParentConnectingVisitor))->traverse($this->parsePhpFile($source));
+            $result = match ($analysis) {
+                NoTemporaryReturnVariable::class => iterator_to_array((new NoTemporaryReturnVariable)->checkFile(new FileFacts('job.php', $source, $nodes, []))),
+                UselessVariableAnalyzer::class   => (new UselessVariableAnalyzer)->analyze($nodes),
+                MethodFingerprints::class        => (new MethodFingerprints)->collect($nodes),
+            };
+            self::assertSame([], $result);
+        }
+    }
+
+    #[TestWith(['parse_str as parse', 'return parse(...);', 1, 0])]
+    #[TestWith(['compact as packVars', 'return packVars(...);', 1, 0])]
+    #[TestWith(['parse_str as parse', '$fn = "parse"; $fn("a=b", $input);', 0, 0])]
+    #[TestWith(['parse_str as parse', 'parse("a=b", $input); return $input;', 1, 1])]
+    #[TestWith(['similar_text as compare', 'compare("a", "b", percent: $input);', 1, 1])]
+    #[TestWith(['preg_match as find', 'find(pattern(), "a", $input); return $input;', 0, 1])]
+    #[TestWith(['preg_match_all as find', 'find("/a/", "a", $input);', 1, 1])]
+    #[TestWith(['Other\parse as parse_str', 'parse_str("a=b", $input);', 0, 0])]
+    #[TestWith(['compact as packVars', 'return packVars("input");', 0, 0])]
+    #[TestWith(['Other\pack as compact', 'return compact("input");', 1, 0])]
+    #[TestWith(['get_defined_vars as locals', 'return locals();', 0, 0])]
+    #[TestWith(['func_get_arg as arg', 'return arg(0);', 0, 0])]
+    #[TestWith(['func_get_args as args', '$input = []; return args();', 0, 1, '...$input'])]
+    public function testImportedParameterReadsAndWrites(string $import, string $body, int $unused, int $writes, string $parameter = '$input'): void
+    {
+        $source = '<?php namespace App; use function '.$import.'; function run('.$parameter.') { '.$body.' }';
+        foreach ([true, false] as $replace) {
+            $resolver = new NameResolver(null, ['replaceNodes' => $replace]);
+            $nodes = (new NodeTraverser($resolver, new ParentConnectingVisitor))->traverse($this->parsePhpFile($source));
+            $file = new FileFacts('parameters.php', $source, $nodes, []);
+            self::assertCount($unused, ParameterInputFacts::collect($nodes));
+            self::assertCount($writes, iterator_to_array((new NoReassignedParameters)->checkFile($file)));
+        }
+    }
 
     #[TestWith(['use function extract as read;', 'read', 0])]
     #[TestWith(['use function Other\read as extract;', 'extract', 1])]

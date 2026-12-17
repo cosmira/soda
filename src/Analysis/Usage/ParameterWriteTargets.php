@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace Cosmira\Soda\Analysis\Usage;
 
-use Cosmira\Soda\Analysis\CallableIdentity;
 use PhpParser\Node;
 use PhpParser\Node\Expr;
 use PhpParser\Node\Stmt;
@@ -52,11 +51,12 @@ final class ParameterWriteTargets
      */
     private static function outputs(Expr\FuncCall $call): array
     {
-        if (! $call->name instanceof Node\Name\FullyQualified || ! CallableIdentity::isInvocation($call)) {
+        $name = ParameterRead::functionName($call);
+        if (! $name instanceof Node\Name || ! $name->isFullyQualified()) {
             return [];
         }
 
-        $slot = self::OUTPUTS[$call->name->toLowerString()] ?? null;
+        $slot = self::OUTPUTS[$name->toLowerString()] ?? null;
         if ($slot === null) {
             return [];
         }

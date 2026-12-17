@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Cosmira\Soda\Analysis\Usage;
 
 use Cosmira\Soda\Analysis\CallableIdentity;
+use Cosmira\Soda\Analysis\ClassFactsExtractor;
 use PhpParser\Node;
 use PhpParser\Node\Expr;
 
@@ -34,15 +35,31 @@ final readonly class ParameterRead
     }
 
     /**
+     * A dynamic invocation retains its expression. Creating a callable has no invocation target.
+     *
+     * @internal
+     */
+    public static function functionName(Expr\FuncCall $call): Node\Name|Expr|null
+    {
+        if (! CallableIdentity::isInvocation($call)) {
+            return null;
+        }
+
+        return $call->name instanceof Node\Name ? ClassFactsExtractor::resolvedName($call->name) : $call->name;
+    }
+
+    /**
      * Only invoked native names can read the current callable's argument or variable table.
      */
     private static function isCallSnapshot(Expr $node, Node\Param $parameter): bool
     {
-        if (! $node instanceof Expr\FuncCall || ! $node->name instanceof Node\Name || ! CallableIdentity::isInvocation($node)) {
+        if (! $node instanceof Expr\FuncCall) {
             return false;
         }
 
-        return match (strtolower($node->name->toString())) {
+        $name = self::functionName($node);
+
+        return $name instanceof Node\Name && match ($name->toLowerString()) {
             'get_defined_vars', 'func_get_args' => true,
             'func_get_arg'                      => self::doesReadArgument($node, $parameter),
             'compact'                           => self::doesCompactRead($node, $parameter),

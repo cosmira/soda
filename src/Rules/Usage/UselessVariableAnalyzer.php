@@ -4,8 +4,8 @@ declare(strict_types=1);
 
 namespace Cosmira\Soda\Rules\Usage;
 
-use Cosmira\Soda\Analysis\CallableIdentity;
 use Cosmira\Soda\Analysis\Usage\LocalVariableScope;
+use Cosmira\Soda\Analysis\Usage\ParameterRead;
 use Cosmira\Soda\Analysis\Usage\VariableMutation;
 use PhpParser\Node;
 use PhpParser\Node\Arg;
@@ -156,8 +156,7 @@ final readonly class UselessVariableAnalyzer
     {
         return array_filter($nodes, static fn (Node $node): bool => in_array($node->getType(), ['Expr_Include', 'Expr_Eval'], true)
             || ($node instanceof Variable && ! is_string($node->name))
-            || ($node instanceof Expr\FuncCall && CallableIdentity::isInvocation($node) && $node->name instanceof Node\Name
-                && in_array($node->name->toLowerString(), ['compact', 'get_defined_vars', 'extract'], true))) !== [];
+            || ($node instanceof Expr\FuncCall && $node->name instanceof Node\Name && self::isSymbolTableCall($node))) !== [];
     }
 
     /**
@@ -278,7 +277,8 @@ final readonly class UselessVariableAnalyzer
      */
     private static function isSymbolTableCall(Node $node): bool
     {
-        return $node instanceof Expr\FuncCall && CallableIdentity::isInvocation($node) && (! $node->name instanceof Node\Name
-            || in_array(strtolower($node->name->toString()), ['compact', 'get_defined_vars', 'extract'], true));
+        $name = $node instanceof Expr\FuncCall ? ParameterRead::functionName($node) : null;
+
+        return $name instanceof Expr || in_array($name?->toLowerString(), ['compact', 'get_defined_vars', 'extract'], true);
     }
 }

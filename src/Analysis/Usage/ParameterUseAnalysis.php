@@ -247,8 +247,9 @@ final readonly class ParameterUseAnalysis
     private function snapshot(Expr $node, array $state): array
     {
         $result = $this->children($node, $state);
-        $originalSlots = $this->parameter->variadic && $node instanceof Expr\FuncCall && ! $node->name instanceof Expr
-            && in_array($node->name->toLowerString(), ['func_get_arg', 'func_get_args'], true);
+        $name = $node instanceof Expr\FuncCall ? ParameterRead::functionName($node) : null;
+        $originalSlots = $this->parameter->variadic && ! $name instanceof Expr
+            && in_array($name?->toLowerString(), ['func_get_arg', 'func_get_args'], true);
         $result['used'] = $result['used'] || ($result['continues'] && ($result['alive'] || $originalSlots));
 
         return $result;
@@ -336,9 +337,10 @@ final readonly class ParameterUseAnalysis
 
         $result = $this->scan($inputs, $state);
         $written = $this->write($output, $result);
+        $name = ParameterRead::functionName($call);
 
         // A pattern error can leave the matches variable untouched.
-        return ! $call->name instanceof Expr && str_starts_with($call->name->toLowerString(), 'preg_')
+        return ! $name instanceof Expr && in_array($name?->toLowerString(), ['preg_match', 'preg_match_all'], true)
             ? $this->join([$result, $written]) : $written;
     }
 

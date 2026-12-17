@@ -191,7 +191,7 @@ trait TellDontAskScopes
             return true;
         }
 
-        return $node instanceof Expr\FuncCall && CallableIdentity::isInvocation($node) && ($node->name instanceof Expr || $node->name->toLowerString() === 'extract');
+        return $node instanceof Expr\FuncCall && CallableIdentity::isInvocation($node) && ($node->name instanceof Expr || ClassFactsExtractor::resolvedName($node->name)->toLowerString() === 'extract');
     }
 
     /**

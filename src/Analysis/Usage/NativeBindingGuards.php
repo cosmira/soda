@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace Cosmira\Soda\Analysis\Usage;
 
-use Cosmira\Soda\Analysis\CallableIdentity;
 use Cosmira\Soda\Analysis\Composition\FactoryDispatchPatterns;
 use PhpParser\Node;
 use PhpParser\Node\Expr;
@@ -96,12 +95,13 @@ trait NativeBindingGuards
      */
     private static function guardShadow(mixed $call): ?string
     {
-        if (! $call instanceof FuncCall || ! $call->name instanceof Name || $call->name->toLowerString() !== self::EXISTENCE_FUNCTION) {
+        $name = $call instanceof FuncCall ? ParameterRead::functionName($call) : null;
+        if (! $name instanceof Name || $name->toLowerString() !== self::EXISTENCE_FUNCTION) {
             return null;
         }
 
         /** @var Name|null $shadow */
-        $shadow = $call->name->getAttribute(self::NAMESPACED_NAME);
+        $shadow = $name->getAttribute(self::NAMESPACED_NAME);
 
         return $shadow?->toLowerString() ?? '';
     }
@@ -160,7 +160,7 @@ trait NativeBindingGuards
 
         $guard = $expression->left;
 
-        if (! $guard instanceof FuncCall || count($guard->args) !== 2 || ! CallableIdentity::isInvocation($guard)) {
+        if (! $guard instanceof FuncCall || count($guard->args) !== 2 || ! ParameterRead::functionName($guard) instanceof Name) {
             return null;
         }
 
@@ -220,8 +220,16 @@ trait NativeBindingGuards
      */
     private static function hasOpaqueBindings(Stmt\ClassMethod $method): bool
     {
-        $unsafe = (new NodeFinder)->find($method->stmts ?? [], static fn (Node $node): bool => in_array($node->getType(), ['Expr_Include', 'Expr_Eval', 'Stmt_Goto'], true) || ($node instanceof Expr\Variable && ! is_string($node->name))
-            || ($node instanceof FuncCall && CallableIdentity::isInvocation($node) && $node->name instanceof Name && $node->name->toLowerString() === 'extract'));
+        $unsafe = (new NodeFinder)->find($method->stmts ?? [], static function (Node $node): bool {
+            if ($node instanceof FuncCall) {
+                $name = ParameterRead::functionName($node);
+
+                return $name instanceof Name && $name->toLowerString() === 'extract';
+            }
+
+            return in_array($node->getType(), ['Expr_Include', 'Expr_Eval', 'Stmt_Goto'], true)
+                || ($node instanceof Expr\Variable && ! is_string($node->name));
+        });
         foreach ($unsafe as $node) {
             if (self::isOwnedBy($node, $method)) {
                 return true;
@@ -236,12 +244,8 @@ trait NativeBindingGuards
      */
     private static function hasPositionalArguments(Expr\MethodCall|Expr\NullsafeMethodCall $call): bool
     {
-        if (! CallableIdentity::isInvocation($call)) {
-            return false;
-        }
-
-        foreach ($call->getArgs() as $argument) {
-            if ($argument->name instanceof Node || $argument->unpack) {
+        foreach ($call->getRawArgs() as $argument) {
+            if (! $argument instanceof Node\Arg || $argument->name instanceof Node || $argument->unpack) {
                 return false;
             }
         }
@@ -344,7 +348,8 @@ trait NativeBindingGuards
     private static function hasTaskScopeSnapshot(Stmt\ClassMethod $method): bool
     {
         foreach ((new NodeFinder)->findInstanceOf($method->stmts ?? [], FuncCall::class) as $call) {
-            if (! $call->name instanceof Name || $call->name->toLowerString() !== 'compact' || ! CallableIdentity::isInvocation($call) || ! self::isSameClassScope($call, $method)) {
+            $name = ParameterRead::functionName($call);
+            if (! $name instanceof Name || $name->toLowerString() !== 'compact' || ! self::isSameClassScope($call, $method)) {
                 continue;
             }
 

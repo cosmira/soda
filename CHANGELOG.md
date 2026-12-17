@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+## 3.0.96 - 2026-12-17
+
+- Follow function aliases when checking parameter reads, output arguments and local variable references in trees that preserve original names.
+
 ## 3.0.95 - 2026-12-17
 
 - Resolve self and parent field types in their declaring class for delegation depth and unused parameter checks, including inherited and imported trait fields.

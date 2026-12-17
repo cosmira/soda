@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace Cosmira\Soda\Analysis\Design;
 
-use Cosmira\Soda\Analysis\CallableIdentity;
+use Cosmira\Soda\Analysis\Usage\ParameterRead;
 use PhpParser\Node;
 use PhpParser\Node\Expr;
 use PhpParser\Node\Stmt;
@@ -192,7 +192,8 @@ final class MethodFingerprints
      */
     private function doesExposeLocalNames(Expr\FuncCall $call): bool
     {
-        return CallableIdentity::isInvocation($call)
-            && (! $call->name instanceof Node\Name || in_array($call->name->toLowerString(), ['compact', 'extract', 'get_defined_vars'], true));
+        $name = ParameterRead::functionName($call);
+
+        return $name !== null && (! $name instanceof Node\Name || in_array($name->toLowerString(), ['compact', 'extract', 'get_defined_vars'], true));
     }
 }

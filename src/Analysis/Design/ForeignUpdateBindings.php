@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace Cosmira\Soda\Analysis\Design;
 
-use Cosmira\Soda\Analysis\CallableIdentity;
+use Cosmira\Soda\Analysis\Usage\ParameterRead;
 use PhpParser\Node;
 use PhpParser\Node\Expr;
 use PhpParser\Node\Stmt;
@@ -199,7 +199,8 @@ trait ForeignUpdateBindings
             return true;
         }
 
-        return $node instanceof Expr\FuncCall && $node->name instanceof Node\Name
-            && $node->name->toLowerString() === 'extract' && CallableIdentity::isInvocation($node);
+        $name = $node instanceof Expr\FuncCall ? ParameterRead::functionName($node) : null;
+
+        return ! $name instanceof Expr && $name?->toLowerString() === 'extract';
     }
 }

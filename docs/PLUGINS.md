@@ -63,6 +63,10 @@ Soda reads the resolved names of parent classes, interfaces, imported traits
 and named properties from the node attributes. Trait aliases and precedence
 rules use the same names in both resolver modes.
 
+Parameter and local variable checks also follow function imports. For example,
+after `use function parse_str as parse;`, the call `parse($query, $result)`
+writes to `$result`. Creating a callable with `parse(...)` writes nothing.
+
 Rule sets are ordinary arrays of `Check` instances. No plugin class or interface
 is needed. Use the catalog for the standard set or a selected section:
 
