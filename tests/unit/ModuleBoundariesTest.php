@@ -59,6 +59,14 @@ PHP);
         }
     }
 
+    public function testPropertySetterCanReferenceAnotherModulesInternalType(): void
+    {
+        $rule = new ModuleBoundaries('App\Modules', self::EXPORTS);
+        $source = '<?php namespace App\Modules\Audit; class Log { public string $user { set(string|\App\Modules\Access\Models\User $value) => (string) $value; } }';
+
+        self::assertCount(1, $this->findings($rule, $source));
+    }
+
     public function testSodaChecksItsRuleCategoryBoundaries(): void
     {
         $config = require __DIR__.'/../../soda.php';

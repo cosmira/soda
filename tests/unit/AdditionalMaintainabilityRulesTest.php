@@ -4,13 +4,13 @@ declare(strict_types=1);
 
 namespace Cosmira\Soda\Tests;
 
-use Cosmira\Soda\Analysis\FactCollector;
 use Cosmira\Soda\Analysis\Runner;
 use Cosmira\Soda\Config\RuleCatalog;
 use Cosmira\Soda\Config\Soda;
 use Cosmira\Soda\Contracts\Check;
 use Cosmira\Soda\Rules\Architecture\ForbiddenDependencies;
 use Cosmira\Soda\Rules\Complexity\MaxStatementsPerCallable;
+use Cosmira\Soda\Rules\Structure\MaxEfferentCoupling;
 use InvalidArgumentException;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
@@ -37,6 +37,23 @@ PHP;
         self::assertStringContainsString('App\Analysis\Worker -> App\Commands\Run', $findings[0]->message);
         self::assertSame([], $this->findings(new ForbiddenDependencies(['App\Commands' => ['App\Analysis']]), $source));
         self::assertSame([], $this->findings(new ForbiddenDependencies, $source));
+    }
+
+    public function testMemberTypesContributeToBoundariesAndCoupling(): void
+    {
+        $source = <<<'PHP'
+            <?php
+            namespace App\Analysis;
+            use App\Commands\Run as Command;
+            class Worker {
+                public const ?Command DEFAULT_COMMAND = null;
+                public string $label { set(string|\App\Commands\Text $value) => (string) $value; }
+            }
+            PHP;
+
+        $rule = new ForbiddenDependencies(['App\Analysis' => ['App\Commands']]);
+        self::assertCount(2, $this->findings($rule, $source));
+        self::assertSame([2], array_column($this->findings(new MaxEfferentCoupling(1), $source), 'value'));
     }
 
     public function testNamespaceBoundariesAndUnusedImports(): void
@@ -208,9 +225,7 @@ PHP;
         file_put_contents($path, $source);
 
         try {
-            $facts = (new FactCollector)->collect($path, $rule->requiredAnalyses());
-
-            return iterator_to_array($rule->checkFile($facts));
+            return (new Runner)->check([$path], [$rule])->violations->all();
         } finally {
             unlink($path);
         }

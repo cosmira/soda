@@ -135,9 +135,7 @@ final class CompoundVariableNameVisitor extends FactVisitor
     private function enterClass(ClassLike $class): void
     {
         $this->classStack[] = $this->class;
-        $this->class = isset($class->namespacedName)
-            ? $class->namespacedName->toString()
-            : $class->name?->toString();
+        $this->class = ($class->namespacedName ?? $class->name)?->toString();
     }
 
     /**

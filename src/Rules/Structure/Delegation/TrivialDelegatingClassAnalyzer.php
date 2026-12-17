@@ -79,9 +79,7 @@ final readonly class TrivialDelegatingClassAnalyzer
             return null;
         }
 
-        $name = isset($class->namespacedName)
-            ? $class->namespacedName->toString()
-            : $class->name?->toString();
+        $name = ($class->namespacedName ?? $class->name)?->toString();
 
         return $name === null ? null : new TrivialDelegatingClassFinding(
             $name,

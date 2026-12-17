@@ -59,6 +59,24 @@ PHP;
         self::assertSame(['A' => ['Base']], $visitor->dependenciesByClass());
     }
 
+    public function testOnlyNamedTypesInMemberSignaturesCreateEdges(): void
+    {
+        $visitor = new EfferentCouplingVisitor;
+        $this->traversePhpFile(<<<'PHP'
+            <?php
+            namespace App;
+            use Vendor\Token as Key;
+            class Config {
+                public const (Key&Readable)|null DEFAULT_KEY = null;
+                public const int LIMIT = 10;
+                public string $token { set(string|Key $value) => (string) $value; }
+                public function load(iterable $values, bool $strict): static { return $this; }
+            }
+            PHP, $visitor);
+
+        self::assertSame(['App\Config' => ['Vendor\Token', 'App\Readable']], $visitor->dependenciesByClass());
+    }
+
     public function testSelfReturnNotCountedAsExternal(): void
     {
         $code = <<<'PHP'

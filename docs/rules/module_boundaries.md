@@ -99,8 +99,9 @@ root are unchanged. A type directly under the root is not a module.
 ## Analysis boundaries
 
 The rule reuses the resolved type dependencies used by
-[forbidden_dependencies](forbidden_dependencies.md): aliases, type declarations,
-instantiation, inheritance, traits, and static references. Unused imports are
+[forbidden_dependencies](forbidden_dependencies.md): aliases, type declarations
+(including class constants and property setters), instantiation, inheritance,
+traits, and static references. Unused imports are
 ignored. Classes, traits, interfaces, and enums are checked. Each private
 dependency is reported once per owning declaration, at its declaration line,
 with both type names in the message. Referenced types do not have to be present

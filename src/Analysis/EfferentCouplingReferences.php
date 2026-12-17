@@ -8,13 +8,10 @@ use function ltrim;
 
 use PhpParser\Node;
 use PhpParser\Node\ComplexType;
-use PhpParser\Node\Identifier;
 use PhpParser\Node\IntersectionType;
 use PhpParser\Node\Name;
 use PhpParser\Node\NullableType;
 use PhpParser\Node\UnionType;
-
-use function strtolower;
 
 /**
  * Records type references (params, returns, properties) into {@see EfferentCouplingGraph}.
@@ -33,50 +30,21 @@ final readonly class EfferentCouplingReferences
     ) {}
 
     /**
-     * Ingest parsed type hint using the current analysis state.
+     * PHP-Parser represents built-in types as identifiers and class references as names.
      */
     public function recordType(Node|ComplexType|null $type): void
     {
-        $isNode = $type instanceof Node;
-        if (! $isNode) {
-            return;
-        }
-
-        if ($type instanceof NullableType) {
-            $this->recordType($type->type);
+        $member = $type instanceof NullableType ? $type->type : $type;
+        if ($member instanceof Name) {
+            $this->recordName($member);
 
             return;
         }
 
-        $isCompositeType = $type instanceof UnionType || $type instanceof IntersectionType;
-
-        if ($isCompositeType) {
-            foreach ($type->types as $inner) {
+        if ($member instanceof UnionType || $member instanceof IntersectionType) {
+            foreach ($member->types as $inner) {
                 $this->recordType($inner);
             }
-
-            return;
-        }
-
-        if ($type instanceof Identifier) {
-            $this->recordIdentifier($type);
-
-            return;
-        }
-
-        if ($type instanceof Name) {
-            $this->recordName($type);
-        }
-    }
-
-    /**
-     * Record non builtin named identifier in the current analysis scope.
-     */
-    private function recordIdentifier(Identifier $type): void
-    {
-        $isBuiltin = $this->isPhpBuiltinIdentifier($type->toLowerString());
-        if (! $isBuiltin) {
-            $this->graph->addEdge($type->toString());
         }
     }
 
@@ -85,12 +53,11 @@ final readonly class EfferentCouplingReferences
      */
     public function recordName(?Name $name): void
     {
-        $isName = $name instanceof Name;
-        if (! $isName) {
+        if (! $name instanceof Name) {
             return;
         }
 
-        $lower = strtolower($name->toString());
+        $lower = $name->toLowerString();
         $isOwnerAlias = $lower === 'self' || $lower === 'static';
 
         if ($isOwnerAlias) {
@@ -134,29 +101,5 @@ final readonly class EfferentCouplingReferences
         $s = ltrim(ClassFactsExtractor::resolvedName($name)->toString(), '\\');
 
         return $s !== '' ? $s : null;
-    }
-
-    /**
-     * Determine whether php builtin identifier applies to the supplied input.
-     */
-    private function isPhpBuiltinIdentifier(string $lower): bool
-    {
-        return isset([
-            'int'      => true,
-            'string'   => true,
-            'float'    => true,
-            'bool'     => true,
-            'array'    => true,
-            'callable' => true,
-            'iterable' => true,
-            'object'   => true,
-            'mixed'    => true,
-            'never'    => true,
-            'void'     => true,
-            'false'    => true,
-            'true'     => true,
-            'null'     => true,
-            'static'   => true,
-        ][$lower]);
     }
 }

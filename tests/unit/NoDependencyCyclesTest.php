@@ -30,6 +30,17 @@ final class NoDependencyCyclesTest extends TestCase
         }
     }
 
+    public function testTypedConstantsCanCloseAModuleCycle(): void
+    {
+        $findings = $this->findings([
+            '<?php namespace Sales; class Order { public const ?\Billing\Invoice INVOICE = null; }',
+            '<?php namespace Billing; class Invoice { function order(\Sales\Order $order) {} }',
+        ]);
+
+        self::assertCount(1, $findings);
+        self::assertStringContainsString('billing, sales', $findings[0]->message);
+    }
+
     public function testCrossFileCycleHasEvidence(): void
     {
         $findings = $this->findings([

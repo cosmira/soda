@@ -42,6 +42,8 @@ locator or nullable parameter merely to conceal the cycle. Reflection-based
 construction, serialization and custom container bindings are not simulated;
 the finding describes declared ordinary construction, not every runtime path.
 
+A typed class constant or property setter parameter can close a module cycle even if no method calls the other module.
+
 ## Examples
 
 ```php

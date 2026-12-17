@@ -37,7 +37,7 @@ class Handler
 }
 ```
 
-Unused `use` imports are ignored: only resolved type dependencies (parameter types, return types, `new`, static calls, `extends`, `use` traits) count.
+Unused `use` imports are ignored: only resolved type dependencies (parameter types including property setters, typed class constants, return types, `new`, static calls, `extends`, `use` traits) count.
 
 The ❌ case is reported only with a configured mapping such as the one below; with an empty or missing `$forbidden` mapping the rule imposes no boundaries.
 

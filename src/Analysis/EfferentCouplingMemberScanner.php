@@ -5,15 +5,14 @@ declare(strict_types=1);
 namespace Cosmira\Soda\Analysis;
 
 use PhpParser\Node;
-use PhpParser\Node\Expr\ArrowFunction;
 use PhpParser\Node\Expr\ClassConstFetch;
-use PhpParser\Node\Expr\Closure;
 use PhpParser\Node\Expr\Instanceof_;
 use PhpParser\Node\Expr\New_;
 use PhpParser\Node\Expr\StaticCall;
 use PhpParser\Node\Expr\StaticPropertyFetch;
 use PhpParser\Node\Stmt\Catch_;
-use PhpParser\Node\Stmt\ClassMethod;
+use PhpParser\Node\Stmt\ClassConst;
+use PhpParser\Node\Stmt\Function_;
 use PhpParser\Node\Stmt\Property;
 
 /** Collects type references from member signatures, class operands and catches. */
@@ -31,13 +30,12 @@ final readonly class EfferentCouplingMemberScanner
      */
     public function enter(Node $node): void
     {
-        if ($node instanceof Property) {
+        if ($node instanceof Property || $node instanceof ClassConst) {
             $this->types->recordType($node->type);
         }
 
-        $isCallable = $node instanceof ClassMethod || $node instanceof Closure || $node instanceof ArrowFunction;
-        if ($isCallable) {
-            foreach ($node->params as $parameter) {
+        if ($node instanceof Node\FunctionLike && ! $node instanceof Function_) {
+            foreach ($node->getParams() as $parameter) {
                 $this->types->recordType($parameter->type);
             }
 

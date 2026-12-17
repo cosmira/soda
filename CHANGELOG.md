@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+## 3.0.103 - 2026-12-17
+
+- Include typed class constants and property setter parameters in coupling, dependency restrictions, module boundaries and cycle detection.
+
 ## 3.0.102 - 2026-12-17
 
 - Count statements in nested blocks without counting the braces or jump labels.
