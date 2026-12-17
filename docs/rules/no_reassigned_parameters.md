@@ -14,6 +14,8 @@ Inside that closure, `$input =& $other` or `global $input` redirects later write
 to a different binding. In `foreach ($items as &$input)`, writes in the loop
 body target the current element. The original capture can still be active
 after the loop when the iterable was empty.
+A detached name stays local for the rest of that branch. Other branches and
+later statements can still write through the capture.
 
 A native function can replace an input through an output argument.
 For example, `parse_str($query, $input)` replaces `$input` with the parsed array.

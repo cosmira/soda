@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+## 3.0.120 - 2026-12-17
+
+- Track detached closure references within each branch independently.
+
 ## 3.0.119 - 2026-12-17
 
 - Distinguish writes through captured parameters from local reference rebinding in closures.
