@@ -257,7 +257,7 @@ final class QualityCommand extends Command
         $paths = [];
 
         foreach ($requested as $exclude) {
-            if (str_starts_with($exclude, '/') || preg_match('~^[A-Za-z]:[\\\\/]~', $exclude) === 1) {
+            if (str_starts_with($exclude, '/') || preg_match('~^[A-Za-z]:/~', $exclude) === 1) {
                 $paths[] = $exclude;
 
                 continue;
@@ -285,7 +285,8 @@ final class QualityCommand extends Command
      */
     private function withoutExcludedFiles(array $files, array $directories, array $requested, array $suffixes): array
     {
-        $exclude = $this->exclusionPaths($directories, $requested);
+        $paths = str_replace('\\', '/', $requested);
+        $exclude = $this->exclusionPaths($directories, $paths);
         foreach ($exclude as $path) {
             throw_unless(FnmatchPathExclusion::isValidOperand($path), ConfigException::class, 'Invalid --exclude path or pattern.');
         }
@@ -295,7 +296,7 @@ final class QualityCommand extends Command
             ...array_filter(array_map(realpath(...), $exclude), is_string(...)),
         ];
 
-        $basenames = array_filter($requested, static fn (string $path): bool => basename($path) === $path);
+        $basenames = array_filter($paths, static fn (string $path): bool => basename($path) === $path);
         $patterns = array_filter([...$exclude, ...$basenames], static fn (string $path): bool => strpbrk($path, '*?[') !== false);
         $exclusion = new FnmatchPathExclusion(array_values($patterns), []);
         $excluded = array_fill_keys($excludedFiles, true);

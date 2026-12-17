@@ -172,7 +172,8 @@ Each call to `withPaths()`, `exclude()` or `with()` validates the whole batch
 before adding entries. A rejected batch leaves earlier calls intact.
 
 Relative exclusions expand against each source root. Absolute exclusions apply
-directly. A basename mask such as `*.blade.php` matches files at every depth.
+directly. Both forward slashes and backslashes separate directories in exclusion
+paths and masks. A basename mask such as `*.blade.php` matches files at every depth.
 A mask with a directory component such as `generated/Skip*.php` matches files
 directly inside that directory under each source root, including relative roots
 such as `.`. Directory exclusions include their descendants without matching siblings with

@@ -766,7 +766,7 @@ PHP);
             mkdir($project['dir'].'/'.$directory);
             file_put_contents($project['dir'].'/'.$directory.'/Example.php', "<?php\n");
         }
-        $fixtures = ['notes.txt', 'generated-code/SkipMe.php', 'View.blade.php', 'generated-code/View.blade.php', 'generated-code/View.blade.php.php', 'OnlyRoot.php', 'generated-code/OnlyRoot.php'];
+        $fixtures = ['notes.txt', 'generated-code/SkipMe.php', 'generated-code/Explicit.php', 'View.blade.php', 'generated-code/View.blade.php', 'generated-code/View.blade.php.php', 'OnlyRoot.php', 'generated-code/OnlyRoot.php'];
         foreach ($fixtures as $file) {
             file_put_contents($project['dir'].'/'.$file, "<?php\n");
         }
@@ -798,7 +798,7 @@ PHP);
             $artisan = new ConsoleApplication($container, new Dispatcher($container), '8.0');
             $artisan->setAutoExit(false);
             $artisan->add($container->make(QualityCommand::class));
-            $arguments = ['command' => 'quality', '--exclude' => ['cli-excluded']];
+            $arguments = ['command' => 'quality', '--exclude' => ['cli-excluded', 'generated-code\\Explicit.php']];
             if ($cliPattern) {
                 $arguments['--exclude'][] = '*.blade.php';
                 $arguments['--exclude'][] = 'generated-code/Skip*.php';

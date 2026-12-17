@@ -42,7 +42,8 @@ final readonly class FnmatchPathExclusion
             throw_unless(self::isValidOperand($pattern), InvalidArgumentException::class, 'Invalid exclusion pattern or prefix.');
         }
 
-        $this->patterns = array_values(array_unique([...$patterns, ...array_map($this->resolvedPattern(...), $patterns)]));
+        $masks = str_replace('\\', '/', $patterns);
+        $this->patterns = array_values(array_unique([...$masks, ...array_map($this->resolvedPattern(...), $masks)]));
     }
 
     /**
@@ -185,7 +186,7 @@ final readonly class FnmatchPathExclusion
     private function isExcludedByPattern(string $file): bool
     {
         $normalized = str_replace('\\', '/', $file);
-        $base = basename($file);
+        $base = basename($normalized);
         $flags = $this->fnmatchFlags();
 
         foreach ($this->patterns as $pattern) {

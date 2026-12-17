@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Cosmira\Soda;
 
 use Cosmira\Soda\Support\FnmatchPathExclusion;
+use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
 
 final class FnmatchPathExclusionTest extends TestCase
@@ -57,9 +58,20 @@ final class FnmatchPathExclusionTest extends TestCase
         rmdir($dir);
     }
 
-    public function testRelativeMasksMatchAbsoluteFilesOnlyInTheirDirectory(): void
+    #[TestWith(['Foo.php', 'src\\Foo.php', true])]
+    #[TestWith(['src\\*.php', 'src/Foo.php', true])]
+    #[TestWith(['src\\*.php', 'src\\nested\\Foo.php', false])]
+    #[TestWith(['src\\*.php', 'src*.php', false])]
+    public function testPathSeparatorsInFileMasks(string $mask, string $file, bool $expected): void
     {
-        $policy = new FnmatchPathExclusion(['tests/unit/Fnmatch*.php'], []);
+        self::assertSame($expected, (new FnmatchPathExclusion([$mask], []))->isExcludedPath($file));
+    }
+
+    #[TestWith(['tests/unit/Fnmatch*.php'])]
+    #[TestWith(['tests\\unit\\Fnmatch*.php'])]
+    public function testRelativeMasksMatchAbsoluteFilesOnlyInTheirDirectory(string $mask): void
+    {
+        $policy = new FnmatchPathExclusion([$mask], []);
 
         self::assertTrue($policy->isExcludedPath(__FILE__));
         self::assertFalse($policy->isExcludedPath(dirname(__DIR__).'/other/'.basename(__FILE__)));

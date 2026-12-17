@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+## 3.0.142 - 2026-12-18
+
+- Match exclusion paths, filename masks and basenames consistently with either directory separator.
+
 ## 3.0.141 - 2026-12-18
 
 - Recognize local conditions in assigned ternaries and keep shared condition fingerprints compact.
