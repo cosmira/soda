@@ -61,7 +61,7 @@ trait NativeBindingGuards
      */
     private static function dispatchVariable(Expr\MethodCall|Expr\NullsafeMethodCall $call, Stmt\ClassMethod $method): ?string
     {
-        if (! $call->var instanceof Expr\Variable || $call->var->name !== self::THIS_VARIABLE || ! self::isOwnedBy($call, $method)) {
+        if ($method->isStatic() || self::variableName($call->var) !== self::THIS_VARIABLE || ! self::isInvokedBy($call, $method)) {
             return null;
         }
 

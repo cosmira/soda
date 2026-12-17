@@ -51,6 +51,14 @@ trait FactoryDispatchPatterns
     }
 
     /**
+     * Callable references and partial applications do not invoke the factory.
+     */
+    private static function isInvokedBy(Node $call, Stmt\ClassMethod $method): bool
+    {
+        return CallableIdentity::isInvocation($call) && self::isOwnedBy($call, $method);
+    }
+
+    /**
      * Closures can relay a reference through multiple enclosing scopes.
      */
     private static function bindingOwner(Node $node): ?Node

@@ -61,6 +61,8 @@ A trailing comment does not change the result.
 
 Observed virtual dispatch preserves a creation hook: another method calls the
 factory through `$this` or `static`, and a descendant can replace its behavior.
+Creating a callable or partially applying a method does not count as a call.
+When a variable selects the method, its assignment must reach the call.
 A trait's methods can also be replaced by its consuming class, including calls
 through `self`. Inlining construction would bypass that dispatch. These hooks
 are recognized from declarations and call sites, without relying on factory names.

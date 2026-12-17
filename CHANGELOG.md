@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+## 3.0.127 - 2026-12-17
+
+- Exclude callable references, partial applications and unrelated selector assignments from observed factory calls.
+
 ## 3.0.126 - 2026-12-17
 
 - Report trivial factories called through computed instance method names when the class or method is final or the method is private.

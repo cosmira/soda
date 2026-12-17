@@ -45,6 +45,16 @@ final class NoTrivialFactoriesTest extends TestCase
         yield 'computed private factory' => ['class Builder { function build() { $method = "product"; return $this->$method(); } private function product() { return new Product; } }', 1];
         yield 'computed trait hook' => ['trait Builder { function build() { $method = "product"; return $this->$method(); } private function product() { return new Product; } }', 0];
         yield 'computed selector matches both open and final methods' => ['class Builder { function build($driver) { $method = "create".$driver."Driver"; return $this->$method(); } final protected function createSyncDriver() { return new Product; } protected function createAsyncDriver() { return new Product; } }', 1];
+        yield 'local factory reference' => ['class Builder { function build() { return $this->product(...); } protected function product() { return new Product; } }', 1];
+        yield 'local factory static reference' => ['class Builder { function build() { return static::product(...); } protected static function product() { return new Product; } }', 1];
+        yield 'local selector reference' => ['class Builder { function build() { $method = "product"; return $this->$method(...); } protected function product() { return new Product; } }', 1];
+        yield 'local selector conditional assignment' => ['class Builder { function build($method, $flag) { if ($flag) { $method = "product"; return null; } return $this->$method(); } protected function product() { return new Product; } }', 1];
+        yield 'local selector in static context' => ['class Builder { static function build() { $method = "product"; return $this->$method(); } protected function product() { return new Product; } }', 1];
+        if (class_exists(ArgPlaceholder::class)) {
+            yield 'local factory partial application' => ['class Builder { function build() { return $this->product(?); } protected function product($input) { return new Product($input); } }', 1];
+            yield 'local selector partial application' => ['class Builder { function build() { $method = "product"; return $this->$method(?); } protected function product($input) { return new Product($input); } }', 1];
+        }
+
         yield 'protected instance hook' => ['class Builder { function build($value) { return $this->product($value); } protected function product($value) { return new Product($value); } }', 0];
         yield 'public instance hook' => ['class Builder { function build($value) { return $this->product($value); } public function product($value) { return new Product($value); } }', 0];
         yield 'trait creation hook' => ['trait Builder { function build($value) { return $this->product($value); } protected function product($value) { return new Product($value); } }', 0];

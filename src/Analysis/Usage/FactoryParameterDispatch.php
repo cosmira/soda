@@ -61,23 +61,18 @@ trait FactoryParameterDispatch
     {
         $patterns = [];
         foreach ($class->getMethods() as $method) {
-            $finder = new NodeFinder;
-            $nodes = $method->stmts ?? [];
-            $assignments = $finder->findInstanceOf($nodes, Assign::class);
+            $assignments = null;
             foreach (self::instanceCalls($method) as $call) {
-                $selector = self::dispatchVariable($call, $method);
-                if ($selector === null) {
+                if (self::dispatchVariable($call, $method) === null) {
                     continue;
                 }
 
-                $matches = array_filter($assignments, static fn (Assign $assignment): bool => $assignment->var instanceof Expr\Variable
-                    && $assignment->var->name === $selector
-                    && $assignment->getStartFilePos() < $call->getStartFilePos() && self::isOwnedBy($assignment, $method));
-                if (count($matches) !== 1) {
+                $assignments ??= (new NodeFinder)->findInstanceOf($method->stmts ?? [], Assign::class);
+                $assignment = self::ownSelector($call, $method, $assignments);
+                if (! $assignment instanceof Assign || ! self::doesAssignmentDominate($assignment, $call)) {
                     continue;
                 }
 
-                $assignment = array_shift($matches);
                 $pattern = self::selectorPattern($assignment->expr, null);
                 if ($pattern !== null && str_replace('.*', '', $pattern) !== '') {
                     $patterns[] = '/^'.$pattern.self::PATTERN_END;
@@ -268,13 +263,15 @@ trait FactoryParameterDispatch
 
         $owner = ($class->namespacedName ?? $class->name)->toLowerString();
         $dispatches = [];
+        $assignments = null;
         foreach ($calls as $call) {
             $selector = $call->name;
             if ($selector instanceof Identifier || ! self::isOwnPositionalCall($call, $method)) {
                 continue;
             }
 
-            $assignment = self::ownSelector($call, $method);
+            $assignments ??= (new NodeFinder)->findInstanceOf($method->stmts ?? [], Assign::class);
+            $assignment = self::ownSelector($call, $method, $assignments);
             $pattern = self::boundedSelector($assignment->expr ?? $selector, $method);
             $guards = $assignment instanceof Assign ? self::selectorGuards($assignment, $call, $method) : [];
             if ($pattern !== null && $guards !== null) {
@@ -286,16 +283,17 @@ trait FactoryParameterDispatch
     }
 
     /**
-     * One preceding lexical assignment must select a positional call on this receiver.
+     * One preceding lexical assignment must select the method on this receiver.
+     *
+     * @param Assign[] $assignments
      */
-    private static function ownSelector(Expr\MethodCall|Expr\NullsafeMethodCall $call, ClassMethod $method): ?Assign
+    private static function ownSelector(Expr\MethodCall|Expr\NullsafeMethodCall $call, ClassMethod $method, array $assignments): ?Assign
     {
         $selector = $call->name;
         if (! $selector instanceof Expr\Variable) {
             return null;
         }
 
-        $assignments = (new NodeFinder)->findInstanceOf($method->stmts ?? [], Assign::class);
         $matches = array_filter($assignments, static fn (Assign $node): bool => $node->var instanceof Expr\Variable
             && $node->var->name === $selector->name && $node->getEndFilePos() < $call->getStartFilePos() && self::isOwnedBy($node, $method));
 
@@ -364,7 +362,7 @@ trait FactoryParameterDispatch
         $receiver = $fields['var'] ?? null;
         $isThis = $receiver instanceof Expr\Variable && $receiver->name === self::THIS_VARIABLE && ! $method->isStatic();
         $isLateBound = self::isReplaceableClassCall($fields['class'] ?? null, $class);
-        if ($name === null || ! self::isOwnedBy($call, $method)) {
+        if ($name === null || ! self::isInvokedBy($call, $method)) {
             return null;
         }
 
