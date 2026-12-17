@@ -122,6 +122,25 @@ PHP);
         (new FactCollector())->collect($file);
     }
 
+    public function testMovedDeclarationsUseTheirCurrentParentsDuringCollection(): void
+    {
+        $source = '<?php class Root {} class Moved {} if (enabled()) { class Conditional {} }';
+        $nodes = (new ParserFactory)->createForNewestSupportedVersion()->parse($source);
+        self::assertNotNull($nodes);
+        $nodes[1]->setAttribute('parent', $nodes[2]);
+        $parser = $this->createStub(Parser::class);
+        $parser->method('parse')->willReturn($nodes);
+        $file = $this->tempFile($source);
+
+        try {
+            $facts = (new FactCollector($parser))->collect($file, ['naming']);
+            self::assertSame(['Root' => true, 'Moved' => true, 'Conditional' => false],
+                array_column($facts->metrics['naming']['types'], 'unconditional', 'name'));
+        } finally {
+            unlink($file);
+        }
+    }
+
     public function testInjectedParserMayPreserveOriginalStatementKeys(): void
     {
         $parser = $this->createStub(Parser::class);

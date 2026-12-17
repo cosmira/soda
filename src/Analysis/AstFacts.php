@@ -94,6 +94,11 @@ final class AstFacts
             'compoundNames'  => self::isRequired($required, 'naming') ? new CompoundVariableNameVisitor() : null,
         ];
 
+        // ParentConnectingVisitor only replaces links below the roots.
+        foreach ($nodes as $root) {
+            $root->setAttribute('parent', null);
+        }
+
         $traverser = new NodeTraverser(new NameResolver(), new ParentConnectingVisitor(), ...array_values(array_filter($scans)));
         $traverser->traverse($nodes);
 

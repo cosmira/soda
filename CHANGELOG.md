@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+## 3.0.122 - 2026-12-17
+
+- Clear stale root parents before collecting metrics from transformed syntax trees.
+
 ## 3.0.121 - 2026-12-17
 
 - Ignore unreachable returns and jumps inside nested branches of broad exception handlers.
