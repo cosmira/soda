@@ -30,6 +30,9 @@ final class PreferNullCoalesceAssignmentTest extends TestCase
         yield 'array dimension' => ['function initialize(array $cache) { $cache["key"] = $cache["key"] ?? []; }', 1];
         yield 'variable name may invoke string conversion' => ['$$name = $$name ?? 2;', 0];
         yield 'static property name may invoke string conversion' => ['Record::$$name = Record::$$name ?? 2;', 0];
+        yield 'simple class variable' => ['$class::$key = $class::$key ?? 2;', 1];
+        yield 'class conversion may invoke user code' => ['((string) $name)::$key = ((string) $name)::$key ?? 2;', 0];
+        yield 'concatenation may invoke user code' => ['("Prefix".$name)::$key = ("Prefix".$name)::$key ?? 2;', 0];
         yield 'fixed static property' => ['Record::$key = Record::$key ?? 2;', 1];
         yield 'nested property target stays outside' => ['final class Context { private string $scope = "value"; function initialize() { ${$this->scope} = ${$this->scope} ?? 1; } }', 0];
         yield 'declared property fetch' => ['final class Context { private ?string $scope = null; function initialize() { $this->scope = $this->scope ?? "web"; } }', 1];

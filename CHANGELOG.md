@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Avoid suggesting ??= for static properties when computing the class name can run user code twice.
+
 ## 3.0.75 - 2026-12-17
 
 - Preserve PHP stream hook parameters across inherited methods and trait aliases. Recognize literal class names and static::class in final wrappers. Keep checking extra arguments and non-public or static helpers.

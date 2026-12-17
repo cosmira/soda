@@ -36,12 +36,14 @@ final readonly class StateWriteSearch
      */
     public static function hasStateWriteOrCall(Node $node): bool
     {
-        return self::hasStateWrite($node) || self::hasMatch($node, static fn (Node $inner): bool => $inner instanceof Expr\CallLike
-            || in_array($inner->getType(), ['Expr_PreInc', 'Expr_PostInc', 'Expr_PreDec', 'Expr_PostDec'], true)
-            || ($inner instanceof Expr\Variable && ! is_string($inner->name))
-            || ($inner instanceof Expr\StaticPropertyFetch && ! $inner->name instanceof Identifier)
-            || ($inner instanceof Expr\PropertyFetch && ($inner !== $node || ! self::isPlainProperty($inner)))
-            || ($inner instanceof Expr\ArrayDimFetch && ! self::isInertArrayTarget($inner)));
+        return match (true) {
+            $node instanceof Expr\Variable            => ! is_string($node->name),
+            $node instanceof Expr\PropertyFetch       => ! self::isPlainProperty($node),
+            $node instanceof Expr\ArrayDimFetch       => ! self::isInertArrayTarget($node),
+            $node instanceof Expr\StaticPropertyFetch => ! $node->name instanceof Identifier
+                || (! $node->class instanceof Node\Name && (! $node->class instanceof Expr\Variable || ! is_string($node->class->name))),
+            default => true,
+        };
     }
 
     /**
