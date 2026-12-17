@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+## 3.0.82 - 2026-12-17
+
+- Follow switch label evaluation, fallthrough and nested jumps when checking for unused parameters.
+
 ## 3.0.81 - 2026-12-17
 
 - Ignore email addresses when looking for imported names in PHPDoc. Preserve annotations and inline links.

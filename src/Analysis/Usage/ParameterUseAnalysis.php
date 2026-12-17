@@ -11,7 +11,7 @@ use PhpParser\Node\Stmt;
 /**
  * Tracks reads of an incoming parameter before its value is definitely overwritten.
  *
- * @phpstan-type State array{alive: bool, used: bool, continues: bool}
+ * @phpstan-type State array{alive: bool, used: bool, continues: bool, jumps?: array<int, bool>}
  */
 final readonly class ParameterUseAnalysis
 {
@@ -43,6 +43,17 @@ final readonly class ParameterUseAnalysis
     {
         if (in_array($node->getType(), ['Stmt_Class', 'Stmt_Interface', 'Stmt_Trait', 'Stmt_Enum', 'Stmt_Function'], true)) {
             return $state;
+        }
+
+        if (in_array($node->getType(), ['Stmt_Break', 'Stmt_Continue'], true)) {
+            $level = get_object_vars($node)['num']->value ?? 1;
+            if (! is_int($level)) {
+                return $state;
+            }
+
+            $target = $node->getType() === 'Stmt_Continue' ? -$level : $level;
+
+            return ['alive' => false, 'used' => false, 'continues' => false, 'jumps' => [$target => $state['alive']]];
         }
 
         if ($node instanceof Stmt\Foreach_) {
@@ -87,11 +98,15 @@ final readonly class ParameterUseAnalysis
         // An exception can reach finally before the try body overwrites an input.
         $finally = $this->scan($node->finally->stmts, $state);
 
-        return [
+        $jumps = $finally['continues'] ? $joined['jumps'] ?? [] : [];
+        $outgoing = array_map(static fn (bool $alive): bool => $alive && $finally['alive'], $jumps);
+
+        return $this->mergeJumps([
+            'jumps'     => $finally['jumps'] ?? [],
             'alive'     => $joined['alive'] && $finally['alive'],
             'used'      => $joined['used'] || $finally['used'],
             'continues' => $joined['continues'] && $finally['continues'],
-        ];
+        ], $outgoing);
     }
 
     /**
@@ -137,7 +152,7 @@ final readonly class ParameterUseAnalysis
     }
 
     /**
-     * A switch selects alternative entry points rather than executing every case in order.
+     * Test labels in order before selecting default. Fallthrough skips the next test.
      *
      * @param State $state
      *
@@ -146,18 +161,21 @@ final readonly class ParameterUseAnalysis
     private function switchPaths(Stmt\Switch_ $node, array $state): array
     {
         $remaining = $this->scan([$node->cond], $state);
-        $paths = [];
-        $hasDefault = false;
-        foreach ($node->cases as $case) {
-            $hasDefault = $hasDefault || $case->cond === null;
-            $paths[] = $this->scan([$case->cond, ...$case->stmts], $remaining);
+        $entries = [];
+        foreach ($node->cases as $index => $case) {
+            if ($case->cond !== null) {
+                $remaining = $this->scan([$case->cond], $remaining);
+                $entries[$index] = $remaining;
+            }
         }
 
-        if (! $hasDefault) {
-            $paths[] = $remaining;
+        $path = $this->join([]);
+        foreach ($node->cases as $index => $case) {
+            $entry = $entries[$index] ?? $remaining;
+            $path = $this->scan($case->stmts, $this->join([$path, $entry]));
         }
 
-        return $this->join($paths);
+        return count($entries) === count($node->cases) ? $this->join([$path, $remaining]) : $path;
     }
 
     /**
@@ -404,10 +422,86 @@ final readonly class ParameterUseAnalysis
                 continue;
             }
 
-            $result = $this->node($node, $result);
+            $result = $this->step($node, $result);
         }
 
         return $result;
+    }
+
+    /**
+     * A jump leaves the current statement list. Sibling paths may still enter nested loops.
+     *
+     * @param State $state
+     *
+     * @return State
+     */
+    private function step(Node $node, array $state): array
+    {
+        $pending = $state['jumps'] ?? [];
+        if ($pending !== []) {
+            $state['jumps'] = [];
+        }
+        $result = $this->node($node, $state);
+        if (in_array($node->getType(), ['Stmt_While', 'Stmt_For'], true)) {
+            $result = $this->join([$state, $result]);
+        }
+        if (in_array($node->getType(), ['Stmt_Switch', 'Stmt_While', 'Stmt_For', 'Stmt_Foreach', 'Stmt_Do'], true)) {
+            $result = $this->leaveLevel($result);
+        }
+
+        return $pending === [] ? $result : $this->mergeJumps($result, $pending);
+    }
+
+    /**
+     * Positive levels break, negative levels continue. Both count loops and switches.
+     *
+     * @param State $state
+     *
+     * @return State
+     */
+    private function leaveLevel(array $state, bool $beforeCondition = false): array
+    {
+        $outer = [];
+        foreach ($state['jumps'] ?? [] as $level => $alive) {
+            if ($beforeCondition && $level !== -1) {
+                $outer[$level] = $alive;
+
+                continue;
+            }
+
+            if (abs($level) > 1) {
+                $outer[$level - ($level <=> 0)] = $alive;
+
+                continue;
+            }
+
+            $state['continues'] = true;
+            $state['alive'] = $state['alive'] || $alive;
+        }
+
+        $state['jumps'] = $outer;
+
+        return $state;
+    }
+
+    /**
+     * A surviving input on any path to a jump target can be read after it.
+     *
+     * @param State            $state
+     * @param array<int, bool> $jumps
+     *
+     * @return State
+     */
+    private function mergeJumps(array $state, array $jumps): array
+    {
+        $pending = $state['jumps'] ?? [];
+        foreach ($jumps as $level => $alive) {
+            $pending[$level] = $alive || ($pending[$level] ?? false);
+        }
+
+        $state['jumps'] = $pending;
+
+        return $state;
     }
 
     /**
@@ -421,6 +515,7 @@ final readonly class ParameterUseAnalysis
     {
         $result = ['alive' => false, 'used' => false, 'continues' => false];
         foreach ($paths as $path) {
+            $result = $this->mergeJumps($result, $path['jumps'] ?? []);
             $result['used'] = $result['used'] || $path['used'];
             $result['alive'] = $result['alive'] || ($path['alive'] && $path['continues']);
             $result['continues'] = $result['continues'] || $path['continues'];
@@ -440,6 +535,10 @@ final readonly class ParameterUseAnalysis
     {
         $result = $state;
         foreach ($node->getSubNodeNames() as $field) {
+            if ($field === 'cond' && $node->getType() === 'Stmt_Do') {
+                $result = $this->leaveLevel($result, beforeCondition: true);
+            }
+
             $child = get_object_vars($node)[$field];
             if ($node->getType() === 'Stmt_Expression' && $child instanceof Expr && $child->getType() === 'Expr_Variable') {
                 continue;
@@ -455,12 +554,6 @@ final readonly class ParameterUseAnalysis
         $isExit = in_array($node->getType(), ['Stmt_Return', 'Expr_Throw', 'Expr_Exit'], true);
         if ($isExit) {
             $result['continues'] = false;
-        }
-
-        $canBypass = in_array($node->getType(), ['Stmt_While', 'Stmt_For'], true);
-        if ($canBypass) {
-            $result['alive'] = $result['alive'] || $state['alive'];
-            $result['continues'] = $state['continues'];
         }
 
         return $result;
