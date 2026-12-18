@@ -38,6 +38,7 @@ final class ComplexityVisitor extends FactVisitor
             $name = null;
             if (($node instanceof ClassMethod || $node instanceof Function_) && $node->getStmts() !== null) {
                 $name = AnonymousClassBoundary::isDirectMember($node) ? 'anonymous class' : CallableIdentity::name($node);
+                $name = CallableIdentity::metricKey($node, $name, $this->result);
                 $this->result[$name] = 1;
             }
 

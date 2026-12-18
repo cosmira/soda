@@ -30,6 +30,8 @@ final class NoRepeatedStringLiteralsTest extends TestCase
             ["send('id'); send('id'); send('id');", 0],
             ["send(''); send(''); send('');", 0],
             ["send('   '); send('   '); send('   ');", 0],
+            ['send("\f\f\f"); send("\f\f\f"); send("\f\f\f");', 0],
+            ['send("\0\0\0"); send("\0\0\0"); send("\0\0\0");', 1],
             ["send('123'); send('123'); send('123');", 1],
             ["send('123'); send('123'); send('123'); send('0123'); send('0123'); send('0123');", 2],
             ["send('status'); send(\"status\"); send('status');", 1],

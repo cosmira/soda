@@ -10,7 +10,7 @@ A parameter is the documented name for the caller's input. Assigning to it (`$in
 
 In a property setter, PHP supplies `$value` when the setter omits its parameter. The same rules apply to that input and to an explicitly named parameter.
 
-Removing a parameter with `unset($input)` also loses the original binding. Soda reports the removal explicitly. Check for later reads. Keep an intentional release when it frees memory or breaks a reference cycle. Removing an array element with `unset($input['key'])` keeps the binding and passes this check. Inside a closure that captures `&$input`, assigning a new value changes the outer input. Calling `unset($input)` there only detaches the local name.
+Removing a parameter with `unset($input)` also loses the original binding. Soda reports the removal explicitly. Check for later reads. Keep an intentional release when it frees memory or breaks a reference cycle. Removing an array element with `unset($input['key'])` keeps the binding and passes this check. Inside a closure that captures `&$input`, assigning a new value changes the outer input. Calling `unset($input)` there only detaches the local name. A reference in `[&$input] = $items` or `foreach ($items as [&$input])` also redirects the local name. Later writes change the array element.
 
 Inside that closure, `$input =& $other` or `global $input` redirects later writes
 to a different binding. In `foreach ($items as &$input)`, writes in the loop

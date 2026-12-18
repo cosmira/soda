@@ -141,6 +141,20 @@ final class NoReassignedParametersTest extends TestCase
     #[TestWith(['foreach ($items as &$input) { $input++; }', 0])]
     #[TestWith(['foreach ($items as &$input) {} $input++;', 1])]
     #[TestWith(['foreach ($items as $input) { $input++; }', 2])]
+    #[TestWith(['foreach ($items as [&$input]) { $input++; }', 0])]
+    #[TestWith(['foreach ($items as [&$input]) {} $input++;', 1])]
+    #[TestWith(['foreach ($items as [$input]) { $input++; }', 2])]
+    #[TestWith(['[&$input] = $items; $input++;', 0])]
+    #[TestWith(['list(, list(&$input)) = $items; $input++;', 0])]
+    #[TestWith(['[&$input] = $items[$input++]; $input++;', 1])]
+    #[TestWith(['[$input, &$input] = $items; $input++;', 1])]
+    #[TestWith(['[&$input, $input] = $items; $input++;', 0])]
+    #[TestWith(['foreach ($items as $input => &$input) { $input++; }', 0])]
+    #[TestWith(['foreach ($items as $input => [&$input]) { $input++; }', 0])]
+    #[TestWith(['[[&$input]] = $items; $input++;', 0])]
+    #[TestWith(['foreach ($items as $keys[$input++] => &$input) {}', 0])]
+    #[TestWith(['foreach ($items as $keys[$input++] => [&$input]) {}', 0])]
+    #[TestWith(['foreach ($items as $keys[$input++] => &$other) {}', 1])]
     public function testCapturedWritesFollowTheReferenceBinding(string $body, int $count): void
     {
         $source = '<?php function run($input) { $f = function () use (&$input) { '.$body.' }; }';
@@ -269,6 +283,8 @@ final class NoReassignedParametersTest extends TestCase
             ['try { work(); } catch (Exception $input) {}', 1],
             ['try { work(); } catch (Exception) {}', 0],
             ['[$input, $other] = pair();', 1],
+            ['[&$input] = $items;', 1],
+            ['foreach ($items as [&$input]) {}', 1],
             ['list(, $input) = pair();', 1],
             ['[[$input], $other] = nested();', 1],
             ['static $input = 1;', 1],

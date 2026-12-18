@@ -37,6 +37,28 @@ final class FactCollectorTest extends TestCase
         }
     }
 
+    #[TestWith(['BODY', 'run'])]
+    #[TestWith(['class Job { BODY }', 'Job::run'])]
+    public function testConditionalDeclarationsKeepSeparateMeasurements(string $wrapper, string $name): void
+    {
+        $complex = 'function run($n) { if ($n) { if ($n > 1) { return 2; } return 1; } return 0; }';
+        $simple = 'function run() { return 0; }';
+        $source = str_replace('BODY', $complex, $wrapper).' } else { '.str_replace('BODY', $simple, $wrapper);
+        $file = $this->tempFile('<?php if (FLAG) { '.$source.' }');
+
+        try {
+            $facts = (new FactCollector)->collect($file, ['complexity', 'nesting', 'returns', 'cognitive']);
+            $rows = iterator_to_array($facts->rows('method'));
+            self::assertSame([$name, $name], array_column($rows, 'name'));
+            self::assertSame([3, 1], array_column($rows, 'complexity'));
+            self::assertSame([2, 0], array_column($rows, 'nesting'));
+            self::assertSame([3, 1], array_column($rows, 'returns'));
+            self::assertSame([3, 0], array_column($rows, 'cognitive_complexity'));
+        } finally {
+            unlink($file);
+        }
+    }
+
     public function testParseCountsSingleLineSourceWithoutNewline(): void
     {
         $file = $this->tempFile('<?php echo 1;');

@@ -76,6 +76,18 @@ final class CallableIdentity
     }
 
     /**
+     * Conditional declarations can share a qualified name and a source line.
+     *
+     * @internal
+     *
+     * @param array<string, mixed> $rows
+     */
+    public static function metricKey(Node $node, string $name, array $rows): string
+    {
+        return array_key_exists($name, $rows) ? $name.'@'.$node->getStartFilePos() : $name;
+    }
+
+    /**
      * Use resolved names for declarations and named function calls, and source positions for anonymous scopes.
      */
     public static function name(Node $node): string

@@ -66,6 +66,15 @@ final class NoCatchAllExceptionsTest extends TestCase
         yield 'reachable void return in alternative' => ['if (failed()) { throw $error; } else { return; }', 1];
         yield 'unreachable statement in fallback branch' => ['if (failed()) { return false; trace(); } else { throw $error; }', 0];
         yield 'finally always translates failure' => ['try { logFailure(); } finally { throw new Failure; }', 0];
+        yield 'finally replaces bare return' => ['try { return; } finally { return false; }', 0];
+        yield 'finally rethrows after bare return' => ['try { return; } finally { throw $error; }', 0];
+        yield 'finally replaces nested catch return' => ['try { work(); } catch (RuntimeException) { return; } finally { throw $error; }', 0];
+        yield 'conditional finally leaves bare return' => ['try { return; } finally { if (failed()) { throw $error; } }', 1];
+        yield 'bare return in finally replaces throw' => ['try { throw $error; } finally { return; }', 1];
+        yield 'return exit skips finally' => ['try { return exit(1); } finally { return; }', 0];
+        yield 'ordinary call still reaches finally' => ['try { return recover(); } finally { return; }', 1];
+        yield 'exit skips finally' => ['try { exit(1); } finally { return; }', 0];
+        yield 'conditional exit can reach finally' => ['try { if (failed()) { exit(1); } } finally { return; }', 1];
         yield 'finally only sometimes translates failure' => ['try { logFailure(); } finally { if (failed()) { throw new Failure; } }', 1];
         yield 'nested fallback returns on success and failure' => ['try { return recover($error); } catch (RuntimeException $nested) { return []; }', 0];
         yield 'nested fallback translates failure' => ['try { return recover($error); } catch (RuntimeException $nested) { throw $nested; }', 0];

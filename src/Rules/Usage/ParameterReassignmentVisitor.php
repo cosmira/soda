@@ -18,6 +18,11 @@ use PhpParser\NodeVisitorAbstract;
 final class ParameterReassignmentVisitor extends NodeVisitorAbstract
 {
     /**
+     * FileFacts connects each variable to its binding site before traversal.
+     */
+    private const PARENT_ATTRIBUTE = 'parent';
+
+    /**
      * True marks a parameter declared here. False marks a captured reference.
      *
      * @var array<string, bool>
@@ -93,7 +98,7 @@ final class ParameterReassignmentVisitor extends NodeVisitorAbstract
             $this->enterBlock($node);
         }
 
-        if (! $node instanceof Expr\AssignRef) {
+        if (! $this->isDeferredWrite($node)) {
             $this->recordWrites($node);
         }
 
@@ -116,72 +121,108 @@ final class ParameterReassignmentVisitor extends NodeVisitorAbstract
     }
 
     /**
-     * PHP evaluates unset targets in order. An earlier offset can still write a captured input.
+     * The right-hand side can still write the original capture.
+     */
+    private function isDeferredWrite(Node $node): bool
+    {
+        return $node instanceof Expr\AssignRef || ($node instanceof Expr\Assign && $node->var instanceof Expr\List_);
+    }
+
+    /**
+     * PHP binds the loop value before assigning the key, even when both use the same name.
      */
     private function recordWrites(Node $node): void
     {
-        if ($this->active === [] || $node instanceof Node\Stmt\Unset_) {
+        if ($this->active === [] || $node instanceof Node\Stmt\Unset_ || $node instanceof Node\Stmt\Foreach_) {
             return;
         }
 
-        $parent = $node->getAttribute('parent');
-        $unset = $node instanceof Expr\Variable && $parent instanceof Node\Stmt\Unset_;
-        $this->detachLoopValue($node, $parent);
+        $parent = $node->getAttribute(self::PARENT_ATTRIBUTE);
+        $unset = $parent instanceof Node\Stmt\Unset_;
+        $owner = $node;
         $targets = $unset ? [$node] : ParameterWriteTargets::from($node);
-        $bindings = [];
-        foreach ($targets as $target) {
-            $bindings += ParameterWriteTargets::bindings($target);
+        if ($parent instanceof Node\Stmt\Foreach_ && ($parent->keyVar ?? $parent->valueVar) === $node) {
+            $owner = $parent;
+            $targets = array_reverse(ParameterWriteTargets::from($parent));
         }
 
-        foreach (array_intersect_key($bindings, $this->active) as $name => $line) {
-            if (! $this->active[$name] && $this->isLocalBinding($node, $name, $unset)) {
-                if ($this->doesDetach($node, $parent, $name)) {
-                    unset($this->active[$name]);
-                }
+        $bindings = [];
+        foreach ($targets as $target) {
+            $bindings += $this->bindings($target, $owner);
+        }
 
-                continue;
-            }
-
+        foreach ($bindings as $name => $line) {
             $this->writes[] = ['name' => $name, 'line' => $line, 'unset' => $unset];
         }
     }
 
     /**
-     * Replacing the local alias does not write through the original reference.
+     * Destructuring can write a capture before a later element redirects the same name.
+     *
+     * @return array<string, int>
      */
-    private function isLocalBinding(Node $node, string $name, bool $unset): bool
+    private function bindings(Node $target, Node $owner): array
     {
-        if ($node instanceof Node\Stmt\Foreach_) {
-            return $node->byRef && $node->valueVar instanceof Expr\Variable && $node->valueVar->name === $name;
+        if ($target instanceof Expr\List_) {
+            $bindings = [];
+            foreach ($target->items as $item) {
+                if ($item === null) {
+                    continue;
+                }
+
+                $bindings += $this->bindings($item->value, $owner);
+            }
+
+            return $bindings;
         }
 
-        return $unset || $node instanceof Node\Stmt\Global_ || $node instanceof Expr\AssignRef;
+        $bindings = [];
+        foreach (ParameterWriteTargets::bindings($target) as $name => $line) {
+            $parameter = $this->active[$name] ?? null;
+            if ($parameter === null) {
+                continue;
+            }
+
+            if ($parameter || ! $this->isLocalBinding($target)) {
+                $bindings[$name] = $line;
+
+                continue;
+            }
+
+            if ($this->doesDetach($owner, $name)) {
+                unset($this->active[$name]);
+            }
+        }
+
+        return $bindings;
     }
 
     /**
-     * The iterable and key are evaluated before the loop value replaces a capture.
+     * Replacing the local alias does not write through the original reference.
      */
-    private function detachLoopValue(Node $node, mixed $parent): void
+    private function isLocalBinding(Node $target): bool
     {
-        if (! $parent instanceof Node\Stmt\Foreach_ || ! $parent->byRef || $parent->valueVar !== $node) {
-            return;
-        }
+        $parent = $target->getAttribute(self::PARENT_ATTRIBUTE);
 
-        if ($node instanceof Expr\Variable && is_string($node->name) && ($this->active[$node->name] ?? null) === false) {
-            unset($this->active[$node->name]);
-        }
+        return match (true) {
+            $parent instanceof Node\ArrayItem     => $parent->byRef,
+            $parent instanceof Node\Stmt\Foreach_ => $parent->byRef && $parent->valueVar === $target,
+            default                               => $parent instanceof Node && in_array($parent->getType(), ['Stmt_Unset', 'Stmt_Global', 'Expr_AssignRef'], true),
+        };
     }
 
     /**
      * Conditional rebinding can leave the original capture attached after the branch.
      */
-    private function doesDetach(Node $node, mixed $parent, string $name): bool
+    private function doesDetach(Node $node, string $name): bool
     {
-        if ($node instanceof Expr\AssignRef && $node->expr instanceof Expr\Variable && $node->expr->name === $name) {
+        if ($node instanceof Expr\AssignRef && array_key_exists($name, ParameterWriteTargets::bindings($node->expr))) {
             return false;
         }
 
-        return $node instanceof Node\Stmt\Global_ || $parent instanceof Node\Stmt\Unset_ || $parent instanceof Node\Stmt\Expression;
+        $parent = $node->getAttribute(self::PARENT_ATTRIBUTE);
+
+        return $node instanceof Node\Stmt || ($parent instanceof Node\Stmt && in_array($parent->getType(), ['Stmt_Unset', 'Stmt_Expression'], true));
     }
 
     /**
@@ -229,8 +270,7 @@ final class ParameterReassignmentVisitor extends NodeVisitorAbstract
      */
     public function leaveNode(Node $node): ?int
     {
-        if ($node instanceof Expr\AssignRef) {
-            // The right-hand side can still write the original capture.
+        if ($this->isDeferredWrite($node)) {
             $this->recordWrites($node);
         }
 

@@ -6,8 +6,6 @@ namespace Cosmira\Soda\Analysis;
 
 use PhpParser\Node;
 use PhpParser\Node\Stmt\Catch_;
-use PhpParser\Node\Stmt\ClassMethod;
-use PhpParser\Node\Stmt\Function_;
 use PhpParser\Node\Stmt\Return_;
 use PhpParser\Node\Stmt\TryCatch;
 
@@ -81,21 +79,16 @@ final class CallableMetricsVisitor extends FactVisitor
      */
     private function openCallable(Node $node): void
     {
-        $isNamed = $node instanceof ClassMethod || $node instanceof Function_;
-        if (! $isNamed) {
+        $name = $this->resolveMethodName($node);
+        if ($name === null) {
             $this->enterClosure();
             $this->tracker->enterClosure();
 
             return;
         }
 
-        $name = $this->enterMethodScope($node);
-        if ($name === null) {
-            $this->tracker->enterClosure();
-
-            return;
-        }
-
+        $name = CallableIdentity::metricKey($node, $name, $this->returns);
+        $this->methodScopes[] = $name;
         $this->tracker->startMethod($name, $node->getStartLine());
         $this->returns[$name] = 0;
         $this->tryCatch[$name] = 0;
@@ -135,6 +128,10 @@ final class CallableMetricsVisitor extends FactVisitor
         $method = $this->currentMethod();
         if ($method === null && AnonymousClassBoundary::isInside($node)) {
             return;
+        }
+
+        if ($method !== null) {
+            $method = explode('@', $method, 2)[0];
         }
 
         $owner = $method === null ? null : strstr($method, '::', true);

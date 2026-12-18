@@ -92,6 +92,6 @@ final class NoRepeatedStringLiterals extends Check
     private function isRepeated(string $value, int $count): bool
     {
         return $count >= $this->minOccurrences && strlen($value) >= $this->minLength
-            && trim($value) !== '' && ! in_array($value, $this->ignoredStrings, true);
+            && trim($value, " \t\n\r\v\f") !== '' && ! in_array($value, $this->ignoredStrings, true);
     }
 }

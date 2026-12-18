@@ -217,27 +217,15 @@ final class StructureVisitor extends FactVisitor
      */
     private function handleClassMethod(ClassMethod $node): void
     {
-        if ($this->isSkippedMethod($node)) {
-            return;
-        }
-
         $owner = $node->getAttribute(self::PARENT);
-        $class = $owner instanceof ClassLike ? ($owner->namespacedName ?? null)?->toString() : null;
-        if ($class === null) {
+        if (! $owner instanceof ClassLike || $node->stmts === null) {
             return;
         }
 
-        $this->recordCallable($node, $class.'::'.$node->name->toString());
-    }
-
-    /**
-     * Interface members, anonymous-class members and abstract declarations carry no body facts.
-     */
-    private function isSkippedMethod(ClassMethod $node): bool
-    {
-        return $node->getAttribute(self::PARENT) instanceof Interface_
-            || AnonymousClassBoundary::isDirectMember($node)
-            || $node->isAbstract();
+        $class = ($owner->namespacedName ?? null)?->toString();
+        if ($class !== null) {
+            $this->recordCallable($node, $class.'::'.$node->name->toString());
+        }
     }
 
     /**
@@ -252,7 +240,12 @@ final class StructureVisitor extends FactVisitor
             $row['readonlyDataFields'] = $readonlyDataFields;
         }
 
-        $this->methods[$name] = $row;
+        $key = CallableIdentity::metricKey($node, $name, $this->methods);
+        if ($key !== $name) {
+            $row['name'] = $name;
+        }
+
+        $this->methods[$key] = $row;
     }
 
     /**

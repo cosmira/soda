@@ -280,7 +280,7 @@ final class BehaviorComposition
     private function mergeTrait(array &$base, array &$sources, string $name, array $trait): void
     {
         $ambiguous = $base['ambiguousProperties'] ?? [];
-        foreach ($this->redeclarations($base, $trait) as $property) {
+        foreach (array_keys($this->redeclarations($base, $trait)) as $property) {
             $base['unknown'][] = 'trait property compatibility unresolved '.$property;
             $ambiguous[$property] = true;
         }
@@ -357,9 +357,8 @@ final class BehaviorComposition
         $ambiguous = ($base['ambiguousProperties'] ?? []) + ($own['ambiguousProperties'] ?? []);
         $inheritedReads = $base['blockedReads'] ?? [];
         $inheritedTypes = $base['propertyTypes'] ?? [];
-        $visibility = $base['properties'];
-        foreach ($this->redeclarations($base, $own) as $property) {
-            if ($visibility[$property] === 'private') {
+        foreach ($this->redeclarations($base, $own) as $property => $visibility) {
+            if ($visibility === 'private') {
                 unset($inheritedReads[$property], $inheritedTypes[$property]);
             }
 
@@ -428,7 +427,7 @@ final class BehaviorComposition
      * @param Surface $base
      * @param Surface $own
      *
-     * @return list<string>
+     * @return array<string, string> Inherited visibility by redeclared property.
      */
     private function redeclarations(array $base, array $own): array
     {
@@ -436,9 +435,9 @@ final class BehaviorComposition
         $baseOrigins = $base['propertyOrigins'] ?? [];
         $ownOrigins = $own['propertyOrigins'] ?? [];
         $conflicts = [];
-        foreach (array_keys($duplicates) as $property) {
+        foreach ($duplicates as $property => $visibility) {
             if (($baseOrigins[$property] ?? null) !== ($ownOrigins[$property] ?? null)) {
-                $conflicts[] = $property;
+                $conflicts[$property] = $visibility;
             }
         }
 

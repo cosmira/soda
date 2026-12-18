@@ -66,13 +66,13 @@ trait CallableScopes
     /**
      * Resolve the qualified callable name, excluding abstract and anonymous class members.
      */
-    protected function resolveMethodName(ClassMethod|Function_ $node): ?string
+    protected function resolveMethodName(Node $node): ?string
     {
         if ($node instanceof Function_) {
             return ($node->namespacedName ?? null)?->toString();
         }
 
-        if ($node->stmts === null) {
+        if (! $node instanceof ClassMethod || $node->stmts === null) {
             return null;
         }
 

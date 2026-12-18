@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+## 3.0.145 - 2026-12-18
+
+- Keep separate metrics and constructor policies for conditional declarations with the same name.
+- Respect unconditional returns and throws in finally when checking broad catches.
+- Track references in destructuring assignments and foreach loops inside closures.
+- Count repeated NUL bytes as binary data and ignore form feed whitespace.
+
 ## 3.0.144 - 2026-12-18
 
 - Preserve variadic parameters required by inherited contracts even after extra optional parameters.

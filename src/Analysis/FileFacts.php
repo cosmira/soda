@@ -113,7 +113,7 @@ use PhpParser\NodeVisitor\ParentConnectingVisitor;
  *   commentedCode?: list<array{line: int, text: string}>
  * }
  * @phpstan-type ExpressionRow array{
- *   name?: string, line?: int|null, nesting_line?: int|null,
+ *   name?: string, line?: int|null, nesting_line?: int|null, args?: int, readonlyDataFields?: int,
  *   public_methods?: int, public_method_names?: list<string>,
  *   cognitive_contributions?: list<array{line: int, increment: int, reason: string}>,
  *   ...<string, int|string|null|list<string>|list<array{line: int, count: int}>>
@@ -217,7 +217,7 @@ final readonly class FileFacts
             yield [
                 ...$row,
                 'path'      => str_replace('\\', '/', $this->path),
-                'name'      => $name,
+                'name'      => $row['name'] ?? $name,
                 'namespace' => $row['namespace'] ?? ($separator === false ? '' : substr($owner, 0, $separator)),
             ];
         }

@@ -14,6 +14,9 @@ use Cosmira\Soda\Reporting\Violation;
 use Cosmira\Soda\Rules\ExpressionCheck;
 use Cosmira\Soda\Support\ConfigException;
 
+/**
+ * @phpstan-import-type ExpressionRow from FileFacts
+ */
 #[Rule(
     label: 'Arguments:',
     advice: 'Move behavior to the owner of its data. Use a value object when related arguments share meaning, operations or an invariant; avoid a wrapper solely to reduce this count.',
@@ -54,34 +57,31 @@ final class MaxArguments extends ExpressionCheck
             return;
         }
 
-        yield from $this->findings($file);
+        yield from parent::checkFile($file);
     }
 
     /**
-     * Apply local data and explicit protocol exceptions to candidate measurements.
+     * Conditional constructors with the same name can promote different fields.
      *
-     * @return iterable<Violation>
+     * @return iterable<ExpressionRow>
      */
-    private function findings(FileFacts $file): iterable
+    #[\Override]
+    protected function rows(FileFacts $file): iterable
     {
         $nativeContracts = $file->metrics['argumentContracts'] ?? NativeStreamContract::signatures($file->nodes);
-        foreach (parent::checkFile($file) as $violation) {
-            $name = $violation->method ?? '';
-            $identity = strtolower(ltrim($name, '\\'));
+        foreach (parent::rows($file) as $row) {
+            $identity = strtolower(ltrim($row['name'] ?? '', '\\'));
             $nativeArity = $nativeContracts[$identity] ?? 0;
-            if (array_key_exists($identity, $this->contracts) || $violation->value <= $nativeArity) {
+            if (array_key_exists($identity, $this->contracts) || (array_key_exists('args', $row) && $row['args'] <= $nativeArity)) {
                 continue;
             }
 
-            $methods = $file->metrics['methods'];
-            $method = $methods[$name] ?? [];
-            $fields = $method['readonlyDataFields'] ?? null;
-            $isDataShape = $fields !== null && $this->properties?->canContain($fields);
-            if ($isDataShape) {
+            $fields = $row['readonlyDataFields'] ?? null;
+            if ($fields !== null && $this->properties?->canContain($fields)) {
                 continue;
             }
 
-            yield $violation;
+            yield $row;
         }
     }
 
@@ -98,7 +98,7 @@ final class MaxArguments extends ExpressionCheck
         $arities = $contracts->originArities((new BehaviorComposition)->project($project));
 
         foreach ($project->files as $path => $facts) {
-            foreach ($this->findings(new FileFacts($path, '', [], $facts)) as $finding) {
+            foreach (parent::checkFile(new FileFacts($path, '', [], $facts)) as $finding) {
                 if (! $this->isAboveArity($finding, $contracts, $arities)) {
                     continue;
                 }

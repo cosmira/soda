@@ -232,6 +232,10 @@ final class NoCatchAllExceptions extends Check
             return false;
         }
 
+        if ($node instanceof Stmt\TryCatch && $this->doesExitProcess($node)) {
+            return false;
+        }
+
         $kind = $node->getType();
         if ($node instanceof Stmt\Return_) {
             return ! $node->expr instanceof Node;
@@ -254,12 +258,31 @@ final class NoCatchAllExceptions extends Check
     }
 
     /**
+     * A direct exit or die bypasses both catch and finally. A throw does not.
+     */
+    private function doesExitProcess(Stmt\TryCatch $node): bool
+    {
+        $first = StatementLists::executable($node->stmts)[0] ?? null;
+        $expression = $first !== null && property_exists($first, 'expr') ? $first->expr : null;
+
+        return $expression instanceof Node
+            && in_array($expression->getType(), ['Expr_Exit', 'Expr_FuncCall'], true)
+            && StatementLists::isExit($expression);
+    }
+
+    /**
      * An exit ends its own statement list. Sibling branches still run on other paths.
      *
      * @return iterable<Node>
      */
     private function reachableChildren(Node $node): iterable
     {
+        if ($node instanceof Stmt\TryCatch && $node->finally instanceof Node && StatementLists::doesEndWithExit($node->finally->stmts)) {
+            yield $node->finally;
+
+            return;
+        }
+
         foreach (get_object_vars($node) as $key => $value) {
             foreach (is_array($value) ? $value : [$value] as $child) {
                 if (! $child instanceof Node) {

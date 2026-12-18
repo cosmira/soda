@@ -13,6 +13,21 @@ use PHPUnit\Framework\TestCase;
 
 final class ReadonlyDataConstructorArgumentsTest extends TestCase
 {
+    public function testConditionalConstructorsUseTheirOwnPromotedFields(): void
+    {
+        $findings = $this->violations(<<<'PHP'
+            <?php
+            if (FLAG) {
+                final readonly class Data { function __construct(public int $a, public int $b, public int $c, public int $d) {} }
+            } else {
+                class Data { function __construct($a, $b, $c, $d) {} }
+            }
+            PHP);
+
+        self::assertSame(['Data::__construct'], array_column($findings, 'method'));
+        self::assertSame([5], array_column($findings, 'line'));
+    }
+
     public function testAllowsPublicPromotedStateOnFinalReadonlyDataCarrier(): void
     {
         self::assertSame([], $this->violations(<<<'PHP'

@@ -55,7 +55,8 @@ final class MaxBooleanConditions extends Check
             return;
         }
 
-        foreach ($file->metrics['methods'] as $name => $method) {
+        foreach ($file->metrics['methods'] as $key => $method) {
+            $name = $method['name'] ?? $key;
             foreach ($method['boolean_conditions'] ?? [] as $condition) {
                 if ($condition['count'] > $this->limit) {
                     $owner = strstr($name, '::', true);

@@ -56,7 +56,8 @@ final class CognitiveComplexity
                 $this->scan($statement, 0);
             }
 
-            $result[$this->name] = [
+            $key = CallableIdentity::metricKey($callable, $this->name, $result);
+            $result[$key] = [
                 'name'                    => $this->name, 'line' => $callable->getStartLine(),
                 'cognitive_complexity'    => array_sum(array_column($this->contributions, 'increment')),
                 'cognitive_contributions' => $this->contributions,
