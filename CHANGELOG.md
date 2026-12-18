@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+## 3.0.144 - 2026-12-18
+
+- Preserve variadic parameters required by inherited contracts even after extra optional parameters.
+
 ## 3.0.143 - 2026-12-18
 
 - Bound dependency copies and nested array descriptors in representation research. Report truncated analysis when copies exceed the work budget.

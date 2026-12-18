@@ -23,6 +23,7 @@ A trait method can participate in an override under its original name or a
 visible alias. A private alias creates no obligation for a subclass.
 
 A variadic parameter covers all positional arguments from its declaration onward.
+If an interface declares `run(...$args)`, an implementation like `run($first = null, ...$rest)` must keep `...$rest` even when it uses only `$first`.
 In `run($first, ...$rest)`, `func_get_arg(2)` reads an argument from `$rest`.
 Replacing the local array does not change the original arguments returned by `func_get_args()`.
 

@@ -7,6 +7,7 @@ namespace Cosmira\Soda;
 use Cosmira\Soda\Analysis\Runner;
 use Cosmira\Soda\Config\Soda;
 use Cosmira\Soda\Rules\Usage\NoUnusedParameters;
+use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
 
 final class InheritedParameterContractsTest extends TestCase
@@ -99,6 +100,32 @@ final class InheritedParameterContractsTest extends TestCase
             '<?php abstract class ParentType { abstract public function __construct($input); }',
             '<?php class Child extends ParentType { public function __construct($unused) {} }',
         ]));
+    }
+
+    #[TestWith(['interface Contract { function run(...$args); } class Job implements Contract { BODY }'])]
+    #[TestWith(['abstract class Base { abstract public function run(...$args); } class Job extends Base { BODY }'])]
+    #[TestWith(['trait Contract { abstract private function run(...$args); } class Job { use Contract; private BODY }'])]
+    #[TestWith(['trait Contract { abstract public function run(...$args); } class Job { use Contract; BODY }'])]
+    #[TestWith(['interface Contract { function run(...$args); } trait Task { BODY } class Job implements Contract { use Task; }'])]
+    #[TestWith(['interface Contract { function run(...$args); } class Base { BODY } class Job extends Base implements Contract {}'])]
+    #[TestWith(['interface Contract { function __construct(...$args); } class Job implements Contract { function __construct($first = null, ...$rest) { consume($first); } }'])]
+    public function testVariadicContractSurvivesExtraOptionalPositions(string $source): void
+    {
+        $body = 'function run($first = null, ...$rest) { return $first; }';
+        self::assertSame([], $this->findings(['<?php '.str_replace('BODY', $body, $source)]));
+    }
+
+    public function testOnlyTheVariadicTailIsProtectedBeyondTheInheritedArity(): void
+    {
+        $findings = $this->findings(['<?php
+            interface Contract { function run(...$args); }
+            class Job implements Contract { function run($first = null, $extra = null, ...$rest) { return $first; } }
+            interface Fixed { function run($first); }
+            class Other implements Fixed { function run($first, ...$optional) { return $first; } }
+        ']);
+        self::assertCount(2, $findings);
+        self::assertStringContainsString('$extra', $findings[0]->message);
+        self::assertStringContainsString('$optional', $findings[1]->message);
     }
 
     public function testBaseInputUsedByPolymorphicOverrideIsPreserved(): void

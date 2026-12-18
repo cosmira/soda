@@ -259,7 +259,7 @@ final readonly class InheritedParameterContracts
         $owner = strtolower($class);
         $name = strtolower($method);
 
-        return max($this->inherited($owner, $name), $this->traitRequirement($owner, $name));
+        return $this->requiredArity($owner, $name);
     }
 
     /**
@@ -288,8 +288,7 @@ final readonly class InheritedParameterContracts
                 $arities[$origin] = max(
                     $arities[$origin] ?? 0,
                     $native[$name] ?? 0,
-                    $this->inherited($class, $name, $inheritedFrom),
-                    $this->traitRequirement($class, $name),
+                    $this->requiredArity($class, $name, $inheritedFrom),
                 );
             }
         }
@@ -326,22 +325,30 @@ final readonly class InheritedParameterContracts
     }
 
     /**
-     * A base implementation may ignore input used by a polymorphic implementation.
+     * An override may require a variadic tail or read an input ignored by the base implementation.
      */
     public function isUsedByOverride(?string $class, ?string $method, int $position): bool
     {
-        if ($class === null || $method === null || strtolower($method) === self::CONSTRUCTOR) {
+        if ($class === null || $method === null) {
             return false;
         }
 
         $owner = strtolower($class);
         $name = strtolower($method);
         $ownSignature = $this->signature($owner, $name);
-        if (($ownSignature['private'] ?? true) || ! array_key_exists('origin', $ownSignature)) {
+        if (! array_key_exists('origin', $ownSignature)) {
             return false;
         }
 
         $variadicPosition = $ownSignature['variadicPosition'] ?? null;
+        if ($position === $variadicPosition && $this->isVariadicRequired($owner, $name)) {
+            return true;
+        }
+
+        if ($ownSignature['private'] || $name === self::CONSTRUCTOR) {
+            return false;
+        }
+
         foreach ($this->overrides($owner, $name, $ownSignature['origin']) as $signature) {
             if ($this->isPositionNeeded($position, $variadicPosition, $signature)) {
                 return true;
@@ -451,20 +458,69 @@ final readonly class InheritedParameterContracts
 
         return [
             'arity'               => $signature->getNumberOfParameters(),
+            'variadicPosition'    => $signature->isVariadic() ? $signature->getNumberOfParameters() - 1 : null,
             'private'             => $signature->isPrivate(),
             'constructorContract' => $native->isInterface() || $signature->isAbstract(),
         ];
     }
 
     /**
-     * Abstract imports constrain an implementing body even when that body's class has its own declaration.
+     * A child can attach an interface to the same inherited implementation.
+     *
+     * @param array<string, true> $seen
      */
-    private function traitRequirement(string $class, string $method): int
+    private function isVariadicRequired(string $class, string $method, ?string $inheritedFrom = null, array &$seen = []): bool
     {
-        $signatures = $this->importedTraitSignatures($this->types[$class] ?? [], $method);
-        $required = array_filter($signatures, static fn (array $signature): bool => $signature['abstract'] ?? false);
+        $seen[$class] = true;
+        foreach ($this->requirements($class, $method, $inheritedFrom) as $signature) {
+            if (($signature['variadicPosition'] ?? null) !== null) {
+                return true;
+            }
+        }
 
-        return max([0, ...array_column($required, self::ARITY)]);
+        if ($this->signature($class, $method)['private'] ?? false) {
+            return false;
+        }
+
+        foreach ($this->children[$class] ?? [] as $child) {
+            if (array_key_exists($child, $seen) || $this->signature($child, $method) !== []) {
+                continue;
+            }
+
+            if ($this->isVariadicRequired($child, $method, $class, $seen)) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /**
+     * Fixed positions are counted independently of any required variadic tail.
+     */
+    private function requiredArity(string $class, string $method, ?string $inheritedFrom = null): int
+    {
+        $arity = 0;
+        foreach ($this->requirements($class, $method, $inheritedFrom) as $signature) {
+            $arity = max($arity, $signature['arity']);
+        }
+
+        return $arity;
+    }
+
+    /**
+     * Abstract imports constrain an implementing body even when its class declares the method.
+     *
+     * @return iterable<Signature>
+     */
+    private function requirements(string $class, string $method, ?string $inheritedFrom): iterable
+    {
+        yield from $this->inherited($class, $method, $inheritedFrom);
+        foreach ($this->importedTraitSignatures($this->types[$class] ?? [], $method) as $signature) {
+            if ($signature['abstract'] ?? false) {
+                yield $signature;
+            }
+        }
     }
 
     /**
@@ -566,10 +622,13 @@ final readonly class InheritedParameterContracts
      */
     private function abstractSignature(array $signatures): array
     {
+        $variadics = array_filter(array_column($signatures, 'variadicPosition'), is_int(...));
+
         return [
-            'arity'    => max(array_column($signatures, self::ARITY)),
-            'private'  => ! in_array(false, array_column($signatures, 'private'), true),
-            'abstract' => true, 'constructorContract' => true,
+            'variadicPosition' => $variadics === [] ? null : min($variadics),
+            'arity'            => max(array_column($signatures, self::ARITY)),
+            'private'          => ! in_array(false, array_column($signatures, 'private'), true),
+            'abstract'         => true, 'constructorContract' => true,
         ];
     }
 
@@ -577,11 +636,12 @@ final readonly class InheritedParameterContracts
      * Traverse inherited contracts with cycle protection for incomplete source.
      *
      * @param array<string, true> $visited
+     *
+     * @return iterable<Signature>
      */
-    private function inherited(string $class, string $method, ?string $inheritedFrom = null, array &$visited = []): int
+    private function inherited(string $class, string $method, ?string $inheritedFrom = null, array &$visited = []): iterable
     {
         $visited[$class] = true;
-        $arity = 0;
         $declaration = $this->types[$class] ?? [];
         foreach ($declaration['parents'] ?? [] as $parent) {
             if ($parent === $inheritedFrom || array_key_exists($parent, $visited)) {
@@ -590,12 +650,10 @@ final readonly class InheritedParameterContracts
 
             $signature = $this->signature($parent, $method);
             if ($signature !== [] && ! $signature['private'] && ($method !== self::CONSTRUCTOR || $signature['constructorContract'])) {
-                $arity = max($arity, $signature['arity']);
+                yield $signature;
             }
 
-            $arity = max($arity, $this->inherited($parent, $method, null, $visited));
+            yield from $this->inherited($parent, $method, null, $visited);
         }
-
-        return $arity;
     }
 }
