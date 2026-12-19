@@ -112,7 +112,7 @@ final class RepresentationFacts
     {
         $calls = [];
         $returned = [];
-        foreach (self::tries($nodes) as [$try, $following, $parent, $scope]) {
+        foreach (self::tries($nodes) as [$try, $following, $parent, $scope, $class]) {
             $retry = self::retryCatch($try, $parent, $scope);
             if ($retry !== null) {
                 $returned[$retry] = true;
@@ -131,7 +131,7 @@ final class RepresentationFacts
                     ] + $call;
                 }
 
-                if (self::doesReturnCatchValue($body, $following)) {
+                if (self::doesReturnCatchValue($body, $following, $class)) {
                     $returned[$position] = true;
                 }
             }
@@ -256,9 +256,9 @@ final class RepresentationFacts
      *
      * @param array<array-key, mixed> $nodes
      *
-     * @return iterable<array{Stmt\TryCatch, ?Return_, ?Node, ?Node}>
+     * @return iterable<array{Stmt\TryCatch, ?Return_, ?Node, ?Node, ?string}>
      */
-    private static function tries(array $nodes, ?Node $parent = null, ?Node $scope = null): iterable
+    private static function tries(array $nodes, ?Node $parent = null, ?Node $scope = null, ?string $class = null): iterable
     {
         $siblings = array_values($nodes);
         foreach ($siblings as $index => $node) {
@@ -267,9 +267,10 @@ final class RepresentationFacts
             }
 
             if ($node instanceof Stmt\TryCatch) {
-                yield [$node, self::followingReturn($node, $siblings, $index), $parent, $scope];
+                yield [$node, self::followingReturn($node, $siblings, $index), $parent, $scope, $class];
             }
 
+            $owner = self::lexicalClass($node, $class);
             $fields = get_object_vars($node);
             foreach ($node->getSubNodeNames() as $field) {
                 $child = $fields[$field] ?? null;
@@ -277,9 +278,21 @@ final class RepresentationFacts
                     continue;
                 }
 
-                yield from self::tries(is_array($child) ? $child : [$child], $node, $parent);
+                yield from self::tries(is_array($child) ? $child : [$child], $node, $parent, $owner);
             }
         }
+    }
+
+    /**
+     * Closures inherit the class scope; named functions and unknown trait consumers do not.
+     */
+    private static function lexicalClass(Node $node, ?string $enclosing): ?string
+    {
+        if ($node instanceof Stmt\ClassLike) {
+            return $node->getType() === 'Stmt_Class' ? ($node->namespacedName ?? $node->name)?->toLowerString() : null;
+        }
+
+        return $node instanceof Stmt\Function_ ? null : $enclosing;
     }
 
     /**
@@ -308,7 +321,7 @@ final class RepresentationFacts
      *
      * @param list<Stmt> $body
      */
-    private static function doesReturnCatchValue(array $body, ?Return_ $following): bool
+    private static function doesReturnCatchValue(array $body, ?Return_ $following, ?string $class): bool
     {
         if (! $following?->expr instanceof Node) {
             return false;
@@ -333,7 +346,7 @@ final class RepresentationFacts
             return false;
         }
 
-        $value = self::expression($following->expr, null, $remaining);
+        $value = self::expression($following->expr, $class, $remaining);
         $variables = self::returnedVariables($value);
         $name = $target['name'];
 

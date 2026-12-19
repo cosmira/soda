@@ -413,6 +413,9 @@ final class NoCatchAllExceptionsTest extends TestCase
         yield 'commented empty statement before work' => ['function target() { '.$try.' /* fallback */ ; record(); return $result; }', 1];
         yield 'direct local fallback' => ['function target() { '.$try.' return $result; }', 0];
         yield 'class caller carries fallback in explicit allocation' => ['class Consumer { public function target() { '.$try.' return new Outcome($result); } }', 0];
+        yield 'lexical self carries fallback' => ['final class Result { public function __construct(public mixed $value) {} public static function target() { '.$try.' return new self(value: $result); } }', 0];
+        yield 'late static construction stays unresolved' => ['class Result { public function __construct(public mixed $value) {} public static function target() { '.$try.' return new static($result); } }', 1];
+        yield 'closure retains lexical self' => ['final class Result { public function __construct(public mixed $value) {} public static function target() { return static function () { '.$try.' return new self($result); }; } }', 0];
         yield 'named constructor value carries fallback' => ['function target() { '.$try.' return new Outcome(value: $result); }', 0];
         yield 'mixed arguments carry nested fallback' => ['function target() { '.$try.' return new Outcome(false, data: ["error" => $result]); }', 0];
         yield 'named argument discards fallback' => ['function target() { '.$try.' return new Outcome(value: null); }', 1];

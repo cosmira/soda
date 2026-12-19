@@ -62,7 +62,7 @@ that unchanged local in the next executable return statement. A commented
 empty statement between the catch and the return does not count as work.
 The return may carry
 the local directly, in a native array value, or in an explicitly named new
-object's positional or named arguments, such as `new Outcome(value: $result)`.
+object's positional or named arguments, such as `new Outcome(value: $result)`. A `new self(...)` return inside a named class can carry the same fallback.
 Other arguments must be local values, literals or native arrays. Intervening statements, conditional definitions, calls or nested
 allocations in the return expression, references, colliding array keys and an
 enclosing `finally` leave this path unproved. A fallback that is then discarded
