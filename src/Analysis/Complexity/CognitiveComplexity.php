@@ -166,15 +166,33 @@ final class CognitiveComplexity
     private function localMethodName(Node $node): ?string
     {
         $name = match (true) {
-            $node instanceof Expr\MethodCall, $node instanceof Expr\NullsafeMethodCall                                        => $node->var instanceof Expr\Variable && $node->var->name === 'this' ? $node->name : null,
-            $node instanceof Expr\StaticCall && $node->class instanceof Node\Name && $node->class->toLowerString() === 'self' => $node->name,
-            default                                                                                                           => null,
+            $node instanceof Expr\MethodCall, $node instanceof Expr\NullsafeMethodCall => $this->isLocalReceiver($node->var) ? $node->name : null,
+            $node instanceof Expr\StaticCall                                           => $this->isLocalReceiver($node->class) ? $node->name : null,
+            default                                                                    => null,
         };
 
-        if ($name instanceof Node\Identifier) {
-            return $name->toLowerString();
+        return match (true) {
+            $name instanceof Node\Identifier     => $name->toLowerString(),
+            $name instanceof Node\Scalar\String_ => strtolower($name->value),
+            default                              => null,
+        };
+    }
+
+    /**
+     * A literal variable name can name the same receiver as $this.
+     */
+    private function isLocalReceiver(Node $receiver): bool
+    {
+        if ($receiver instanceof Node\Name) {
+            return $receiver->toLowerString() === 'self';
         }
 
-        return $name instanceof Node\Scalar\String_ ? strtolower($name->value) : null;
+        if (! $receiver instanceof Expr\Variable) {
+            return false;
+        }
+
+        $name = $receiver->name instanceof Node\Scalar\String_ ? $receiver->name->value : $receiver->name;
+
+        return $name === 'this';
     }
 }

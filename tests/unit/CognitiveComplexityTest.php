@@ -80,6 +80,11 @@ final class CognitiveComplexityTest extends TestCase
         yield 'reference to current method' => ['class Work { function run() { return $this->run(...); } }', [0]];
         yield 'reference to static method' => ['class Work { static function run() { return self::run(...); } }', [0]];
         yield 'nullsafe this recursion' => ['class Work { function run() { return $this?->run(); } }', [1]];
+        yield 'braced this receiver' => ['class Work { function run() { return ${"this"}->run(); } }', [1]];
+        yield 'braced nullsafe receiver and method name' => ['class Work { function run() { return ${"this"}?->{"RUN"}(); } }', [1]];
+        yield 'braced this receiver with scope resolution' => ['class Work { function run() { return ${"this"}::{"RUN"}(); } }', [1]];
+        yield 'braced dynamic receiver' => ['class Work { function run($receiver) { return ${$receiver}->run(); } }', [0]];
+        yield 'braced this first-class callable' => ['class Work { function run() { return ${"this"}->run(...); } }', [0]];
         yield 'braced literal recursion' => ['class Work { function run() { return $this->{"RUN"}(); } }', [1]];
         yield 'dynamic target' => ['class Work { function run($name) { return $this->$name(); } }', [0]];
         if (class_exists(ArgPlaceholder::class)) {

@@ -31,6 +31,17 @@ final class BooleanMethodPrefixTest extends TestCase
         self::assertSame(['Flags::download', 'Flags::cancel', 'Flags::maybe'], array_column($findings, 'method'));
     }
 
+    public function testIgnoresMagicMethodNamesInAnyCase(): void
+    {
+        $findings = FiveRuleFixture::findings(new BooleanMethodPrefix, '<?php class Flags {
+            public function __INVOKE(): bool { return true; }
+            public function __ISSET(string $name): bool { return true; }
+            public function __custom(): bool { return true; }
+        }');
+
+        self::assertSame(['Flags::__custom'], array_column($findings, 'method'));
+    }
+
     public function testEmptyPrefixCannotDisableTheRule(): void
     {
         $this->expectException(InvalidArgumentException::class);

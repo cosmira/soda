@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Cosmira\Soda\Rules\Architecture;
 
+use Cosmira\Soda\Analysis\CallableIdentity;
 use Cosmira\Soda\Analysis\FileFacts;
 use Cosmira\Soda\Contracts\Check;
 use Cosmira\Soda\Reporting\Rule;
@@ -92,11 +93,7 @@ final class ModuleBoundaries extends Check
     {
         $dependencies = $file->metrics['typeDependencies'] ?? [];
         foreach ((new NodeFinder)->findInstanceOf($file->nodes, ClassLike::class) as $type) {
-            $name = ($type->namespacedName ?? null)?->toString();
-            if ($name === null) {
-                continue;
-            }
-
+            $name = CallableIdentity::type($type);
             $source = $this->relativeType($name);
             if ($source === null) {
                 continue;

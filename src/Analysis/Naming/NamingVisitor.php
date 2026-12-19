@@ -42,9 +42,9 @@ final class NamingVisitor extends FactVisitor
      * Magic methods whose names are fixed by the engine, never by taste.
      */
     private const MAGIC_METHODS = [
-        '__construct', '__destruct', '__call', '__callStatic', '__get', '__set',
+        '__construct', '__destruct', '__call', '__callstatic', '__get', '__set',
         '__isset', '__unset', '__sleep', '__wakeup', '__serialize', '__unserialize',
-        '__toString', '__invoke', '__set_state', '__clone', '__debugInfo',
+        '__tostring', '__invoke', '__set_state', '__clone', '__debuginfo',
     ];
 
     /**
@@ -148,9 +148,9 @@ final class NamingVisitor extends FactVisitor
     {
         $methods = [];
         foreach ($node->getMethods() as $method) {
-            $name = $method->name->toString();
+            $name = $method->name->toLowerString();
             if (! in_array($name, self::MAGIC_METHODS, true)) {
-                $methods[strtolower($name)] = ['name' => $name, 'start' => $method->getStartFilePos(),
+                $methods[$name] = ['name'             => $method->name->toString(), 'start' => $method->getStartFilePos(),
                     'private'                         => $method->isPrivate(), 'abstract' => $method->stmts === null];
             }
         }
@@ -193,7 +193,7 @@ final class NamingVisitor extends FactVisitor
     private function method(ClassMethod $node): ?array
     {
         $owner = $node->getAttribute(self::PARENT_ATTRIBUTE);
-        if ($owner instanceof Interface_ || in_array($node->name->toString(), self::MAGIC_METHODS, true)) {
+        if ($owner instanceof Interface_ || in_array($node->name->toLowerString(), self::MAGIC_METHODS, true)) {
             return null;
         }
 
