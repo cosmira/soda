@@ -121,16 +121,12 @@ final class CallableIdentity
     public static function enclosingMethod(Node $node): ?string
     {
         $owner = $node->getAttribute(self::PARENT_ATTRIBUTE);
-        while ($owner instanceof Node) {
-            if ($owner instanceof Node\FunctionLike) {
-                return $owner instanceof Stmt\ClassMethod && ! AnonymousClassBoundary::isDirectMember($owner)
-                    ? self::name($owner) : null;
-            }
-
+        while ($owner instanceof Node && ! $owner instanceof Node\FunctionLike) {
             $owner = $owner->getAttribute(self::PARENT_ATTRIBUTE);
         }
 
-        return null;
+        return $owner instanceof Stmt\ClassMethod && ! AnonymousClassBoundary::isDirectMember($owner)
+            ? self::name($owner) : null;
     }
 
     /**
