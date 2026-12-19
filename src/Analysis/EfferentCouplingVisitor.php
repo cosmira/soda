@@ -87,8 +87,10 @@ final class EfferentCouplingVisitor extends FactVisitor
     protected function doLeaveNode(Node $node): void
     {
         if ($node instanceof ClassLike) {
-            array_pop($this->anonymous);
-            $this->classScanner->leave($node);
+            $anonymous = array_pop($this->anonymous);
+            if (! $anonymous || ! end($this->anonymous)) {
+                $this->classScanner->leave($node);
+            }
         }
     }
 

@@ -17,7 +17,7 @@ use PhpParser\NodeVisitor\ParentConnectingVisitor;
  *
  * @phpstan-import-type TraitGroup from \Cosmira\Soda\Analysis\Composition\BehaviorComposition
  * @phpstan-import-type BehaviorTypes from \Cosmira\Soda\Analysis\Composition\BehaviorComposition
- * @phpstan-import-type FactoryFacts from \Cosmira\Soda\Rules\Structure\ForwardedConstruction
+ * @phpstan-import-type FactoryFacts from \Cosmira\Soda\Analysis\Usage\ForwardedConstruction
  * @phpstan-import-type InterfaceUsage from InterfaceFacts
  * @phpstan-import-type ParameterTypes from InheritedParameterContracts
  * @phpstan-import-type ModeSelection from ParameterInputFacts

@@ -50,6 +50,27 @@ PHP;
         $this->assertSame(7, $result['App\Foo']);
     }
 
+    public function testRecordsExplicitParentsForEachKindOfDeclaration(): void
+    {
+        $visitor = new EfferentCouplingVisitor;
+        $this->traversePhpFile(<<<'PHP'
+            <?php
+            namespace App;
+            use Vendor\Contract as ExternalContract;
+            class Job extends Base implements ExternalContract { use Shared; }
+            interface Contract extends ExternalContract, LocalContract {}
+            enum Status implements ExternalContract { use Shared; case Active; }
+            trait Shared { use Helpers; }
+            PHP, $visitor);
+
+        self::assertSame([
+            'App\\Job'      => ['App\\Base', 'Vendor\\Contract', 'App\\Shared'],
+            'App\\Contract' => ['Vendor\\Contract', 'App\\LocalContract'],
+            'App\\Status'   => ['Vendor\\Contract', 'App\\Shared'],
+            'App\\Shared'   => ['App\\Helpers'],
+        ], $visitor->dependenciesByClass());
+    }
+
     public function testTypeIdentityIgnoresCaseAndKeepsTheFirstSpelling(): void
     {
         $visitor = new EfferentCouplingVisitor;
@@ -115,8 +136,9 @@ PHP;
 class Factory {
     function make() {
         new class(new Input) extends Base {
+            use OuterConcern;
             function run() {
-                new class implements Hidden {};
+                new class implements Hidden { use IgnoredConcern; };
                 function register() {
                     class Local { public Service $service; }
                 }
@@ -129,7 +151,7 @@ class Factory {
 PHP, $visitor);
 
         self::assertSame(['Service'], $visitor->dependenciesByClass()['Local']);
-        self::assertEqualsCanonicalizing(['Base', 'Input', 'Output'], $visitor->dependenciesByClass()['Factory']);
+        self::assertEqualsCanonicalizing(['Base', 'Input', 'Output', 'OuterConcern'], $visitor->dependenciesByClass()['Factory']);
     }
 
     public function testAnonymousClassBodyDoesNotInflateOuterClassCoupling(): void

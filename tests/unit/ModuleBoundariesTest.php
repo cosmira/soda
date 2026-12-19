@@ -142,6 +142,7 @@ PHP);
     {
         yield 'interface parent' => ['interface Consumer extends \\App\\Modules\\Directory\\Contracts\\Person {}'];
         yield 'interface signature' => ['interface Consumer { function person(): \\App\\Modules\\Directory\\Models\\Person; }'];
+        yield 'imported private trait' => ['use App\\Modules\\Directory\\Internal\\Behavior as LocalBehavior; class Consumer { use LocalBehavior; }'];
         yield 'enum implementation' => ['enum Consumer implements \\App\\Modules\\Directory\\Contracts\\Person {}'];
         yield 'enum case value' => ['enum Consumer: string { case Person = \\App\\Modules\\Directory\\Models\\Person::TYPE; }'];
         yield 'enum method' => ['enum Consumer { function person() { return new \\App\\Modules\\Directory\\Models\\Person; } }'];

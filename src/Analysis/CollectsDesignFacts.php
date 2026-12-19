@@ -10,9 +10,9 @@ use Cosmira\Soda\Analysis\Composition\ClassBehaviorFacts;
 use Cosmira\Soda\Analysis\Design\DesignEvidence;
 use Cosmira\Soda\Analysis\Frameworks\LaravelMiddlewareContracts;
 use Cosmira\Soda\Analysis\Representation\RepresentationFacts;
+use Cosmira\Soda\Analysis\Usage\ForwardedConstruction;
 use Cosmira\Soda\Analysis\Usage\ParameterInputFacts;
 use Cosmira\Soda\Analysis\Usage\UnusedMethodDeclarations;
-use Cosmira\Soda\Rules\Structure\ForwardedConstruction;
 use PhpParser\Node;
 use PhpParser\NodeFinder;
 

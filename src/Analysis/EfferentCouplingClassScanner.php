@@ -54,39 +54,20 @@ final readonly class EfferentCouplingClassScanner
      */
     private function captureDeclaredSupertypes(ClassLike $node): void
     {
-        if ($node instanceof Class_) {
-            $this->captureClassExtendsAndInterfaces($node);
-        }
+        $parents = match (true) {
+            $node instanceof Class_     => [$node->extends, ...$node->implements],
+            $node instanceof Interface_ => $node->extends,
+            $node instanceof Enum_      => $node->implements,
+            default                     => [],
+        };
 
-        if ($node instanceof Interface_) {
-            foreach ($node->extends as $parent) {
-                $this->types->recordName($parent);
-            }
-        }
-
-        if ($node instanceof Enum_) {
-            foreach ($node->implements as $interface) {
-                $this->types->recordName($interface);
-            }
-        }
-
-        $this->captureTraitAdoptions($node);
-    }
-
-    /**
-     * Capture class extends and interfaces while visiting the syntax tree.
-     */
-    private function captureClassExtendsAndInterfaces(Class_ $node): void
-    {
-        $this->types->recordName($node->extends);
-
-        foreach ($node->implements as $interfaceName) {
-            $this->types->recordName($interfaceName);
+        foreach ($parents as $parent) {
+            $this->types->recordName($parent);
         }
     }
 
     /**
-     * Capture trait adoptions while visiting the syntax tree.
+     * Record trait names after the resolver has visited their use statements.
      */
     private function captureTraitAdoptions(ClassLike $node): void
     {
@@ -117,10 +98,19 @@ final readonly class EfferentCouplingClassScanner
      */
     public function leave(Node $node): void
     {
-        if (! $node instanceof ClassLike || AnonymousClassBoundary::isAnonymousClass($node) || ! ($node->namespacedName ?? null) instanceof Name) {
+        if (! $node instanceof ClassLike) {
             return;
         }
 
-        $this->graph->popFrame();
+        if (AnonymousClassBoundary::isAnonymousClass($node)) {
+            $this->captureTraitAdoptions($node);
+
+            return;
+        }
+
+        if (($node->namespacedName ?? null) instanceof Name) {
+            $this->captureTraitAdoptions($node);
+            $this->graph->popFrame();
+        }
     }
 }
