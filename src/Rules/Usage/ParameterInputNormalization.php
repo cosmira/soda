@@ -87,6 +87,7 @@ final readonly class ParameterInputNormalization
         }
 
         $name = $assignment->var instanceof Expr\Variable ? $assignment->var->name : null;
+        $name = $name instanceof Node\Scalar\String_ ? $name->value : $name;
         if (! is_string($name)) {
             return null;
         }
@@ -136,7 +137,9 @@ final readonly class ParameterInputNormalization
             };
         } while ($input instanceof Expr\FuncCall || $input instanceof Expr\Cast);
 
-        return $input instanceof Expr\Variable && $input->name === $parameter;
+        $name = $input instanceof Expr\Variable ? $input->name : null;
+
+        return ($name instanceof Node\Scalar\String_ ? $name->value : $name) === $parameter;
     }
 
     /**
@@ -179,8 +182,8 @@ final readonly class ParameterInputNormalization
     {
         $args = [];
         $positional = $names;
-        foreach ($call->args as $argument) {
-            if (! $argument instanceof Node\Arg || $argument->unpack || $argument->byRef) {
+        foreach ($call->getArgs() as $argument) {
+            if ($argument->unpack || $argument->byRef) {
                 return [];
             }
 

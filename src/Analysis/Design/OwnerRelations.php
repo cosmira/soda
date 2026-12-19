@@ -71,13 +71,13 @@ trait OwnerRelations
         }
 
         $receiver = $node->var instanceof Expr\Variable ? $node->var->name : null;
-        if (! is_string($receiver) || ! $node->name instanceof Node\Identifier) {
+        $name = $this->memberName($node);
+        if (! is_string($receiver) || $name === null) {
             $relations['unknown'] = true;
 
             return;
         }
 
-        $name = $node->name->toString();
         if ($receiver !== 'this') {
             $this->recordForeignAccess($relations['foreign'], $receiver, $node, $name);
 
@@ -183,8 +183,8 @@ trait OwnerRelations
             return true;
         }
 
-        $parent = $node->getAttribute('parent');
-        $direct = $this->isMemberAccess($parent) && $parent->var === $node;
+        $attributes = $node->getAttributes();
+        $direct = $this->isMemberAccess($attributes['parent'] ?? null) && $attributes['parent']->var === $node;
         $global = in_array($node->name, ['GLOBALS', '_SERVER', '_ENV', '_GET', '_POST', '_COOKIE', '_SESSION', '_REQUEST', '_FILES'], true);
 
         return $global || ($node->name === 'this' && ! $direct);

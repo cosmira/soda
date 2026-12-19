@@ -103,8 +103,10 @@ final class ParameterWriteTargets
      */
     public static function bindings(Node $node): array
     {
-        if ($node instanceof Expr\Variable && is_string($node->name)) {
-            return [$node->name => $node->getStartLine()];
+        if ($node instanceof Expr\Variable) {
+            $name = $node->name instanceof Node\Scalar\String_ ? $node->name->value : $node->name;
+
+            return is_string($name) ? [$name => $node->getStartLine()] : [];
         }
 
         if (! $node instanceof Expr\List_ && ! $node instanceof Expr\Array_) {

@@ -235,7 +235,7 @@ final class ParameterReassignmentVisitor extends NodeVisitorAbstract
         $parameters = [];
         foreach ($node instanceof Expr\Closure ? $node->uses : [] as $use) {
             $name = $use->var->name;
-            if ($use->byRef && is_string($name) && isset($this->active[$name])) {
+            if ($use->byRef && is_string($name) && array_key_exists($name, $this->active)) {
                 $parameters[$name] = false;
             }
         }
@@ -259,7 +259,7 @@ final class ParameterReassignmentVisitor extends NodeVisitorAbstract
         }
 
         $id = spl_object_id($node);
-        if (isset($this->scopes[$id])) {
+        if (array_key_exists($id, $this->scopes)) {
             [$this->active, $this->normalizations] = $this->scopes[$id];
             unset($this->scopes[$id]);
         }

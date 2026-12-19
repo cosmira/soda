@@ -351,13 +351,10 @@ final class TellDontAskVisitor extends FactVisitor
     private function incomingReferenceBindings(Node\FunctionLike $owner): array
     {
         $escapes = [];
-        foreach ($owner->getParams() as $parameter) {
-            if ($parameter->byRef && $parameter->var instanceof Expr\Variable && is_string($parameter->var->name)) {
-                $escapes[$parameter->var->name] = [-1];
-            }
+        $this->referenceBindings($owner->getParams(), -1, $escapes);
+        if ($owner instanceof Expr\Closure) {
+            $this->referenceBindings($owner->uses, $owner->getStartFilePos(), $escapes);
         }
-
-        $this->capturedReferenceBindings($owner, $owner->getStartFilePos(), $escapes);
 
         return $escapes;
     }
@@ -383,24 +380,25 @@ final class TellDontAskVisitor extends FactVisitor
             }
         }
 
-        $this->capturedReferenceBindings($node, $node->getStartFilePos(), $escapes);
+        if ($node instanceof Expr\Closure) {
+            $this->referenceBindings($node->uses, $node->getStartFilePos(), $escapes);
+        }
     }
 
     /**
-     * A by-reference closure capture keeps its outer binding externally writable.
+     * A parameter escapes at entry, a capture when its closure is created.
      *
-     * @param array<string,list<int>> $escapes
+     * @param array<array-key, Node\Param|Node\ClosureUse> $bindings
+     * @param array<string,list<int>>                      $escapes
      */
-    private function capturedReferenceBindings(Node $closure, int $position, array &$escapes): void
+    private function referenceBindings(array $bindings, int $position, array &$escapes): void
     {
-        if (! $closure instanceof Expr\Closure) {
-            return;
-        }
-
-        foreach ($closure->uses as $use) {
-            if ($use->byRef && is_string($use->var->name)) {
-                $this->recordBindingEvent($escapes, $use->var->name, $position);
+        foreach ($bindings as $binding) {
+            if (! $binding->byRef || ! $binding->var instanceof Expr\Variable || ! is_string($binding->var->name)) {
+                continue;
             }
+
+            $this->recordBindingEvent($escapes, $binding->var->name, $position);
         }
     }
 }

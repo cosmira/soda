@@ -70,15 +70,21 @@ trait DesignSyntax
     }
 
     /**
-     * The parser defines the field order independently of PHP property declaration order.
+     * Traversal needs original nodes. Fingerprints compare literal names unless marked for renaming.
+     *
+     * @param array<int, string>|null $slots
      *
      * @return array<array-key, mixed>
      */
-    private function syntaxFields(Node $node): array
+    private function syntaxFields(Node $node, ?array $slots = null): array
     {
         $keys = array_fill_keys($node->getSubNodeNames(), null);
+        $fields = array_replace($keys, array_intersect_key(get_object_vars($node), $keys));
+        if ($slots !== null && $this->isMemberAccess($node) && ! array_key_exists(spl_object_id($node->name), $slots)) {
+            $fields['name'] = $this->memberName($node) ?? $node->name;
+        }
 
-        return array_replace($keys, array_intersect_key(get_object_vars($node), $keys));
+        return $fields;
     }
 
     /**
@@ -106,7 +112,7 @@ trait DesignSyntax
                 function (mixed $part) use (&$variables, $slots): mixed {
                     return $this->syntax($part, $variables, $slots);
                 },
-                $this->syntaxFields($node),
+                $this->syntaxFields($node, $slots),
             );
 
             return [$node->getType()] + $fields;
@@ -159,9 +165,16 @@ trait DesignSyntax
             return null;
         }
 
-        $name = $expression->name;
+        return $this->memberName($expression);
+    }
 
-        if ($name instanceof Node\Scalar\String_) {
+    /**
+     * Only a literal PHP identifier can refer to a declared field or method.
+     */
+    private function memberName(Expr\PropertyFetch|Expr\MethodCall $member): ?string
+    {
+        $name = $member->name;
+        if ($name instanceof Node\Scalar\String_ && preg_match('/^[a-zA-Z_\x80-\xff][a-zA-Z0-9_\x80-\xff]*$/D', $name->value)) {
             return $name->value;
         }
 

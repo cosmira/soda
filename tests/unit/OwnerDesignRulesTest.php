@@ -108,6 +108,31 @@ final class OwnerDesignRulesTest extends TestCase
         self::assertSame(['post'], array_column($facts['invocations'], 'owner'));
     }
 
+    #[TestWith(['{"archived"}', 1])]
+    #[TestWith(['{"Archived"}', 0])]
+    #[TestWith(['$field', 0])]
+    public function testLiteralOwnerFieldsPreserveCopiedBehavior(string $field, int $count): void
+    {
+        $other = str_replace('->archived', '->'.$field, $this->archive('Comment'));
+        self::assertCount($count, $this->findings(new RepeatedOwnerConcern, [$this->archive('Post'), $other]));
+    }
+
+    #[TestWith(['{"SETPERIOD"}($period)', 1])]
+    #[TestWith(['{"setPeriod"}(...)', 0])]
+    #[TestWith(['$setup($period)', 0])]
+    public function testLiteralConfigurationMethodsKeepInvocationBoundaries(string $call, int $count): void
+    {
+        $other = str_replace('setPeriod($period)', $call, $this->reportScenario('third'));
+        $sources = [$this->report(), $this->reportScenario('first'), $this->reportScenario('second'), $other];
+        self::assertCount($count, $this->findings(new RepeatedConfigurationSequence, $sources));
+    }
+
+    public function testLiteralFragmentedBehaviorKeepsTheReceiverAndField(): void
+    {
+        $sources = str_replace(['->published', '->check('], ['->{"published"}', '->{"check"}('], $this->fragmented());
+        self::assertCount(1, $this->findings(new FragmentedOwnerBehavior, $sources));
+    }
+
     public function testCopiedConcernAcrossFilesIncludesOwnerRequirements(): void
     {
         $first = $this->archive('Post');

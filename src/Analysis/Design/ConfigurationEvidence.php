@@ -129,9 +129,10 @@ trait ConfigurationEvidence
             return null;
         }
 
-        $named = $call->var instanceof Expr\Variable && is_string($call->var->name) && $call->name instanceof Identifier;
+        $name = $this->memberName($call);
+        $named = $call->var instanceof Expr\Variable && is_string($call->var->name) && $name !== null;
 
-        return $named ? ['receiver' => $call->var->name, 'name' => $call->name->toLowerString(), 'call' => $call] : null;
+        return $named ? ['receiver' => $call->var->name, 'name' => strtolower($name), 'call' => $call] : null;
     }
 
     /**
