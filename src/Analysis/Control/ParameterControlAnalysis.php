@@ -63,7 +63,7 @@ final class ParameterControlAnalysis
         }
 
         $body = $callable->getType() === 'PropertyHook'
-            ? $this->operands(get_object_vars($callable), 'body')
+            ? $this->operands(get_object_vars($callable)['body'] ?? null)
             : ($callable->getStmts() ?? []);
         $this->scan($body, $origins);
 
@@ -148,14 +148,14 @@ final class ParameterControlAnalysis
             return $this->tryOrigins($node, $origins);
         }
 
-        if (in_array($node->getType(), ['Stmt_For', 'Stmt_While'], true)) {
+        if ($this->hasOrderedIteration($node)) {
             return $this->iterationOrigins($node, $origins);
         }
 
         $current = $origins;
         $fields = get_object_vars($node);
         foreach ($node->getSubNodeNames() as $field) {
-            $branch = $this->scan($this->operands($fields, $field), $current);
+            $branch = $this->scan($this->operands($fields[$field] ?? null), $current);
             if ($branch === null || $branch === $current) {
                 continue;
             }
@@ -213,13 +213,10 @@ final class ParameterControlAnalysis
     /**
      * A while condition is a single expression. A for condition is a list.
      *
-     * @param array<array-key, mixed> $fields
-     *
      * @return list<Node>
      */
-    private function operands(array $fields, string $field): array
+    private function operands(mixed $child): array
     {
-        $child = $fields[$field];
         if (! is_array($child)) {
             return $child instanceof Node ? [$child] : [];
         }
@@ -228,7 +225,25 @@ final class ParameterControlAnalysis
     }
 
     /**
-     * The first condition runs even on an empty loop. Later passes can introduce new aliases.
+     * A nested jump or goto in a do loop can bypass assignments, so preserve the possible incoming bindings.
+     */
+    private function hasOrderedIteration(Node $node): bool
+    {
+        if ($node->getType() !== 'Stmt_Do') {
+            return in_array($node->getType(), ['Stmt_For', 'Stmt_While'], true);
+        }
+
+        $jumps = ['Stmt_Break', 'Stmt_Continue'];
+        $statements = $this->operands(get_object_vars($node)['stmts'] ?? null);
+        $nested = array_filter($statements, static fn (Node $statement): bool => ! in_array($statement->getType(), $jumps, true));
+
+        $jumps[] = 'Stmt_Goto';
+
+        return ! (new NodeFinder)->findFirst($nested, static fn (Node $child): bool => in_array($child->getType(), $jumps, true)) instanceof Node;
+    }
+
+    /**
+     * A do loop runs its body before the first condition. Later passes can introduce new aliases.
      *
      * @param Origins $origins
      *
@@ -238,14 +253,21 @@ final class ParameterControlAnalysis
     {
         $fields = get_object_vars($node);
         $isFor = $node->getType() === 'Stmt_For';
-        $init = $isFor ? $this->operands($fields, 'init') : [];
-        $updates = $isFor ? $this->operands($fields, 'loop') : [];
-        $conditions = $this->operands($fields, 'cond');
-        $entry = $this->scan([...$init, ...$conditions], $origins);
+        $init = $isFor ? $this->operands($fields['init'] ?? null) : [];
+        $updates = $isFor ? $this->operands($fields['loop'] ?? null) : [];
+        $conditions = $this->operands($fields['cond'] ?? null);
+        $isDo = $node->getType() === 'Stmt_Do';
+        $entry = $isDo ? $origins : $this->scan([...$init, ...$conditions], $origins);
         $pass = [];
-        foreach ($this->operands($fields, 'stmts') as $statement) {
+        foreach ($this->operands($fields['stmts'] ?? null) as $statement) {
             if ($statement->getType() === 'Stmt_Break') {
-                return $entry === null ? null : $this->joinedOrigins([$entry, $this->scan($pass, $entry)]);
+                if ($entry === null) {
+                    return null;
+                }
+
+                $beforeBreak = $this->scan($pass, $entry);
+
+                return $isDo ? $beforeBreak : $this->joinedOrigins([$entry, $beforeBreak]);
             }
 
             if ($statement->getType() === 'Stmt_Continue') {
@@ -255,7 +277,10 @@ final class ParameterControlAnalysis
             $pass[] = $statement;
         }
 
-        return $this->repeatedOrigins([...$pass, ...$updates, ...$conditions], $entry);
+        $pass = [...$pass, ...$updates, ...$conditions];
+        $firstExit = $isDo ? $this->scan($pass, $origins) : $entry;
+
+        return $this->repeatedOrigins($pass, $firstExit);
     }
 
     /**

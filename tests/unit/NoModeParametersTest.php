@@ -94,6 +94,12 @@ final class NoModeParametersTest extends TestCase
         yield 'initializer replaces flag' => ['for ($queued = false; ready();) {} return $queued ? send() : enqueue();', 0];
         yield 'first condition replaces flag' => ['while ($queued = nextFlag()) { return $queued ? send() : enqueue(); }', 0];
         yield 'conditions run in order' => ['for (; $queued = false, ready();) {} return $queued ? send() : enqueue();', 0];
+        yield 'do body always replaces flag' => ['do { $queued = false; } while (ready()); return $queued ? send() : enqueue();', 0];
+        yield 'do condition sees replaced flag' => ['do { $queued = false; } while ($queued ? send() : enqueue());', 0];
+        yield 'do break skips condition' => ['do { break; } while ($queued ? send() : enqueue());', 0];
+        yield 'do continue reaches condition' => ['do { continue; } while ($queued ? send() : enqueue());', 1];
+        yield 'conditional do break can preserve flag' => ['do { if (ready()) { break; } $queued = false; } while (ready()); return $queued ? send() : enqueue();', 1];
+        yield 'goto can skip do assignment' => ['do { goto done; $queued = false; } while (ready()); done: return $queued ? send() : enqueue();', 1];
         yield 'optional body retains flag' => ['while (ready()) { $queued = false; } return $queued ? send() : enqueue();', 1];
         yield 'update sees body alias' => ['for (; ready(); $now ? send() : enqueue()) { $now = $queued; }', 1];
         yield 'break skips update' => ['for (; ready(); $queued ? send() : enqueue()) { break; }', 0];
