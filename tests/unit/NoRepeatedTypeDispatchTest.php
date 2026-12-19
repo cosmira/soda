@@ -62,10 +62,12 @@ final class NoRepeatedTypeDispatchTest extends TestCase
         self::assertSame([], $this->findings($source, 3));
     }
 
-    public function testUnpackedClassSearchDoesNotIdentifyTheArgumentListAsItsReceiver(): void
+    #[TestWith(['get_class(...$args)'])]
+    #[TestWith(['get_class(...)'])]
+    public function testIndirectClassSearchDoesNotIdentifyAReceiver(string $selector): void
     {
         $source = '<?php class Handler {
-            function print(array $args) { return match (get_class(...$args)) { A::class => 1, B::class => 2 }; }
+            function print(array $args) { return match ('.$selector.') { A::class => 1, B::class => 2 }; }
             function save(object $item) { return match ($item::class) { A::class => 3, B::class => 4 }; }
         }';
 

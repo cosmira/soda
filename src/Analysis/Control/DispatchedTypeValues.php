@@ -29,13 +29,18 @@ final class DispatchedTypeValues
         }
 
         $name = ParameterRead::functionName($selector);
-        if (! $name instanceof Node\Name || $name->toLowerString() !== 'get_class' || count($selector->args) !== 1) {
+        if (! $name instanceof Node\Name || $name->toLowerString() !== 'get_class') {
             return null;
         }
 
-        $argument = reset($selector->args);
+        $arguments = $selector->getArgs();
+        if (count($arguments) !== 1) {
+            return null;
+        }
 
-        return $argument instanceof Node\Arg && ! $argument->unpack ? $argument->value : null;
+        [$argument] = array_values($arguments);
+
+        return $argument->unpack ? null : $argument->value;
     }
 
     /**
@@ -43,7 +48,7 @@ final class DispatchedTypeValues
      */
     public static function instanceClass(Expr\Instanceof_ $test): ?string
     {
-        return $test->class instanceof Node\Name ? ClassFactsExtractor::resolvedName($test->class)->toLowerString() : null;
+        return self::lowerName($test->class);
     }
 
     /**
@@ -51,9 +56,15 @@ final class DispatchedTypeValues
      */
     public static function className(?Node $value): ?string
     {
-        $operand = self::classOperand($value);
+        return self::lowerName(self::classOperand($value));
+    }
 
-        return $operand instanceof Node\Name ? ClassFactsExtractor::resolvedName($operand)->toLowerString() : null;
+    /**
+     * Resolve named alternatives consistently, without treating expressions as names.
+     */
+    private static function lowerName(?Node $name): ?string
+    {
+        return $name instanceof Node\Name ? ClassFactsExtractor::resolvedName($name)->toLowerString() : null;
     }
 
     /**
