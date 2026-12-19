@@ -484,6 +484,11 @@ final class NoUnusedParametersTest extends TestCase
         yield 'list assignment reads right side first' => ['list($input) = transform($input); return $input;', 0];
         yield 'destructuring key reads input' => ['[$input => $item] = row(); return $item;', 0];
         yield 'destructuring offset reads input' => ['[$items[$input]] = row();', 0];
+        yield 'nullsafe call can skip argument assignment' => ['receiver()?->write($input = 1); return $input;', 0];
+        yield 'nullsafe property can skip name assignment' => ['receiver()?->{$input = "name"}; return $input;', 0];
+        yield 'nullsafe call evaluates name and argument on the same path' => ['receiver()?->{$input = "write"}($input);', 1];
+        yield 'nullsafe call always evaluates its receiver' => ['($input = receiver())?->write(1); return $input;', 1];
+        yield 'ordinary call always evaluates arguments on a continuing path' => ['receiver()->write($input = 1); return $input;', 1];
         yield 'unset drops the binding' => ['unset($input);', 1];
         yield 'unset offset reads its key' => ['unset($items[$input]);', 0];
         yield 'global replaces input' => ['global $input; return $input;', 1];

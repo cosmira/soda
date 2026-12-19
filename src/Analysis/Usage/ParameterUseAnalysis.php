@@ -650,7 +650,7 @@ final readonly class ParameterUseAnalysis
     }
 
     /**
-     * A short-circuit expression always evaluates its left operand.
+     * A short-circuit binary expression always evaluates its left operand.
      */
     private function canSkip(Node $node, string $field): bool
     {
@@ -685,19 +685,26 @@ final readonly class ParameterUseAnalysis
     private function children(Node $node, array $state): array
     {
         $result = $state;
+        $skipped = null;
+        $type = $node->getType();
+        $nullsafe = in_array($type, ['Expr_NullsafeMethodCall', 'Expr_NullsafePropertyFetch'], true);
         $fields = get_object_vars($node);
         foreach ($node->getSubNodeNames() as $field) {
             $children = $this->operands($fields[$field] ?? null);
-            if ($node->getType() === 'Stmt_Expression' && ($children[0] ?? null)?->getType() === 'Expr_Variable') {
+            if ($type === 'Stmt_Expression' && ($children[0] ?? null)?->getType() === 'Expr_Variable') {
                 continue;
             }
 
-            $next = in_array($node->getType(), ['Stmt_Unset', 'Stmt_Global'], true)
+            $next = in_array($type, ['Stmt_Unset', 'Stmt_Global'], true)
                 ? $this->unbind($children, $result)
                 : $this->scan($children, $result);
+            if ($nullsafe && $field === 'var') {
+                $skipped = $next;
+            }
+
             $result = $this->canSkip($node, $field) ? $this->join([$result, $next]) : $next;
         }
 
-        return $result;
+        return $skipped === null ? $result : $this->join([$skipped, $result]);
     }
 }
