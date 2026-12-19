@@ -28,7 +28,7 @@ final readonly class ParameterUseAnalysis
     public function isUsed(Node\FunctionLike $callable): bool
     {
         $body = $callable->getType() === 'PropertyHook'
-            ? $this->operands(get_object_vars($callable), 'body')
+            ? $this->operands(get_object_vars($callable)['body'] ?? null)
             : ($callable->getStmts() ?? []);
         $state = $this->scan($body, ['alive' => true, 'used' => false, 'continues' => true]);
 
@@ -124,16 +124,16 @@ final readonly class ParameterUseAnalysis
         $fields = get_object_vars($loop);
         $isFor = $loop->getType() === 'Stmt_For';
         $isDo = $loop->getType() === 'Stmt_Do';
-        $conditions = $this->operands($fields, 'cond');
+        $conditions = $this->operands($fields['cond'] ?? null);
         $condition = $this->isConditionTrue(end($conditions));
-        $initial = $isFor ? $this->scan($this->operands($fields, 'init'), $state) : $state;
+        $initial = $isFor ? $this->scan($this->operands($fields['init'] ?? null), $state) : $state;
         $entry = $isDo ? $initial : $this->scan($conditions, $initial);
         if (! $isDo && $condition === false) {
             return $entry;
         }
 
-        $body = $this->resume($this->scan($this->operands($fields, 'stmts'), $entry), -1);
-        $update = $isFor ? $this->operands($fields, 'loop') : [];
+        $body = $this->resume($this->scan($this->operands($fields['stmts'] ?? null), $entry), -1);
+        $update = $isFor ? $this->operands($fields['loop'] ?? null) : [];
         $next = $this->scan($isDo ? $conditions : $update, $body);
         if ($condition === true) {
             $next['alive'] = false;
@@ -155,10 +155,16 @@ final readonly class ParameterUseAnalysis
         }
 
         $kind = $condition->getType();
-        if ($kind === 'Expr_ConstFetch' && property_exists($condition, 'name')) {
+        if ($kind === 'Expr_ConstFetch') {
+            $name = $this->operands(get_object_vars($condition)['name'] ?? null)[0] ?? null;
+            if (! $name instanceof Node || $name->getType() === 'Name_Relative') {
+                return null;
+            }
+
+            $fields = array_filter(get_object_vars($name), is_string(...));
             $constants = ['true' => true, 'false' => false, 'null' => false];
 
-            return $constants[strtolower((string) $condition->name)] ?? null;
+            return $constants[strtolower($fields['name'] ?? '')] ?? null;
         }
 
         if (in_array($kind, ['Scalar_Int', 'Scalar_Float', 'Scalar_String'], true) && property_exists($condition, 'value')) {
@@ -177,7 +183,7 @@ final readonly class ParameterUseAnalysis
             return null;
         }
 
-        $items = $this->operands(get_object_vars($source), 'items');
+        $items = $this->operands(get_object_vars($source)['items'] ?? null);
         if ($items === []) {
             return false;
         }
@@ -657,13 +663,11 @@ final readonly class ParameterUseAnalysis
     /**
      * A syntax field can hold a single node or a sequence with omitted entries.
      *
-     * @param array<array-key, mixed> $fields
      *
      * @return list<Node>
      */
-    private function operands(array $fields, string $field): array
+    private function operands(mixed $child): array
     {
-        $child = $fields[$field];
         if (! is_array($child)) {
             return $child instanceof Node ? [$child] : [];
         }
@@ -683,7 +687,7 @@ final readonly class ParameterUseAnalysis
         $result = $state;
         $fields = get_object_vars($node);
         foreach ($node->getSubNodeNames() as $field) {
-            $children = $this->operands($fields, $field);
+            $children = $this->operands($fields[$field] ?? null);
             if ($node->getType() === 'Stmt_Expression' && ($children[0] ?? null)?->getType() === 'Expr_Variable') {
                 continue;
             }

@@ -26,6 +26,7 @@ use Cosmira\Soda\Analysis\PropertyMetrics;
 use Cosmira\Soda\Analysis\Representation\RepresentationFacts;
 use Cosmira\Soda\Analysis\StructureVisitor;
 use Cosmira\Soda\Analysis\Usage\ParameterInputFacts;
+use Cosmira\Soda\Analysis\Usage\ParameterUseAnalysis;
 use Cosmira\Soda\Analysis\Usage\UnusedMethodDeclarations;
 use Cosmira\Soda\Rules\Architecture\NoBlockingSleep;
 use Cosmira\Soda\Rules\Architecture\NoCatchAllExceptions;
@@ -70,6 +71,14 @@ use PHPUnit\Framework\TestCase;
 final class AstTraversalTest extends TestCase
 {
     use ParsesPhpSnippets;
+
+    public function testRelativeLoopConstantDoesNotHideParameterReads(): void
+    {
+        $nodes = $this->parseSnippet('namespace App; function run($input) { while (namespace\false) { consume($input); break; } }');
+        $function = (new NodeFinder)->findFirstInstanceOf($nodes, Node\Stmt\Function_::class);
+
+        self::assertTrue((new ParameterUseAnalysis($function->params[0]))->isUsed($function));
+    }
 
     public function testExceptionFormattingPreservesArgumentOrderRegardlessOfParserKeys(): void
     {
