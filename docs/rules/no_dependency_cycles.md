@@ -24,11 +24,12 @@ prove a cycle.
 
 Construction edges require named local final classes, no parent or trait
 composition, and an explicitly declared public constructor. Only mandatory
-non-reference, non-variadic parameters with a single non-nullable class type
-qualify; `self` resolves to its declaring type. Both ends must have exact
-construction facts. Interfaces, non-final or abstract types, inheritance,
-nullable/union types, defaults, factories and unresolved external types are
-outside this proof. This boundary does not recommend adding `final` to classes.
+non-reference, non-variadic parameters qualify. A named type or intersection
+can require an exact class. A union qualifies only when every alternative
+requires the same exact class. A nullable alternative can break the cycle.
+`self` resolves to its declaring type. Both ends must have exact construction
+facts. Interfaces alone, non-final or abstract types, inheritance, defaults,
+factories and unresolved external types are outside this proof. This boundary does not recommend adding `final` to classes.
 
 Constructor components spanning several modules are covered by the module-cycle
 finding and do not produce a duplicate finding. Configured module prefixes also

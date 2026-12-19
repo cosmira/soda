@@ -233,34 +233,57 @@ final class ClassFactsExtractor
         $owner = CallableIdentity::type($node);
         $dependencies = [];
         foreach ($parameters as $parameter) {
-            $dependency = self::constructionParameter($parameter, $owner);
-            if ($dependency !== null) {
-                $dependencies[] = $dependency;
-            }
+            array_push($dependencies, ...self::constructionParameter($parameter, $owner));
         }
 
         return $dependencies;
     }
 
     /**
-     * Optional, polymorphic and reference inputs do not force one concrete object to exist first.
+     * Optional and reference inputs do not require a separate object to exist first.
      *
-     * @return ConstructorInput|null
+     * @return list<ConstructorInput>
      */
-    private static function constructionParameter(Param $parameter, string $owner): ?array
+    private static function constructionParameter(Param $parameter, string $owner): array
     {
-        $isRequired = ! $parameter->default instanceof Expr && ! $parameter->variadic && ! $parameter->byRef;
-        if (! $isRequired || ! $parameter->type instanceof Name) {
-            return null;
+        if ($parameter->default instanceof Expr || $parameter->variadic || $parameter->byRef) {
+            return [];
         }
 
-        if (! $parameter->var instanceof Variable || ! is_string($parameter->var->name)) {
-            return null;
+        $name = $parameter->var instanceof Variable ? $parameter->var->name : null;
+        if (! is_string($name)) {
+            return [];
         }
 
-        $target = $parameter->type->isSpecialClassName() ? strtolower($owner) : self::resolvedName($parameter->type)->toLowerString();
+        return array_map(
+            static fn (string $target): array => ['target' => $target, 'parameter' => $name, 'line' => $parameter->getStartLine()],
+            array_keys(self::requiredConstructionTargets($parameter->type, $owner)),
+        );
+    }
 
-        return ['target' => $target, 'parameter' => $parameter->var->name, 'line' => $parameter->getStartLine()];
+    /**
+     * Intersections require every member; unions require only the names common to all alternatives.
+     *
+     * @return array<string, true>
+     */
+    private static function requiredConstructionTargets(?Node $type, string $owner): array
+    {
+        if ($type instanceof Name) {
+            $target = $type->isSpecialClassName() ? strtolower($owner) : self::resolvedName($type)->toLowerString();
+
+            return [$target => true];
+        }
+
+        if (! $type instanceof Node\IntersectionType && ! $type instanceof Node\UnionType) {
+            return [];
+        }
+
+        $members = array_map(static fn (Node $member): array => self::requiredConstructionTargets($member, $owner), $type->types);
+        if ($type instanceof Node\IntersectionType) {
+            return array_merge(...array_values($members));
+        }
+
+        return $members === [] ? [] : array_intersect_key(...array_values($members));
     }
 
     /**

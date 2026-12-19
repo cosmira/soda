@@ -49,10 +49,12 @@ final class NoDependencyCycles extends Check
         $classes = $this->classes($project);
         $dependencies = $this->dependencies($classes);
         foreach ((new StronglyConnectedComponents)->collect($dependencies['graph']) as $component) {
-            if (count($component) >= 2) {
-                $cycle = StronglyConnectedComponents::cyclePath($dependencies['graph'], $component);
-                yield $this->cycleViolation($component, $cycle, $dependencies['edges']);
+            if (count($component) < 2) {
+                continue;
             }
+
+            $cycle = StronglyConnectedComponents::cyclePath($dependencies['graph'], $component);
+            yield $this->cycleViolation($component, $cycle, $dependencies['edges']);
         }
 
         yield from $this->constructorCycles($classes);

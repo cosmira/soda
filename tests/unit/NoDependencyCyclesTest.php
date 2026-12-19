@@ -8,6 +8,7 @@ use Cosmira\Soda\Analysis\FactCollector;
 use Cosmira\Soda\Analysis\ProjectFacts;
 use Cosmira\Soda\Analysis\StronglyConnectedComponents;
 use Cosmira\Soda\Rules\Architecture\NoDependencyCycles;
+use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
 
 final class NoDependencyCyclesTest extends TestCase
@@ -201,6 +202,24 @@ final class NoDependencyCyclesTest extends TestCase
         self::assertSame(3, $findings[0]->value);
         foreach (['App\\First', 'App\\Second', 'App\\Third'] as $type) {
             self::assertStringContainsString($type, $findings[0]->message);
+        }
+    }
+
+    #[TestWith(['PeerAlias&Tagged', 1])]
+    #[TestWith(['(PeerAlias&Tagged)|(PeerAlias&Audited)', 1])]
+    #[TestWith(['(PeerAlias&Tagged)|null', 0])]
+    #[TestWith(['(PeerAlias&Tagged)|Other', 0])]
+    public function testCompositeTypesProveOnlyMandatoryConstructorDependencies(string $type, int $count): void
+    {
+        $findings = $this->findings([
+            '<?php namespace App; interface Tagged {} interface Audited {} final class Other {}',
+            '<?php namespace App; final class Peer implements Tagged, Audited { public function __construct(Owner $owner) {} }',
+            '<?php namespace App; use App\Peer as PeerAlias; final class Owner { public function __construct('.$type.' $peer) {} }',
+        ]);
+
+        self::assertCount($count, $findings);
+        if ($count > 0) {
+            self::assertStringContainsString('App\\Owner::__construct($peer) -> App\\Peer', $findings[0]->message);
         }
     }
 
