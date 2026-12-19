@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Cosmira\Soda\Rules\Structure;
 
 use Cosmira\Soda\Analysis\CallableIdentity;
+use Cosmira\Soda\Analysis\Complexity\StatementLists;
 use Cosmira\Soda\Analysis\FileFacts;
 use PhpParser\Node;
 use PhpParser\Node\Expr;
@@ -127,6 +128,10 @@ final readonly class MethodOrderNodeScanner
                 return [];
             }
 
+            if (StatementLists::isExit($statement)) {
+                break;
+            }
+
             $expression = $statement->expr;
             $direct = $expression instanceof Expr\MethodCall || $expression instanceof Expr\StaticCall;
             if ($direct && CallableIdentity::isInvocation($expression) && $this->target($expression) !== null) {
@@ -174,7 +179,7 @@ final readonly class MethodOrderNodeScanner
 
         $local = $call instanceof Expr\MethodCall
             ? $call->var instanceof Expr\Variable && $call->var->name === 'this'
-            : $call->class instanceof Node\Name && strtolower($call->class->toString()) === 'self';
+            : ! $call->class instanceof Expr && $call->class->toLowerString() === 'self';
 
         return $local ? strtolower($call->name->toString()) : null;
     }
