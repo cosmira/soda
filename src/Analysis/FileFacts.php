@@ -26,7 +26,7 @@ use PhpParser\NodeVisitor\ParentConnectingVisitor;
  * @phpstan-import-type CatchCall from \Cosmira\Soda\Analysis\Representation\RepresentationCallSyntax
  *
  * @phpstan-type TerminalType array{declared: bool, standalone: bool}
- * @phpstan-type TerminalCallable array{class: ?string, terminal: bool, static: bool, visibility: string, required: int, maximum: int}
+ * @phpstan-type TerminalCallable array{class: ?string, terminal: bool, static: bool, visibility: string, required: int, maximum: ?int}
  * @phpstan-type TerminalOutcomes array{
  *     types: array<string, TerminalType>, callables: array<string, TerminalCallable>,
  *     catches: array<int, CatchCall>, returnedCatches: array<int, true>

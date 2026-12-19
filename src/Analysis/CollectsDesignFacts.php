@@ -188,16 +188,20 @@ trait CollectsDesignFacts
 
         $callables = [];
         foreach ($facts['callables'] as $name => $callable) {
+            $parameters = $callable['parameters'];
+            $last = end($parameters);
             $required = 0;
-            foreach ($callable['parameters'] as $index => $parameter) {
-                if ($parameter['default'] === null) {
-                    $required = $index + 1;
+            foreach ($parameters as $index => $parameter) {
+                if ($parameter['default'] !== null || $parameter['variadic']) {
+                    continue;
                 }
+
+                $required = $index + 1;
             }
 
             $callables[$name] = ['class' => $callable['class'], 'terminal' => $callable['terminal'],
                 'static'                 => $callable['static'], 'visibility' => $callable['visibility'],
-                'required'               => $required, 'maximum' => count($callable['parameters'])];
+                'required'               => $required, 'maximum' => ($last['variadic'] ?? false) ? null : count($parameters)];
         }
 
         return ['types' => $types, 'callables' => $callables, 'catches' => $facts['catchCalls'], 'returnedCatches' => $facts['returnedCatches']];

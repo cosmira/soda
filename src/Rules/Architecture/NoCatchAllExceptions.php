@@ -179,7 +179,8 @@ final class NoCatchAllExceptions extends Check
         }
 
         return $callable['static'] && $callable['visibility'] === 'public'
-            && $catch['arity'] >= $callable['required'] && $catch['arity'] <= $callable['maximum'];
+            && $catch['arity'] >= $callable['required']
+            && ($callable['maximum'] === null || $catch['arity'] <= $callable['maximum']);
     }
 
     /**

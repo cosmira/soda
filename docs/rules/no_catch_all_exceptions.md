@@ -31,6 +31,8 @@ one exact public static method whose body cannot return normally. A native `neve
 contract or an unconditional native exit or throw supplies that proof. PHPDoc
 alone, generator bodies, dynamic dispatch and ambiguous declarations do not.
 A yield in a nested callable does not make the enclosing method a generator.
+A variadic method can terminate a catch when the call supplies its required
+positional arguments. The variadic parameter accepts zero or more additional values.
 A class name also becomes ambiguous when another analyzed file declares an
 interface, trait or enum with the same fully qualified name, ignoring case.
 

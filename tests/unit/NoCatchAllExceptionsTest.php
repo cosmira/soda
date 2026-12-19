@@ -262,6 +262,12 @@ final class NoCatchAllExceptionsTest extends TestCase
     {
         $exit = 'class Terminator { public static function stop($error) { report($error); exit(1); } }';
 
+        $variadic = 'class Terminator { public static function stop(...$errors): never { throw new \RuntimeException; } }';
+        yield 'variadic terminal accepts zero arguments' => [$variadic, 'Terminator::stop();', 0];
+        yield 'variadic terminal accepts multiple arguments' => [$variadic, 'Terminator::stop($error, 1, 2);', 0];
+        yield 'variadic terminal still needs the required prefix' => [str_replace('...$errors', '$failure, ...$errors', $variadic), 'Terminator::stop();', 1];
+        yield 'variadic generator does not execute its terminal expression' => ['class Terminator { public static function stop(...$errors) { yield $errors; exit(1); } }', 'Terminator::stop();', 1];
+
         yield 'named exit in static method' => ['class Terminator { public static function stop($error) { exit(status: 1); } }', 'Terminator::stop($error);', 0];
         yield 'terminal match in static method' => ['class Terminator { public static function stop($error) { match (code()) { 1 => exit, default => throw $error }; } }', 'Terminator::stop($error);', 0];
         yield 'terminal ternary in static method' => ['class Terminator { public static function stop($error) { fatal() ? exit : throw $error; } }', 'Terminator::stop($error);', 0];

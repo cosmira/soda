@@ -29,7 +29,7 @@ use PhpParser\NodeFinder;
  *   |array{op: 'binary', line: int, operator: string, left: Operand, right: Operand}
  *   |array{op: 'cast', line: int, type: string, value: Operand}
  *   |array{op: 'unknown', line: int, reason: string}
- * @phpstan-type Parameter array{name: string, type: ?string, byRef: bool, default: ?Expression}
+ * @phpstan-type Parameter array{name: string, type: ?string, byRef: bool, variadic: bool, default: ?Expression}
  * @phpstan-type Statement array{op: 'barrier', reason: string, line: int}
  *   |array{op: 'return'|'expression', value: ?Expression, line: int}
  *   |array{op: 'assign', target: Expression, value: Expression, line: int}
@@ -56,6 +56,11 @@ final class RepresentationFacts
      * Bound retained syntax facts for each callable independently.
      */
     private const MAX_FACTS = 512;
+
+    /**
+     * Variadic calls are opaque to representation tracking, but their bodies still execute.
+     */
+    private const VARIADIC_PARAMETER = 'variadic parameter';
 
     /**
      * Collection reason marking a same-file redeclaration of one identity.
@@ -569,7 +574,7 @@ final class RepresentationFacts
     {
         $op = $values['op'] ?? null;
         if (in_array($op, ['unknown', self::STATEMENT_BARRIER, 'return'], true)) {
-            return true;
+            return $op !== self::STATEMENT_BARRIER || ($values['reason'] ?? null) !== self::VARIADIC_PARAMETER;
         }
 
         if ($failure !== null && $op === self::VALUE_VARIABLE) {
@@ -609,9 +614,9 @@ final class RepresentationFacts
             }
 
             $parameters[] = ['name' => $parameterName, 'type' => self::nativeType($parameter->type, $class),
-                'byRef'             => $parameter->byRef, 'default' => $parameter->default === null ? null : self::expression($parameter->default, $class, $remaining)];
+                'byRef'             => $parameter->byRef, 'variadic' => $parameter->variadic, 'default' => $parameter->default === null ? null : self::expression($parameter->default, $class, $remaining)];
             if ($parameter->variadic) {
-                $statements[] = self::barrier('variadic parameter', $parameter->getStartLine());
+                $statements[] = self::barrier(self::VARIADIC_PARAMETER, $parameter->getStartLine());
             }
 
             if ($constructor && $parameter->isPromoted()) {
