@@ -24,6 +24,8 @@ use PhpParser\NodeFinder;
  */
 trait MemberReferences
 {
+    use LocalVariableScope;
+
     /**
      * AST link to the immediately enclosing syntax node.
      */
@@ -54,8 +56,13 @@ trait MemberReferences
                 continue;
             }
 
-            if ($arrow->getAttribute(self::PARENT_ATTRIBUTE) instanceof Node\Arg && $arrow->attrGroups === []) {
-                $this->recordArrow($arrow, $call, $source, $facts);
+            if (! $arrow->getAttribute(self::PARENT_ATTRIBUTE) instanceof Node\Arg || $arrow->attrGroups !== []) {
+                continue;
+            }
+
+            $input = $this->plainInput($arrow);
+            if ($input instanceof Node\Param && $this->doesForwardInput($input, $call)) {
+                $this->recordArrow($arrow, $input, $call, $source, $facts);
             }
         }
 
@@ -96,10 +103,9 @@ trait MemberReferences
      *
      * @param Forwarders $facts
      */
-    private function recordArrow(Expr\ArrowFunction $arrow, Expr\MethodCall|Expr\StaticCall $call, string $source, array &$facts): void
+    private function recordArrow(Expr\ArrowFunction $arrow, Node\Param $input, Expr\MethodCall|Expr\StaticCall $call, string $source, array &$facts): void
     {
-        $input = $this->plainInput($arrow);
-        if (! $call->name instanceof Node\Identifier || ! $input instanceof Node\Param || ! $this->doesForwardInput($input, $call)) {
+        if (! $call->name instanceof Node\Identifier) {
             return;
         }
 
@@ -116,7 +122,20 @@ trait MemberReferences
         }
 
         $target = $this->localTarget($arrow, $call, $name);
-        if ($target instanceof Stmt\ClassMethod && $this->hasSameSignature($input, $arrow, $target, $source)) {
+        if (! $target instanceof Stmt\ClassMethod) {
+            return;
+        }
+
+        $parameter = $this->plainInput($target);
+        if (! $parameter instanceof Node\Param) {
+            return;
+        }
+
+        $spelling = static fn (?Node $type): string => $type instanceof Node
+            ? substr($source, $type->getStartFilePos(), $type->getEndFilePos() - $type->getStartFilePos() + 1)
+            : '';
+
+        if ($spelling($input->type) === $spelling($parameter->type) && $spelling($arrow->returnType) === $spelling($target->returnType)) {
             $facts['local'][] = $position;
         }
     }
@@ -126,7 +145,7 @@ trait MemberReferences
      */
     private function localTarget(Expr\ArrowFunction $arrow, Expr\MethodCall|Expr\StaticCall $call, string $name): ?Stmt\ClassMethod
     {
-        $scope = $this->arrowScope($arrow);
+        $scope = self::enclosingScope($arrow);
         if (! $scope instanceof Stmt\ClassMethod) {
             return null;
         }
@@ -145,20 +164,6 @@ trait MemberReferences
         }
 
         return $this->isPrivateReceiver($scope, $arrow, $call, $target) ? $target : null;
-    }
-
-    /**
-     * Stop at the nearest callable rather than borrowing an outer method's receiver.
-     */
-    private function arrowScope(Expr\ArrowFunction $arrow): ?Stmt\ClassMethod
-    {
-        /** @var Node|null $scope */
-        $scope = $arrow->getAttribute(self::PARENT_ATTRIBUTE);
-        while ($scope instanceof Node && ! $scope instanceof Node\FunctionLike) {
-            $scope = $scope->getAttribute(self::PARENT_ATTRIBUTE);
-        }
-
-        return $scope instanceof Stmt\ClassMethod ? $scope : null;
     }
 
     /**
@@ -195,24 +200,6 @@ trait MemberReferences
         }
 
         return $parameter->byRef || $parameter->variadic || $parameter->default instanceof Node || $parameter->attrGroups !== [] ? null : $parameter;
-    }
-
-    /**
-     * Local declarations share imports and relative type names.
-     */
-    private function hasSameSignature(Node\Param $input, Expr\ArrowFunction $arrow, Stmt\ClassMethod $target, string $source): bool
-    {
-        $parameter = $this->plainInput($target);
-        if (! $parameter instanceof Node\Param) {
-            return false;
-        }
-
-        $spelling = static fn (?Node $type): string => $type instanceof Node
-            ? substr($source, $type->getStartFilePos(), $type->getEndFilePos() - $type->getStartFilePos() + 1)
-            : '';
-
-        return $spelling($input->type) === $spelling($parameter->type)
-            && $spelling($arrow->returnType) === $spelling($target->returnType);
     }
 
     /**

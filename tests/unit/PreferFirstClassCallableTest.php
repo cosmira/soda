@@ -13,6 +13,8 @@ use PHPUnit\Framework\TestCase;
 final class PreferFirstClassCallableTest extends TestCase
 {
     #[TestWith(['fn (string $x): string => $this->clean($x)', 1])]
+    #[TestWith(['fn ($items) => array_map(fn (string $x): string => $this->clean($x), $items)', 0])]
+    #[TestWith(['function ($items) { return array_map(fn (string $x): string => $this->clean($x), $items); }', 0])]
     #[TestWith(['fn (string $x): string => $this->clean(trim($x))', 0])]
     #[TestWith(['fn (string $x): string => $this->clean($other)', 0])]
     #[TestWith(['fn (int $x): string => $this->clean($x)', 0])]
