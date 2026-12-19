@@ -14,6 +14,8 @@ use PhpParser\Node\Expr;
 use PhpParser\Node\Stmt;
 
 /**
+ * @phpstan-type ReceiverEvents array{writes: array<string, list<int>>, escapes: array<string, list<int>>, opaque: list<int>}
+ *
  * @internal
  */
 trait TellDontAskScopes
@@ -31,6 +33,13 @@ trait TellDontAskScopes
      * @var list<array<string, list<array{receiver: string, receiverKey: string, method: string, result?: string}>>>
      */
     private array $scopes = [];
+
+    /**
+     * The parent scope records its binding events before any closure body is visited.
+     *
+     * @var array<int, ReceiverEvents>
+     */
+    private array $captureEvents = [];
 
     /**
      * Associate a variable with query results in the active alias scope.
@@ -153,29 +162,19 @@ trait TellDontAskScopes
             }
 
             $name = $this->receiverSlot($target);
-            if ($name !== null) {
-                $this->recordBindingEvent($writes, $name, $position, $target);
-                $this->unstableReceiverBinding($node, $name, $escapes);
+            if ($name === null) {
+                continue;
             }
-        }
-    }
 
-    /**
-     * Loop targets and reference-bound names cannot establish an unchanged input value.
-     *
-     * @param array<string,list<int>> $escapes
-     */
-    private function unstableReceiverBinding(Node $node, string $name, array &$escapes): void
-    {
-        if ($node instanceof Stmt\Foreach_) {
-            // A loop target can have different values on separate iterations of the same syntax.
-            $this->recordBindingEvent($escapes, $name, $node->expr->getEndFilePos());
-
-            return;
-        }
-
-        if (in_array($node->getType(), ['Stmt_Global', 'Stmt_Static', 'Expr_AssignRef'], true)) {
-            $this->recordBindingEvent($escapes, $name, $node->getEndFilePos());
+            $this->recordBindingEvent($writes, $name, $position, $target);
+            $escape = match (true) {
+                $node instanceof Stmt\Foreach_                                                     => $node->expr->getEndFilePos(),
+                in_array($node->getType(), ['Stmt_Global', 'Stmt_Static', 'Expr_AssignRef'], true) => $node->getEndFilePos(),
+                default                                                                            => null,
+            };
+            if ($escape !== null) {
+                $this->recordBindingEvent($escapes, $name, $escape);
+            }
         }
     }
 
@@ -207,11 +206,46 @@ trait TellDontAskScopes
     }
 
     /**
+     * By-value captures retain only binding changes before the closure was created.
+     *
+     * @param array<string, int>       $parameters
+     * @param array<string, true>|null $captures
+     *
+     * @return ReceiverEvents
+     */
+    private function capturedReceiverEvents(Node\FunctionLike $owner, array $parameters, ?array $captures): array
+    {
+        $key = spl_object_id($owner);
+        $outer = $this->captureEvents[$key] ?? ['writes' => [], 'escapes' => [], 'opaque' => []];
+        unset($this->captureEvents[$key]);
+
+        $position = $owner->getStartFilePos();
+        $preceding = static fn (int $event): bool => $event < $position;
+        foreach (['writes', 'escapes'] as $kind) {
+            $slots = [];
+            foreach ($outer[$kind] as $slot => $events) {
+                $name = substr($slot, 0, strcspn($slot, '[-'));
+                if (array_key_exists($name, $parameters) || ($captures !== null && ! array_key_exists('$'.$name, $captures))) {
+                    continue;
+                }
+
+                $slots[$slot] = array_values(array_filter($events, $preceding));
+            }
+
+            $outer[$kind] = $slots;
+        }
+
+        $outer['opaque'] = array_values(array_filter($outer['opaque'], $preceding));
+
+        return $outer;
+    }
+
+    /**
      * Equal receiver inputs require the same last write and no preceding reference escape.
      *
-     * @param array{writes: array<string,list<int>>, escapes: array<string,list<int>>, opaque: list<int>} $events
+     * @param ReceiverEvents $events
      */
-    private function stampReceiverBinding(Node $node, string $name, array $events): void
+    private function stampReceiverBinding(Node $node, string $name, array $events, int $initial): void
     {
         ['writes' => $writes, 'escapes' => $escapes, 'opaque' => $opaque] = $events;
         $position = $node->getStartFilePos();
@@ -232,7 +266,7 @@ trait TellDontAskScopes
 
         $unsafe = array_filter([...$opaque, ...$references], static fn (int $event): bool => $event < $position);
         $preceding = array_filter($changes, static fn (int $event): bool => $event < $position);
-        $version = $name.':'.max([-1, ...$preceding, ...$unsafe]);
+        $version = $name.':'.max([$initial, ...$preceding, ...$unsafe]);
         $node->setAttribute('sodaReceiverVersion', $version);
         $node->setAttribute('sodaReceiverBinding', $unsafe === [] || $name === 'this' ? $version : false);
     }

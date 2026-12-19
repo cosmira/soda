@@ -746,6 +746,35 @@ PHP;
         }
     }
 
+    #[TestWith(['$ready = $service->isReady(); $service = $other;', ''])]
+    #[TestWith(['$service = $other; $ready = $service->isReady();', '', 1])]
+    #[TestWith(['$ready = $service->isReady();', '', 1])]
+    #[TestWith(['$ready = $service->isReady();', '$service = $other;', 1])]
+    public function testReceiverIdentityFollowsTheValueCapturedByAClosure(string $before, string $after, int $expected = 0): void
+    {
+        $source = '<?php class Target { function run($service, $other) {
+            '.$before.'
+            $run = function () use ($ready, $service) { if ($ready) { $service->notify(); } };
+            '.$after.' $run();
+        } }';
+
+        self::assertCount($expected, $this->parseAndCollect($source));
+    }
+
+    #[TestWith(['', 1])]
+    #[TestWith(['$services["current"] = $other;', 0])]
+    #[TestWith(['$services["other"] = $other;', 1])]
+    public function testClosureCapturesCurrentArrayElements(string $write, int $expected): void
+    {
+        $source = '<?php class Target { function run($services, $other) {
+            $ready = $services["current"]->isReady(); '.$write.'
+            $run = function () use ($ready, $services) { if ($ready) { $services["current"]->notify(); } };
+            $run();
+        } }';
+
+        self::assertCount($expected, $this->parseAndCollect($source));
+    }
+
     #[DataProvider('receiverIdentities')]
     public function testReceiverIdentity(string $question, string $command, int $expected): void
     {

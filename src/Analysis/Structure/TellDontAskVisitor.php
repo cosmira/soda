@@ -26,10 +26,16 @@ use PhpParser\Node\Stmt\If_;
  * @internal
  *
  * @phpstan-import-type AskThenTell from FileFacts
+ * @phpstan-import-type ReceiverEvents from TellDontAskScopes
  */
 final class TellDontAskVisitor extends FactVisitor
 {
     use TellDontAskScopes;
+
+    /**
+     * Arrow functions carry outer bindings implicitly.
+     */
+    private const ARROW_FUNCTION = 'Expr_ArrowFunction';
 
     /**
      * Query-then-command findings with their source and callable context.
@@ -65,6 +71,7 @@ final class TellDontAskVisitor extends FactVisitor
     public function beforeTraverse(array $nodes): ?array
     {
         $this->scopes = [[]];
+        $this->captureEvents = [];
         $this->bindReceiverKeys($nodes);
 
         return null;
@@ -81,7 +88,7 @@ final class TellDontAskVisitor extends FactVisitor
         }
 
         match ($node->getType()) {
-            'Expr_Closure', 'Expr_ArrowFunction' => $this->pushAliasScope($node),
+            'Expr_Closure', self::ARROW_FUNCTION => $this->pushAliasScope($node),
             'Stmt_ClassMethod', 'Stmt_Function'  => $this->startMethod($node),
             'Expr_Assign'                        => $this->recordAlias($node),
             'Stmt_If'                            => $this->collectFromIf($node),
@@ -106,7 +113,7 @@ final class TellDontAskVisitor extends FactVisitor
             $this->leaveMethodScope();
         }
 
-        if ($named || in_array($node->getType(), ['Expr_Closure', 'Expr_ArrowFunction'], true)) {
+        if ($named || in_array($node->getType(), ['Expr_Closure', self::ARROW_FUNCTION], true)) {
             array_pop($this->scopes);
         }
     }
@@ -140,6 +147,7 @@ final class TellDontAskVisitor extends FactVisitor
         /** @var Expr\Closure|Expr\ArrowFunction $node */
         $index = array_key_last($this->scopes);
         $aliases = $index === null ? [] : $this->scopes[$index];
+        $captures = null;
         if ($node instanceof Expr\Closure) {
             $captures = [];
             foreach ($node->uses as $use) {
@@ -164,7 +172,7 @@ final class TellDontAskVisitor extends FactVisitor
         }
 
         $this->scopes[] = $aliases;
-        $this->bindReceiverKeys($node, $parameters);
+        $this->bindReceiverKeys($node, $parameters, $captures);
     }
 
     /**
@@ -309,14 +317,18 @@ final class TellDontAskVisitor extends FactVisitor
      *
      * @param Node\FunctionLike|Node[] $owner
      * @param array<string,int>        $parameters
+     * @param array<string, true>|null $captures
      */
-    private function bindReceiverKeys(Node\FunctionLike|array $owner, array $parameters = []): void
+    private function bindReceiverKeys(Node\FunctionLike|array $owner, array $parameters = [], ?array $captures = null): void
     {
         $statements = is_array($owner) ? $owner : ($owner->getStmts() ?? []);
         $nodes = $this->bindingNodes($statements);
-        $writes = [];
-        $escapes = is_array($owner) ? [] : $this->incomingReferenceBindings($owner);
-        $opaque = [];
+        ['writes' => $writes, 'escapes' => $escapes, 'opaque' => $opaque] = is_array($owner)
+            ? ['writes' => [], 'escapes' => [], 'opaque' => []]
+            : $this->capturedReceiverEvents($owner, $parameters, $captures);
+        if ($owner instanceof Node\FunctionLike) {
+            $escapes = array_merge_recursive($escapes, $this->incomingReferenceBindings($owner));
+        }
         foreach ($nodes as $node) {
             $this->writtenReceiverBindings($node, $writes, $escapes, $opaque);
             $this->escapedReceiverBindings($node, $escapes);
@@ -335,11 +347,31 @@ final class TellDontAskVisitor extends FactVisitor
         }
 
         $events = ['writes' => $writes, 'escapes' => $escapes, 'opaque' => $opaque];
+        $position = $owner instanceof Node ? $owner->getStartFilePos() : -1;
+        $this->markReceiverVersions($nodes, $events, $captures, $position);
+    }
+
+    /**
+     * Nested bodies see a snapshot at creation, whereas uncaptured names start in the new scope.
+     *
+     * @param list<Node>               $nodes
+     * @param ReceiverEvents           $events
+     * @param array<string, true>|null $captures
+     */
+    private function markReceiverVersions(array $nodes, array $events, ?array $captures, int $position): void
+    {
         foreach ($nodes as $node) {
-            $name = $this->receiverSlot($node);
-            if ($name !== null) {
-                $this->stampReceiverBinding($node, $name, $events);
+            if ($node instanceof Expr\Closure || $node->getType() === self::ARROW_FUNCTION) {
+                $this->captureEvents[spl_object_id($node)] = $events;
             }
+
+            $name = $this->receiverSlot($node);
+            if ($name === null) {
+                continue;
+            }
+
+            $local = $node instanceof Expr\Variable && $captures !== null && $name !== 'this' && ! array_key_exists('$'.$name, $captures);
+            $this->stampReceiverBinding($node, $name, $events, $local ? $position : -1);
         }
     }
 
