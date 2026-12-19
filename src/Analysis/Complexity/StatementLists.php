@@ -27,7 +27,7 @@ final class StatementLists
      */
     public static function executable(array $statements): array
     {
-        return array_values(array_filter($statements, static fn (Node $statement): bool => ! $statement instanceof Stmt\Nop));
+        return array_values(array_filter($statements, static fn (Node $statement): bool => $statement->getType() !== 'Stmt_Nop'));
     }
 
     /**
@@ -159,6 +159,10 @@ final class StatementLists
      */
     private static function doesExpressionExit(Expr $expression): bool
     {
+        if ($expression instanceof Expr\Assign) {
+            return self::doesExpressionExit($expression->expr);
+        }
+
         if ($expression instanceof Expr\Ternary) {
             return self::doesExpressionExit($expression->cond)
                 || ($expression->if instanceof Expr && self::doesExpressionExit($expression->if) && self::doesExpressionExit($expression->else));

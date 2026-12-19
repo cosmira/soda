@@ -164,9 +164,11 @@ final class NoDeclarationsBeforeEarlyExit extends Check
     {
         $guards = [];
         foreach ($statements as $index => $statement) {
-            if ($statement instanceof Stmt\If_ && $this->isGuard($statement)) {
-                $guards[$index] = $statement;
+            if (! $statement instanceof Stmt\If_ || ! $this->isGuard($statement)) {
+                continue;
             }
+
+            $guards[$index] = $statement;
         }
 
         return $guards;

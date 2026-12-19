@@ -38,6 +38,8 @@ final class NoDeclarationsBeforeEarlyExitTest extends TestCase
         yield 'match in arrow is deferred' => ['function run($n, $ready) { $v = fn () => match ($n) { 1 => 2 }; if (!$ready) { return; } save($v); }', 1];
         yield 'nested jump stays in closure' => ['function run($ready) { defer(function () { goto done; done: return; }); $v = 1; if (!$ready) { return; } save($v); }', 1];
         yield 'local jump changes control flow' => ['function run($ready) { if ($ready) { goto done; } $v = 1; if (!$ready) { return; } done: save($v); }', 0];
+        yield 'terminal assignment in guard' => ['function run($ready) { $value = 1; if (!$ready) { $failure = throw new Failure; } save($value); }', 1];
+        yield 'short circuit assignment can complete' => ['function run($ready) { $value = 1; if (!$ready) { $failure = $ready && throw new Failure; } save($value); }', 0];
         yield 'terminal alternatives' => ['function run($ready) { $value = 1; if (!$ready) { fatal() ? exit : throw new Failure; } save($value); }', 1];
         yield 'finally always exits' => ['function run($ready) { $value = 1; if (!$ready) { try { logFailure(); } finally { throw new Failure; } } save($value); }', 1];
         yield 'property hook may change state' => ['class State { public int $value { get { audit(); return 42; } } } function run(State $state, bool $ready) { $snapshot = $state->value; if (!$ready) { return; } save($snapshot); }', 0];
