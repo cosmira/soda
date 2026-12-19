@@ -488,20 +488,22 @@ final class NoUnusedParameters extends Check
     private function dispatchTargets(array $call, string $class, array $surface, array $types): array
     {
         $methods = $surface['methods'];
-        if (! isset($call['type'])) {
-            if (! in_array($call['caller'], array_column($methods, 'origin'), true)) {
+        $type = $call['type'] ?? null;
+        if ($type === null) {
+            $caller = $call['caller'] ?? throw new \InvalidArgumentException('A local dispatch must identify its caller.');
+            if (! in_array($caller, array_column($methods, 'origin'), true)) {
                 return [];
             }
 
             return array_filter($methods, static fn (array $method, string $name): bool => $method['visibility'] !== self::PRIVATE_VISIBILITY && preg_match($call['method'], $name) === 1, ARRAY_FILTER_USE_BOTH);
         }
 
-        if (($call['pattern'] ?? false) && $this->isReceiverFamily($class, $call['type'], $types)) {
+        if (($call['pattern'] ?? false) && $this->isReceiverFamily($class, $type, $types)) {
             return array_filter($methods, static fn (array $method, string $name): bool => $method['visibility'] === self::PUBLIC_VISIBILITY && preg_match($call['method'], $name) === 1, ARRAY_FILTER_USE_BOTH);
         }
 
         $method = $methods[$call['method']] ?? null;
-        if ($method === null || $method['visibility'] !== self::PUBLIC_VISIBILITY || ! $this->isReceiverFamily($class, $call['type'], $types)) {
+        if ($method === null || $method['visibility'] !== self::PUBLIC_VISIBILITY || ! $this->isReceiverFamily($class, $type, $types)) {
             return [];
         }
 
