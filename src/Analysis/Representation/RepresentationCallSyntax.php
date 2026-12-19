@@ -249,7 +249,7 @@ trait RepresentationCallSyntax
     /**
      * Named, unpacked and reference arguments require binding facts outside this exact-call proof.
      *
-     * @param array<int, Node\Arg> $arguments
+     * @param array<Node\Arg> $arguments
      */
     private static function hasPositionalArguments(array $arguments): bool
     {

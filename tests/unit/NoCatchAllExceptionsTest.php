@@ -10,6 +10,7 @@ use Cosmira\Soda\Config\RuleCatalog;
 use Cosmira\Soda\Rules\Architecture\NoCatchAllExceptions;
 use Cosmira\Soda\Rules\Structure\NoEmptyCatchBlocks;
 use PhpParser\Node;
+use PhpParser\Node\ArgPlaceholder;
 use PhpParser\NodeTraverser;
 use PhpParser\NodeVisitor\NameResolver;
 use PhpParser\NodeVisitor\ParentConnectingVisitor;
@@ -290,6 +291,11 @@ final class NoCatchAllExceptionsTest extends TestCase
         yield 'dynamic class is not the declared terminal binding' => [$exit, '$class::stop($error);', 1];
         yield 'dynamic method can select another target' => [$exit, 'Terminator::$method($error);', 1];
         yield 'first class callable creation does not terminate catch' => [$exit, 'Terminator::stop(...);', 1];
+        if (class_exists(ArgPlaceholder::class)) {
+            yield 'partial application does not terminate catch' => [$exit, 'Terminator::stop(?);', 1];
+        }
+        yield 'named argument needs a binding proof' => [$exit, 'Terminator::stop(error: $error);', 1];
+        yield 'unpacked argument needs a binding proof' => [$exit, 'Terminator::stop(...[$error]);', 1];
         yield 'missing required argument is an unsupported invocation' => [$exit, 'Terminator::stop();', 1];
         yield 'generator body does not execute native exit on call' => ['class Terminator { public static function stop($error) { yield $error; exit(1); } }', 'Terminator::stop($error);', 1];
         yield 'native exit after a possible normal return is insufficient' => ['class Terminator { public static function stop($error) { if (recoverable($error)) { return; } exit(1); } }', 'Terminator::stop($error);', 1];
