@@ -5,9 +5,11 @@ declare(strict_types=1);
 namespace Cosmira\Soda\Analysis;
 
 use PhpParser\Node;
+use PhpParser\Node\Stmt\Block;
 use PhpParser\Node\Stmt\Catch_;
 use PhpParser\Node\Stmt\Return_;
 use PhpParser\Node\Stmt\TryCatch;
+use PhpParser\NodeFinder;
 
 /** Collects flow facts with one shared stack of named and anonymous callables. */
 final class CallableMetricsVisitor extends FactVisitor
@@ -120,8 +122,15 @@ final class CallableMetricsVisitor extends FactVisitor
      */
     private function recordEmptyCatch(Node $node): void
     {
-        $isEmpty = $node instanceof Catch_ && $node->stmts === [];
-        if (! $isEmpty) {
+        if (! $node instanceof Catch_) {
+            return;
+        }
+
+        $content = (new NodeFinder)->findFirst(
+            $node->stmts,
+            static fn (Node $statement): bool => ! $statement instanceof Block || $statement->getComments() !== [],
+        );
+        if ($content instanceof Node) {
             return;
         }
 
@@ -134,7 +143,7 @@ final class CallableMetricsVisitor extends FactVisitor
             $method = explode('@', $method, 2)[0];
         }
 
-        $owner = $method === null ? null : strstr($method, '::', true);
+        $owner = strstr((string) $method, '::', true);
         $this->empty[] = [
             'line'   => $node->getStartLine(),
             'method' => $method,
