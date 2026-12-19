@@ -196,6 +196,22 @@ PHP);
         }
     }
 
+    public function testInvalidPhpConfigReportsTheParseLocation(): void
+    {
+        $path = sys_get_temp_dir().'/soda-invalid-php-'.uniqid().'.php';
+        file_put_contents($path, "<?php\n\nreturn (;\n");
+
+        try {
+            (new ConfigLoader)->load($path);
+            self::fail('Invalid PHP configuration accepted.');
+        } catch (ConfigException $error) {
+            self::assertInstanceOf(\ParseError::class, $error->getPrevious());
+            self::assertSame(realpath($path).':3: '.$error->getPrevious()->getMessage(), $error->getMessage());
+        } finally {
+            unlink($path);
+        }
+    }
+
     public function testFromPhpConfiguratorFileRejectsNonCallable(): void
     {
         $path = sys_get_temp_dir().'/soda-php-bad-'.uniqid().'.php';

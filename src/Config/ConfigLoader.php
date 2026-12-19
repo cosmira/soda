@@ -107,6 +107,8 @@ final class ConfigLoader
 
         try {
             $config = (static fn () => require $path)();
+        } catch (\ParseError $error) {
+            throw new ConfigException(sprintf('%s:%d: %s', $error->getFile(), $error->getLine(), $error->getMessage()), previous: $error);
         } catch (ConfigException|\InvalidArgumentException $error) {
             throw new ConfigException($path.': '.$error->getMessage(), previous: $error);
         }
