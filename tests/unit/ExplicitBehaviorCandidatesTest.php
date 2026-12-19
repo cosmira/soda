@@ -188,6 +188,39 @@ final class ExplicitBehaviorCandidatesTest extends TestCase
         self::assertSame([], $this->findings(new NoRepeatedCompoundConditions(4), $this->repeated()));
     }
 
+    #[TestWith(['&&', 'and'])]
+    #[TestWith(['||', 'or'])]
+    public function testEquivalentBooleanOperatorsShareOneDecision(string $symbol, string $word): void
+    {
+        $source = sprintf(<<<'PHP'
+            class Subscription {
+                private bool $active, $paused;
+                function first() { if ($this->active %s !$this->paused) {} }
+                function second() { if ($this->active %s !$this->paused) {} }
+                function third() { if ($this->active %s !$this->paused) {} }
+            }
+            PHP, $symbol, $word, $symbol);
+
+        $findings = $this->findings(new NoRepeatedCompoundConditions, $source);
+
+        self::assertCount(1, $findings);
+        self::assertSame(3, $findings[0]->value);
+    }
+
+    public function testBooleanOperatorPrecedenceKeepsDifferentDecisionsSeparate(): void
+    {
+        $source = <<<'PHP'
+            class Subscription {
+                private bool $active, $paused, $expired;
+                function first() { if ($this->active && $this->paused || $this->expired) {} }
+                function second() { if ($this->active and $this->paused || $this->expired) {} }
+                function third() { if ($this->active && $this->paused || $this->expired) {} }
+            }
+            PHP;
+
+        self::assertSame([], $this->findings(new NoRepeatedCompoundConditions, $source));
+    }
+
     public function testRejectsInvalidThreshold(): void
     {
         $this->expectException(InvalidArgumentException::class);
@@ -207,7 +240,6 @@ final class ExplicitBehaviorCandidatesTest extends TestCase
             '$this->active && check()', '$this->active && $this->check()',
             '$this->active && $this->child->active', '$this->active && $this->values[0]',
             '$this->active && ($this->suspended = false)', '$this->active == true && $this->suspended',
-            '$this->active and $this->suspended',
             '$this->active && $this->{"suspended"}', '$this->active && ++$this->suspended',
         ] as $condition) {
             yield $condition => [$condition];

@@ -66,7 +66,7 @@ final class CompoundConditionFingerprint
 
         $name = $expression->name->toString();
 
-        return isset($properties[$name]) ? serialize(['property', $name]) : null;
+        return array_key_exists($name, $properties) ? serialize(['property', $name]) : null;
     }
 
     /**
@@ -95,18 +95,30 @@ final class CompoundConditionFingerprint
      */
     private function binary(Expr\BinaryOp $expression, array $properties, array &$keys): ?string
     {
-        $supported = in_array($expression->getType(), [
-            'Expr_BinaryOp_BooleanAnd', 'Expr_BinaryOp_BooleanOr',
-            'Expr_BinaryOp_Identical', 'Expr_BinaryOp_NotIdentical',
-        ], true);
-        if (! $supported) {
+        $operator = $this->booleanOperator($expression) ?? match ($expression->getType()) {
+            'Expr_BinaryOp_Identical', 'Expr_BinaryOp_NotIdentical' => $expression->getType(),
+            default                                                 => null,
+        };
+        if ($operator === null) {
             return null;
         }
 
         $left = $this->key($expression->left, $properties, $keys);
         $right = $this->key($expression->right, $properties, $keys);
 
-        return $left === null || $right === null ? null : hash('sha256', serialize([$expression->getType(), $left, $right]));
+        return $left === null || $right === null ? null : hash('sha256', serialize([$operator, $left, $right]));
+    }
+
+    /**
+     * The AST already records precedence, so only the operation's spelling is canonicalized.
+     */
+    private function booleanOperator(Expr $expression): ?string
+    {
+        return match ($expression->getType()) {
+            'Expr_BinaryOp_BooleanAnd', 'Expr_BinaryOp_LogicalAnd' => 'Expr_BinaryOp_BooleanAnd',
+            'Expr_BinaryOp_BooleanOr', 'Expr_BinaryOp_LogicalOr'   => 'Expr_BinaryOp_BooleanOr',
+            default                                                => null,
+        };
     }
 
     /**
@@ -134,7 +146,7 @@ final class CompoundConditionFingerprint
         $seen[$id] = true;
 
         return match (true) {
-            in_array($expression->getType(), ['Expr_BinaryOp_BooleanAnd', 'Expr_BinaryOp_BooleanOr'], true) => true,
+            $this->booleanOperator($expression) !== null                                                    => true,
             $expression instanceof Expr\BooleanNot                                                          => $this->hasBooleanBranch($expression->expr, $seen),
             $expression instanceof Expr\BinaryOp                                                            => $this->hasBooleanBranch($expression->left, $seen) || $this->hasBooleanBranch($expression->right, $seen),
             default                                                                                         => false,
