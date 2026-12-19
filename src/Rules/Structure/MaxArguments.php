@@ -27,7 +27,7 @@ final class MaxArguments extends ExpressionCheck
     /**
      * External signatures ignore case and the optional leading namespace separator.
      *
-     * @var array<string, true>
+     * @var array<string, int>
      */
     private readonly array $contracts;
 
@@ -43,7 +43,7 @@ final class MaxArguments extends ExpressionCheck
         private readonly ?MaxPropertiesPerClass $properties = null,
         array $contracts = [],
     ) {
-        $this->contracts = array_fill_keys(array_map(static fn (string $name): string => strtolower(ltrim($name, '\\')), $contracts), true);
+        $this->contracts = array_fill_keys(array_map(static fn (string $name): string => strtolower(ltrim($name, '\\')), $contracts), PHP_INT_MAX);
     }
 
     /**
@@ -68,11 +68,11 @@ final class MaxArguments extends ExpressionCheck
     #[\Override]
     protected function rows(FileFacts $file): iterable
     {
-        $nativeContracts = $file->metrics['argumentContracts'] ?? NativeStreamContract::signatures($file->nodes);
-        foreach (parent::rows($file) as $row) {
-            $identity = strtolower(ltrim($row['name'] ?? '', '\\'));
-            $nativeArity = $nativeContracts[$identity] ?? 0;
-            if (array_key_exists($identity, $this->contracts) || (array_key_exists('args', $row) && $row['args'] <= $nativeArity)) {
+        $arities = $this->contracts + ($file->metrics['argumentContracts'] ?? NativeStreamContract::signatures($file->nodes));
+        foreach ($file->metrics['methods'] as $key => $row) {
+            $name = $row['name'] ?? $key;
+            $identity = strtolower(ltrim($name, '\\'));
+            if ($row['args'] <= ($arities[$identity] ?? 0)) {
                 continue;
             }
 
@@ -81,7 +81,7 @@ final class MaxArguments extends ExpressionCheck
                 continue;
             }
 
-            yield $row;
+            yield ['name' => $name] + $row;
         }
     }
 
@@ -115,7 +115,7 @@ final class MaxArguments extends ExpressionCheck
      */
     private function isAboveArity(Violation $finding, InheritedParameterContracts $contracts, array $arities): bool
     {
-        $identity = strtolower($finding->method ?? '');
+        $identity = strtolower((string) $finding->method);
         $method = explode('::', $identity, 2)[1] ?? null;
         $forwarded = $method === '__construct' ? $contracts->forwardedConstructorArity($finding->class) : 0;
         $arity = max($arities[$identity] ?? 0, $contracts->arity($finding->class, $method), $forwarded);
