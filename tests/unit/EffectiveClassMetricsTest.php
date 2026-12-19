@@ -9,6 +9,7 @@ use Cosmira\Soda\Analysis\FactCollector;
 use Cosmira\Soda\Analysis\ProjectFacts;
 use Cosmira\Soda\Rules\Structure\MaxEffectiveClassLength;
 use Cosmira\Soda\Rules\Structure\MaxEffectiveMethodsPerClass;
+use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
 
 final class EffectiveClassMetricsTest extends TestCase
@@ -64,6 +65,23 @@ final class EffectiveClassMetricsTest extends TestCase
         $project = $this->project(['<?php trait Contract { abstract public function run(); } abstract class Workflow { use Contract; }']);
         $metrics = (new ComposedClassMetrics)->collect($project);
         self::assertSame(0, $metrics[0]['methods']);
+    }
+
+    #[TestWith(['Requirement::execute as alternative;', 1])]
+    #[TestWith(['Requirement::execute insteadof Implementation;', 0])]
+    #[TestWith(['Requirement::execute insteadof Implementation; Implementation::execute as alternative;', 1])]
+    public function testEffectiveCountUsesTheSelectedTraitImplementation(string $adaptation, int $methods): void
+    {
+        $project = $this->project([
+            '<?php trait Requirement { abstract public function execute(): void; }',
+            '<?php trait Implementation { public function execute(): void {} }',
+            '<?php abstract class Workflow { use Requirement, Implementation { '.$adaptation.' } }',
+        ]);
+
+        $metrics = (new ComposedClassMetrics)->collect($project);
+        self::assertSame($methods, $metrics[0]['methods']);
+        self::assertSame(3, $metrics[0]['loc']);
+        self::assertSame([], [...(new MaxEffectiveMethodsPerClass(1))->checkProject($project)]);
     }
 
     public function testImportedTraitContributesItsMethodsAndSource(): void

@@ -11,6 +11,7 @@ use Cosmira\Soda\Analysis\ProjectFacts;
  * Counts the source and callable surface owned by a class, including nested traits.
  *
  * @phpstan-import-type ClassFacts from FileFacts
+ * @phpstan-import-type BehaviorTypes from BehaviorComposition
  *
  * @phpstan-type Surface array{methods: array<string, true>, sources: array<string, int>}
  */
@@ -30,21 +31,60 @@ final class ComposedClassMetrics
             }
         }
 
+        $cache = [];
+        $methodCounts = array_map(
+            static fn (array $type): int => count(array_filter($type['methods'], static fn (array $method): bool => ! $method['abstract'])),
+            (new BehaviorComposition)->resolve($this->declarations($types, $cache)),
+        );
         $result = [];
         foreach ($types as $name => ['name' => $class, 'file' => $file, 'facts' => $type]) {
             if ($type['kind'] !== 'class') {
                 continue;
             }
 
-            $surface = $this->surface($name, $types);
+            $surface = $this->surface($name, $types, $cache);
             $result[] = [
                 'name'    => $class, 'file' => $file, 'line' => $type['line'],
-                'methods' => count($surface['methods']),
+                'methods' => $methodCounts[$name] ?? throw new \LogicException('Missing composed declaration '.$class),
                 'loc'     => array_sum($surface['sources']),
             ];
         }
 
         return $result;
+    }
+
+    /**
+     * Resolve source trait adaptations without importing methods inherited from parent classes.
+     *
+     * @param array<string, array{name: string, file: string, facts: ClassFacts}> $types
+     * @param array<string, Surface>                                              $cache
+     *
+     * @return BehaviorTypes
+     */
+    private function declarations(array $types, array &$cache): array
+    {
+        $declarations = [];
+        foreach ($types as $name => ['facts' => $type]) {
+            $groups = $type['trait_groups'] ?? null;
+            $concrete = $groups === null
+                ? array_keys($this->surface($name, $types, $cache)['methods'])
+                : ($type['concrete_method_names'] ?? []);
+            $abstract = array_fill_keys($type['abstract_method_names'] ?? [], true);
+            $methods = [];
+            foreach (array_fill_keys($concrete, false) + $abstract as $method => $isAbstract) {
+                $methods[$method] = [
+                    'name'   => $method, 'visibility' => 'public', 'scope' => null,
+                    'origin' => $name.'::'.$method, 'abstract' => $isAbstract,
+                ];
+            }
+
+            $declarations[$name] = [
+                'kind'    => $type['kind'], 'parent' => null, 'uses' => $groups ?? [],
+                'methods' => $methods, 'properties' => [], 'unknown' => [],
+            ];
+        }
+
+        return $declarations;
     }
 
     /**

@@ -8,6 +8,10 @@
 
 Moving methods into traits does not shrink a class; it only hides its size from simple metrics. Readers, reviewers and testers still face the same callable surface, split across files. The rule counts the complete method set of each class — its own concrete methods plus all methods contributed by composed traits, with duplicates and trait diamonds deduplicated — and reports classes above the limit. Keep the complete owning class within its method limit; trait extraction does not reduce this measurement.
 
+Trait precedence and aliases are resolved before counting. An abstract trait
+requirement counts only when the class or a selected trait supplies a concrete
+implementation under that name.
+
 ## Examples
 
 ```php

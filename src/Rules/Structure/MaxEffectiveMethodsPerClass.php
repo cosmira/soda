@@ -37,13 +37,15 @@ final class MaxEffectiveMethodsPerClass extends Check
     public function checkProject(ProjectFacts $project): iterable
     {
         foreach ((new ComposedClassMetrics)->collect($project) as $class) {
-            if ($class['methods'] > $this->limit) {
-                yield new Violation(
-                    rule: $this->id(), file: $class['file'],
-                    value: $class['methods'], threshold: $this->limit, class: $class['name'], line: $class['line'],
-                    message: 'Effective methods including traits: '.$class['methods'].'. Keep the whole owning class within its limit.',
-                );
+            if ($class['methods'] <= $this->limit) {
+                continue;
             }
+
+            yield new Violation(
+                rule: $this->id(), file: $class['file'],
+                value: $class['methods'], threshold: $this->limit, class: $class['name'], line: $class['line'],
+                message: 'Effective methods including traits: '.$class['methods'].'. Keep the whole owning class within its limit.',
+            );
         }
     }
 
