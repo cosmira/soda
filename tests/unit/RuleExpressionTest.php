@@ -42,6 +42,31 @@ final class RuleExpressionTest extends TestCase
         self::assertTrue((new RuleExpression('file where loc < '.$limit))->isMatch(['loc' => $limit - 1]));
     }
 
+    public function testDecimalThresholdsDoNotRoundIntegerFacts(): void
+    {
+        $upperBound = -(float) PHP_INT_MIN;
+        $threshold = sprintf('%.1F', $upperBound);
+
+        self::assertTrue((new RuleExpression('file where loc < '.$threshold))->isMatch(['loc' => PHP_INT_MAX]));
+        self::assertFalse((new RuleExpression('file where loc == '.$threshold))->isMatch(['loc' => PHP_INT_MAX]));
+        self::assertTrue((new RuleExpression('file where loc > '.PHP_INT_MAX))->isMatch(['loc' => $upperBound]));
+        self::assertTrue((new RuleExpression('file where loc == '.PHP_INT_MIN))->isMatch(['loc' => (float) PHP_INT_MIN]));
+        self::assertTrue((new RuleExpression('file where loc > -'.$threshold))->isMatch(['loc' => PHP_INT_MIN + 1]));
+        self::assertTrue((new RuleExpression('file where loc > '.sprintf('%.1F', -2 * $upperBound)))->isMatch(['loc' => PHP_INT_MIN]));
+
+        $large = 1 << (PHP_INT_SIZE * 8 - 2);
+        self::assertTrue((new RuleExpression('file where loc > '.sprintf('%.1F', (float) $large)))->isMatch(['loc' => $large + 1]));
+    }
+
+    #[TestWith([-1, '<', '-0.5'])]
+    #[TestWith([0, '>', '-0.5'])]
+    #[TestWith([0, '<', '0.5'])]
+    #[TestWith([1, '>', '0.5'])]
+    public function testFractionalThresholdsRetainTheirOrdering(int $value, string $operator, string $threshold): void
+    {
+        self::assertTrue((new RuleExpression('file where loc '.$operator.' '.$threshold))->isMatch(['loc' => $value]));
+    }
+
     public function testOverflowingIntegerCannotBecomeARoundedThreshold(): void
     {
         $this->expectException(ConfigException::class);

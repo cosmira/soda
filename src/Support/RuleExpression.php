@@ -205,9 +205,27 @@ final class RuleExpression
      */
     private function scalarComparison(string $field, string $operator, int|float|string $value): Closure
     {
-        return static function (array $row) use ($field, $operator, $value): bool {
+        $compareToDecimal = static function (int $integer, float $decimal): int {
+            if ($decimal >= -(float) PHP_INT_MIN) {
+                return -1;
+            }
+
+            if ($decimal < PHP_INT_MIN) {
+                return 1;
+            }
+
+            $truncated = (int) $decimal;
+            $order = $integer <=> $truncated;
+
+            // When the integer parts match, only a fractional remainder can break the tie.
+            return $order === 0 ? $truncated <=> $decimal : $order;
+        };
+
+        return static function (array $row) use ($field, $operator, $value, $compareToDecimal): bool {
             $actual = $row[$field] ?? throw new LogicException(sprintf("Missing rule fact '%s'.", $field));
             $order = match (true) {
+                is_int($actual) && is_float($value)                                                   => $compareToDecimal($actual, $value),
+                is_float($actual) && is_finite($actual) && is_int($value)                             => -$compareToDecimal($value, $actual),
                 ! is_string($value) && (is_int($actual) || (is_float($actual) && is_finite($actual))) => $actual <=> $value,
                 is_string($value) && is_string($actual)                                               => strcmp($actual, $value),
                 default                                                                               => throw new LogicException(sprintf("Invalid rule fact '%s'.", $field)),
