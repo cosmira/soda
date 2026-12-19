@@ -66,12 +66,12 @@ trait CallableScopes
             return ($node->namespacedName ?? null)?->toString();
         }
 
-        if (! $node instanceof ClassMethod || $node->stmts === null) {
+        $attributes = $node->getAttributes();
+        if (! $node instanceof ClassMethod || $node->stmts === null || ! (($attributes['parent'] ?? null) instanceof ClassLike)) {
             return null;
         }
 
-        $owner = $node->getAttribute('parent');
-        $class = $owner instanceof ClassLike ? ($owner->namespacedName ?? null)?->toString() : null;
+        $class = ($attributes['parent']->namespacedName ?? null)?->toString();
 
         return $class === null ? null : $class.'::'.$node->name->toString();
     }
