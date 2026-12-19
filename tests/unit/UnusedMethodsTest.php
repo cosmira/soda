@@ -26,9 +26,10 @@ final class UnusedMethodsTest extends TestCase
 
     public function testRelativeCallbackConstantMayNameAMethod(): void
     {
-        $nodes = $this->parseSnippet('namespace App; $callback = [$this, namespace\false];');
+        $nodes = $this->parseSnippet('namespace App; class Owner { function run() { $callback = [$this, namespace\false]; } }');
+        $method = $nodes[0]->stmts[0]->getMethod('run');
 
-        self::assertContains(['receiver' => 'this', 'method' => null, 'instance' => true], UnusedMethodCalls::collect($nodes));
+        self::assertContains(['receiver' => 'this', 'method' => null, 'instance' => true], UnusedMethodCalls::collect($method));
     }
 
     private function analyze(array $nodes): array

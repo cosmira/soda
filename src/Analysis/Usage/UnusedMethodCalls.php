@@ -11,6 +11,8 @@ use PhpParser\Node\Stmt;
 /**
  * Collect lexical receivers without keeping syntax nodes in project facts.
  *
+ * @internal
+ *
  * @phpstan-type MethodRead array{method: ?string, instance?: bool}
  * @phpstan-type MethodCall array{receiver: string, method: ?string, instance?: bool}
  */
@@ -21,14 +23,19 @@ final class UnusedMethodCalls
     /**
      * Closures inherit scope; nested classes and named functions have their own scope.
      *
-     * @param Node[]                     $nodes
-     * @param array<string, string|null> $bindings
+     * @param array<string, string|null> $implicitBindings
      *
      * @return list<MethodCall>
      */
-    public static function collect(array $nodes, bool $hasThis = true, array $bindings = []): array
+    public static function collect(Stmt\ClassMethod|Node\PropertyHook $scope, array $implicitBindings = []): array
     {
-        $bindings['this'] = $hasThis ? 'this' : null;
+        $nodes = [$scope];
+        $bindings = ['this' => 'this'] + $implicitBindings;
+        if ($scope instanceof Stmt\ClassMethod) {
+            $nodes = $scope->stmts ?? [];
+            $bindings = self::parameters($scope->params);
+            $bindings['this'] = $scope->isStatic() ? null : 'this';
+        }
 
         $methods = [];
 

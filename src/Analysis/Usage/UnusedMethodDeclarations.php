@@ -83,7 +83,7 @@ final class UnusedMethodDeclarations
                 'visibility' => self::visibility($method->flags),
                 'abstract'   => $method->isAbstract(),
                 'candidate'  => $eligibleType && self::isCandidate($method, $type),
-                'calls'      => UnusedMethodCalls::collect($method->stmts ?? [], ! $method->isStatic(), UnusedMethodCalls::parameters($method->params)),
+                'calls'      => UnusedMethodCalls::collect($method),
             ];
         }
 
@@ -110,7 +110,7 @@ final class UnusedMethodDeclarations
                     'visibility' => self::visibility($member->flags),
                     'abstract'   => $hook->body === null,
                     'candidate'  => false,
-                    'calls'      => UnusedMethodCalls::collect([$hook], true, $bindings),
+                    'calls'      => UnusedMethodCalls::collect($hook, $bindings),
                 ];
             }
         }
