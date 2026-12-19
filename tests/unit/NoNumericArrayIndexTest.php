@@ -117,6 +117,8 @@ final class NoNumericArrayIndexTest extends TestCase
         yield 'documented extra alternative' => [self::localResult('null | array{Pattern, TextObject} | Other', $read), 0];
         yield 'empty statement before read' => [self::localResult($tuple, '/* resolved */ ; '.$read), 1];
         yield 'nullable local tuple' => [self::localResult($tuple, $read), 1];
+        yield 'relative null constant cannot prove the non-null branch' => ['namespace App; '.self::localResult($tuple, str_replace('$target === null', '$target === namespace\null', $read)), 0];
+        yield 'fully qualified null literal' => [self::localResult($tuple, str_replace('$target === null', '$target === \null', $read)), 1];
         yield 'null on the left' => [self::localResult($tuple, str_replace('$target === null', 'null === $target', $read)), 1];
         yield 'non-null branch first' => [self::localResult($tuple, 'return null !== $target ? $target[0]->text.$target[1]->revision : null;'), 1];
         yield 'reads on null branch' => [self::localResult($tuple, str_replace('===', '!==', $read)), 0];

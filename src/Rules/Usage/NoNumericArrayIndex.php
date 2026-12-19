@@ -318,7 +318,7 @@ final class NoNumericArrayIndex extends Check
         }
 
         /** @var Expr\ConstFetch $constant */
-        if ($constant->name->toLowerString() !== 'null') {
+        if ($constant->name->isRelative() || $constant->name->toLowerString() !== 'null') {
             return null;
         }
 
@@ -512,14 +512,13 @@ final class NoNumericArrayIndex extends Check
      */
     private function children(Node $node): array
     {
-        $children = [];
-        $properties = get_object_vars($node);
-        foreach ($node->getSubNodeNames() as $key) {
-            $value = $properties[$key];
-            $values = is_array($value) ? array_values($value) : [$value];
-            array_push($children, ...array_filter($values, static fn (mixed $child): bool => $child instanceof Node));
-        }
+        $keys = array_fill_keys($node->getSubNodeNames(), null);
+        $fields = array_replace($keys, array_intersect_key(get_object_vars($node), $keys));
+        $groups = array_map(
+            static fn (mixed $value): array => array_values(array_filter(is_array($value) ? $value : [$value], static fn (mixed $child): bool => $child instanceof Node)),
+            $fields,
+        );
 
-        return $children;
+        return array_values(array_merge(...array_values($groups)));
     }
 }
