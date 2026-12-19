@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Cosmira\Soda\Analysis\Complexity;
 
 use PhpParser\Node\Expr;
+use PhpParser\Node\Scalar\String_;
 
 /**
  * Substitutes immediately preceding value snapshots in the supported condition vocabulary.
@@ -22,9 +23,10 @@ final class ConditionSnapshot
             return $expression;
         }
 
-        $snapshot = $expression instanceof Expr\Variable && is_string($expression->name)
-            ? ($aliases[$expression->name] ?? null)
-            : null;
+        $name = $expression instanceof Expr\Variable ? $expression->name : null;
+        $name = $name instanceof String_ ? $name->value : $name;
+
+        $snapshot = is_string($name) ? ($aliases[$name] ?? null) : null;
         if ($snapshot === null) {
             return self::normalizeChildren($expression, $aliases);
         }

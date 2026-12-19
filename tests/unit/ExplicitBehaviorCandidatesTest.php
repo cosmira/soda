@@ -306,6 +306,16 @@ final class ExplicitBehaviorCandidatesTest extends TestCase
         self::assertSame([], $this->findings(new NoRepeatedCompoundConditions, $source));
     }
 
+    #[TestWith(['${"ready"} = $this->active && ! $this->suspended; if ($ready) {}', 1])]
+    #[TestWith(['$ready = $this->active && ! $this->suspended; if (${"ready"}) {}', 1])]
+    #[TestWith(['${$name} = $this->active && ! $this->suspended; if ($ready) {}', 0])]
+    public function testConditionSnapshotsUseLiteralVariableNames(string $body, int $expected): void
+    {
+        $source = str_replace('if ($this->active && ! $this->suspended) {}', $body, $this->repeated());
+
+        self::assertCount($expected, $this->findings(new NoRepeatedCompoundConditions, $source));
+    }
+
     #[TestWith(['$field = "suspended";', 1])]
     #[TestWith(['$field = "suspended"; $field = $unknown;', 0])]
     #[TestWith(['$field = "suspended"; change($field);', 0])]

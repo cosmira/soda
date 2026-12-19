@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Cosmira\Soda\Analysis\Complexity;
 
 use Cosmira\Soda\Analysis\ConditionExtractor;
+use Cosmira\Soda\Analysis\Usage\ParameterWriteTargets;
 use PhpParser\Node;
 use PhpParser\Node\Expr;
 use PhpParser\Node\Stmt;
@@ -70,12 +71,15 @@ final class CompoundConditionScope
     {
         $aliases = [];
         $entries = array_map(static fn (mixed $node): ?Node => $node instanceof Node ? $node : null, $nodes);
-        foreach (array_filter($entries, static fn (?Node $node): bool => ! $node instanceof Stmt\Nop) as $node) {
+        foreach (array_filter($entries, static fn (?Node $node): bool => $node?->getType() !== 'Stmt_Nop') as $node) {
             $next = [];
             $assignment = $node instanceof Stmt\Expression ? $node->expr : null;
-            if ($assignment instanceof Expr\Assign && $assignment->var instanceof Expr\Variable && is_string($assignment->var->name)) {
-                $node = $assignment->expr;
-                $next = [$assignment->var->name => ConditionSnapshot::normalize($node, $aliases)];
+            if ($assignment instanceof Expr\Assign && $assignment->var instanceof Expr\Variable) {
+                $name = array_key_first(ParameterWriteTargets::bindings($assignment->var));
+                if ($name !== null) {
+                    $node = $assignment->expr;
+                    $next = [$name => ConditionSnapshot::normalize($node, $aliases)];
+                }
             }
 
             if (! $node instanceof Node || $node instanceof Node\FunctionLike || $node instanceof Stmt\ClassLike) {
