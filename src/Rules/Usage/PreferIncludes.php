@@ -4,12 +4,12 @@ declare(strict_types=1);
 
 namespace Cosmira\Soda\Rules\Usage;
 
-use Cosmira\Soda\Analysis\CallableIdentity;
-use Cosmira\Soda\Analysis\ClassFactsExtractor;
 use Cosmira\Soda\Analysis\FileFacts;
+use Cosmira\Soda\Analysis\Usage\ParameterRead;
 use Cosmira\Soda\Contracts\Check;
 use Cosmira\Soda\Reporting\Rule;
 use Cosmira\Soda\Reporting\Violation;
+use PhpParser\Node\Arg;
 use PhpParser\Node\Expr;
 use PhpParser\Node\Expr\BinaryOp;
 use PhpParser\Node\Expr\ConstFetch;
@@ -27,6 +27,16 @@ use PhpParser\NodeFinder;
 )]
 final class PreferIncludes extends Check
 {
+    /**
+     * Native byte search can be replaced by str_contains() when the offset is zero.
+     */
+    private const BYTE_SEARCH = 'strpos';
+
+    /**
+     * Native multibyte search must preserve its encoding even in a strict comparison.
+     */
+    private const MULTIBYTE_SEARCH = 'mb_strpos';
+
     /**
      * Return the stable rule identifier.
      */
@@ -72,13 +82,14 @@ final class PreferIncludes extends Check
             default                            => null,
         };
 
-        if (! $call instanceof FuncCall || ! $call->name instanceof Name || ! CallableIdentity::isInvocation($call)) {
+        if (! $call instanceof FuncCall) {
             return null;
         }
 
-        $name = ClassFactsExtractor::resolvedName($call->name)->toLowerString();
+        $target = ParameterRead::functionName($call);
+        $name = $target instanceof Name ? $target->toLowerString() : null;
 
-        return in_array($name, ['strpos', 'mb_strpos'], true)
+        return in_array($name, [self::BYTE_SEARCH, self::MULTIBYTE_SEARCH], true)
             && ! $call->hasAttribute('sodaConditionalFunction') && $this->hasZeroOffset($call) ? $name : null;
     }
 
@@ -87,24 +98,12 @@ final class PreferIncludes extends Check
      */
     private function advice(BinaryOp $comparison): ?string
     {
-        $name = $this->searchFunction($comparison);
-        if ($name === null) {
-            return null;
-        }
-
-        $operator = $comparison->getOperatorSigil();
-        if (in_array($operator, ['==', '!='], true)) {
-            return 'A loose comparison treats position zero as false. Decide whether a match at the start counts and compare the result strictly.';
-        }
-
-        if ($name === 'mb_strpos') {
-            return null;
-        }
-
-        return match ($operator) {
-            '==='   => 'Use !str_contains() instead of comparing strpos() with false.',
-            '!=='   => 'Use str_contains() instead of comparing strpos() with false.',
-            default => null,
+        return match ([$this->searchFunction($comparison), $comparison->getOperatorSigil()]) {
+            [self::BYTE_SEARCH, '==='] => 'Use !str_contains() instead of comparing strpos() with false.',
+            [self::BYTE_SEARCH, '!=='] => 'Use str_contains() instead of comparing strpos() with false.',
+            [self::BYTE_SEARCH, '=='], [self::BYTE_SEARCH, '!='],
+            [self::MULTIBYTE_SEARCH, '=='], [self::MULTIBYTE_SEARCH, '!='] => 'A loose comparison treats position zero as false. Decide whether a match at the start counts and compare the result strictly.',
+            default                                                        => null,
         };
     }
 
@@ -113,13 +112,14 @@ final class PreferIncludes extends Check
      */
     private function hasZeroOffset(FuncCall $call): bool
     {
-        foreach (array_values($call->getArgs()) as $index => $argument) {
-            if ($argument->unpack) {
-                return false;
-            }
+        $arguments = array_values($call->getArgs());
+        if (array_filter($arguments, static fn (Arg $argument): bool => $argument->unpack) !== []) {
+            return false;
+        }
 
+        foreach ($arguments as $index => $argument) {
             $key = $argument->name?->toString() ?? $index;
-            if ($key === 'offset' || $key === 2) {
+            if (in_array($key, ['offset', 2], true)) {
                 return $argument->value instanceof Int_ && $argument->value->value === 0;
             }
         }

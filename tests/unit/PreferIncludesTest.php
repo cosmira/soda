@@ -30,6 +30,8 @@ final class PreferIncludesTest extends TestCase
         yield 'multibyte haystack' => ['mb_strpos($text, "seed") !== false', 0];
         yield 'offset excludes earlier matches' => ['strpos($text, "seed", 3) !== false', 0];
         yield 'loose inequality loses position zero' => ['false != strpos($text, "seed")', 1];
+        yield 'unpacking after a zero offset' => ['strpos($text, "seed", 0, ...$args) !== false', 0];
+        yield 'unpacked encoding after a zero offset' => ['mb_strpos($text, "seed", 0, ...$args) == false', 0];
         yield 'unpacked offset' => ['strpos($text, ...$args) !== false', 0];
         yield 'positive offset excludes zero' => ['strpos($text, "seed", 3) == false', 0];
         yield 'named offset first' => ['strpos(offset: 3, haystack: $text, needle: "seed") !== false', 0];
