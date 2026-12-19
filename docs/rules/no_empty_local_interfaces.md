@@ -6,7 +6,7 @@
 
 ## Why
 
-A marker interface that carries no methods or properties and inherits none adds a name without a behavioral contract. The rule reports it only when every reachable ancestor is known to be empty. Constants and attributes do not establish a behavioral contract; PHP 8.4 interface properties do. A named `instanceof` check anywhere in the scanned project preserves the marker. Interfaces required by external protocols can be exempted by name.
+A marker interface that carries no methods or properties and inherits none adds a name without a behavioral contract. The rule reports it only when every reachable ancestor is known to be empty. Constants and attributes do not establish a behavioral contract; PHP 8.4 interface properties do. An `instanceof` check preserves the marker when its right operand names the interface directly or through `(Marker::class)`. Interfaces required by external protocols can be exempted by name.
 
 Inherited declarations are resolved across analyzed files, available Composer PSR-4 sources and installed dependencies. Dependency source and Composer JSON metadata are parsed without executing source files or autoloaders. Loaded internal PHP interfaces expose native contracts. Unknown ancestors, mismatched declarations and incomplete inheritance do not prove emptiness and produce no finding. An entirely known empty inheritance cycle still has no contract.
 

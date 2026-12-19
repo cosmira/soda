@@ -20,6 +20,16 @@ final class NoEmptyLocalInterfacesTest extends TestCase
         });
     }
 
+    public function testTypeTestConsumesOnlyTheClassLiteralOnTheRight(): void
+    {
+        $this->withProject(function (string $root): void {
+            $markers = $this->write($root, 'src/Markers.php', '<?php namespace App; interface Field {} interface Other {}');
+            $use = $this->write($root, 'src/Test.php', '<?php use App\Field as Marker; use App\Other; $object instanceof (Marker::class); Other::class instanceof \stdClass;');
+
+            self::assertSame(['App\Other'], array_column($this->findings([$use, $markers]), 'class'));
+        });
+    }
+
     public function testUnknownAndNativeAncestorsAreNotEmptyContracts(): void
     {
         $this->withProject(function (string $root): void {

@@ -169,7 +169,7 @@ final class InterfaceFacts
             }
 
             $target = ClassFactsExtractor::resolvedName($reference)->toLowerString();
-            if ($parent?->getType() === 'Expr_Instanceof') {
+            if (self::isTypeTest($parent)) {
                 $typeTests[$target] = true;
             }
 
@@ -185,6 +185,31 @@ final class InterfaceFacts
         }
 
         return [$references, $dependencies, $typeTests];
+    }
+
+    /**
+     * A class-name literal counts only when it selects the right operand of instanceof.
+     *
+     * @throws ParserException
+     */
+    private static function isTypeTest(?Node $parent): bool
+    {
+        if ($parent?->getType() !== 'Expr_ClassConstFetch') {
+            return $parent?->getType() === 'Expr_Instanceof';
+        }
+
+        /** @var Node\Expr\ClassConstFetch $parent */
+        $member = $parent->name;
+        $test = self::parentOf($parent);
+        if ($member->getType() !== 'Identifier' || $test?->getType() !== 'Expr_Instanceof') {
+            return false;
+        }
+
+        /**
+         * @var Node\Identifier       $member
+         * @var Node\Expr\Instanceof_ $test
+         */
+        return $test->class === $parent && $member->toLowerString() === 'class';
     }
 
     /**
