@@ -25,6 +25,11 @@ final class PreferContinueTest extends TestCase
     {
         yield 'nested work before terminal alternatives' => ['while (ready()) { if (failed()) { if (debug()) { logFailure(); } fatal() ? exit : throw new Failure; } }', 0];
         yield 'try returns and catch already continues' => ['foreach ($steps as $step) { if ($children = $step->getSteps()) { try { return resolve($children); } catch (LogicException) { continue; } } }', 0];
+        yield 'switch with terminal alternatives' => ['foreach ($items as $item) { if ($item) { switch ($item) { case 1: return 1; default: throw new Failure; } } }', 0];
+        yield 'switch falls through from default to terminal case' => ['foreach ($items as $item) { if ($item) { switch ($item) { default: logFailure(); case 1: return 1; } } }', 0];
+        yield 'switch may not select a case' => ['foreach ($items as $item) { if ($item) { switch ($item) { case 1: return 1; } } }', 1];
+        yield 'nested break can leave the switch' => ['foreach ($items as $item) { if ($item) { switch ($item) { case 1: if (fresh()) { break; } default: return 1; } } }', 1];
+        yield 'final switch case can fall through' => ['foreach ($items as $item) { if ($item) { switch ($item) { default: return 1; case 2: store(); } } }', 1];
         yield 'foreach wrapping the remainder' => ['function save(array $items): void { foreach ($items as $item) { mark($item); if ($item->active) { store($item); index($item); } } }', 0];
         yield 'for wrapping the remainder' => ['function save(array $items): void { for ($i = 0; $i < count($items); $i++) { mark($items[$i]); if ($items[$i]->active) { store($items[$i]); } } }', 0];
         yield 'while wrapping the remainder' => ['function drain(): void { while ($item = nextItem()) { mark($item); if ($item->active) { store($item); } } }', 0];

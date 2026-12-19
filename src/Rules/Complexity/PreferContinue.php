@@ -55,7 +55,7 @@ final class PreferContinue extends Check
                 continue;
             }
 
-            if (StatementLists::doesEndWithExit($last->stmts) || ! $this->hasNestedControlFlow($last)) {
+            if (StatementLists::doesEndWithExit($last->stmts) || $this->doesEndWithTerminalSwitch($last) || ! $this->hasNestedControlFlow($last)) {
                 continue;
             }
 
@@ -71,6 +71,30 @@ final class PreferContinue extends Check
                 ),
             );
         }
+    }
+
+    /**
+     * With a default, every entry reaches the last case unless it exits or jumps.
+     */
+    private function doesEndWithTerminalSwitch(Stmt\If_ $branch): bool
+    {
+        $body = StatementLists::executable($branch->stmts);
+        $switch = end($body);
+        if (! $switch instanceof Stmt\Switch_) {
+            return false;
+        }
+
+        $cases = $switch->cases;
+        $last = end($cases);
+        if ($last === false || ! in_array(null, array_column($cases, 'cond'), true) || ! StatementLists::doesEndWithExit($last->stmts)) {
+            return false;
+        }
+
+        $jump = (new NodeFinder)->findFirst($branch->stmts, static fn (Node $child): bool => in_array($child->getType(), [
+            'Stmt_Break', 'Stmt_Continue', 'Stmt_Goto', 'Stmt_Label',
+        ], true));
+
+        return ! $jump instanceof Node;
     }
 
     /**
