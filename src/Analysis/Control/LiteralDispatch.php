@@ -134,8 +134,8 @@ final class LiteralDispatch
             return serialize([$node->getType(), $node->value]);
         }
 
-        if ($node instanceof Expr\ClassConstFetch && ! $node->class instanceof Expr && ! $node->name instanceof Expr) {
-            return ClassFactsExtractor::resolvedName($node->class)->toString().'::'.$node->name->toString();
+        if ($node instanceof Expr\ClassConstFetch) {
+            return $this->classConstant($node);
         }
 
         if ($node instanceof Expr\ConstFetch) {
@@ -148,5 +148,24 @@ final class LiteralDispatch
         }
 
         return null;
+    }
+
+    /**
+     * Foo::class preserves the spelling of Foo, while Foo::Open looks up the class case-insensitively.
+     */
+    private function classConstant(Expr\ClassConstFetch $node): ?string
+    {
+        if ($node->class instanceof Expr || ! $node->name instanceof Node\Identifier) {
+            return null;
+        }
+
+        $class = ClassFactsExtractor::resolvedName($node->class);
+        if ($node->name->toLowerString() === 'class') {
+            $name = $class->isSpecialClassName() ? $class->toLowerString() : $class->toString();
+
+            return $name.'::class';
+        }
+
+        return $class->toLowerString().'::'.$node->name->toString();
     }
 }

@@ -49,6 +49,14 @@ final class NoRepeatedTypeDispatchTest extends TestCase
         }'));
     }
 
+    public function testClassCaseDoesNotChangeTheSelectedConstants(): void
+    {
+        self::assertCount(1, $this->findings('<?php class Handler {
+            function print($item) { return match ($item->kind) { Format::Pdf => printPdf(), Format::Csv => printCsv() }; }
+            function save($item) { return match ($item->kind) { format::Csv => saveCsv(), format::Pdf => savePdf() }; }
+        }'));
+    }
+
     public function testScalarAlternativesNeedTheSameSelector(): void
     {
         self::assertSame([], $this->findings('<?php class Collection {

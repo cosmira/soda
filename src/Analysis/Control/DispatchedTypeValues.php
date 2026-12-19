@@ -68,11 +68,8 @@ final class DispatchedTypeValues
             return 'value:'.var_export($value->value, true);
         }
 
-        $isConstant = $value instanceof Expr\ClassConstFetch && $value->class instanceof Node\Name;
-        if ($isConstant && $value->name instanceof Node\Identifier) {
-            return 'value:'.ClassFactsExtractor::resolvedName($value->class)->toString().'::'.$value->name->toString();
-        }
+        $constant = $value instanceof Expr\ClassConstFetch ? (new LiteralDispatch)->literal($value) : null;
 
-        return null;
+        return $constant === null ? null : 'value:'.$constant;
     }
 }

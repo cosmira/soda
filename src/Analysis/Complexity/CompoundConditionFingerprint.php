@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace Cosmira\Soda\Analysis\Complexity;
 
-use Cosmira\Soda\Analysis\ClassFactsExtractor;
 use Cosmira\Soda\Analysis\Control\LiteralDispatch;
 use PhpParser\Node;
 use PhpParser\Node\Expr;
@@ -42,7 +41,6 @@ final class CompoundConditionFingerprint
         $key = match (true) {
             $expression instanceof Expr\PropertyFetch   => $this->property($expression, $properties),
             $expression instanceof Node\Scalar\Float_   => serialize([$expression->getType(), $expression->value]),
-            $expression instanceof Expr\ClassConstFetch => $this->classConstant($expression),
             $expression instanceof Expr\BooleanNot,
             $expression instanceof Expr\UnaryMinus,
             $expression instanceof Expr\UnaryPlus => $this->unary($expression, $properties, $keys),
@@ -69,18 +67,6 @@ final class CompoundConditionFingerprint
         $name = $expression->name->toString();
 
         return isset($properties[$name]) ? serialize(['property', $name]) : null;
-    }
-
-    /**
-     * Keep named class constants explicit; never evaluate them or reorder operands.
-     */
-    private function classConstant(Expr\ClassConstFetch $expression): ?string
-    {
-        if (! $expression->class instanceof Node\Name || ! $expression->name instanceof Node\Identifier) {
-            return null;
-        }
-
-        return serialize(['class_constant', ClassFactsExtractor::resolvedName($expression->class)->toLowerString(), $expression->name->toString()]);
     }
 
     /**

@@ -91,6 +91,25 @@ final class ComposedBehaviorRulesTest extends TestCase
         ]));
     }
 
+    #[TestWith(['State::Open', 'state::Open', 1])]
+    #[TestWith(['State::Open', 'State::OPEN', 0])]
+    #[TestWith(['State::class', 'state::class', 0])]
+    #[TestWith(['State::class', 'State::CLASS', 1])]
+    #[TestWith(['self::class', 'SELF::CLASS', 1])]
+    public function testClassConstantsInConditions(string $first, string $second, int $expected): void
+    {
+        $findings = $this->findings(new NoRepeatedCompoundConditions(2), [
+            '<?php class Job {
+                private $state;
+                private bool $active;
+                function first() { if ($this->active && $this->state === '.$first.') {} }
+                function second() { if ($this->active && $this->state === '.$second.') {} }
+            }',
+        ]);
+
+        self::assertCount($expected, $findings);
+    }
+
     public function testChildReadsCannotBindToInaccessibleParentState(): void
     {
         self::assertSame([], $this->findings(new NoRepeatedCompoundConditions, [
