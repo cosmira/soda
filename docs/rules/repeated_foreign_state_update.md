@@ -12,6 +12,8 @@ The detector fingerprints the arithmetic expression exactly. Supported expressio
 
 It requires `minConsumers` distinct named methods or functions feeding the result to a proven setter of one local, uncomposed owner type. The owner must have one mutable `int`, `float`, or `int|float` field. To exclude unresolved overrides, the owner class or both accessors must be final. The setter must directly assign its single numeric input to that field, optionally followed by `return $this`.
 
+In the getter and setter, a literal field such as `$this->{"balance"}` identifies the same property as `$this->balance`.
+
 The getter must preserve every numeric type the field can hold. For an `int` field, a getter returning `int|float` preserves the stored integer. Returning `bool` can turn a balance of 100 into `true` before subtraction. Soda excludes that conversion. A variadic parameter such as `Wallet ...$wallets` supplies an array and cannot identify one wallet.
 
 Receiver names and input names are normalized. Operand order, literal values, input sharing, and numeric contracts remain significant. Proven preceding direct aliases share receiver identity. Repeats within one consumer count once; different formulas and fields form separate findings.

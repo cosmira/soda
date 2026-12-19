@@ -121,9 +121,11 @@ trait OwnerAccessors
         $members = $base instanceof Node\UnionType ? $base->types : [$base];
         $allowed = [];
         foreach ($members as $member) {
-            if ($member instanceof Node\Identifier) {
-                $allowed[] = strtolower($member->toString());
+            if (! $member instanceof Node\Identifier) {
+                continue;
             }
+
+            $allowed[] = $member->toLowerString();
         }
 
         return in_array('mixed', $allowed, true) || array_diff(explode('|', $fields[$field]), $allowed) === [];

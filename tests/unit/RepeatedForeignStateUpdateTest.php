@@ -26,6 +26,16 @@ final class RepeatedForeignStateUpdateTest extends TestCase
         self::assertCount(1, $rows);
     }
 
+    #[TestWith(['{"balance"}', 1])]
+    #[TestWith(['{strtolower("BALANCE")}', 0])]
+    public function testAccessorsCanUseLiteralBracedFields(string $field, int $count): void
+    {
+        $wallet = str_replace('$this->balance', '$this->'.$field, $this->wallet());
+        $rows = $this->findings([$wallet, ...$this->consumers('$wallet->setBalance($wallet->balance() - $amount);')]);
+
+        self::assertCount($count, $rows);
+    }
+
     public function testUpdatesInSeparateSameLineTraitsKeepTheirNames(): void
     {
         $method = 'function debit(\Domain\Wallet $wallet, int $amount) { $wallet->setBalance($wallet->balance() - $amount); }';

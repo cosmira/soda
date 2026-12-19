@@ -114,7 +114,7 @@ trait DesignSyntax
         if (is_array($value)) {
             $parts = [];
             foreach ($value as $child) {
-                if ($child instanceof Stmt\Nop) {
+                if ($child instanceof Node && $child->getType() === 'Stmt_Nop') {
                     continue;
                 }
 
@@ -154,11 +154,17 @@ trait DesignSyntax
     private function ownField(Expr $expression): ?string
     {
         $isOwn = $expression instanceof Expr\PropertyFetch && $expression->var instanceof Expr\Variable;
-        if (! $isOwn || $expression->var->name !== 'this' || $expression->name instanceof Expr) {
+        if (! $isOwn || $expression->var->name !== 'this') {
             return null;
         }
 
-        return $expression->name->toString();
+        $name = $expression->name;
+
+        if ($name instanceof Node\Scalar\String_) {
+            return $name->value;
+        }
+
+        return $name instanceof Expr ? null : $name->toString();
     }
 
     /**
