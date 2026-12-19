@@ -277,6 +277,24 @@ PHP]));
         $this->assertStringContainsString('App\\third', (string) $findings[0]->message);
     }
 
+    #[TestWith(['Post::class', 'Post::CLASS', 1])]
+    #[TestWith(['Post::class', 'post::class', 0])]
+    #[TestWith(['Post::DEFAULT_STATUS', 'post::DEFAULT_STATUS', 1])]
+    public function testForeignDecisionPreservesClassStringSpelling(string $first, string $last, int $count): void
+    {
+        $owner = '<?php namespace Domain; class Post {
+            public const DEFAULT_STATUS = "draft";
+            public string $status;
+            public bool $published;
+        }';
+        $consumers = '<?php namespace Domain;
+            function first(Post $post): bool { return $post->published && $post->status === '.$first.'; }
+            function second(Post $post): bool { return $post->published && $post->status === '.$last.'; }
+        ';
+
+        self::assertCount($count, $this->findings(new RepeatedForeignStateDecision(minConsumers: 2), [$owner, $consumers]));
+    }
+
     #[TestWith(['$copy = $post; replace($post); return $copy->isPublished() && !$post->deleted;', 0])]
     #[TestWith(['$copy = $post; extract(["post" => $other]); return $copy->isPublished() && !$post->deleted;', 0])]
     #[TestWith(['$copy = $post; $name = "post"; $$name = $other; return $copy->isPublished() && !$post->deleted;', 0])]

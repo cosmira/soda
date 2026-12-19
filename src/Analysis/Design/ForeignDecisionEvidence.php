@@ -84,10 +84,11 @@ trait ForeignDecisionEvidence
      */
     private function foreignLiteral(Expr $expression): ?array
     {
-        $parts = get_object_vars($expression);
         $kind = $expression->getType();
         if (in_array($kind, ['Scalar_Int', 'Scalar_Float', 'Scalar_String'], true)) {
-            return [$expression->getType(), $parts['value']];
+            $parts = get_object_vars($expression);
+
+            return [$kind, $parts['value'] ?? throw new \LogicException("Missing scalar value for {$kind}.")];
         }
 
         if ($expression instanceof Expr\ConstFetch) {
@@ -110,9 +111,14 @@ trait ForeignDecisionEvidence
             return null;
         }
 
-        $owner = strtolower($expression->class->toString());
+        $owner = $expression->class->toString();
+        if (in_array(strtolower($owner), ['self', 'static', 'parent'], true)) {
+            return null;
+        }
 
-        return in_array($owner, ['self', 'static', 'parent'], true) ? null : ['constant', $owner, $expression->name->toString()];
+        return $expression->name->toLowerString() === 'class'
+            ? ['constant', $owner, 'class']
+            : ['constant', strtolower($owner), $expression->name->toString()];
     }
 
     /**
