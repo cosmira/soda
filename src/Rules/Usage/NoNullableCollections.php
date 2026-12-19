@@ -131,7 +131,7 @@ final class NoNullableCollections extends Check
      */
     private function canNarrow(FunctionLike $scope): bool
     {
-        if ($scope->returnsByRef() || $this->isGenerator($scope)) {
+        if ($scope->returnsByRef()) {
             return false;
         }
 
@@ -145,19 +145,11 @@ final class NoNullableCollections extends Check
     }
 
     /**
-     * Even unreachable yield changes the callable into a generator; nested yields do not.
-     */
-    private function isGenerator(FunctionLike $scope): bool
-    {
-        return (new NodeFinder)->findFirst($scope->getStmts() ?? [], fn (Node $node): bool => in_array($node->getType(), ['Expr_Yield', 'Expr_YieldFrom'], true) && $this->isInScope($node, $scope)) instanceof Node;
-    }
-
-    /**
      * Unknown returns, generators and control transfers invalidate the proof rather than guessing.
      */
     private function isProven(FunctionLike $scope, string $type): bool
     {
-        $body = $this->terminatingBody($scope->getStmts() ?? []);
+        $body = $this->terminatingBody($scope);
         // PHP-Parser synthesizes a parentless return for an arrow function.
         $flow = (new NodeFinder)->find($body, fn (Node $node): bool => in_array($node->getType(), [
             'Stmt_Return', 'Stmt_Goto', 'Stmt_TryCatch', 'Stmt_Break', 'Stmt_Continue',
@@ -189,12 +181,18 @@ final class NoNullableCollections extends Check
     /**
      * Stop at the first unconditional exit. A body with fallthrough proves nothing.
      *
-     * @param Node\Stmt[] $body
+     * Even unreachable yields turn the entire callable into a generator.
      *
      * @return list<Node\Stmt>
      */
-    private function terminatingBody(array $body): array
+    private function terminatingBody(FunctionLike $scope): array
     {
+        $body = $scope->getStmts() ?? [];
+        $yield = (new NodeFinder)->findFirst($body, fn (Node $node): bool => in_array($node->getType(), ['Expr_Yield', 'Expr_YieldFrom'], true) && $this->isInScope($node, $scope));
+        if ($yield instanceof Node) {
+            return [];
+        }
+
         $reachable = [];
         foreach ($body as $statement) {
             $reachable[] = $statement;
@@ -254,7 +252,7 @@ final class NoNullableCollections extends Check
     private function isCollection(Expr $expression, string $type): bool
     {
         if (in_array($expression->getType(), ['Expr_Array', 'Expr_Cast_Array'], true)) {
-            return $this->isSubtype('array', $type);
+            return $type === 'array' || $type === self::PARENTS['array'];
         }
 
         if ($expression->getType() !== 'Expr_New') {
@@ -262,19 +260,13 @@ final class NoNullableCollections extends Check
         }
 
         /** @var Expr\New_ $expression */
-        $name = $this->typeName($expression->class);
+        $candidate = ClassFactsExtractor::namedType($expression->class);
+        if ($candidate === null || $candidate === self::ENUMERABLE) {
+            return false;
+        }
 
-        return $name !== self::ENUMERABLE && $this->isSubtype($name, $type);
-    }
-
-    /**
-     * Follow the bounded native/Laravel collection relationships without executing project code.
-     */
-    private function isSubtype(string $actual, string $expected): bool
-    {
-        $candidate = $actual;
         while (array_key_exists($candidate, self::PARENTS)) {
-            if ($candidate === $expected) {
+            if ($candidate === $type) {
                 return true;
             }
 
