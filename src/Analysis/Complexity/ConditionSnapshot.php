@@ -18,16 +18,31 @@ final class ConditionSnapshot
      */
     public static function normalize(Expr $expression, array $aliases): Expr
     {
+        if ($aliases === []) {
+            return $expression;
+        }
+
         $snapshot = $expression instanceof Expr\Variable && is_string($expression->name)
             ? ($aliases[$expression->name] ?? null)
             : null;
-        $copy = clone ($snapshot ?? $expression);
-        if ($snapshot !== null) {
-            $copy->setAttributes($expression->getAttributes());
-
-            return $copy;
+        if ($snapshot === null) {
+            return self::normalizeChildren($expression, $aliases);
         }
 
+        $copy = clone $snapshot;
+        $copy->setAttributes($expression->getAttributes());
+
+        return $copy;
+    }
+
+    /**
+     * Rewrite the traversed operands on a copy so stored snapshots remain reusable.
+     *
+     * @param array<array-key, Expr> $aliases
+     */
+    private static function normalizeChildren(Expr $expression, array $aliases): Expr
+    {
+        $copy = clone $expression;
         if ($copy instanceof Expr\BinaryOp) {
             $copy->left = self::normalize($copy->left, $aliases);
             $copy->right = self::normalize($copy->right, $aliases);
