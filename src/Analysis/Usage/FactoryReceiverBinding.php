@@ -92,30 +92,22 @@ trait FactoryReceiverBinding
     private static function isBindingWrite(Node $variable, ?Expr\Assign $assignment): bool
     {
         $parent = self::parentOf($variable);
-        if ($parent === $assignment) {
+        if (! $parent instanceof Node || $parent === $assignment) {
             return false;
         }
 
-        if ($parent instanceof Expr\AssignOp || $parent instanceof Expr\Assign) {
-            return $parent->var === $variable;
-        }
-
         if ($parent instanceof Node\ArrayItem) {
-            return self::isArrayWrite($variable, $parent);
+            return $parent->value === $variable && ($parent->byRef || self::parentOf($parent) instanceof Expr\List_);
         }
 
-        if ($parent instanceof Stmt\Foreach_) {
-            return self::isIterationWrite($variable, $parent);
+        if (in_array($variable, ParameterWriteTargets::from($parent), true)) {
+            return true;
         }
 
-        if ($parent instanceof Node\Arg || $parent instanceof Node\ClosureUse) {
-            return $parent->byRef;
-        }
-
-        return match ($parent?->getType()) {
-            'Stmt_Catch', 'Stmt_Unset', 'Stmt_Global', 'StaticVar', 'Expr_AssignRef',
-            'Expr_PreInc', 'Expr_PostInc', 'Expr_PreDec', 'Expr_PostDec'              => true,
-            default                                                                   => false,
+        // References expose the source binding as well as the assignment target.
+        return match (true) {
+            $parent instanceof Node\Arg, $parent instanceof Node\ClosureUse, $parent instanceof Stmt\Foreach_ => $parent->byRef,
+            default                                                                                           => in_array($parent->getType(), ['StaticVar', 'Expr_AssignRef'], true),
         };
     }
 
@@ -241,21 +233,5 @@ trait FactoryReceiverBinding
         }
 
         return true;
-    }
-
-    /**
-     * Array literals copy values while references and destructuring expose the binding.
-     */
-    private static function isArrayWrite(Node $variable, Node\ArrayItem $item): bool
-    {
-        return $item->value === $variable && ($item->byRef || self::parentOf($item) instanceof Expr\List_);
-    }
-
-    /**
-     * Reference iteration exposes the source elements even when its expression is only read.
-     */
-    private static function isIterationWrite(Node $reference, Stmt\Foreach_ $loop): bool
-    {
-        return in_array($reference, [$loop->keyVar, $loop->valueVar], true) || ($loop->byRef && $loop->expr === $reference);
     }
 }
