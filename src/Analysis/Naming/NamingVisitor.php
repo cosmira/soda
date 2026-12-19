@@ -130,7 +130,7 @@ final class NamingVisitor extends FactVisitor
             'methods'            => array_column($methods, 'name'),
             'methodDeclarations' => $methods,
             'unconditional'      => $node->getAttribute(self::PARENT_ATTRIBUTE) === null || $node->getAttribute(self::PARENT_ATTRIBUTE) instanceof Node\Stmt\Namespace_,
-            'ambiguous'          => isset($this->types[$name]),
+            'ambiguous'          => array_key_exists($name, $this->types),
             'traits'             => [],
             'traitsResolved'     => true,
         ];

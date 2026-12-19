@@ -17,6 +17,7 @@ use Cosmira\Soda\Reporting\Violation;
  *
  * @phpstan-type Methods array<string, NamingDeclaration>
  * @phpstan-type Types array<string, NamingType>
+ * @phpstan-type Edges array<string, list<string>>
  * @phpstan-type Context array{declarations: Methods, contracts: Methods, occupied: list<string>, resolved: bool}
  */
 #[Rule(
@@ -79,6 +80,8 @@ final class AvoidRedundantNaming extends Check
         $contexts = [];
         $resolved = [];
         $descendants = [];
+        $inheritance = array_map(static fn (array $type): array => $type['inherits'], $types);
+        $consumption = array_map(static fn (array $type): array => [...$type['inherits'], ...($type['traits'] ?? [])], $types);
         foreach ($types as $name => $type) {
             $inherited = [];
             foreach ($type['inherits'] as $parent) {
@@ -86,7 +89,7 @@ final class AvoidRedundantNaming extends Check
             }
 
             $imports = $this->traitMethods($type, $types);
-            $this->recordConsumerContracts($type, $imports, $types, $descendants);
+            $this->recordConsumerContracts($type, $imports, $inheritance, $consumption, $descendants);
             $required = array_filter($imports, static fn (array $method): bool => $method['abstract']);
             $concrete = array_filter($inherited, static fn (array $method): bool => ! $method['abstract']);
             $contexts[$name] = [
@@ -261,17 +264,20 @@ final class AvoidRedundantNaming extends Check
      *
      * @param NamingType             $type
      * @param Methods                $imports
-     * @param Types                  $types
+     * @param Edges                  $inheritance
+     * @param Edges                  $consumption
      * @param array<string, Methods> $descendants
      */
-    private function recordConsumerContracts(array $type, array $imports, array $types, array &$descendants): void
+    private function recordConsumerContracts(array $type, array $imports, array $inheritance, array $consumption, array &$descendants): void
     {
-        $this->recordDescendantMethods($type['inherits'], ($type['methodDeclarations'] ?? []) + $imports, $types, $descendants);
+        $this->recordDescendantMethods($type['inherits'], $imports, $inheritance, $descendants);
+        $edges = [...$type['inherits'], ...($type['traits'] ?? [])];
+        $this->recordDescendantMethods($edges, $type['methodDeclarations'] ?? [], $consumption, $descendants);
         foreach ($type['traitGroups'] ?? [] as $group) {
             foreach ($group['adaptations'] as $adaptation) {
                 $sources = $adaptation['trait'] === null ? ($type['traits'] ?? []) : [$adaptation['trait']];
                 $methods = array_intersect_key($imports, [$adaptation['method'] => true]);
-                $this->recordDescendantMethods($sources, $methods, $types, $descendants);
+                $this->recordDescendantMethods($sources, $methods, $consumption, $descendants);
             }
         }
     }
@@ -281,10 +287,10 @@ final class AvoidRedundantNaming extends Check
      *
      * @param list<string>           $parents
      * @param Methods                $methods
-     * @param Types                  $types
+     * @param Edges                  $edges
      * @param array<string, Methods> $descendants
      */
-    private function recordDescendantMethods(array $parents, array $methods, array $types, array &$descendants): void
+    private function recordDescendantMethods(array $parents, array $methods, array $edges, array &$descendants): void
     {
         if ($methods === []) {
             return;
@@ -293,15 +299,14 @@ final class AvoidRedundantNaming extends Check
         $seen = [];
         while ($parents !== []) {
             $name = strtolower(array_pop($parents));
-            $ancestor = $types[$name] ?? null;
-            if ($ancestor === null || array_key_exists($name, $seen)) {
+            $ancestors = $edges[$name] ?? null;
+            if ($ancestors === null || array_key_exists($name, $seen)) {
                 continue;
             }
 
             $seen[$name] = true;
             $descendants[$name] = ($descendants[$name] ?? []) + $methods;
-            $edges = $ancestor['kind'] === 'trait' ? ($ancestor['traits'] ?? []) : $ancestor['inherits'];
-            array_push($parents, ...$edges);
+            array_push($parents, ...$ancestors);
         }
     }
 
