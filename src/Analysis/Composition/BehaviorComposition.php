@@ -405,13 +405,18 @@ final class BehaviorComposition
             }
 
             $type = $fields[$property] ?? null;
-            if ($type === 'self') {
-                $fields[$property] = $name;
-            } elseif ($type === 'parent' && $parent !== null) {
-                $fields[$property] = strtolower($parent);
-            } elseif ($type === 'parent') {
+            $resolved = match ($type) {
+                'self'   => $name,
+                'parent' => $parent === null ? null : strtolower($parent),
+                default  => $type,
+            };
+            if ($resolved === null) {
                 unset($fields[$property]);
+
+                continue;
             }
+
+            $fields[$property] = $resolved;
         }
 
         return array_replace($surface, [
