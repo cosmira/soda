@@ -64,7 +64,7 @@ trait LocalReturns
     }
 
     /**
-     * Resolve list producers only inside their own final class.
+     * Resolve list producers only when the target cannot be overridden at this call site.
      */
     private static function isListCall(Node $call): bool
     {
@@ -75,12 +75,16 @@ trait LocalReturns
 
         $scope = self::enclosingScope($call);
         $class = $scope instanceof Stmt\ClassMethod ? $scope->getAttribute(self::PARENT_ATTRIBUTE) : null;
-        if (! $class instanceof Stmt\Class_ || ! $class->isFinal()) {
+        if (! $class instanceof Stmt\Class_) {
             return false;
         }
 
         $method = $class->getMethod($name);
-        $type = $method?->getReturnType();
+        if (! $method instanceof Stmt\ClassMethod || (! $class->isFinal() && ! $method->isFinal() && ! $method->isPrivate())) {
+            return false;
+        }
+
+        $type = $method->getReturnType();
         if (! $type instanceof Node\Identifier || $type->toLowerString() !== 'array') {
             return false;
         }

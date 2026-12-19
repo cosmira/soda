@@ -181,6 +181,34 @@ final class NoListRebuildInLoopTest extends TestCase
         self::assertCount($count, $hits);
     }
 
+    #[TestWith(['final protected', 1])]
+    #[TestWith(['private', 1])]
+    #[TestWith(['protected', 0])]
+    public function testBatchProducerMustHaveFixedDispatch(string $visibility, int $count): void
+    {
+        $source = <<<'PHP'
+            <?php
+            class Collector {
+                /** @return list<int> */
+                %s function ids(int $row): array {
+                    return [$row, $row + 1];
+                }
+
+                public function collect(array $rows): array {
+                    $ids = [];
+                    foreach ($rows as $row) {
+                        $ids = [...$ids, ...$this->ids($row)];
+                    }
+                    return $ids;
+                }
+            }
+            PHP;
+
+        $hits = FiveRuleFixture::findings(new NoListRebuildInLoop, sprintf($source, $visibility));
+
+        self::assertCount($count, $hits);
+    }
+
     public function testNestedBatches(): void
     {
         $source = <<<'PHP'

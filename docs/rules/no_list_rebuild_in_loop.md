@@ -33,9 +33,10 @@ foreach ($orders as $order) {
 Soda looks for a local variable initialized with an unkeyed array literal
 immediately before a `foreach`, `for`, `while` or `do` loop. Each matching
 statement must spread that variable first and add one unkeyed value or a list
-returned by a method on `$this`. For a batch, Soda requires a final class,
-a native `array` return type and a single `@return list<…>` contract in the
-method's PHPDoc. Other tags can follow the return type.
+returned by a method on `$this`. Soda requires a native `array` return type
+and a single `@return list<…>` contract in the method's PHPDoc. The method
+must be declared on the calling class, and either the class is `final` or
+the method is `final` or `private`. Other tags can follow the return type.
 
 ```php
 // ❌ Copies previous entries for each group.
