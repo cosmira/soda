@@ -44,6 +44,23 @@ final class ProjectMethodUsageTest extends TestCase
                 ['class Owner { private function save() {} function run('.$type.' $item) { $item?->save(); } }'], [],
             ];
         }
+        yield 'cloned receivers retain their method identity' => [[
+            'class Foreign { public function untouched() {} }',
+            'class Owner {
+                public function run(Foreign $other): void {
+                    $copy = clone $this;
+                    $copy->save();
+                    (clone $this)->direct();
+                    (clone $other)->untouched();
+                    call_user_func([(clone $this), "callback"]);
+                }
+
+                private function save() {}
+                private function direct() {}
+                private function callback() {}
+                private function untouched() {}
+            }',
+        ], ['Owner::untouched']];
         yield 'getter calls a private method' => [
             ['class Owner { public string $text { get => $this->load(); } private function load(): string { return ""; } private function dead() {} }'],
             ['Owner::dead'],

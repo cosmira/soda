@@ -72,6 +72,10 @@ trait UnusedMethodReceivers
      */
     private static function computedReceiver(Node $node, array $bindings): ?string
     {
+        if ($node instanceof Expr\Clone_) {
+            return self::receiver($node->expr, $bindings);
+        }
+
         if ($node instanceof Expr\New_ && $node->class instanceof Node\Name) {
             return self::receiver($node->class, $bindings);
         }
@@ -110,9 +114,12 @@ trait UnusedMethodReceivers
     {
         $bindings = [];
         foreach ($params as $parameter) {
-            if ($parameter->var instanceof Expr\Variable && is_string($parameter->var->name)) {
-                $bindings[$parameter->var->name] = ClassFactsExtractor::namedType($parameter->type);
+            $variable = $parameter->var;
+            if (! $variable instanceof Expr\Variable || ! is_string($variable->name)) {
+                continue;
             }
+
+            $bindings[$variable->name] = ClassFactsExtractor::namedType($parameter->type);
         }
 
         return $bindings;

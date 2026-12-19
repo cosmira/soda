@@ -12,6 +12,8 @@ An arrow function inherits typed receivers from its enclosing scope. A regular c
 
 Soda follows direct method calls through local aliases created with `=`, `=&` or `??=`. After `$alias =& $item`, a call to `$alias->save()` keeps `save()` in use. A literal name such as `$alias->{"save"}()` selects only `save()`. Closure parameters with the same name are independent. If the alias escapes, is captured by reference, or the method name is dynamic, Soda keeps all possible targets on that receiver.
 
+A clone keeps the class of its source object. Calls and callback arrays using the clone keep their selected methods in use.
+
 Inside `Base`, an object call such as `$child->save()` uses the private `Base::save()` even when `Child` declares its own method with that name. An explicit `Child::save()` selects the child method.
 
 Calls inside PHP 8.4 property hooks count, including hooks on promoted properties and traits. For example, `get => $this->load();` keeps `load()` in use.

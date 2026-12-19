@@ -169,7 +169,7 @@ final class UnusedMethodCalls
 
         return self::reference(self::receiver($slots[0], $bindings), [
             'method'   => self::methodName($slots[1]),
-            'instance' => in_array($slots[0]->getType(), ['Expr_Variable', 'Expr_New'], true),
+            'instance' => in_array($slots[0]->getType(), ['Expr_Variable', 'Expr_New', 'Expr_Clone'], true),
         ]);
     }
 
