@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Cosmira\Soda\Analysis\Control;
 
 use Cosmira\Soda\Analysis\ClassFactsExtractor;
+use Cosmira\Soda\Analysis\Usage\ParameterRead;
 use PhpParser\Node;
 use PhpParser\Node\Expr;
 
@@ -18,24 +19,23 @@ final class DispatchedTypeValues
      */
     public static function subject(Expr $selector): ?Expr
     {
-        $isClassFetch = $selector instanceof Expr\ClassConstFetch && $selector->class instanceof Expr;
-        if ($isClassFetch && $selector->name instanceof Node\Identifier && $selector->name->toLowerString() === 'class') {
-            return $selector->class;
+        $operand = self::classOperand($selector);
+        if ($operand instanceof Expr) {
+            return $operand;
         }
 
-        $isNamedCall = $selector instanceof Expr\FuncCall && $selector->name instanceof Node\Name;
-        if (! $isNamedCall) {
+        if (! $selector instanceof Expr\FuncCall || $selector->hasAttribute('sodaConditionalFunction')) {
             return null;
         }
 
-        $name = ClassFactsExtractor::resolvedName($selector->name)->toLowerString();
-        if ($name !== 'get_class' || count($selector->args) !== 1) {
+        $name = ParameterRead::functionName($selector);
+        if (! $name instanceof Node\Name || $name->toLowerString() !== 'get_class' || count($selector->args) !== 1) {
             return null;
         }
 
         $argument = reset($selector->args);
 
-        return $argument instanceof Node\Arg ? $argument->value : null;
+        return $argument instanceof Node\Arg && ! $argument->unpack ? $argument->value : null;
     }
 
     /**
@@ -51,12 +51,18 @@ final class DispatchedTypeValues
      */
     public static function className(?Node $value): ?string
     {
-        $isNamedConstant = $value instanceof Expr\ClassConstFetch && $value->class instanceof Node\Name;
-        if (! $isNamedConstant || ! $value->name instanceof Node\Identifier || $value->name->toLowerString() !== 'class') {
-            return null;
-        }
+        $operand = self::classOperand($value);
 
-        return ClassFactsExtractor::resolvedName($value->class)->toLowerString();
+        return $operand instanceof Node\Name ? ClassFactsExtractor::resolvedName($operand)->toLowerString() : null;
+    }
+
+    /**
+     * Only the class pseudo-constant represents the type of its operand.
+     */
+    private static function classOperand(?Node $value): Expr|Node\Name|null
+    {
+        return $value instanceof Expr\ClassConstFetch && $value->name instanceof Node\Identifier && $value->name->toLowerString() === 'class'
+            ? $value->class : null;
     }
 
     /**

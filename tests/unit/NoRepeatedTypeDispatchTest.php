@@ -62,6 +62,40 @@ final class NoRepeatedTypeDispatchTest extends TestCase
         self::assertSame([], $this->findings($source, 3));
     }
 
+    public function testUnpackedClassSearchDoesNotIdentifyTheArgumentListAsItsReceiver(): void
+    {
+        $source = '<?php class Handler {
+            function print(array $args) { return match (get_class(...$args)) { A::class => 1, B::class => 2 }; }
+            function save(object $item) { return match ($item::class) { A::class => 3, B::class => 4 }; }
+        }';
+
+        self::assertSame([], $this->findings($source));
+    }
+
+    public function testConditionalLocalGetClassDoesNotProveATypeDispatch(): void
+    {
+        $path = tempnam(sys_get_temp_dir(), 'soda-class-selector-');
+        self::assertIsString($path);
+        file_put_contents($path, <<<'PHP'
+            <?php
+            namespace App;
+            if (CUSTOM_SELECTOR) {
+                function get_class(object $item): string { return $item->format; }
+            }
+            class Handler {
+                function display($item) { return match (get_class($item)) { A::class => 1, B::class => 2 }; }
+                function save($item) { return match ($item::class) { A::class => 3, B::class => 4 }; }
+            }
+            PHP);
+
+        try {
+            $result = (new Runner)->check([$path], [new NoRepeatedTypeDispatch]);
+            self::assertCount(0, $result->violations);
+        } finally {
+            unlink($path);
+        }
+    }
+
     public function testRepeatedScalarDiscriminatorFamilies(): void
     {
         self::assertCount(1, $this->findings('<?php class Handler {
