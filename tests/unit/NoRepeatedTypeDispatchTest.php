@@ -4,10 +4,12 @@ declare(strict_types=1);
 
 namespace Cosmira\Soda;
 
+use Cosmira\Soda\Analysis\Control\TypeDispatchAnalysis;
 use Cosmira\Soda\Analysis\FileFacts;
 use Cosmira\Soda\Analysis\Runner;
 use Cosmira\Soda\Config\RuleCatalog;
 use Cosmira\Soda\Rules\Architecture\NoRepeatedTypeDispatch;
+use PhpParser\Node;
 use PhpParser\NodeTraverser;
 use PhpParser\NodeVisitor\NameResolver;
 use PhpParser\ParserFactory;
@@ -29,6 +31,25 @@ final class NoRepeatedTypeDispatchTest extends TestCase
         self::assertSame(2, $findings[0]->line);
         self::assertSame('App\\Handler', $findings[0]->class);
         self::assertStringContainsString('print, save', $findings[0]->message);
+    }
+
+    public function testAuxiliaryStatementListDoesNotDelayAnAssignmentBinding(): void
+    {
+        $nodes = (new ParserFactory)->createForNewestSupportedVersion()->parse('<?php class Handler {
+            function run($item) {
+                $copy = $item;
+                if ($copy instanceof A) {}
+                if ($item instanceof B) {}
+            }
+        }');
+        $method = $nodes[0]->getMethod('run');
+        $assignment = $method->stmts[0]->expr;
+        $method->stmts[0]->expr = new class($assignment->var, $assignment->expr) extends Node\Expr\Assign
+        {
+            public array $stmts = [];
+        };
+
+        self::assertCount(1, (new TypeDispatchAnalysis)->decisions($method));
     }
 
     public function testEquivalentClassSelectorsAndAliases(): void

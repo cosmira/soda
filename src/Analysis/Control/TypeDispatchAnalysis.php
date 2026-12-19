@@ -58,21 +58,24 @@ final class TypeDispatchAnalysis
         }
 
         $this->record($node, $groups);
-        $fields = get_object_vars($node);
-        foreach ($node->getSubNodeNames() as $field) {
+        $keys = array_fill_keys($node->getSubNodeNames(), null);
+        $fields = array_replace($keys, array_intersect_key(get_object_vars($node), $keys));
+        $groupsByField = array_map(
+            static fn (mixed $value): array => array_filter(is_array($value) ? $value : [$value], static fn (mixed $child): bool => $child instanceof Node),
+            $fields,
+        );
+
+        foreach ($groupsByField as $field => $children) {
             if ($field === 'stmts') {
                 $this->bind($node);
             }
 
-            $child = $fields[$field];
-            foreach (is_array($child) ? $child : [$child] as $part) {
-                if ($part instanceof Node) {
-                    $this->visit($part, $groups);
-                }
+            foreach ($children as $child) {
+                $this->visit($child, $groups);
             }
         }
 
-        if (! property_exists($node, 'stmts')) {
+        if (! array_key_exists('stmts', $keys)) {
             $this->bind($node);
         }
     }
