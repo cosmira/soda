@@ -247,7 +247,7 @@ final class BehaviorComposition
         $selected = TraitAdaptations::selectMethods($sources, $use['adaptations']);
         $base = $this->selectedTraitMethods($base, $selected, $own);
 
-        return $this->aliasTraits($base, $sources, $use['adaptations']);
+        return $this->aliasTraits($base, $sources, $selected, $use['adaptations']);
     }
 
     /**
@@ -454,16 +454,25 @@ final class BehaviorComposition
      *
      * @param Surface          $base
      * @param Sources          $sources
+     * @param Sources          $selected
      * @param list<Adaptation> $adaptations
      *
      * @return Surface
      */
-    private function aliasTraits(array $base, array $sources, array $adaptations): array
+    private function aliasTraits(array $base, array $sources, array $selected, array $adaptations): array
     {
         $methods = $base['methods'];
         $composed = $base;
         foreach ($adaptations as $adaptation) {
             if ($adaptation['kind'] !== 'alias') {
+                continue;
+            }
+
+            $method = $adaptation['method'];
+            $trait = $adaptation['trait'];
+            $candidates = $sources[$method] ?? [];
+            $selectedCandidates = $selected[$method] ?? [];
+            if ($adaptation['alias'] === null && $trait !== null && array_key_exists($trait, $candidates) && ! array_key_exists($trait, $selectedCandidates)) {
                 continue;
             }
 

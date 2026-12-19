@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Cosmira\Soda;
 
+use Cosmira\Soda\Analysis\Runner;
+use Cosmira\Soda\Rules\Structure\MaxPublicMethods;
 use Cosmira\Soda\Tests\CheckFixture;
 use PHPUnit\Framework\TestCase;
 
@@ -51,6 +53,45 @@ final class TraitComposedPublicApiTest extends TestCase
         self::assertSame('OrderFulfillmentWorkflow', $violations[0]->class);
         self::assertSame(22, ['value' => $violations[0]->value, 'threshold' => $violations[0]->threshold]['value']);
         self::assertSame(20, ['value' => $violations[0]->value, 'threshold' => $violations[0]->threshold]['threshold']);
+    }
+
+    public function testExcludedTraitMethodOnlyAffectsThePublicApiUnderItsOwnAlias(): void
+    {
+        $file = tempnam(sys_get_temp_dir(), 'soda-trait-api-');
+        self::assertIsString($file);
+        file_put_contents($file, <<<'PHP'
+<?php
+namespace App;
+
+trait Primary
+{
+    public function run(): void {}
+}
+
+trait Secondary
+{
+    public function run(): void {}
+}
+
+final class Workflow
+{
+    use Primary, Secondary {
+        Primary::run insteadof Secondary;
+        Secondary::run as private;
+        Secondary::run as public fallback;
+    }
+}
+PHP);
+
+        try {
+            $result = (new Runner)->check([$file], [new MaxPublicMethods(1)]);
+        } finally {
+            unlink($file);
+        }
+
+        self::assertCount(1, $result->violations);
+        self::assertSame('App\\Workflow', $result->violations[0]->class);
+        self::assertSame(2, $result->violations[0]->value);
     }
 
     public function testParserRecordsTraitNamesAliasesAndVisibilityAdaptations(): void
