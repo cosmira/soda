@@ -28,6 +28,8 @@ abstract class ExpressionCheck extends Check
      * Build a diagnostic with the actual measurement and configured threshold.
      *
      * @param ExpressionRow $row
+     *
+     * @throws ConfigException
      */
     abstract protected function violation(FileFacts $file, array $row): Violation;
 
@@ -37,6 +39,8 @@ abstract class ExpressionCheck extends Check
      * @internal
      *
      * @param ExpressionRow $row
+     *
+     * @throws ConfigException
      */
     protected function metricViolation(FileFacts $file, array $row, string $field, int $limit, ?string $message = null): Violation
     {
@@ -65,6 +69,8 @@ abstract class ExpressionCheck extends Check
     /**
      * Request the fact collectors required by the configured expression.
      *
+     * @throws ConfigException
+     *
      * @return list<string>
      */
     #[\Override]
@@ -75,6 +81,8 @@ abstract class ExpressionCheck extends Check
 
     /**
      * Evaluate the configured expression against collected file, class, or method rows.
+     *
+     * @throws ConfigException
      *
      * @return iterable<Violation>
      */
@@ -91,6 +99,8 @@ abstract class ExpressionCheck extends Check
 
     /**
      * Class checks use the complete inherited surface after project aggregation.
+     *
+     * @throws ConfigException
      *
      * @return iterable<Violation>
      */
@@ -110,6 +120,8 @@ abstract class ExpressionCheck extends Check
     /**
      * Select the facts evaluated by this check without changing the shared executor.
      *
+     * @throws ConfigException
+     *
      * @return iterable<ExpressionRow>
      */
     protected function rows(FileFacts $file): iterable
@@ -119,6 +131,8 @@ abstract class ExpressionCheck extends Check
 
     /**
      * Compile once and attach the rule identifier to configuration errors.
+     *
+     * @throws ConfigException
      */
     private function compiled(): RuleExpression
     {
@@ -131,6 +145,8 @@ abstract class ExpressionCheck extends Check
 
     /**
      * Select fact rows matching the compiled predicate within its configured scope.
+     *
+     * @throws ConfigException
      *
      * @return iterable<Violation>
      */
