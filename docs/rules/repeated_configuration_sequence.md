@@ -10,7 +10,7 @@ Mechanical setter chains such as construct, `setPeriod()`, `setFormat()`, `downl
 
 A sequence only qualifies when the same ordered method sequence appears in `minOccurrences` distinct consumers, with at least `minConfigurationCalls` configuration steps followed by one public non-configuration, non-getter operation **or a direct return of the configured object**. Configuration methods must write only their own inputs or simple literals to declared owner fields, arguments must be simple values with exact declared counts, and construction plus calls must occur in one contiguous statement list. Aliases, escaping receivers, computed or unpacked arguments, unknown calls, and branch boundaries all exclude the sequence — and an already fluent chain is accepted as compliant.
 
-Trailing comments in a setter or getter do not turn it into an execution step.
+Empty statements between calls do not interrupt a sequence. An intervening operation or a branch boundary does. Trailing comments in a setter or getter do not turn it into an execution step.
 
 Each consumer counts once per distinct sequence. Two different call orders on the same line are evaluated independently.
 

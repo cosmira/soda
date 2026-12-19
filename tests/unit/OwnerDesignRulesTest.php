@@ -323,6 +323,25 @@ PHP]));
         $this->assertSame([], $this->findings(new RepeatedConfigurationSequence(minOccurrences: 4), $sources));
     }
 
+    #[TestWith(['/* format */ ;', 1])]
+    #[TestWith(['logPeriod($period);', 0])]
+    #[TestWith(['} else {', 0])]
+    public function testConfigurationRequiresAdjacentOperationsInOneBlock(string $between, int $count): void
+    {
+        $sources = [$this->report(), $this->reportScenario('first'), $this->reportScenario('second')];
+        $sources[] = '<?php function third(string $period) {
+            if ($period) {
+                $r = new \Domain\Report;
+                $r->setPeriod($period);
+                '.$between.'
+                $r->setFormat("csv");
+                $r->download();
+            }
+        }';
+
+        self::assertCount($count, $this->findings(new RepeatedConfigurationSequence, $sources));
+    }
+
     public function testSameLineScenariosStayDistinctAndCountEachConsumerOnce(): void
     {
         $sources = [$this->report()];

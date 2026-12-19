@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Cosmira\Soda\Analysis\Design;
 
+use Cosmira\Soda\Analysis\Complexity\StatementLists;
 use PhpParser\Node;
 use PhpParser\Node\Expr;
 use PhpParser\Node\Identifier;
@@ -29,20 +30,10 @@ trait ConfigurationEvidence
      */
     private function sequences(Node\FunctionLike $callable, string $identity): array
     {
-        $body = array_values($callable->getStmts() ?? []);
-        $lists = [$body];
-        foreach ($this->bodyNodes($body) as $node) {
-            $parts = get_object_vars($node);
-            $statements = $parts['stmts'] ?? null;
-            if (is_array($statements) && ! $this->isScopeBoundary($node)) {
-                /** @var Stmt[] $statements */
-                $lists[] = array_values($statements);
-            }
-        }
-
+        $lists = [$callable->getStmts() ?? [], ...(new StatementLists)->within($callable)];
         $rows = [];
         foreach ($lists as $statements) {
-            array_push($rows, ...$this->configurationSequences($statements, $identity));
+            array_push($rows, ...$this->configurationSequences(StatementLists::executable($statements), $identity));
         }
 
         return $rows;
