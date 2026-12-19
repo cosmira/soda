@@ -48,14 +48,6 @@ trait CallableScopes
     }
 
     /**
-     * Resume the enclosing scope after an anonymous callable.
-     */
-    protected function leaveClosure(): void
-    {
-        $this->leaveMethodScope();
-    }
-
-    /**
      * Return the qualified active method, or null while its accounting is suspended.
      */
     protected function currentMethod(): ?string
