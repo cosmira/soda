@@ -425,7 +425,7 @@ final class NoUnusedParameters extends Check
             return false;
         }
 
-        return ($bound['visibility'] ?? '') !== self::PRIVATE_VISIBILITY || $bound['origin'] === $method['origin'];
+        return $bound === [] || $bound['visibility'] !== self::PRIVATE_VISIBILITY || $bound['origin'] === $method['origin'];
     }
 
     /**
@@ -569,8 +569,8 @@ final class NoUnusedParameters extends Check
             return null;
         }
 
-        $store = $this->stableFieldStore($field, $surface, $types, $functions);
-        if ($store === null || ! $store['constructor'] || $store['origin'] !== $constructor['origin']) {
+        $store = $this->stableConstructorStore($field, $surface, $types, $functions, $constructor['origin']);
+        if ($store === null) {
             return null;
         }
 
@@ -602,7 +602,7 @@ final class NoUnusedParameters extends Check
     }
 
     /**
-     * Selected writers must identify one storage slot without unknown rebinding or reference escapes.
+     * Only the selected constructor may write the slot, once, without unknown rebinding or reference escapes.
      *
      * @param Surface        $surface
      * @param ParameterTypes $types
@@ -610,7 +610,7 @@ final class NoUnusedParameters extends Check
      *
      * @return FieldStore|null
      */
-    private function stableFieldStore(string $field, array $surface, array $types, array $functions): ?array
+    private function stableConstructorStore(string $field, array $surface, array $types, array $functions, string $origin): ?array
     {
         $stores = [];
         foreach ($surface['methods'] as $method) {
@@ -622,11 +622,11 @@ final class NoUnusedParameters extends Check
 
             $writes = $flow['writes'] ?? [];
             foreach ([...($writes[$field] ?? []), ...($writes['*'] ?? [])] as $store) {
-                if (! $this->isKnownField($field, $surface, $method)) {
+                if ($method['origin'] !== $origin || ! $store['constructor'] || ! $this->isKnownField($field, $surface, $method)) {
                     return null;
                 }
 
-                $stores[] = $store + ['origin' => $method['origin']];
+                $stores[] = $store;
             }
         }
 

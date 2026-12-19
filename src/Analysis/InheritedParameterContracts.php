@@ -28,7 +28,7 @@ use PhpParser\NodeFinder;
  * @phpstan-type Dispatch array{method: string, arity: int, guards: list<string>, caller: string, property: ?string}
  *   |array{method: string, arity: int, guards: list<string>, type: string, caller?: null, property?: string, pattern?: true}
  * @phpstan-type FieldSource array{type: string, getter?: string}
- * @phpstan-type FieldStore array{source: ?FieldSource, constructor: bool, setter: bool, prefix: array<string, string>, origin?: string}
+ * @phpstan-type FieldStore array{source: ?FieldSource, constructor: bool, setter: bool, prefix: array<string, string>}
  * @phpstan-type FieldFlow array{return: ?string, writes: array<string, list<FieldStore>>, blocked: array<string, true>, guards: list<string>, receiverEscapes: bool}
  * @phpstan-type ParameterType array{
  *   name: string, isInterface: bool, hasProperties: bool, isTrait: bool, ambiguous?: bool, parentClass: ?string,
