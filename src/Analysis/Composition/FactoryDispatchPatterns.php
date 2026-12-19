@@ -61,14 +61,9 @@ trait FactoryDispatchPatterns
     /**
      * Closures can relay a reference through multiple enclosing scopes.
      */
-    private static function bindingOwner(Node $node): ?Node
+    private static function bindingOwner(Node $node): ?Node\FunctionLike
     {
-        $owner = self::parentOf($node);
-        while ($owner instanceof Node && ! $owner instanceof Node\FunctionLike) {
-            $owner = self::parentOf($owner);
-        }
-
-        return $owner;
+        return CallableIdentity::enclosingScope($node);
     }
 
     /**
@@ -128,7 +123,7 @@ trait FactoryDispatchPatterns
      *
      * @param array<string, true> $seen
      */
-    private static function doesBlockSelectorInput(Node $variable, Stmt\ClassMethod $method, array $seen): bool
+    private static function doesBlockSelectorInput(Expr $variable, Stmt\ClassMethod $method, array $seen): bool
     {
         if (! $variable instanceof Expr\Variable) {
             return self::doesBlockNativeSelector($variable, $method, $seen);
@@ -161,14 +156,14 @@ trait FactoryDispatchPatterns
      *
      * @param array<string, true> $seen
      */
-    private static function doesBlockNativeSelector(Node $expression, Stmt\ClassMethod $method, array $seen): bool
+    private static function doesBlockNativeSelector(Expr $expression, Stmt\ClassMethod $method, array $seen): bool
     {
         if ($expression instanceof Expr\BinaryOp\Concat) {
             return self::doesBlockSelectorInput($expression->left, $method, $seen) && self::doesBlockSelectorInput($expression->right, $method, $seen);
         }
 
         if (! $expression instanceof InterpolatedString) {
-            return ! $expression instanceof Expr || ! self::isOpenSelector($expression);
+            return ! self::isOpenSelector($expression);
         }
 
         foreach ($expression->parts as $part) {
