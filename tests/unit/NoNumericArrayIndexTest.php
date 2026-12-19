@@ -9,6 +9,7 @@ use Cosmira\Soda\Reporting\Violation;
 use Cosmira\Soda\Rules\Usage\NoNumericArrayIndex;
 use Cosmira\Soda\Tests\ParsesPhpSnippets;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
 
 final class NoNumericArrayIndexTest extends TestCase
@@ -31,6 +32,19 @@ final class NoNumericArrayIndexTest extends TestCase
             self::assertGreaterThan(0, $hits[0]->line);
             self::assertStringContainsString('Review positional fields', $hits[0]->message);
         }
+    }
+
+    #[TestWith([[8, 2]])]
+    #[TestWith([['assignment', 'return']])]
+    public function testLocalTupleFollowsStatementOrderRegardlessOfParserKeys(array $keys): void
+    {
+        $code = self::localResult('array{Pattern, TextObject}|null', 'return $target === null ? null : $target[0]->text.$target[1]->revision;');
+        $nodes = $this->parseSnippet($code);
+        $method = $nodes[0]->getMethod('params');
+        $method->stmts = array_combine($keys, $method->stmts);
+        $file = new FileFacts('fixture.php', '<?php '.$code, $nodes, []);
+
+        self::assertCount(1, [...(new NoNumericArrayIndex)->checkFile($file)]);
     }
 
     public static function cases(): iterable
@@ -101,6 +115,7 @@ final class NoNumericArrayIndexTest extends TestCase
         yield 'native ambiguous result' => [str_replace('?array', 'array|Other|null', self::localResult($tuple, $read)), 0];
         yield 'documented null first' => [self::localResult('null | array{Pattern, TextObject}', $read), 1];
         yield 'documented extra alternative' => [self::localResult('null | array{Pattern, TextObject} | Other', $read), 0];
+        yield 'empty statement before read' => [self::localResult($tuple, '/* resolved */ ; '.$read), 1];
         yield 'nullable local tuple' => [self::localResult($tuple, $read), 1];
         yield 'null on the left' => [self::localResult($tuple, str_replace('$target === null', 'null === $target', $read)), 1];
         yield 'non-null branch first' => [self::localResult($tuple, 'return null !== $target ? $target[0]->text.$target[1]->revision : null;'), 1];

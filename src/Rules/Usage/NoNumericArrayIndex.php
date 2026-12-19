@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Cosmira\Soda\Rules\Usage;
 
+use Cosmira\Soda\Analysis\Complexity\StatementLists;
 use Cosmira\Soda\Analysis\FileFacts;
 use Cosmira\Soda\Analysis\ParserException;
 use Cosmira\Soda\Analysis\Usage\LocalReturns;
@@ -129,7 +130,8 @@ final class NoNumericArrayIndex extends Check
      */
     private function checkLocalTuple(string $path, Class_ $class, FunctionLike $method): iterable
     {
-        [$first, $next] = ($method->getStmts() ?? []) + [null, null];
+        $statements = StatementLists::executable($method->getStmts() ?? []);
+        $first = $statements[0] ?? null;
         if ($first?->getType() !== self::EXPRESSION_STATEMENT) {
             return;
         }
@@ -146,7 +148,7 @@ final class NoNumericArrayIndex extends Check
         }
 
         $positions = $this->returnedPositions($class, self::calledMethodOnThis($assignment->expr));
-        $expression = $this->localReadExpression($next, $name);
+        $expression = $this->localReadExpression($statements[1] ?? null, $name);
         if (count($positions) < 2 || ! $expression instanceof Node) {
             return;
         }
@@ -514,7 +516,7 @@ final class NoNumericArrayIndex extends Check
         $properties = get_object_vars($node);
         foreach ($node->getSubNodeNames() as $key) {
             $value = $properties[$key];
-            $values = is_array($value) ? $value : [$value];
+            $values = is_array($value) ? array_values($value) : [$value];
             array_push($children, ...array_filter($values, static fn (mixed $child): bool => $child instanceof Node));
         }
 
