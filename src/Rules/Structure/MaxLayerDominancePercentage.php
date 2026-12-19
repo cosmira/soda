@@ -109,13 +109,10 @@ final class MaxLayerDominancePercentage extends Check
                 continue;
             }
 
-            $role = $this->role($class);
-            if ($role !== null) {
-                $roles[] = $role;
-            }
+            $roles[] = $this->role($class);
         }
 
-        $roles = array_unique($roles);
+        $roles = array_unique(array_filter($roles, static fn (?string $role): bool => $role !== null));
         if ($roles === []) {
             return self::PLAIN_ROLE;
         }
@@ -155,13 +152,9 @@ final class MaxLayerDominancePercentage extends Check
         $dominantRole = array_key_first($otherRoles);
         $isExpectedLayer = $dominantRole === self::PLAIN_ROLE || $this->isDirectoryNamedAfterRole($directory, $dominantRole);
 
-        if ($isExpectedLayer) {
-            return null;
-        }
-
         $share = (array_shift($otherRoles) / $summary['fileCount']) * 100;
 
-        if ($share < $this->threshold) {
+        if ($isExpectedLayer || $share < $this->threshold) {
             return null;
         }
 
@@ -211,12 +204,10 @@ final class MaxLayerDominancePercentage extends Check
      */
     private function otherRoles(array $roleCounts): string
     {
-        $parts = [];
-
-        foreach ($roleCounts as $role => $count) {
-            $parts[] = sprintf('%s=%d', $role, $count);
-        }
-
-        return $parts !== [] ? implode(', ', $parts) : 'none';
+        return implode(', ', array_map(
+            static fn (string $role, int $count): string => sprintf('%s=%d', $role, $count),
+            array_keys($roleCounts),
+            $roleCounts,
+        ));
     }
 }
