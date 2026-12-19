@@ -148,6 +148,10 @@ final class NoListRebuildInLoopTest extends TestCase
         self::assertCount($count, FiveRuleFixture::findings(new NoListRebuildInLoop, '<?php '.$code));
     }
 
+    #[TestWith(['final', "list<int>\n * @throws DomainException", 1])]
+    #[TestWith(['final', "list<int>\r * @throws DomainException", 1])]
+    #[TestWith(['final', "list<int>\n * |array<string, int>\n * @throws DomainException", 0])]
+    #[TestWith(['final', "list<int>\n * @throws DomainException\n * @phpstan-return array<string, int>", 0])]
     #[TestWith(['final', 'list<array{id: int, names: list<string>}>', 1])]
     #[TestWith(['', 'list<int>', 0])]
     #[TestWith(['final', 'array<string, int>', 0])]

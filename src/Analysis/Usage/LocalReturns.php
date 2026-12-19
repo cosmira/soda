@@ -96,17 +96,24 @@ trait LocalReturns
     private static function isListContract(string $comment): bool
     {
         $tag = '@return';
-        $doc = str_replace(['@phpstan-return', '@psalm-return'], $tag, $comment);
+        $doc = str_replace(["\r\n", "\r", "\t", '@phpstan-return', '@psalm-return'], ["\n", "\n", ' ', $tag, $tag], $comment);
         if (substr_count($doc, $tag) !== 1) {
             return false;
         }
 
         $lines = explode("\n", trim(substr($doc, 3, -2)));
-        $line = ltrim(str_replace("\t", ' ', end($lines)), ' *');
-        $type = ltrim(substr($line, strlen($tag)));
+        $body = "\n".implode("\n", array_map(static fn (string $line): string => ltrim($line, ' *'), $lines));
+        $marker = "\n".$tag.' ';
+        $start = strpos($body, $marker);
+        if ($start === false) {
+            return false;
+        }
 
-        return str_starts_with($line, $tag.' ') && str_starts_with($type, 'list<')
-            && str_ends_with($type, '>') && strpbrk($type, '|&') === false;
+        $annotation = substr($body, $start + strlen($marker));
+        [$type] = explode("\n@", $annotation, 2);
+        $type = trim($type);
+
+        return str_starts_with($type, 'list<') && str_ends_with($type, '>') && strpbrk($type, '|&') === false;
     }
 
     /**
