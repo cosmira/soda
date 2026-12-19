@@ -62,10 +62,12 @@ final class NoProcessConfigurationMutation extends Check
         $arguments = array_values($call->getArgs());
         $locale = ($arguments[0]->unpack ?? false) ? null : ($arguments[1]->value ?? null);
         foreach ($arguments as $argument) {
-            if ($argument->name?->toString() === 'locales') {
-                $locale = $argument->value;
-                break;
+            if ($argument->name?->toString() !== 'locales') {
+                continue;
             }
+
+            $locale = $argument->value;
+            break;
         }
 
         if ($locale instanceof Expr\Array_) {
@@ -77,12 +79,12 @@ final class NoProcessConfigurationMutation extends Check
     }
 
     /**
-     * Explicit keys can overwrite an earlier candidate. Unpacking appends numeric keys.
+     * An explicit key can change the first candidate only when there are multiple items.
      */
     private function firstLocale(Expr\Array_ $locales): ?Expr
     {
         foreach ($locales->items as $item) {
-            if ($item->key !== null) {
+            if ($item->key !== null && count($locales->items) > 1) {
                 return null;
             }
         }

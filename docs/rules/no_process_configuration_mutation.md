@@ -8,7 +8,7 @@
 
 Calls to `ini_set`, `chdir`, `setlocale` and `date_default_timezone_set` can change settings for every caller in the process. Configure those settings at the application boundary.
 
-Use `setlocale(LC_TIME, '0')` to read the current locale. Pass the string even when your file enables strict types. Soda also recognizes a plain list starting with `'0'` and a named argument such as `setlocale(...$category, locales: '0')`. Appending unpacked fallback values after an initial `'0'` keeps that first candidate. Soda reports explicit array keys, an unpacked first list item and an unpacked category followed by positional values because they can obscure which locale comes first. Passing an empty string selects the environment locale and can change it. Taking a callable such as `chdir(...)` does not run it.
+Use `setlocale(LC_TIME, '0')` to read the current locale. Pass the string even when your file enables strict types. Soda also recognizes a single array entry containing `'0'` with any key, a plain list starting with `'0'` and a named argument such as `setlocale(...$category, locales: '0')`. Appending unpacked fallback values after an initial `'0'` keeps that first candidate. Soda reports explicit keys in arrays with multiple entries, an unpacked first list item and an unpacked category followed by positional values because they can obscure which locale comes first. Passing an empty string selects the environment locale and can change it. Taking a callable such as `chdir(...)` does not run it.
 
 ## Examples
 

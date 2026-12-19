@@ -105,6 +105,19 @@ final class StandardRuleBoundariesTest extends TestCase
         self::assertSame([3, 6, 7, 9, 10, 11], $this->lines($code, 'no_process_configuration_mutation'));
     }
 
+    public function testSingleExplicitKeyDoesNotChangeTheLocaleQuery(): void
+    {
+        $code = <<<'PHP'
+            <?php
+            setlocale(LC_TIME, [7 => '0']);
+            setlocale(LC_TIME, ['current' => '0']);
+            setlocale(LC_TIME, [7 => '0', 7 => 'C']);
+            setlocale(LC_TIME, [7 => 'C']);
+            PHP;
+
+        self::assertSame([4, 5], $this->lines($code, 'no_process_configuration_mutation'));
+    }
+
     public function testUnpackedLocaleListsCanSupplyAnEarlierCandidate(): void
     {
         $code = <<<'CODE'
