@@ -65,7 +65,9 @@ final class PrivateStateReads
      */
     private function children(Node $node, string $owner, array &$receivers): array
     {
-        $member = PrivateStateAccess::member($node, $owner, $receivers);
+        $member = $node instanceof Expr\Cast\Array_ && StateReceivers::isReceiver($node->expr, $owner, $receivers)
+            ? 'property'
+            : PrivateStateAccess::member($node, $owner, $receivers);
         $reads = $member === null ? [] : [$member => true];
         $keys = array_fill_keys($node->getSubNodeNames(), null);
         $fields = array_replace($keys, array_intersect_key(get_object_vars($node), $keys));
@@ -77,9 +79,7 @@ final class PrivateStateReads
         foreach ($groups as $children) {
             $effects = $this->branch($children, $owner, $receivers);
             $reads += $effects['reads'];
-            foreach ($effects['receivers'] as $name => $isReceiver) {
-                $receivers[$name] = ($receivers[$name] ?? false) || $isReceiver;
-            }
+            $receivers = array_replace($receivers, array_filter($effects['receivers']));
         }
 
         return $reads;

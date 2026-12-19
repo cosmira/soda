@@ -233,6 +233,20 @@ final class NoUnusedPrivateStateTest extends TestCase
         self::assertSame([], $this->findings(['<?php class Owner { private int $value; function inspect() { $alias = $this; return $alias->value; } }']));
     }
 
+    public function testArrayCastReadsOnlyInstanceStateOfTheKnownOwner(): void
+    {
+        $findings = $this->findings(['<?php class Owner {
+            private int $value = 1;
+            private static int $shared = 2;
+            private const UNUSED = 3;
+            function inspect(self $peer) { return (array) $peer; }
+        }']);
+
+        self::assertCount(2, $findings);
+        self::assertStringContainsString('static property shared', $findings[0]->message);
+        self::assertStringContainsString('constant UNUSED', $findings[1]->message);
+    }
+
     public function testReceiverAliasesRespectOverwritesAndClosureCapture(): void
     {
         self::assertCount(1, $this->findings(['<?php class Owner { private int $value; function inspect(Foreign $other) { $alias = $this; $alias = $other; return $alias->value; } }']));

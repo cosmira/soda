@@ -56,7 +56,9 @@ final class NoUnusedPrivateState extends Check
             $surface = $this->surface($key, $types);
             $reads = $surface['reads'] + $this->selectedReads($class['methods'], $key, $methodReads);
             foreach ($surface['declarations'] as $member => $declaration) {
-                [$kind, $name] = explode(':', $member, 2);
+                $parts = explode(':', $member, 2);
+                $kind = $parts[0];
+                $name = $parts[1] ?? throw new \LogicException("Invalid private state key: {$member}.");
                 if (array_key_exists($member, $reads) || array_key_exists($kind, $reads)) {
                     continue;
                 }
