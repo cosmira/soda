@@ -16,7 +16,7 @@ Statements after an unconditional exit are unreachable unless a later label can 
 An `elseif` is reported only when every preceding branch in that chain exits.
 A return in a later branch does not justify moving the final `else` across an
 earlier non-exiting branch. Loops alone do not prove an exit.
-A standalone ternary or `match` expression also ends the branch if evaluating its condition or subject exits, or if every alternative throws or exits. An unmatched `match` subject throws `UnhandledMatchError`. An assignment ends the branch when evaluating its right-hand side always exits.
+A standalone ternary or `match` expression also ends the branch if evaluating its condition or subject exits, or if every alternative throws or exits. An unmatched `match` subject throws `UnhandledMatchError`. An ordinary or compound assignment ends the branch when its required right-hand side always exits. `??=` may skip that expression.
 A `try` statement exits when the try block and every catch exit, or when
 `finally` always exits. A conditional throw in `finally` alone leaves a path
 to the next statement.

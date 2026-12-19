@@ -565,7 +565,11 @@ trait FactoryParameterDispatch
         $guard = self::variableGuard(self::storageReference($property), null);
         if ($guard === null) {
             $flow['blocked'] += [$field => true];
-        } elseif ($guard !== '') {
+
+            return;
+        }
+
+        if ($guard !== '') {
             $flow['guards'][] = $guard;
         }
     }

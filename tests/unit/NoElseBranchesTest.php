@@ -214,6 +214,10 @@ PHP);
             'if ($x) { $x ?: throw new Failure; } else { skip(); }',
             'if ($x) { (throw new Failure) ?: work(); } else { skip(); }',
         ];
+        yield 'compound assignment requires its right operand except for coalescing' => [
+            'function total(int $total, bool $enabled) { if ($enabled) { $total ??= throw new Failure; } else { skip(); } }',
+            'function total(int $total, bool $enabled) { if ($enabled) { $total += throw new Failure; } else { skip(); } }',
+        ];
         yield 'comments do not change whether a branch exits' => [
             'function label($x) { if ($x) { mark(); /* recorded */ } else { skip(); } }',
             'function label($x) { if ($x) { return true; /* found */ } else { return false; } }',

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Cosmira\Soda\Analysis\Complexity;
 
+use Cosmira\Soda\Analysis\Usage\AssignmentSyntax;
 use Cosmira\Soda\Analysis\Usage\ParameterRead;
 use PhpParser\Node;
 use PhpParser\Node\Expr;
@@ -159,7 +160,7 @@ final class StatementLists
      */
     private static function doesExpressionExit(Expr $expression): bool
     {
-        if ($expression instanceof Expr\Assign) {
+        if (AssignmentSyntax::isAssignment($expression) && $expression->getType() !== 'Expr_AssignOp_Coalesce') {
             return self::doesExpressionExit($expression->expr);
         }
 
