@@ -16,6 +16,11 @@ use PhpParser\Node\Stmt;
 final readonly class ParameterUseAnalysis
 {
     /**
+     * PHP-Parser uses the same node type for direct and computed local names.
+     */
+    private const VARIABLE = 'Expr_Variable';
+
+    /**
      * Retain the declaration only for the duration of its lexical callable analysis.
      *
      * @param Node\Param $parameter Incoming parameter whose reads and overwrites are being tracked.
@@ -455,6 +460,15 @@ final readonly class ParameterUseAnalysis
             return $this->scan([...$computed, $node->expr, ...$bindings], $state);
         }
 
+        $name = $node->var->getType() === self::VARIABLE
+            ? ($this->operands(get_object_vars($node->var)['name'] ?? null)[0] ?? null)
+            : null;
+        if ($name instanceof Expr && ! ParameterRead::isVariable($node->var, $this->parameter)) {
+            $operands = $this->hasFixedName($name) ? [$node->expr, $name] : [$name, $node->expr];
+
+            return $this->scan($operands, $state);
+        }
+
         $current = $this->scan([$node->expr], $state);
 
         return $node->getType() === 'Expr_AssignRef' ? $this->unbind([$node->var], $current) : $this->write($node->var, $current);
@@ -485,7 +499,7 @@ final readonly class ParameterUseAnalysis
                 continue;
             }
 
-            if ($operand->getType() === 'Expr_Variable' && is_string($fields['name'] ?? null)) {
+            if ($this->hasFixedName($operand)) {
                 $bindings[] = $operand;
 
                 continue;
@@ -495,6 +509,20 @@ final readonly class ParameterUseAnalysis
         }
 
         return [$computed, $bindings];
+    }
+
+    /**
+     * PHP compiles literal variable names to the same local fetch as direct variable names.
+     */
+    private function hasFixedName(Node $node): bool
+    {
+        if ($node->getType() !== self::VARIABLE) {
+            return false;
+        }
+
+        $name = $this->operands(get_object_vars($node)['name'] ?? null)[0] ?? null;
+
+        return $name === null || $name->getType() === 'Scalar_String';
     }
 
     /**
@@ -780,7 +808,7 @@ final readonly class ParameterUseAnalysis
         $fields = get_object_vars($node);
         foreach ($node->getSubNodeNames() as $field) {
             $children = $this->operands($fields[$field] ?? null);
-            if ($type === 'Stmt_Expression' && ($children[0] ?? null)?->getType() === 'Expr_Variable') {
+            if ($type === 'Stmt_Expression' && ($children[0] ?? null)?->getType() === self::VARIABLE) {
                 continue;
             }
 

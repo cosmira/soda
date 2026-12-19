@@ -15,11 +15,12 @@ use PhpParser\Node\Expr;
 final readonly class ParameterRead
 {
     /**
-     * Compare lexical variable names without treating dynamic access as a proved read.
+     * Literal variable names bind to the same lexical slot as direct names.
      */
     public static function isVariable(Node $node, Node\Param $parameter): bool
     {
-        return $node instanceof Expr\Variable && $parameter->var instanceof Expr\Variable && $node->name === $parameter->var->name;
+        return $node instanceof Expr\Variable && $parameter->var instanceof Expr\Variable
+            && ($node->name instanceof Node\Scalar\String_ ? $node->name->value : $node->name) === $parameter->var->name;
     }
 
     /**

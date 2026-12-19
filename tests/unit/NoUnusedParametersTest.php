@@ -480,6 +480,13 @@ final class NoUnusedParametersTest extends TestCase
         yield 'empty loop retains original input' => ['foreach (rows() as $input) {} return $input;', 0];
         yield 'iterable assignment runs even for empty loop' => ['foreach (($input = rows()) as $row) {} return $input;', 1];
         yield 'nested foreach destructuring' => ['foreach (rows() as [[$input]]) { echo $input; }', 1];
+        yield 'literal variable name reads the parameter' => ['return ${"input"};', 0];
+        yield 'literal variable name overwrites the parameter' => ['${"input"} = 1; return $input;', 1];
+        yield 'literal variable name unsets the parameter' => ['unset(${"input"}); return isset($input);', 1];
+        yield 'computed variable name reads input before the right side replaces it' => ['${strval($input)} = ($input = "new");', 0];
+        yield 'variable target name is read after the right side replaces it' => ['${$input} = ($input = "new");', 1];
+        yield 'literal local index reads input after the value replaces it' => ['$items[${"input"}] = ($input = 1);', 1];
+        yield 'literal inner variable name is read after the right side replaces it' => ['${${"input"}} = ($input = "new");', 1];
         yield 'computed index can replace input before the value is read' => ['$items[$input = 1] = $input;', 1];
         yield 'computed index can read input before the value replaces it' => ['$items[+$input] = ($input = 1);', 0];
         yield 'simple index reads input after the value replaces it' => ['$items[$input] = ($input = 1);', 1];
