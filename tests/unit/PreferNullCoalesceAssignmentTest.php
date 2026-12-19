@@ -74,6 +74,15 @@ final class PreferNullCoalesceAssignmentTest extends TestCase
         yield 'subclass can change property behavior' => ['class Context { public ?string $scope = null; function initialize() { $this->scope = $this->scope ?? "web"; } }', 0];
         yield 'parent may supply a magic setter' => ['final class Context extends ParentContext { public ?string $scope = null; function initialize() { $this->scope = $this->scope ?? "web"; } }', 0];
         yield 'trait may supply a magic setter' => ['final class Context { use Attributes; public ?string $scope = null; function initialize() { $this->scope = $this->scope ?? "web"; } }', 0];
+        yield 'anonymous class uses its own hooked field' => ['final class Context {
+            private ?string $scope = null;
+            function build() {
+                return new class {
+                    public ?string $scope { set { logWrite($value); $this->scope = $value; } }
+                    function initialize() { $this->scope = $this->scope ?? "web"; }
+                };
+            }
+        }', 0];
         yield 'property inside a rebound closure has a different receiver' => ['final class Context { private ?string $scope = null; function initialize() { return function () { $this->scope = $this->scope ?? "web"; }; } }', 0];
     }
 

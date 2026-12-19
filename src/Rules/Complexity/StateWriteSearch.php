@@ -25,6 +25,11 @@ final readonly class StateWriteSearch
     private const PARENT = 'parent';
 
     /**
+     * Literal selectors cannot invoke conversion.
+     */
+    private const LITERAL_KEYS = ['Scalar_String', 'Scalar_Int'];
+
+    /**
      * Report whether the subtree assigns, by value or by reference.
      */
     public static function hasStateWrite(Node $node): bool
@@ -52,22 +57,14 @@ final readonly class StateWriteSearch
      */
     private static function isInertArrayTarget(Expr\ArrayDimFetch $target): bool
     {
-        if (! $target->var instanceof Expr\Variable || ! is_string($target->var->name) || ! self::isStringOrInteger($target->dim)) {
+        if (! $target->var instanceof Expr\Variable || ! is_string($target->var->name) || ! in_array($target->dim?->getType(), self::LITERAL_KEYS, true)) {
             return false;
         }
 
-        $assignment = $target->getAttribute(self::PARENT);
+        $assignment = self::parent($target);
 
         return $assignment instanceof Expr\Assign && $assignment->expr instanceof Expr\BinaryOp\Coalesce
             && self::isPureValue($assignment->expr->right);
-    }
-
-    /**
-     * Literal string and integer keys have neither conversion effects nor changing selectors.
-     */
-    private static function isStringOrInteger(?Node $key): bool
-    {
-        return in_array($key?->getType(), ['Scalar_String', 'Scalar_Int'], true);
     }
 
     /**
@@ -79,7 +76,7 @@ final readonly class StateWriteSearch
             return is_string($value->name);
         }
 
-        if (self::isStringOrInteger($value)) {
+        if (in_array($value->getType(), self::LITERAL_KEYS, true)) {
             return true;
         }
 
@@ -158,18 +155,28 @@ final readonly class StateWriteSearch
             return null;
         }
 
-        $scope = $target->getAttribute(self::PARENT);
+        $scope = self::parent($target);
         while ($scope instanceof Node && ! $scope instanceof FunctionLike) {
-            $scope = $scope->getAttribute(self::PARENT);
+            $scope = self::parent($scope);
         }
 
         if (! $scope instanceof ClassMethod || $scope->isStatic()) {
             return null;
         }
 
-        $class = $scope->getAttribute(self::PARENT);
+        $class = self::parent($scope);
 
         return $class instanceof Class_ ? $class : null;
+    }
+
+    /**
+     * AST roots have no parent or enclosing method.
+     */
+    private static function parent(Node $node): ?Node
+    {
+        $attributes = $node->getAttributes();
+
+        return ($attributes[self::PARENT] ?? null) instanceof Node ? $attributes[self::PARENT] : null;
     }
 
     /**
