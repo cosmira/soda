@@ -218,7 +218,7 @@ final class CompoundVariableNameVisitor extends FactVisitor
         }
 
         $key = $this->scope['key'].'$'.$variable->name;
-        if (isset($this->seen[$key])) {
+        if (array_key_exists($key, $this->seen)) {
             return;
         }
 
@@ -271,6 +271,6 @@ final class CompoundVariableNameVisitor extends FactVisitor
     {
         return $variable->name === 'this'
             || in_array($variable->name, self::SUPERGLOBALS, true)
-            || isset($this->promotedProperties[spl_object_id($variable)]);
+            || array_key_exists(spl_object_id($variable), $this->promotedProperties);
     }
 }

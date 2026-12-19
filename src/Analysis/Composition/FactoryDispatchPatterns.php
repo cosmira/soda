@@ -134,7 +134,7 @@ trait FactoryDispatchPatterns
             return self::doesBlockNativeSelector($variable, $method, $seen);
         }
 
-        if (! is_string($variable->name) || isset($seen[$variable->name])) {
+        if (! is_string($variable->name) || array_key_exists($variable->name, $seen)) {
             return false;
         }
 

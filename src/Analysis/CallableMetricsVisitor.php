@@ -66,7 +66,7 @@ final class CallableMetricsVisitor extends FactVisitor
             return;
         }
 
-        if (isset(self::CONTROL_STRUCTURE_NODE_KINDS[$node->getType()])) {
+        if (array_key_exists($node->getType(), self::CONTROL_STRUCTURE_NODE_KINDS)) {
             $this->tracker->pushControl($node->getStartLine());
         }
 
@@ -155,7 +155,7 @@ final class CallableMetricsVisitor extends FactVisitor
             return;
         }
 
-        if (isset(self::CONTROL_STRUCTURE_NODE_KINDS[$node->getType()])) {
+        if (array_key_exists($node->getType(), self::CONTROL_STRUCTURE_NODE_KINDS)) {
             $this->tracker->popControl();
         }
     }

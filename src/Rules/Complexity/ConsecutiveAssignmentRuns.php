@@ -137,7 +137,7 @@ final class ConsecutiveAssignmentRuns
         }
 
         $name = $assignment->var->name;
-        if (! is_string($name) || isset($seen[$name]) || AssignmentSyntax::isAssignment($assignment->expr)) {
+        if (! is_string($name) || array_key_exists($name, $seen) || AssignmentSyntax::isAssignment($assignment->expr)) {
             return null;
         }
 

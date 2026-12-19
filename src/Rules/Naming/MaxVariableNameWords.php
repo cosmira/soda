@@ -24,7 +24,7 @@ final class MaxVariableNameWords extends Check
      *
      * @var array<string, true>
      */
-    private array $ignored;
+    private readonly array $ignored;
 
     /**
      * Configure the maximum identifier word count and explicitly ignored names.
@@ -87,7 +87,7 @@ final class MaxVariableNameWords extends Check
     private function isViolation(CompoundVariableNameOccurrence $occurrence): bool
     {
         return $occurrence->wordCount() > $this->maxWords
-            && ! isset($this->ignored[$occurrence->name]);
+            && ! array_key_exists($occurrence->name, $this->ignored);
     }
 
     /**

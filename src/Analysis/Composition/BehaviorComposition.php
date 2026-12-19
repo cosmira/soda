@@ -139,7 +139,7 @@ final class BehaviorComposition
         }
 
         $type = $types[$name] ?? null;
-        if ($type === null || isset($seen[$name])) {
+        if ($type === null || array_key_exists($name, $seen)) {
             return ['methods' => [], 'properties' => [], 'unknown' => ['unresolved or cyclic type '.$name]];
         }
 

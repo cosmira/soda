@@ -373,7 +373,7 @@ final class RepresentationFacts
 
         $declarationId = spl_object_id($type);
 
-        return isset($unconditional[$declarationId]) ? null : self::CONDITIONAL_DECLARATION;
+        return array_key_exists($declarationId, $unconditional) ? null : self::CONDITIONAL_DECLARATION;
     }
 
     /**
@@ -389,7 +389,7 @@ final class RepresentationFacts
         foreach ((new NodeFinder)->findInstanceOf($nodes, Stmt\Function_::class) as $function) {
             $name = ($function->namespacedName ?? $function->name)->toString();
             $declarationId = spl_object_id($function);
-            $reason = isset($unconditional[$declarationId]) ? null : self::CONDITIONAL_DECLARATION;
+            $reason = array_key_exists($declarationId, $unconditional) ? null : self::CONDITIONAL_DECLARATION;
             self::store($callables, self::callable($function, $name, null, $truncated), $reason);
         }
     }
@@ -403,7 +403,7 @@ final class RepresentationFacts
     private static function rejectDuplicateTypes(array &$callables, array $duplicates): void
     {
         foreach ($callables as $id => $callable) {
-            if ($callable['class'] !== null && isset($duplicates[$callable['class']])) {
+            if ($callable['class'] !== null && array_key_exists($callable['class'], $duplicates)) {
                 $callable['statements'] = [self::barrier(self::DUPLICATE_DECLARATION, $callable['line'])];
                 $callable['terminal'] = false;
                 $callables[$id] = $callable;

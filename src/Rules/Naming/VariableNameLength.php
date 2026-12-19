@@ -58,7 +58,7 @@ final class VariableNameLength extends Check
             }
 
             $key = spl_object_id($scope ?? $file).':'.$node->name;
-            if (isset($seen[$key])) {
+            if (array_key_exists($key, $seen)) {
                 continue;
             }
 

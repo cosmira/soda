@@ -90,7 +90,7 @@ final class ParameterReassignmentVisitor extends NodeVisitorAbstract
             return null;
         }
 
-        if (isset($this->normalizations[$id])) {
+        if (array_key_exists($id, $this->normalizations)) {
             return null;
         }
 

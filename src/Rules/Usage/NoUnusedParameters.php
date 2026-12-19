@@ -796,7 +796,7 @@ final class NoUnusedParameters extends Check
             return true;
         }
 
-        if (isset($seen[$class])) {
+        if (array_key_exists($class, $seen)) {
             return false;
         }
 
@@ -850,7 +850,7 @@ final class NoUnusedParameters extends Check
      */
     private function hasUnknownAncestor(string $name, array $types, array &$seen = []): bool
     {
-        if (isset($seen[$name])) {
+        if (array_key_exists($name, $seen)) {
             return false;
         }
 

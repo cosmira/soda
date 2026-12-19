@@ -170,7 +170,7 @@ final class MethodBehaviorFacts
         while ($pending !== []) {
             $node = array_pop($pending);
             $id = spl_object_id($node);
-            if (isset($seen[$id])) {
+            if (array_key_exists($id, $seen)) {
                 continue;
             }
 

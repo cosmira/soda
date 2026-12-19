@@ -258,7 +258,7 @@ final class Cohesion
         $seen = [];
         while ($ancestor['parent'] !== null) {
             $name = strtolower($ancestor['parent']);
-            if (isset($seen[$name]) || ! isset($types[$name])) {
+            if (array_key_exists($name, $seen) || ! isset($types[$name])) {
                 break;
             }
 

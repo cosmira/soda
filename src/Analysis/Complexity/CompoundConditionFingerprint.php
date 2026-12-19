@@ -141,7 +141,7 @@ final class CompoundConditionFingerprint
     private function hasBooleanBranch(Expr $expression, array &$seen): bool
     {
         $id = spl_object_id($expression);
-        if (isset($seen[$id])) {
+        if (array_key_exists($id, $seen)) {
             return false;
         }
 

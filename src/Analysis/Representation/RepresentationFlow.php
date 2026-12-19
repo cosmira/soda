@@ -217,7 +217,7 @@ final class RepresentationFlow
     private function execute(array $callable, array $env, int $depth): array
     {
         $frame = ['depth' => $depth] + $callable;
-        if ($depth > $this->maxDepth || isset($this->stack[$callable['id']])) {
+        if ($depth > $this->maxDepth || array_key_exists($callable['id'], $this->stack)) {
             return $this->unknown('Call expansion is truncated or recursive.', $this->point($frame), 'maxDepth');
         }
 

@@ -310,7 +310,7 @@ final readonly class InheritedParameterContracts
 
         $parent = $declaration['parentClass'] ?? null;
         $seen = [];
-        while ($parent !== null && ! isset($seen[$parent])) {
+        while ($parent !== null && ! array_key_exists($parent, $seen)) {
             $seen[$parent] = true;
             $signature = $this->signature($parent, self::CONSTRUCTOR);
             if ($signature !== []) {
@@ -561,7 +561,7 @@ final readonly class InheritedParameterContracts
             foreach ($import['traits'] as $trait) {
                 $signature = $this->traitSignature(strtolower($trait), $import['method'], $cache);
                 $excluded = $import['excluded'] ?? [];
-                $isExcludedBody = isset($excluded[strtolower($trait)]) && ! ($signature['abstract'] ?? false);
+                $isExcludedBody = array_key_exists(strtolower($trait), $excluded) && ! ($signature['abstract'] ?? false);
                 if ($signature !== [] && ! $isExcludedBody) {
                     $signatures[] = $this->adaptedTraitSignature($signature, $import['modifier'] ?? null);
                 }

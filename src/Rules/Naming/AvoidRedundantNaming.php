@@ -219,7 +219,7 @@ final class AvoidRedundantNaming extends Check
     private function inheritedMethods(string $name, array $types, array &$seen = []): array
     {
         $type = $types[$name] ?? null;
-        if (isset($seen[$name]) || $type === null) {
+        if (array_key_exists($name, $seen) || $type === null) {
             return [];
         }
 
@@ -255,7 +255,7 @@ final class AvoidRedundantNaming extends Check
         foreach ($type['traits'] ?? [] as $trait) {
             $trait = strtolower($trait);
             $source = $types[$trait] ?? null;
-            if (isset($seen[$trait]) || $source === null || $source['kind'] !== 'trait') {
+            if (array_key_exists($trait, $seen) || $source === null || $source['kind'] !== 'trait') {
                 continue;
             }
 
