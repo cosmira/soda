@@ -286,6 +286,18 @@ trait RepresentationExpressions
     }
 
     /**
+     * Only instance() builds object values. An open entry type can still have subclasses.
+     *
+     * @param Value $value
+     *
+     * @phpstan-assert-if-true Instance $value
+     */
+    private function isExactInstance(array $value): bool
+    {
+        return $value['type'] === self::TYPE_OBJECT && ($value['exact'] ?? false);
+    }
+
+    /**
      * Obtain the representation descriptor without equating unknown element contracts.
      *
      * @param Value $value
@@ -293,7 +305,7 @@ trait RepresentationExpressions
     private function descriptor(array $value): string
     {
         if ($value['type'] === self::TYPE_OBJECT) {
-            return ($value['exact'] ?? false) ? 'object:'.$value['class'] : self::TYPE_UNKNOWN;
+            return $this->isExactInstance($value) ? 'object:'.$value['class'] : self::TYPE_UNKNOWN;
         }
 
         if ($value['type'] === self::TYPE_ARRAY && $value['descriptor'] !== self::TYPE_UNKNOWN) {
@@ -315,21 +327,20 @@ trait RepresentationExpressions
     private function property(array $node, array &$env, array $frame): array
     {
         $receiver = $this->expression($node['receiver'], $env, $frame);
-        $types = $this->types;
-        $type = $types[$receiver['class'] ?? ''] ?? null;
-        $stored = $receiver['fields'] ?? [];
-        $value = $stored[$node['name']] ?? null;
-        if ($type === null || ! $type['eligible'] || ! $receiver['exact'] || $value === null) {
+        $type = $this->types[$receiver['class'] ?? ''] ?? null;
+        if ($type === null || ! $type['eligible'] || ! $this->isExactInstance($receiver)) {
             return $this->unknown('Property receiver, hooks or field storage are unresolved.', $this->point($frame, $node));
         }
 
-        if ($receiver['class'] !== $frame['class']) {
+        if ($receiver['class'] !== $frame['class'] && ! in_array($node['name'], $type['publicProperties'], true)) {
             return $this->unknown('Field visibility cannot be established outside its declaring class.', $this->point($frame, $node));
         }
 
         $point = $this->point($frame, $node, 'extract '.$type['name'].'::$'.$node['name']);
+        $stored = $receiver['fields'];
+        $value = $stored[$node['name']] ?? null;
         $fields = array_map($this->descriptor(...), $stored);
-        if (count($fields) !== count($type['properties'])) {
+        if ($value === null || count($fields) !== count($type['properties'])) {
             return $this->unknown('Some declared fields are uninitialized.', $point);
         }
 

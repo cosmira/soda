@@ -197,7 +197,7 @@ trait RepresentationCallSyntax
     {
         if (! $type instanceof Stmt\Class_) {
             return ['name' => $name, 'final' => false, 'abstract' => false, 'readonly' => false, 'eligible' => false,
-                'declared' => false, 'standalone' => false, 'properties' => [], 'readonlyProperties' => [], 'constructor' => null, 'methods' => []];
+                'declared' => false, 'standalone' => false, 'properties' => [], 'readonlyProperties' => [], 'publicProperties' => [], 'constructor' => null, 'methods' => []];
         }
 
         $id = strtolower($name);
@@ -212,11 +212,11 @@ trait RepresentationCallSyntax
             }
         }
 
-        [$properties, $readonly] = self::properties($type, $id, $eligible);
+        [$properties, $readonly, $public] = self::properties($type, $id, $eligible);
 
         return ['name'           => $name, 'final' => $type->isFinal(), 'abstract' => $type->isAbstract(), 'readonly' => $type->isReadonly(),
             'eligible'           => $eligible, 'declared' => $reason === null, 'standalone' => $standalone, 'properties' => $properties,
-            'readonlyProperties' => array_keys(array_filter($readonly)), 'constructor' => $methods['__construct'] ?? null, 'methods' => $methods];
+            'readonlyProperties' => array_keys(array_filter($readonly)), 'publicProperties' => array_keys(array_filter($public)), 'constructor' => $methods['__construct'] ?? null, 'methods' => $methods];
     }
 
     /**
@@ -263,36 +263,37 @@ trait RepresentationCallSyntax
     /**
      * Explicit and promoted properties share the same type and write constraints.
      *
-     * @return array{array<string, ?string>, array<string, bool>}
+     * @return array{array<string, ?string>, array<string, bool>, array<string, bool>}
      */
     private static function properties(Stmt\Class_ $type, string $class, bool &$eligible): array
     {
-        $properties = [];
-        $readonly = [];
+        $fields = [];
         foreach ($type->getProperties() as $property) {
-            $eligible = $eligible && ! $property->isStatic() && ($property->hooks ?? []) === [];
+            $eligible = $eligible && ! $property->isStatic();
             foreach ($property->props as $item) {
                 $eligible = $eligible && $item->default === null;
-                $field = $item->name->toString();
-                $properties[$field] = self::nativeType($property->type, $class);
-                $readonly[$field] = $property->isReadonly();
+                $fields[$item->name->toString()] = $property;
             }
         }
 
-        $constructor = $type->getMethod('__construct');
-        foreach ($constructor->params ?? [] as $parameter) {
-            if (($parameter->hooks ?? []) !== []) {
-                $eligible = false;
-            }
-
-            $parameterName = self::parameterName($parameter->var);
-            if ($parameter->isPromoted() && $parameterName !== null) {
-                $readonly[$parameterName] = $parameter->isReadonly();
-                $properties[$parameterName] = self::nativeType($parameter->type, $class);
+        foreach ($type->getMethod('__construct')->params ?? [] as $parameter) {
+            $name = self::parameterName($parameter->var);
+            if ($parameter->isPromoted() && $name !== null) {
+                $fields[$name] = $parameter;
             }
         }
 
-        return [$properties, $readonly];
+        $properties = [];
+        $readonly = [];
+        $public = [];
+        foreach ($fields as $name => $field) {
+            $eligible = $eligible && ($field->hooks ?? []) === [];
+            $properties[$name] = self::nativeType($field->type, $class);
+            $readonly[$name] = $field->isReadonly();
+            $public[$name] = $field->isPublic();
+        }
+
+        return [$properties, $readonly, $public];
     }
 
     /**

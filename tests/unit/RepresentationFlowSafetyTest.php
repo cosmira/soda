@@ -282,6 +282,20 @@ final class RepresentationFlowSafetyTest extends TestCase
         $this->assertStringContainsString('mutate', (string) json_encode($report['partial']));
     }
 
+    #[TestWith(['public function __construct(public string $text) {}', 1])]
+    #[TestWith(['public string $text; public function __construct(string $text) { $this->text = $text; }', 1])]
+    #[TestWith(['public function __construct(public private(set) string $text) {}', 1])]
+    #[TestWith(['public function __construct(protected string $text) {}', 0])]
+    #[TestWith(['private string $text; public function __construct(string $text) { $this->text = $text; }', 0])]
+    public function testExternalExtractionUsesReadVisibility(string $members, int $expected): void
+    {
+        $report = $this->report([
+            'final readonly class Text { '.$members.' } function run(Text $input): Text { return new Text(trim($input->text)); }',
+        ]);
+
+        self::assertCount($expected, $report['candidates']);
+    }
+
     public function testExternalPrivateFieldCannotEstablishAnExtractionPath(): void
     {
         $report = $this->report([

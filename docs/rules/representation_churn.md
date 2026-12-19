@@ -20,6 +20,8 @@ A positional argument after a named argument makes the path partial. A named cal
 
 Calling `$object->__construct()` explicitly can change an existing object, so the path stays partial. For a class without a constructor, Soda accepts positional arguments and leaves named or unpacked arguments unresolved.
 
+Outside the declaring class, Soda follows reads of public fields on objects whose exact class is known. A private setter still allows a public read. Private and protected fields, property hooks, and unresolved receiver types leave the path partial.
+
 A new object starts with no initialized fields. Promotion writes a field before the constructor body runs. Soda keeps a path partial when it cannot prove that the declared fields are initialized, a value conflicts with its declared type, or a readonly field is written twice. For example, assigning a string to an array property cannot establish a round trip.
 
 PHP converts a key like `"1"` to an integer and keeps `"01"` as a string. The check uses these stored key types when evaluating `array_values()`. `array_reverse()` preserves key types even when it renumbers integer keys. Dynamic or overwritten keys leave the path unresolved.

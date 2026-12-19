@@ -39,7 +39,7 @@ use PhpParser\NodeFinder;
  * }
  * @phpstan-type Declaration array{
  *   name: string, final: bool, abstract: bool, readonly: bool, eligible: bool, standalone: bool, declared: bool,
- *   properties: array<string, ?string>, readonlyProperties: list<string>,
+ *   properties: array<string, ?string>, readonlyProperties: list<string>, publicProperties: list<string>,
  *   constructor: ?string, methods: array<string, string>, ...
  * }
  * @phpstan-type Truncation array{callable: string, line: int, reason: string, limit: int}
