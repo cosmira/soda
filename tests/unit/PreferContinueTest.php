@@ -27,6 +27,7 @@ final class PreferContinueTest extends TestCase
         yield 'try returns and catch already continues' => ['foreach ($steps as $step) { if ($children = $step->getSteps()) { try { return resolve($children); } catch (LogicException) { continue; } } }', 0];
         yield 'switch with terminal alternatives' => ['foreach ($items as $item) { if ($item) { switch ($item) { case 1: return 1; default: throw new Failure; } } }', 0];
         yield 'switch falls through from default to terminal case' => ['foreach ($items as $item) { if ($item) { switch ($item) { default: logFailure(); case 1: return 1; } } }', 0];
+        yield 'empty switch has no default' => ['foreach ($items as $item) { if ($item) { switch ($item) {} } }', 1];
         yield 'switch may not select a case' => ['foreach ($items as $item) { if ($item) { switch ($item) { case 1: return 1; } } }', 1];
         yield 'nested break can leave the switch' => ['foreach ($items as $item) { if ($item) { switch ($item) { case 1: if (fresh()) { break; } default: return 1; } } }', 1];
         yield 'final switch case can fall through' => ['foreach ($items as $item) { if ($item) { switch ($item) { default: return 1; case 2: store(); } } }', 1];

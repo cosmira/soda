@@ -85,8 +85,13 @@ final class PreferContinue extends Check
         }
 
         $cases = $switch->cases;
+        if (! in_array(null, array_column($cases, 'cond'), true)) {
+            return false;
+        }
+
+        /** @var non-empty-list<Stmt\Case_> $cases A default label guarantees at least one case. */
         $last = end($cases);
-        if ($last === false || ! in_array(null, array_column($cases, 'cond'), true) || ! StatementLists::doesEndWithExit($last->stmts)) {
+        if (! StatementLists::doesEndWithExit($last->stmts)) {
             return false;
         }
 
