@@ -17,6 +17,7 @@ use Cosmira\Soda\Config\RuleCatalog;
 use Cosmira\Soda\Reporting\QualityResult;
 use Cosmira\Soda\Rules\Complexity\MaxCognitiveComplexity;
 use Cosmira\Soda\Rules\Complexity\MaxReturnStatements;
+use Cosmira\Soda\Rules\Structure\MaxMethodsPerClass;
 use Cosmira\Soda\Tests\CheckFixture;
 use Cosmira\Soda\Tests\FiveRuleFixture;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -25,6 +26,24 @@ use PHPUnit\Framework\TestCase;
 
 final class NamedMetricRulesTest extends TestCase
 {
+    #[TestWith(['trait'])]
+    #[TestWith(['abstract class'])]
+    public function testDeclaredMethodsIncludeAbstractRequirements(string $kind): void
+    {
+        $issues = FiveRuleFixture::findings(new MaxMethodsPerClass(1), <<<PHP
+            <?php
+            trait Shared { public function inherited() {} }
+            $kind Workflow
+            {
+                use Shared;
+                abstract protected function prepare();
+                public function run() {}
+            }
+            PHP);
+
+        self::assertSame([2], array_column($issues, 'value'));
+    }
+
     #[TestWith(['max_class_length', 3])]
     #[TestWith(['max_properties_per_class', 3])]
     #[TestWith(['max_methods_per_class', 3])]
@@ -166,7 +185,7 @@ final class NamedMetricRulesTest extends TestCase
                 '/file.php' => [
                     'file_loc'      => 50,
                     'classes_count' => 1,
-                    'classes'       => ['App\Foo' => array_merge($baseClass, ['methods' => 5])],
+                    'classes'       => ['App\Foo' => array_merge($baseClass, ['line' => 3, 'methods' => 5])],
                     'methods'       => [],
                     'namespaces'    => ['App' => 1],
                 ],

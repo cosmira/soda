@@ -9,6 +9,9 @@ use Cosmira\Soda\Reporting\Rule;
 use Cosmira\Soda\Reporting\Violation;
 use Cosmira\Soda\Rules\ExpressionCheck;
 
+/**
+ * @phpstan-import-type ExpressionRow from FileFacts
+ */
 #[Rule(
     label: 'Methods per class:',
     advice: 'Review the public scenario and unrelated responsibilities. A cohesive concern may stay on the owner as a trait; a new object needs a distinct purpose.',
@@ -48,6 +51,23 @@ final class MaxMethodsPerClass extends ExpressionCheck
     protected function isEnabled(): bool
     {
         return $this->limit > 0;
+    }
+
+    /**
+     * Abstract requirements count as declarations even though they have no callable body.
+     *
+     * @return iterable<ExpressionRow>
+     */
+    #[\Override]
+    protected function rows(FileFacts $file): iterable
+    {
+        foreach ($file->metrics['classes'] as $name => $class) {
+            yield [
+                'name'    => $name,
+                'line'    => $class['line'],
+                'methods' => $class['methods'] + count($class['abstract_method_names'] ?? []),
+            ];
+        }
     }
 
     /**
