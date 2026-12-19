@@ -226,6 +226,7 @@ final class NoUnusedPrivateStateTest extends TestCase
 
     public function testUnrelatedReceiverDoesNotProtectDecorativeState(): void
     {
+        self::assertCount(1, $this->findings(['<?php class Owner { private int $value; function inspect(Foreign $other) { $alias = $copy = $other; return $alias->value; } }']));
         self::assertCount(1, $this->findings(['<?php class Owner { private int $value; function inspect(Foreign $other) { return $other->value; } }']));
         self::assertCount(1, $this->findings(['<?php class Owner { private static int $value; function inspect() { return Foreign::$value; } }']));
         self::assertSame([], $this->findings(['<?php class Owner { private int $value; function inspect(self $other) { return $other->value; } }']));
@@ -242,6 +243,7 @@ final class NoUnusedPrivateStateTest extends TestCase
     public function testConditionalAliasesAndRightHandReadsRetainUsedState(): void
     {
         foreach ([
+            '$alias = $copy = $this; return $alias->value;',
             'if (ready()) { $alias = $this; } return $alias->value;',
             '$alias = $this; $alias = $alias->value; return $alias;',
         ] as $body) {

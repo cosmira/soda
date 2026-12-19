@@ -67,14 +67,14 @@ final class PrivateStateReads
     {
         $member = PrivateStateAccess::member($node, $owner, $receivers);
         $reads = $member === null ? [] : [$member => true];
-        $fields = get_object_vars($node);
-        foreach ($node->getSubNodeNames() as $field) {
-            $child = $fields[$field];
-            $children = is_array($child) ? $child : [];
-            if ($child instanceof Node) {
-                $children = [$child];
-            }
+        $keys = array_fill_keys($node->getSubNodeNames(), null);
+        $fields = array_replace($keys, array_intersect_key(get_object_vars($node), $keys));
+        $groups = array_map(
+            static fn (mixed $value): array => array_filter(is_array($value) ? $value : [$value], static fn (mixed $child): bool => $child instanceof Node),
+            $fields,
+        );
 
+        foreach ($groups as $children) {
             $effects = $this->branch($children, $owner, $receivers);
             $reads += $effects['reads'];
             foreach ($effects['receivers'] as $name => $isReceiver) {
@@ -88,8 +88,8 @@ final class PrivateStateReads
     /**
      * A branch may establish a same-class alias; retain that possible receiver for later reads.
      *
-     * @param array<array-key, mixed> $nodes
-     * @param array<string, bool>     $receivers
+     * @param array<Node>         $nodes
+     * @param array<string, bool> $receivers
      *
      * @return array{reads: array<string, true>, receivers: array<string, bool>}
      */
@@ -97,7 +97,7 @@ final class PrivateStateReads
     {
         $reads = [];
         foreach ($nodes as $node) {
-            if (! $node instanceof Node || $node instanceof Stmt\ClassLike || $node instanceof Stmt\Function_) {
+            if ($node instanceof Stmt\ClassLike || $node instanceof Stmt\Function_) {
                 continue;
             }
 

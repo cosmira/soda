@@ -22,20 +22,34 @@ final class StateReceivers
      */
     public static function isReceiver(Expr $expression, string $owner, array $receivers): bool
     {
-        if ($expression instanceof Expr\Variable && is_string($expression->name)) {
-            return $receivers[$expression->name] ?? false;
+        $value = self::assignmentValue($expression);
+        if ($value instanceof Expr\Variable && is_string($value->name)) {
+            return $receivers[$value->name] ?? false;
         }
 
-        if (! $expression instanceof Expr\StaticCall && ! $expression instanceof Expr\New_) {
+        if (! $value instanceof Expr\StaticCall && ! $value instanceof Expr\New_) {
             return false;
         }
 
-        $class = $expression->class;
+        $class = $value->class;
         $matches = $class instanceof Expr
             ? self::isReceiver($class, $owner, $receivers)
             : self::isOwnerType($class, $owner);
 
-        return $matches && ($expression instanceof Expr\New_ || self::isOwnerFactory($expression, $owner));
+        return $matches && ($value instanceof Expr\New_ || self::isOwnerFactory($value, $owner));
+    }
+
+    /**
+     * A chain of simple local assignments yields its rightmost value.
+     */
+    private static function assignmentValue(Expr $expression): Expr
+    {
+        $value = $expression;
+        while ($value instanceof Expr\Assign && $value->var instanceof Expr\Variable && is_string($value->var->name)) {
+            $value = $value->expr;
+        }
+
+        return $value;
     }
 
     /**
