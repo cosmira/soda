@@ -263,11 +263,17 @@ final class NoCatchAllExceptions extends Check
     private function doesExitProcess(Stmt\TryCatch $node): bool
     {
         $first = StatementLists::executable($node->stmts)[0] ?? null;
-        $expression = $first !== null && property_exists($first, 'expr') ? $first->expr : null;
+        if ($first === null || ! in_array($first->getType(), ['Stmt_Expression', 'Stmt_Return', 'Stmt_Foreach', 'Stmt_If', 'Stmt_While', 'Stmt_Switch'], true)) {
+            return false;
+        }
 
-        return $expression instanceof Node
-            && in_array($expression->getType(), ['Expr_Exit', 'Expr_FuncCall'], true)
-            && StatementLists::isExit($expression);
+        foreach ($this->reachableChildren($first) as $operand) {
+            if (in_array($operand->getType(), ['Expr_Exit', 'Expr_FuncCall'], true) && StatementLists::isExit($operand)) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     /**
