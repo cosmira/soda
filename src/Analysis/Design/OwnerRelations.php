@@ -151,19 +151,21 @@ trait OwnerRelations
         ], true);
         $nested = $this->isScopeBoundary($node) || $node instanceof Node\Scalar\MagicConst;
 
-        return $unsupported || $nested || $this->hasIndirectSyntax($node) || $this->hasUnknownConstantBinding($node);
+        return $unsupported || $nested || $this->hasIndirectSyntax($node)
+            || ($node instanceof Expr\ClassConstFetch && ! $this->isNamedClassConstant($node));
     }
 
     /**
-     * Named constants preserve their resolved identity; relative and dynamic bindings stay unknown.
+     * A named constant has stable identity independent of the current class.
+     *
+     * @phpstan-assert-if-true Node\Name $constant->class
+     * @phpstan-assert-if-true Node\Identifier $constant->name
      */
-    private function hasUnknownConstantBinding(Node $node): bool
+    private function isNamedClassConstant(Expr\ClassConstFetch $constant): bool
     {
-        return $node instanceof Expr\ClassConstFetch && (
-            ! $node->class instanceof Node\Name
-            || ! $node->name instanceof Node\Identifier
-            || $node->class->isSpecialClassName()
-        );
+        return $constant->class instanceof Node\Name
+            && $constant->name instanceof Node\Identifier
+            && ! $constant->class->isSpecialClassName();
     }
 
     /**

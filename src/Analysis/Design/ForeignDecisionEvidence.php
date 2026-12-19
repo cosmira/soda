@@ -24,6 +24,14 @@ trait ForeignDecisionEvidence
     use DesignSyntax;
 
     /**
+     * Only resolved named references can identify a fixed constant in a condition.
+     *
+     * @phpstan-assert-if-true Node\Name $constant->class
+     * @phpstan-assert-if-true Node\Identifier $constant->name
+     */
+    abstract private function isNamedClassConstant(Expr\ClassConstFetch $constant): bool;
+
+    /**
      * Only short-circuit operators combine reads into a compound decision.
      */
     private const BOOLEAN_OPERATORS = [
@@ -107,14 +115,11 @@ trait ForeignDecisionEvidence
      */
     private function foreignConstant(Expr\ClassConstFetch $expression): ?array
     {
-        if (! $expression->class instanceof Node\Name || ! $expression->name instanceof Node\Identifier) {
+        if (! $this->isNamedClassConstant($expression)) {
             return null;
         }
 
         $owner = $expression->class->toString();
-        if (in_array(strtolower($owner), ['self', 'static', 'parent'], true)) {
-            return null;
-        }
 
         return $expression->name->toLowerString() === 'class'
             ? ['constant', $owner, 'class']
