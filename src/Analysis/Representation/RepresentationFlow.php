@@ -247,7 +247,8 @@ final class RepresentationFlow
     private function completeFrame(array $callable, array $env, array $value, array $checkpoint): array
     {
         $known = $value['type'] !== self::TYPE_UNKNOWN;
-        if (! $known || ! $this->checkReturnContract($callable, $value)) {
+        $returned = $known ? $this->returnValue($callable, $value) : null;
+        if ($returned === null) {
             $rejected = $known ? $this->unknown('Returned representation does not satisfy a proven return contract.', $this->point($callable)) : $value;
             $this->evidence->rollback($checkpoint);
 
@@ -255,10 +256,10 @@ final class RepresentationFlow
         }
 
         if (str_ends_with($callable['id'], self::CONSTRUCTOR_SUFFIX)) {
-            return $env['this'] ?? $value;
+            return $env['this'] ?? $returned;
         }
 
-        return $value;
+        return $returned;
     }
 
     /**
@@ -266,18 +267,20 @@ final class RepresentationFlow
      *
      * @param IndexedRoutine $callable
      * @param Value          $value
+     *
+     * @return Value|null
      */
-    private function checkReturnContract(array $callable, array $value): bool
+    private function returnValue(array $callable, array $value): ?array
     {
         if (str_ends_with($callable['id'], self::CONSTRUCTOR_SUFFIX)) {
-            return true;
+            return $value;
         }
 
         if ($callable['returnType'] === 'void') {
-            return $value['type'] === self::TYPE_NULL;
+            return $value['type'] === self::TYPE_NULL ? $value : null;
         }
 
-        return $this->isCompatibleType($callable['returnType'], $value);
+        return $this->compatibleValue($callable['returnType'], $value);
     }
 
     /**
@@ -360,11 +363,12 @@ final class RepresentationFlow
         $fields = $object['fields'];
         $name = $target['name'];
         $type = $this->types[$frame['class'] ?? ''] ?? null;
-        if ($type === null || ! $this->canWriteField($type, $name, $value, $fields)) {
+        $stored = $type === null ? null : $this->fieldValue($type, $name, $value, $fields);
+        if ($stored === null) {
             return false;
         }
 
-        $fields[$name] = $value;
+        $fields[$name] = $stored;
         $object['fields'] = $fields;
         $env['this'] = $object;
 
@@ -377,17 +381,22 @@ final class RepresentationFlow
      * @param Declaration          $type
      * @param Value                $value
      * @param array<string, Value> $fields
+     *
+     * @return Value|null
      */
-    private function canWriteField(array $type, string $name, array $value, array $fields): bool
+    private function fieldValue(array $type, string $name, array $value, array $fields): ?array
     {
         $properties = $type['properties'];
-
-        if (! array_key_exists($name, $properties) || ! $this->isCompatibleType($properties[$name], $value)) {
-            return false;
+        if (! array_key_exists($name, $properties)) {
+            return null;
         }
 
-        return ! array_key_exists($name, $fields)
-            || (! $type['readonly'] && ! in_array($name, $type['readonlyProperties'], true));
+        $readonly = $type['readonly'] || in_array($name, $type['readonlyProperties'], true);
+        if ($readonly && array_key_exists($name, $fields)) {
+            return null;
+        }
+
+        return $this->compatibleValue($properties[$name], $value);
     }
 
     /**
@@ -465,40 +474,72 @@ final class RepresentationFlow
                 if ($value === null) {
                     return null;
                 }
-
-                $env[$name] = $value;
             }
 
-            if (! $this->isCompatibleType($parameter['type'], $value)) {
+            $bound = $this->compatibleValue($parameter['type'], $value);
+            if ($bound === null) {
                 $this->unknown('Argument representation does not satisfy a proven parameter contract.', $this->point($frame, $site));
 
                 return null;
             }
+
+            $env[$name] = $bound;
         }
 
         return $env;
     }
 
     /**
-     * Match strict native types or exact declared classes; mixed inputs retain unknown domain meaning.
+     * Match native types or exact declared classes. Mixed inputs retain unknown domain meaning.
      *
      * @param Value $value
+     *
+     * @return Value|null
      */
-    private function isCompatibleType(?string $type, array $value): bool
+    private function compatibleValue(?string $type, array $value): ?array
     {
         if ($type === null || $type === 'mixed') {
-            return true;
+            return $value;
         }
 
         $members = explode('|', str_replace('?', 'null|', $type));
         if ($value['type'] !== self::TYPE_OBJECT) {
-            return $value['type'] !== self::TYPE_UNKNOWN && in_array($value['type'], $members, true);
+            return $this->scalarContract($members, $value);
         }
 
         $class = $value['class'] ?? null;
         $declaration = $this->types[$class ?? ''] ?? null;
 
-        return $declaration !== null && $declaration['eligible'] && ($value['exact'] ?? false) && in_array($class, $members, true);
+        return $declaration !== null && $declaration['eligible'] && ($value['exact'] ?? false) && in_array($class, $members, true)
+            ? $value : null;
+    }
+
+    /**
+     * A native float accepts an integer even in strict mode. An exact union member takes precedence.
+     *
+     * @param list<string> $members
+     * @param Value        $value
+     *
+     * @return Value|null
+     */
+    private function scalarContract(array $members, array $value): ?array
+    {
+        if ($value['type'] === self::TYPE_UNKNOWN) {
+            return null;
+        }
+
+        if (in_array($value['type'], $members, true)) {
+            return $value;
+        }
+
+        if ($value['type'] !== self::TYPE_INT || ! in_array(self::TYPE_FLOAT, $members, true)) {
+            return null;
+        }
+
+        $value['type'] = self::TYPE_FLOAT;
+        $value['descriptor'] = self::TYPE_FLOAT;
+
+        return $value;
     }
 
     /**

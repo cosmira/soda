@@ -77,6 +77,38 @@ final class RepresentationFlowSafetyTest extends TestCase
         self::assertSame([], $report['partial']);
     }
 
+    #[TestWith(['function widen(float $value): float { return $value; }'])]
+    #[TestWith(['function widen(int $value): float { return $value; }'])]
+    public function testNativeContractsWidenIntegersToFloats(string $helper): void
+    {
+        $report = $this->report([
+            'final readonly class Number {
+                public function __construct(private int $value) {}
+                public function value(): int { return $this->value; }
+            }
+            '.$helper.'
+            function run(Number $input): Number { return new Number((int) (widen($input->value()) + 1)); }',
+        ]);
+
+        self::assertCount(1, $report['candidates']);
+        self::assertSame([], $report['partial']);
+    }
+
+    public function testNativeAssignmentWidensAnIntegerToAFloatProperty(): void
+    {
+        $report = $this->report([
+            'final readonly class Number {
+                private float $value;
+                public function __construct(int $value) { $this->value = $value; }
+                public function value(): float { return $this->value; }
+            }
+            function run(Number $input): Number { return new Number((int) ($input->value() + 1)); }',
+        ]);
+
+        self::assertCount(1, $report['candidates']);
+        self::assertSame([], $report['partial']);
+    }
+
     public function testStrictNativeParameterMismatchStopsAnImpossibleCall(): void
     {
         $report = $this->report([

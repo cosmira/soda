@@ -24,6 +24,8 @@ Outside the declaring class, Soda follows reads of public fields on objects whos
 
 A new object starts with no initialized fields. Promotion writes a field before the constructor body runs. Soda keeps a path partial when it cannot prove that the declared fields are initialized, a value conflicts with its declared type, or a readonly field is written twice. For example, assigning a string to an array property cannot establish a round trip.
 
+A native float contract widens an integer at argument, return, and property boundaries. An exact member of a union takes precedence over widening.
+
 A cast to the value's existing scalar type preserves the path without counting as processing.
 
 PHP converts a key like `"1"` to an integer and keeps `"01"` as a string. The check uses these stored key types when evaluating `array_values()`. `array_reverse()` preserves key types even when it renumbers integer keys. Dynamic or overwritten keys leave the path unresolved.
