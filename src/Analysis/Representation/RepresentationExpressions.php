@@ -21,7 +21,7 @@ namespace Cosmira\Soda\Analysis\Representation;
  * @phpstan-import-type Instance from RepresentationFlow
  * @phpstan-import-type Argument from RepresentationFlow
  *
- * @phpstan-type Profile array{kind: string, min: int, max: int, names: list<string>, source: string}
+ * @phpstan-type Profile array{kind: string, min: int, names: list<string>, source: string}
  */
 trait RepresentationExpressions
 {
@@ -506,12 +506,16 @@ trait RepresentationExpressions
             return $this->unknown('No applicable exact core profile for '.$node['name'].'.', $this->point($frame, $node));
         }
 
-        $bound = $this->bindProfile($contract, $args);
+        $bound = $this->suppliedArguments($contract['names'], $args, $frame, $node);
         if ($bound === null) {
-            return $this->unknown('Core profile argument binding is unknown.', $this->point($frame, $node));
+            return $this->value(self::TYPE_UNKNOWN);
         }
 
-        $source = $bound[$contract['source']] ?? $this->value(self::TYPE_UNKNOWN);
+        $source = $bound[$contract['source']] ?? null;
+        if ($source === null || count($bound) < $contract['min']) {
+            return $this->unknown('A required argument is missing.', $this->point($frame, $node));
+        }
+
         $point = $this->point($frame, $node, 'profile php-core-v1:'.$node['name']);
 
         return $this->profileValue($contract['kind'], $source, $bound, $point);
@@ -524,17 +528,17 @@ trait RepresentationExpressions
      */
     private function coreContract(string $name): ?array
     {
-        $text = ['kind' => self::TYPE_STRING, 'min' => 1, 'max' => 1, 'names' => [self::TYPE_STRING], 'source' => self::TYPE_STRING];
-        $trim = [...$text, 'max' => 2, 'names' => [self::TYPE_STRING, 'characters']];
-        $array = ['kind' => self::TYPE_ARRAY, 'min' => 1, 'max' => 1, 'names' => [self::TYPE_ARRAY], 'source' => self::TYPE_ARRAY];
+        $text = ['kind' => self::TYPE_STRING, 'min' => 1, 'names' => [self::TYPE_STRING], 'source' => self::TYPE_STRING];
+        $trim = [...$text, 'names' => [self::TYPE_STRING, 'characters']];
+        $array = ['kind' => self::TYPE_ARRAY, 'min' => 1, 'names' => [self::TYPE_ARRAY], 'source' => self::TYPE_ARRAY];
         $contracts = [
             'trim'          => $trim, 'ltrim' => $trim, 'rtrim' => $trim,
             'strtolower'    => $text, 'strtoupper' => $text,
-            'str_replace'   => ['kind' => 'replace', 'min' => 3, 'max' => 3, 'names' => ['search', 'replace', 'subject'], 'source' => 'subject'],
+            'str_replace'   => ['kind' => 'replace', 'min' => 3, 'names' => ['search', 'replace', 'subject'], 'source' => 'subject'],
             'strlen'        => [...$text, 'kind' => 'changed:int'],
             'md5'           => [...$text, 'kind' => 'changed:string'], 'sha1' => [...$text, 'kind' => 'changed:string'],
-            'hash'          => ['kind' => 'hash', 'min' => 2, 'max' => 2, 'names' => ['algo', 'data'], 'source' => 'data'],
-            'array_reverse' => [...$array, 'max' => 2, 'names' => ['array', 'preserve_keys']],
+            'hash'          => ['kind' => 'hash', 'min' => 2, 'names' => ['algo', 'data'], 'source' => 'data'],
+            'array_reverse' => [...$array, 'names' => ['array', 'preserve_keys']],
             'array_values'  => [...$array, 'kind' => self::PROFILE_VALUES], 'array_filter' => $array,
         ];
 
@@ -542,31 +546,37 @@ trait RepresentationExpressions
     }
 
     /**
-     * Bind supported profile arguments without coercion, unpacking or ambiguous slots.
+     * Positional and named arguments must bind distinct declared slots.
      *
-     * @param Profile        $contract
+     * @param list<string>   $names
      * @param list<Argument> $args
+     * @param Frame          $frame
+     * @param Site           $site
      *
      * @return array<string, Value>|null
      */
-    private function bindProfile(array $contract, array $args): ?array
+    private function suppliedArguments(array $names, array $args, array $frame, array $site): ?array
     {
-        if (count($args) < $contract['min'] || count($args) > $contract['max']) {
-            return null;
-        }
+        $env = [];
+        $declared = array_flip($names);
+        foreach ($args as $position => $argument) {
+            if ($argument['unpack']) {
+                $this->unknown('Argument unpacking is unsupported.', $this->point($frame, $site));
 
-        $names = $contract['names'];
-        $bound = [];
-        foreach ($args as $index => $arg) {
-            $name = $arg['name'] ?? $names[$index];
-            if ($arg['unpack'] || ! in_array($name, $names, true) || isset($bound[$name])) {
                 return null;
             }
 
-            $bound[$name] = $arg['value'];
+            $name = $argument['name'] ?? $names[$position] ?? null;
+            if ($name === null || ! array_key_exists($name, $declared) || array_key_exists($name, $env)) {
+                $this->unknown('Argument binding is unknown or ambiguous.', $this->point($frame, $site));
+
+                return null;
+            }
+
+            $env[$name] = $argument['value'];
         }
 
-        return $bound;
+        return $env;
     }
 
     /**

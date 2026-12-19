@@ -60,6 +60,17 @@ final class RepresentationChurnTest extends TestCase
         }
     }
 
+    #[TestWith(['trim(characters: "a")', 'A required argument is missing.'])]
+    #[TestWith(['trim($input->value(), string: "a")', 'Argument binding is unknown or ambiguous.'])]
+    #[TestWith(['trim($input->value(), "a", "b")', 'Argument binding is unknown or ambiguous.'])]
+    public function testInvalidCoreArgumentsExplainTheMissingEvidence(string $call, string $reason): void
+    {
+        $report = $this->sourceReport('function run(Str $input): Str { return new Str('.$call.'); }');
+
+        self::assertSame([], $report['candidates']);
+        self::assertContains($reason, array_column($report['partial'], 'reason'));
+    }
+
     #[TestWith(['trim(string: $input->value(), "a")', 0])]
     #[TestWith(['trim($input->value(), characters: "a")', 1])]
     #[TestWith(['clean(text: $input->value(), "a")', 0])]

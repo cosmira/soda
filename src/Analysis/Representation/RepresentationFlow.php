@@ -480,40 +480,6 @@ final class RepresentationFlow
     }
 
     /**
-     * Positional and named arguments must bind distinct declared slots.
-     *
-     * @param list<string>   $names
-     * @param list<Argument> $args
-     * @param Frame          $frame
-     * @param Site           $site
-     *
-     * @return array<string, Value>|null
-     */
-    private function suppliedArguments(array $names, array $args, array $frame, array $site): ?array
-    {
-        $env = [];
-        $declared = array_flip($names);
-        foreach ($args as $position => $argument) {
-            if ($argument['unpack']) {
-                $this->unknown('Argument unpacking is unsupported.', $this->point($frame, $site));
-
-                return null;
-            }
-
-            $name = $argument['name'] ?? $names[$position] ?? null;
-            if ($name === null || ! array_key_exists($name, $declared) || array_key_exists($name, $env)) {
-                $this->unknown('Argument binding is unknown or ambiguous.', $this->point($frame, $site));
-
-                return null;
-            }
-
-            $env[$name] = $argument['value'];
-        }
-
-        return $env;
-    }
-
-    /**
      * Match strict native types or exact declared classes; mixed inputs retain unknown domain meaning.
      *
      * @param Value $value
