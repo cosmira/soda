@@ -43,6 +43,7 @@ use Cosmira\Soda\Rules\Complexity\NoRedundantBooleanReturns;
 use Cosmira\Soda\Rules\Complexity\NoRepeatedStringLiterals;
 use Cosmira\Soda\Rules\Complexity\NoReturnInFinally;
 use Cosmira\Soda\Rules\Complexity\NoUselessConcat;
+use Cosmira\Soda\Rules\Complexity\NoUselessReturn;
 use Cosmira\Soda\Rules\Complexity\PreferCombinedGuards;
 use Cosmira\Soda\Rules\Complexity\PreferNullCoalesceAssignment;
 use Cosmira\Soda\Rules\Usage\NoNullableCollections;
@@ -63,6 +64,40 @@ use PHPUnit\Framework\TestCase;
 final class AstTraversalTest extends TestCase
 {
     use ParsesPhpSnippets;
+
+    #[TestWith(['get'])]
+    #[TestWith(['set'])]
+    public function testExpressionHookCountsOnceWithoutAPropertyName(string $name): void
+    {
+        $hook = new Node\PropertyHook($name, new Node\Expr\Variable('value'), [], ['startLine' => 7]);
+        $file = new FileFacts('example.php', '', [$hook], []);
+
+        $findings = [...(new MaxStatementsPerCallable(0))->checkFile($file)];
+
+        self::assertSame([1], array_column($findings, 'value'));
+        self::assertSame('{'.$name.'@7}', $findings[0]->method);
+    }
+
+    public function testOnlyABlockSetterCanHaveATrailingBareReturn(): void
+    {
+        $expression = new Node\PropertyHook('set', new Node\Expr\Variable('value'));
+        $block = new Node\PropertyHook('set', [new Node\Stmt\Return_(null, ['startLine' => 8])]);
+        $file = new FileFacts('example.php', '', [$expression, $block], []);
+
+        $findings = [...(new NoUselessReturn)->checkFile($file)];
+
+        self::assertSame([8], array_column($findings, 'line'));
+    }
+
+    public function testExpressionSetterStillReportsAnExplicitWriteToItsInput(): void
+    {
+        $write = new Node\Expr\Assign(new Node\Expr\Variable('value', ['startLine' => 9]), new Node\Scalar\Int_(1), ['startLine' => 9]);
+        $file = new FileFacts('example.php', '', [new Node\PropertyHook('set', $write)], []);
+
+        $findings = [...(new NoReassignedParameters)->checkFile($file)];
+
+        self::assertSame([9], array_column($findings, 'line'));
+    }
 
     #[TestWith([NoBlockingSleep::class, 'function sleep as pause; pause(1);', 1])]
     #[TestWith([NoBlockingSleep::class, 'function Other\pause as sleep; sleep(1);', 0])]

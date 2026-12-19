@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Cosmira\Soda\Rules\Complexity;
 
+use Cosmira\Soda\Analysis\AnonymousClassBoundary;
+use Cosmira\Soda\Analysis\CallableIdentity;
 use Cosmira\Soda\Analysis\Complexity\StatementLists;
 use Cosmira\Soda\Analysis\FileFacts;
 use Cosmira\Soda\Contracts\Check;
@@ -11,6 +13,7 @@ use Cosmira\Soda\Reporting\Rule;
 use Cosmira\Soda\Reporting\Violation;
 use InvalidArgumentException;
 use PhpParser\Node\FunctionLike;
+use PhpParser\Node\PropertyHook;
 use PhpParser\Node\Stmt;
 use PhpParser\NodeFinder;
 
@@ -51,12 +54,12 @@ final class MaxStatementsPerCallable extends Check
     {
         $lists = new StatementLists;
         foreach ((new NodeFinder)->findInstanceOf($file->nodes, FunctionLike::class) as $callable) {
-            $statements = $callable->getStmts();
+            $statements = $callable instanceof PropertyHook ? $callable->body : $callable->getStmts();
             if ($statements === null) {
                 continue;
             }
 
-            $count = $this->statementCount($statements);
+            $count = is_array($statements) ? $this->statementCount($statements) : 1;
             foreach ($lists->within($callable) as $body) {
                 $count += $this->statementCount($body);
             }
@@ -94,17 +97,16 @@ final class MaxStatementsPerCallable extends Check
      */
     private function callableName(FunctionLike $node): string
     {
-        if ($node instanceof Stmt\Function_) {
-            return ($node->namespacedName ?? $node->name)->toString();
+        if ($node instanceof Stmt\ClassMethod && (! $node->getAttribute('parent') instanceof Stmt\ClassLike || AnonymousClassBoundary::isDirectMember($node))) {
+            return '{anonymous-class}::'.$node->name->toString();
         }
 
-        if ($node instanceof Stmt\ClassMethod) {
-            $owner = $node->getAttribute('parent');
-            $class = $owner instanceof Stmt\ClassLike ? ($owner->namespacedName ?? $owner->name)?->toString() : null;
-
-            return ($class ?? '{anonymous-class}').'::'.$node->name->toString();
+        if ($node instanceof Stmt\Function_ || $node instanceof Stmt\ClassMethod) {
+            return CallableIdentity::name($node);
         }
 
-        return '{closure@'.$node->getStartLine().'}';
+        $kind = $node instanceof PropertyHook ? $node->name->toLowerString() : 'closure';
+
+        return '{'.$kind.'@'.$node->getStartLine().'}';
     }
 }

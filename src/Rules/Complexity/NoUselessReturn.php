@@ -10,8 +10,8 @@ use Cosmira\Soda\Contracts\Check;
 use Cosmira\Soda\Reporting\Rule;
 use Cosmira\Soda\Reporting\Violation;
 use PhpParser\Node\Expr;
-use PhpParser\Node\Expr\ArrowFunction;
 use PhpParser\Node\FunctionLike;
+use PhpParser\Node\PropertyHook;
 use PhpParser\Node\Stmt\Return_;
 use PhpParser\NodeFinder;
 
@@ -30,11 +30,12 @@ final class NoUselessReturn extends Check
     public function checkFile(FileFacts $file): iterable
     {
         foreach ((new NodeFinder)->findInstanceOf($file->nodes, FunctionLike::class) as $callable) {
-            if ($callable instanceof ArrowFunction || $callable->returnsByRef()) {
+            $body = $callable instanceof PropertyHook ? $callable->body : $callable->getStmts();
+            if (! is_array($body) || $callable->returnsByRef()) {
                 continue;
             }
 
-            $statements = StatementLists::executable($callable->getStmts() ?? []);
+            $statements = StatementLists::executable($body);
             $last = array_pop($statements);
             if (! $last instanceof Return_ || $last->expr instanceof Expr) {
                 continue;

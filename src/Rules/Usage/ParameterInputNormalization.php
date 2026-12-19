@@ -50,30 +50,48 @@ final readonly class ParameterInputNormalization
      */
     public function assignments(Node\FunctionLike $callable, array $parameters): array
     {
+        $body = $callable instanceof Node\PropertyHook ? $callable->body : $callable->getStmts();
+        if (! is_array($body)) {
+            return [];
+        }
+
         $allowed = [];
-        foreach ($callable->getStmts() ?? [] as $statement) {
-            $assignment = $statement instanceof Stmt\Expression ? $statement->expr : null;
-            if (! $assignment instanceof Expr\Assign && ! $assignment instanceof Expr\AssignOp\Coalesce) {
+        foreach ($body as $statement) {
+            if (! $statement instanceof Stmt\Expression) {
                 break;
             }
 
-            $name = $assignment->var instanceof Expr\Variable ? $assignment->var->name : null;
-            if (! is_string($name) || ! isset($parameters[$name])) {
+            $name = $this->normalizedParameter($statement->expr, $callable);
+            if ($name === null || ! isset($parameters[$name])) {
                 break;
             }
 
-            $accepted = $assignment instanceof Expr\Assign
-                ? $this->isNormalization($assignment->expr, $name)
-                : $this->hasNullDefault($callable, $name);
-            if (! $accepted) {
-                break;
-            }
-
-            $allowed[spl_object_id($assignment)] = true;
+            $allowed[spl_object_id($statement->expr)] = true;
             unset($parameters[$name]);
         }
 
         return $allowed;
+    }
+
+    /**
+     * Only standalone assignments can form the normalization prefix.
+     */
+    private function normalizedParameter(Expr $assignment, Node\FunctionLike $callable): ?string
+    {
+        if (! $assignment instanceof Expr\Assign && ! $assignment instanceof Expr\AssignOp\Coalesce) {
+            return null;
+        }
+
+        $name = $assignment->var instanceof Expr\Variable ? $assignment->var->name : null;
+        if (! is_string($name)) {
+            return null;
+        }
+
+        $accepted = $assignment instanceof Expr\Assign
+            ? $this->isNormalization($assignment->expr, $name)
+            : $this->hasNullDefault($callable, $name);
+
+        return $accepted ? $name : null;
     }
 
     /**
