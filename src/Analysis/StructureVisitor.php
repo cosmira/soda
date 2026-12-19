@@ -174,9 +174,6 @@ final class StructureVisitor extends FactVisitor
         $row['abstract_method_names'] = $abstract;
         $row['trait_groups'] = self::traitUses($node);
         $row['trait_method_aliases'] = TraitAdaptations::methodAliases($node);
-        $row['public_method_names'] = ClassFactsExtractor::publicMethodNames($node);
-        $row['trait_names'] = ClassFactsExtractor::usedTraitNames($node);
-        $row['property_keys'] = PropertyMetrics::keys($node);
         $row['public_trait_aliases'] = TraitAdaptations::publicTraitAliasNames($node);
         $row['hidden_trait_methods'] = TraitAdaptations::nonPublicTraitMethodNames($node);
 

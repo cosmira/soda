@@ -40,6 +40,9 @@ final class ClassFactsExtractor
     {
         [$namespace, $depth] = self::extractNamespace($node);
         $constructor = $node->getMethod('__construct');
+        $properties = PropertyMetrics::keys($node);
+        $methods = self::publicMethodNames($node);
+        $traits = self::usedTraitNames($node);
 
         return [
             'kind'                => $node instanceof Trait_ ? 'trait' : 'class',
@@ -47,12 +50,15 @@ final class ClassFactsExtractor
             'loc'                 => $logicalLineMap?->countBetween($node->getStartLine(), $node->getEndLine())
                 ?? $node->getEndLine() - $node->getStartLine() + 1,
             'methods'             => 0,
-            'properties'          => self::countProperties($node),
-            'public_methods'      => self::countPublicMethods($node),
+            'properties'          => count($properties),
+            'property_keys'       => $properties,
+            'public_methods'      => count($methods),
+            'public_method_names' => $methods,
             'dependencies'        => count($constructor->params ?? []),
             'construction'        => self::construction($node, $constructor),
             'efferent_coupling'   => 0,
-            'traits'              => self::countTraits($node),
+            'traits'              => count($traits),
+            'trait_names'         => $traits,
             'interfaces'          => $node instanceof Class_ ? count($node->implements) : 0,
             'namespace'           => $namespace,
             'namespace_depth'     => $depth,
@@ -69,14 +75,6 @@ final class ClassFactsExtractor
         $resolved = $name->getAttribute(self::RESOLVED_NAME);
 
         return $resolved instanceof Name ? $resolved : $name;
-    }
-
-    /**
-     * Count properties in the supplied syntax.
-     */
-    private static function countProperties(Class_|Trait_ $node): int
-    {
-        return count(PropertyMetrics::keys($node));
     }
 
     /**
@@ -143,21 +141,6 @@ final class ClassFactsExtractor
         }
 
         return $result;
-    }
-
-    /**
-     * Count public methods in the supplied syntax.
-     */
-    private static function countPublicMethods(Class_|Trait_ $node): int
-    {
-        $count = 0;
-        foreach ($node->getMethods() as $m) {
-            if ($m->isPublic()) {
-                $count++;
-            }
-        }
-
-        return $count;
     }
 
     /**
@@ -250,19 +233,6 @@ final class ClassFactsExtractor
         $target = $parameter->type->isSpecialClassName() ? strtolower($owner) : $parameter->type->toLowerString();
 
         return ['target' => $target, 'parameter' => $parameter->var->name, 'line' => $parameter->getStartLine()];
-    }
-
-    /**
-     * Count traits in the supplied syntax.
-     */
-    private static function countTraits(Class_|Trait_ $node): int
-    {
-        $count = 0;
-        foreach ($node->getTraitUses() as $traitUse) {
-            $count += count($traitUse->traits);
-        }
-
-        return $count;
     }
 
     /**
