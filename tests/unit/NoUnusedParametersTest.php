@@ -1028,6 +1028,19 @@ PHP);
         self::assertSame([], $this->findings($source.$call));
     }
 
+    #[TestWith(['function register() { stream_wrapper_register("demo", __CLASS__); }', 1])]
+    #[TestWith(['function register() { stream_wrapper_register("demo", Stream::class); }', 0])]
+    #[TestWith(['(static function () { stream_wrapper_register("demo", __CLASS__); })();', 0])]
+    public function testStreamRegistrationUsesTheLexicalClassScope(string $registration, int $expected): void
+    {
+        $source = '<?php class Stream {
+            public function stream_read($count) {}
+            public static function boot() { '.$registration.' }
+        }';
+
+        self::assertCount($expected, $this->findings($source));
+    }
+
     public function testRegisteredNativeStreamHooksPreserveOnlyNativePositions(): void
     {
         $hooks = 'public function stream_open($path, $mode, $options, &$opened) {} public function stream_set_option($option, $one, $two) {} public function url_stat($path, $flags) {}';

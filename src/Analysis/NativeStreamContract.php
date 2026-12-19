@@ -96,12 +96,12 @@ final readonly class NativeStreamContract
      */
     public static function arity(Node\FunctionLike $callable): int
     {
-        $owner = $callable->getAttribute(self::PARENT);
-        if (! $owner instanceof Stmt\Class_ || ! $callable instanceof Stmt\ClassMethod) {
+        $attributes = $callable->getAttributes();
+        if (! (($attributes[self::PARENT] ?? null) instanceof Stmt\Class_) || ! $callable instanceof Stmt\ClassMethod) {
             return 0;
         }
 
-        return self::signatures([$owner])[strtolower(CallableIdentity::name($callable))] ?? 0;
+        return self::signatures([$attributes[self::PARENT]])[strtolower(CallableIdentity::name($callable))] ?? 0;
     }
 
     /**
@@ -131,16 +131,32 @@ final readonly class NativeStreamContract
             return $name;
         }
 
-        $owner = $call->getAttribute(self::PARENT);
-        while ($owner instanceof Node && ! $owner instanceof Stmt\ClassLike) {
-            $owner = $owner->getAttribute(self::PARENT);
-        }
-
+        $owner = self::lexicalClass($call);
         if (! $owner instanceof Stmt\Class_ || ($name === 'static' && ! $owner->isFinal())) {
             return null;
         }
 
         return strtolower(CallableIdentity::type($owner));
+    }
+
+    /**
+     * A named function resets the class scope, while closures retain it.
+     */
+    private static function lexicalClass(Node $node): ?Stmt\ClassLike
+    {
+        $owner = $node;
+        while (true) {
+            if ($owner instanceof Stmt\ClassLike) {
+                return $owner;
+            }
+
+            $attributes = $owner->getAttributes();
+            if ($owner instanceof Stmt\Function_ || ! (($attributes[self::PARENT] ?? null) instanceof Node)) {
+                return null;
+            }
+
+            $owner = $attributes[self::PARENT];
+        }
     }
 
     /**
