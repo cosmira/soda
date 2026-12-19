@@ -754,12 +754,19 @@ PHP);
     #[TestWith([true, true])]
     #[TestWith([true, true, true])]
     #[TestWith([true, true, false, true])]
+    #[TestWith([true, true, false, false, true])]
+    #[TestWith([true, true, false, true, true])]
     public function testConfigAndCliExclusionsAreCombined(
         bool $requestedPaths,
         bool $explicitConfig,
         bool $cliPattern = false,
         bool $absolute = false,
+        bool $literalBackslash = false,
     ): void {
+        if ($literalBackslash && DIRECTORY_SEPARATOR === '\\') {
+            self::markTestSkipped('Windows filenames cannot contain a literal backslash.');
+        }
+
         $project = $this->minimalConfiguredProject('soda-config-exclusions');
         $cwd = getcwd();
         foreach (['generated', 'cache', 'cli-excluded', 'generated-code'] as $directory) {
@@ -767,6 +774,10 @@ PHP);
             file_put_contents($project['dir'].'/'.$directory.'/Example.php', "<?php\n");
         }
         $fixtures = ['notes.txt', 'generated-code/SkipMe.php', 'generated-code/Explicit.php', 'View.blade.php', 'generated-code/View.blade.php', 'generated-code/View.blade.php.php', 'OnlyRoot.php', 'generated-code/OnlyRoot.php'];
+        if ($literalBackslash) {
+            $fixtures[] = 'generated-code\\Literal.php';
+            $fixtures[] = 'generated-code/Literal.php';
+        }
         foreach ($fixtures as $file) {
             file_put_contents($project['dir'].'/'.$file, "<?php\n");
         }
@@ -799,6 +810,9 @@ PHP);
             $artisan->setAutoExit(false);
             $artisan->add($container->make(QualityCommand::class));
             $arguments = ['command' => 'quality', '--exclude' => ['cli-excluded', 'generated-code\\Explicit.php']];
+            if ($literalBackslash) {
+                $arguments['--exclude'][] = ($absolute ? $project['dir'].'/' : '').'generated-code\\Literal.php';
+            }
             if ($cliPattern) {
                 $arguments['--exclude'][] = '*.blade.php';
                 $arguments['--exclude'][] = 'generated-code/Skip*.php';
@@ -822,6 +836,7 @@ PHP);
                 realpath($project['php']),
                 realpath($project['soda']),
                 ...($absolute ? [realpath($project['dir'].'/notes.txt')] : []),
+                ...($literalBackslash ? [realpath($project['dir'].'/generated-code/Literal.php')] : []),
                 realpath($project['dir'].'/generated-code/Example.php'),
                 realpath($project['dir'].'/generated-code/OnlyRoot.php'),
                 realpath($project['dir'].'/generated-code/View.blade.php.php'),

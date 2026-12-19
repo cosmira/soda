@@ -257,18 +257,33 @@ final class QualityCommand extends Command
         $paths = [];
 
         foreach ($requested as $exclude) {
-            if (str_starts_with($exclude, '/') || preg_match('~^[A-Za-z]:/~', $exclude) === 1) {
-                $paths[] = $exclude;
+            $normalized = strtr($exclude, '\\', '/');
+            if (str_starts_with($normalized, '/') || preg_match('~^[A-Za-z]:/~', $normalized) === 1) {
+                $paths[] = $this->literalExclusion($exclude, $normalized);
 
                 continue;
             }
 
             foreach ($directories as $directory) {
-                $paths[] = rtrim($directory, '/\\').'/'.$exclude;
+                $root = rtrim($directory, '/'.DIRECTORY_SEPARATOR).'/';
+                $paths[] = $this->literalExclusion($root.$exclude, $root.$normalized);
             }
         }
 
         return array_values(array_unique($paths));
+    }
+
+    /**
+     * An existing file can contain a literal backslash on Unix.
+     *
+     * @param non-empty-string $literal
+     * @param non-empty-string $normalized
+     *
+     * @return non-empty-string
+     */
+    private function literalExclusion(string $literal, string $normalized): string
+    {
+        return $literal !== $normalized && is_file($literal) ? $literal : $normalized;
     }
 
     /**
@@ -285,19 +300,19 @@ final class QualityCommand extends Command
      */
     private function withoutExcludedFiles(array $files, array $directories, array $requested, array $suffixes): array
     {
-        $paths = str_replace('\\', '/', $requested);
-        $exclude = $this->exclusionPaths($directories, $paths);
+        $exclude = $this->exclusionPaths($directories, $requested);
         foreach ($exclude as $path) {
             throw_unless(FnmatchPathExclusion::isValidOperand($path), ConfigException::class, 'Invalid --exclude path or pattern.');
         }
 
+        $directoryMasks = array_values(array_filter($exclude, static fn (string $path): bool => ! str_contains($path, '\\') || ! is_file($path)));
         $excludedFiles = [
-            ...(new Facade)->getFilesAsArray($exclude, $suffixes),
+            ...(new Facade)->getFilesAsArray($directoryMasks, $suffixes),
             ...array_filter(array_map(realpath(...), $exclude), is_string(...)),
         ];
 
-        $basenames = array_filter($paths, static fn (string $path): bool => basename($path) === $path);
-        $patterns = array_filter([...$exclude, ...$basenames], static fn (string $path): bool => strpbrk($path, '*?[') !== false);
+        $basenames = array_filter($requested, static fn (string $path): bool => strpbrk($path, '/\\') === false);
+        $patterns = array_filter([...$directoryMasks, ...$basenames], static fn (string $path): bool => strpbrk($path, '*?[') !== false);
         $exclusion = new FnmatchPathExclusion(array_values($patterns), []);
         $excluded = array_fill_keys($excludedFiles, true);
 
