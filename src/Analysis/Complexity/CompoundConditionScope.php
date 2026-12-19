@@ -95,7 +95,7 @@ final class CompoundConditionScope
     }
 
     /**
-     * A loop body or preparatory expression can replace an earlier snapshot before the first test.
+     * A snapshot must still describe the test after loop preparation and between iterations.
      *
      * @param array<array-key, Expr> $aliases
      *
@@ -104,10 +104,24 @@ final class CompoundConditionScope
     private function conditionAliases(Node $node, array $aliases): array
     {
         return match (true) {
-            $node instanceof Stmt\Do_ && StatementLists::executable($node->stmts) !== [],
-            $node instanceof Stmt\For_ && ($node->init !== [] || count($node->cond) > 1) => [],
-            default                                                                      => $aliases,
+            $node instanceof Stmt\Do_    => StatementLists::executable($node->stmts) === [] ? $aliases : [],
+            $node instanceof Stmt\For_   => $node->init === [] && count($node->cond) === 1 && $this->canReuseSnapshot($node) ? $aliases : [],
+            $node instanceof Stmt\While_ => $this->canReuseSnapshot($node) ? $aliases : [],
+            default                      => $aliases,
         };
+    }
+
+    /**
+     * Empty iterations preserve state; a direct break or return skips the next test entirely.
+     */
+    private function canReuseSnapshot(Stmt\While_|Stmt\For_ $loop): bool
+    {
+        $body = StatementLists::executable($loop->stmts);
+        if ($body === []) {
+            return ! $loop instanceof Stmt\For_ || $loop->loop === [];
+        }
+
+        return count($body) === 1 && in_array($body[0]->getType(), ['Stmt_Break', 'Stmt_Return'], true);
     }
 
     /**

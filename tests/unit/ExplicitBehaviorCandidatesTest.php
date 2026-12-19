@@ -277,6 +277,8 @@ final class ExplicitBehaviorCandidatesTest extends TestCase
     #[TestWith(['for ($ready = false; $ready;) {}', 0])]
     #[TestWith(['for (; $ready = false, $ready;) {}', 0])]
     #[TestWith(['do { /* wait */ } while ($ready);', 1])]
+    #[TestWith(['while ($ready) { $ready = false; }', 0])]
+    #[TestWith(['for (; $ready; $ready = false) {}', 0])]
     #[TestWith(['while ($ready) { break; }', 1])]
     #[TestWith(['for (; $ready;) { break; }', 1])]
     public function testConditionSnapshots(string $statement, int $expected): void
