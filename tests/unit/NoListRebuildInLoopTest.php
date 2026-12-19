@@ -14,6 +14,18 @@ final class NoListRebuildInLoopTest extends TestCase
 {
     use ParsesPhpSnippets;
 
+    #[TestWith(['namespace Batch { if (ready()) { %s } }'])]
+    #[TestWith(['switch ($mode) { case 1: %s break; }'])]
+    #[TestWith(['$collect = function () { try { %s } finally { audit(); } };'])]
+    #[TestWith(['class Bag { public array $items { get { if (ready()) { %s } return []; } } }'])]
+    public function testNestedBodiesAreCheckedOnce(string $context): void
+    {
+        $loop = '$ids = []; foreach ($rows as $row) { $ids = [...$ids, $row]; }';
+        $source = '<?php '.sprintf($context, $loop);
+
+        self::assertCount(1, FiveRuleFixture::findings(new NoListRebuildInLoop, $source));
+    }
+
     public function testPropertyGetter(): void
     {
         $source = '<?php class Batch { public array $items { get {

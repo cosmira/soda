@@ -8,10 +8,32 @@ use Cosmira\Soda\Analysis\Complexity\StatementLists;
 use PhpParser\Node;
 use PhpParser\Node\Expr;
 use PhpParser\Node\Stmt;
+use PhpParser\NodeFinder;
 
 /** @internal */
 trait ControlExits
 {
+    /**
+     * Expression hooks have no statement list and need no synthetic assignment.
+     *
+     * @param Node[] $nodes
+     *
+     * @return iterable<Stmt[]>
+     */
+    private static function callableBodies(array $nodes): iterable
+    {
+        $lists = new StatementLists;
+        foreach ((new NodeFinder)->findInstanceOf($nodes, Node\FunctionLike::class) as $scope) {
+            $body = $scope instanceof Node\PropertyHook ? $scope->body : $scope->getStmts();
+            if (! is_array($body) || $body === []) {
+                continue;
+            }
+
+            yield $body;
+            yield from $lists->within($scope);
+        }
+    }
+
     /**
      * An unpacked item can supply more than one iteration.
      *
@@ -94,13 +116,23 @@ trait ControlExits
     {
         $statements = StatementLists::executable($body);
         $last = end($statements);
-        if ($last instanceof Stmt\Break_ || $last instanceof Stmt\Continue_) {
+        if ($last !== false && self::isJump($last)) {
             $target = self::jumpTarget($last);
 
             return ! $target instanceof Node || $target->getStartFilePos() <= $loop->getStartFilePos();
         }
 
         return StatementLists::doesEndWithExit($statements);
+    }
+
+    /**
+     * Only these exits select an enclosing loop or switch by level.
+     *
+     * @phpstan-assert-if-true Stmt\Break_|Stmt\Continue_ $node
+     */
+    private static function isJump(?Node $node): bool
+    {
+        return $node instanceof Stmt\Break_ || $node instanceof Stmt\Continue_;
     }
 
     /**
@@ -130,25 +162,17 @@ trait ControlExits
     }
 
     /**
-     * A single exit preserves the jump level or the expression it evaluates.
+     * An expression statement wraps a throw, but not a return or jump.
      *
-     * @param array<Stmt> $statements
-     *
-     * @return array{string, Expr|int|null}|null
+     * @param Stmt[] $statements
      */
-    private static function singleExit(array $statements): ?array
+    private static function singleAction(array $statements): ?Node
     {
         $body = StatementLists::executable($statements);
         if (count($body) !== 1) {
             return null;
         }
 
-        $exit = $body[0] instanceof Stmt\Expression ? $body[0]->expr : $body[0];
-
-        return match (true) {
-            $exit instanceof Stmt\Break_, $exit instanceof Stmt\Continue_ => [$exit->getType(), self::jumpLevel($exit)],
-            $exit instanceof Stmt\Return_, $exit instanceof Expr\Throw_   => [$exit->getType(), $exit->expr],
-            default                                                       => null,
-        };
+        return $body[0] instanceof Stmt\Expression ? $body[0]->expr : $body[0];
     }
 }

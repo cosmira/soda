@@ -13,7 +13,6 @@ use Cosmira\Soda\Reporting\Violation;
 use PhpParser\Node;
 use PhpParser\Node\Expr;
 use PhpParser\Node\Stmt;
-use PhpParser\NodeFinder;
 
 /**
  * Reports a growing list copied on each iteration to append entries.
@@ -44,13 +43,14 @@ final class NoListRebuildInLoop extends Check
     {
         yield from $this->checkBody($file->nodes, $file);
 
-        $owners = (new NodeFinder)->find($file->nodes, static fn (Node $node): bool => $node instanceof Node\PropertyHook
-            || property_exists($node, 'stmts'));
-        foreach ($owners as $owner) {
-            $body = $owner instanceof Node\PropertyHook ? $owner->body : get_object_vars($owner)['stmts'];
-            if (is_array($body)) {
-                yield from $this->checkBody($body, $file);
-            }
+        $lists = new StatementLists;
+        $global = new Stmt\Block(array_filter($file->nodes, static fn (Node $node): bool => $node instanceof Stmt));
+        foreach ($lists->within($global) as $body) {
+            yield from $this->checkBody($body, $file);
+        }
+
+        foreach (self::callableBodies($file->nodes) as $body) {
+            yield from $this->checkBody($body, $file);
         }
     }
 

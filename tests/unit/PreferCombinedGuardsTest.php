@@ -9,12 +9,22 @@ use Cosmira\Soda\Analysis\Runner;
 use Cosmira\Soda\Config\RuleCatalog;
 use Cosmira\Soda\Config\Soda;
 use Cosmira\Soda\Rules\Complexity\PreferCombinedGuards;
+use PhpParser\Node\Expr\Variable;
+use PhpParser\Node\PropertyHook;
 use PhpParser\ParserFactory;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
 final class PreferCombinedGuardsTest extends TestCase
 {
+    public function testExpressionSetterNeedsNoSyntheticAssignment(): void
+    {
+        $hook = new PropertyHook('set', new Variable('value'));
+        $file = new FileFacts('example.php', '', [$hook], []);
+
+        self::assertSame([], [...(new PreferCombinedGuards)->checkFile($file)]);
+    }
+
     #[DataProvider('bodies')]
     public function testAdjacentIdenticalGuards(string $source, int $count): void
     {

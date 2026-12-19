@@ -4,15 +4,12 @@ declare(strict_types=1);
 
 namespace Cosmira\Soda\Rules\Complexity;
 
-use Cosmira\Soda\Analysis\Complexity\StatementLists;
 use Cosmira\Soda\Analysis\FileFacts;
 use Cosmira\Soda\Contracts\Check;
 use Cosmira\Soda\Reporting\Rule;
 use Cosmira\Soda\Reporting\Violation;
 use PhpParser\Node\Expr;
-use PhpParser\Node\FunctionLike;
 use PhpParser\Node\Stmt;
-use PhpParser\NodeFinder;
 use PhpParser\PrettyPrinter\Standard;
 
 /**
@@ -43,17 +40,8 @@ final class PreferCombinedGuards extends Check
     #[\Override]
     public function checkFile(FileFacts $file): iterable
     {
-        $finder = new NodeFinder;
-        $lists = new StatementLists;
-        foreach ($finder->findInstanceOf($file->nodes, FunctionLike::class) as $scope) {
-            $statements = $scope->getStmts();
-            if ($statements === null || $statements === []) {
-                continue;
-            }
-
-            foreach ([$statements, ...$lists->within($scope)] as $list) {
-                yield from $this->combinablePairs($list, $file);
-            }
+        foreach (self::callableBodies($file->nodes) as $body) {
+            yield from $this->combinablePairs($body, $file);
         }
     }
 
@@ -101,16 +89,20 @@ final class PreferCombinedGuards extends Check
             return null;
         }
 
-        $exit = self::singleExit($statement->stmts);
-        if ($exit === null) {
+        $exit = self::singleAction($statement->stmts);
+        if (self::isJump($exit)) {
+            return $exit->getType().':'.self::jumpLevel($exit);
+        }
+
+        if (! $exit instanceof Stmt\Return_ && ! $exit instanceof Expr\Throw_) {
             return null;
         }
 
-        [$kind, $value] = $exit;
+        $value = $exit->expr;
         if ($value instanceof Expr && StateWriteSearch::hasStateWrite($value)) {
             return null;
         }
 
-        return $kind.':'.($value instanceof Expr ? $printer->prettyPrintExpr($value) : ($value ?? '(none)'));
+        return $exit->getType().':'.($value instanceof Expr ? $printer->prettyPrintExpr($value) : '(none)');
     }
 }
