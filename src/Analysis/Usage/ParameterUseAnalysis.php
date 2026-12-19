@@ -333,12 +333,14 @@ final readonly class ParameterUseAnalysis
      */
     private function expression(Expr $node, array $state): array
     {
+        $assignment = ParameterWriteTargets::assignment($node);
+
         return match (true) {
+            $node->getType() === 'Expr_AssignOp_Coalesce'                                                                                    => $this->children($node, $state),
+            $assignment instanceof Expr                                                                                                      => $this->assignment($assignment, $state),
             $node instanceof Node\FunctionLike                                                                                               => $this->capture($node, $state),
             $node instanceof Expr\Ternary                                                                                                    => $this->ternary($node, $state),
             $node instanceof Expr\Match_                                                                                                     => $this->matchPaths($node, $state),
-            $node->getType() === 'Expr_AssignOp_Coalesce'                                                                                    => $this->children($node, $state),
-            str_starts_with($node->getType(), 'Expr_Assign')                                                                                 => $this->assignment($node, $state),
             ParameterRead::isScopeSnapshot($node, $this->parameter)                                                                          => $this->snapshot($node, $state),
             $node instanceof Expr\FuncCall                                                                                                   => $this->call($node, $state),
             ParameterRead::isVariable($node, $this->parameter)                                                                               => array_replace($state, ['used' => $state['alive']]),

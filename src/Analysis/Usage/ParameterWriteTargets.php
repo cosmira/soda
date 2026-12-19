@@ -38,8 +38,9 @@ final class ParameterWriteTargets
      */
     public static function from(Node $node): array
     {
-        if (AssignmentSyntax::isAssignment($node)) {
-            return [$node->var];
+        $assignment = self::assignment($node);
+        if ($assignment instanceof Expr) {
+            return [$assignment->var];
         }
 
         $isUpdate = in_array($node->getType(), ['Expr_PreInc', 'Expr_PostInc', 'Expr_PreDec', 'Expr_PostDec'], true);
@@ -48,6 +49,16 @@ final class ParameterWriteTargets
         }
 
         return $node instanceof Expr\FuncCall ? self::outputs($node) : self::declarationBindings($node);
+    }
+
+    /**
+     * Assignment nodes expose both the destination and the value being assigned.
+     *
+     * @return Expr\Assign|Expr\AssignRef|Expr\AssignOp|null
+     */
+    public static function assignment(Node $node): ?Expr
+    {
+        return AssignmentSyntax::isAssignment($node) ? $node : null;
     }
 
     /**
