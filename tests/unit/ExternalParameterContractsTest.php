@@ -131,6 +131,31 @@ final class ExternalParameterContractsTest extends TestCase
         });
     }
 
+    #[TestWith([false])]
+    #[TestWith([true])]
+    public function testAbsolutePsr4DirectorySuppliesTheInterfaceContract(bool $installed): void
+    {
+        $this->withProject(function (string $root) use ($installed): void {
+            $autoload = ['psr-4' => ['Library\\' => ['missing/', $root.'/shared']]];
+            if ($installed) {
+                $this->write($root, 'vendor/composer/installed.json', json_encode(['packages' => [[
+                    'install-path' => '../vendor/library',
+                    'autoload'     => $autoload,
+                ]]], JSON_THROW_ON_ERROR));
+            } else {
+                $this->write($root, 'composer.json', json_encode(['autoload' => $autoload], JSON_THROW_ON_ERROR));
+            }
+
+            $this->write($root, 'shared/Scope.php', '<?php namespace Library; interface Scope { function apply($item); }');
+            $path = $this->write($root, 'src/Job.php', '<?php class Job implements Library\Scope { function apply($item, $extra = null) {} }');
+
+            $findings = $this->findings([$path]);
+
+            self::assertCount(1, $findings);
+            self::assertStringContainsString('$extra', $findings[0]->message);
+        });
+    }
+
     public function testExternalParameterPositionsAreFixedButAdditionalModesAreNot(): void
     {
         $this->withProject(function (string $root): void {

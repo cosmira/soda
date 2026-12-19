@@ -138,6 +138,14 @@ final class ComposerTypeSources
             throw self::invalid($source.' must be a non-empty path.');
         }
 
+        return self::resolveDirectory($base, $path);
+    }
+
+    /**
+     * Resolve relative paths against their declaring package and preserve absolute paths.
+     */
+    private static function resolveDirectory(string $base, string $path): string
+    {
         return preg_match('~^(?:[a-z]:)?[/\\\\]~i', $path) === 1 ? $path : $base.'/'.$path;
     }
 
@@ -194,7 +202,7 @@ final class ComposerTypeSources
             }
 
             foreach (self::directories($roots, $source.'.psr-4['.$prefix.']') as $root) {
-                $prefixes[$prefix][] = $directory.'/'.$root;
+                $prefixes[$prefix][] = self::resolveDirectory($directory, $root);
             }
         }
     }
