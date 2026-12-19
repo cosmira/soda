@@ -24,6 +24,15 @@ final class ReportFormatterTest extends TestCase
         self::assertStringContainsString('Unexpected value.', $text);
     }
 
+    public function testFormatsPathsRelativeToTheFilesystemRoot(): void
+    {
+        $text = $this->formatViolations([
+            new Violation('custom', '/project/src/File.php', 2, 1),
+        ], projectRoot: '/');
+
+        self::assertStringContainsString(PHP_EOL.'project/src/File.php'.PHP_EOL, $text);
+    }
+
     public function testFormatsPassingReportWithoutViolationGroups(): void
     {
         $text = $this->formatViolations([]);
@@ -133,14 +142,14 @@ final class ReportFormatterTest extends TestCase
     /**
      * @param list<Violation> $violations
      */
-    private function formatViolations(array $violations, ?RuleMetadata $metadata = null, bool $decorated = false): string
+    private function formatViolations(array $violations, ?RuleMetadata $metadata = null, bool $decorated = false, string $projectRoot = '/project'): string
     {
         $output = new BufferedOutput(OutputInterface::VERBOSITY_NORMAL, $decorated);
 
         (new ReportFormatter($metadata ?? new RuleMetadata(RuleCatalog::definitions())))->write(
             new OutputStyle(new ArrayInput([]), $output),
             new QualityResult($violations),
-            '/project',
+            $projectRoot,
         );
 
         return $output->fetch();

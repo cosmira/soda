@@ -50,11 +50,12 @@ final readonly class ReportFormatter
         ]);
         $output->newLine();
 
-        $n = $result->violations->count();
-        if ($n > 0) {
+        $count = $result->violations->count();
+        $summary = $count === 1 ? '1 issue' : $count.' issues';
+        if ($count > 0) {
             $output->writeln(sprintf(
                 '<fg=default>%s</>',
-                OutputFormatter::escape($n === 1 ? '1 issue' : $n.' issues'),
+                OutputFormatter::escape($summary),
             ));
             $output->newLine();
 
@@ -63,8 +64,7 @@ final readonly class ReportFormatter
             $output->newLine();
         }
 
-        $passed = $result->isPassing();
-        if ($passed) {
+        if ($result->isPassing()) {
             $output->writeln('<fg=green;options=bold>[OK]</> No issues');
 
             return;
@@ -72,7 +72,7 @@ final readonly class ReportFormatter
 
         $output->writeln(sprintf(
             '<fg=red;options=bold>[FAIL]</> %s',
-            $n === 1 ? '1 issue' : $n.' issues',
+            $summary,
         ));
     }
 
@@ -117,18 +117,15 @@ final readonly class ReportFormatter
      */
     private function shortenPath(string $path, string $root): string
     {
-        $root = rtrim(str_replace('\\', '/', $root), '/');
-        $path = str_replace('\\', '/', $path);
-        $hasRoot = $root !== '';
-        $isInsideRoot = str_starts_with($path, $root.'/') || $path === $root;
+        $prefix = rtrim(str_replace('\\', '/', $root), '/').'/';
+        $normalizedPath = str_replace('\\', '/', $path);
+        if ($root !== '' && str_starts_with($normalizedPath.'/', $prefix)) {
+            $relative = substr($normalizedPath, strlen($prefix));
 
-        if ($hasRoot && $isInsideRoot) {
-            $cut = substr($path, strlen($root) + 1);
-
-            return $cut === '' ? basename($path) : $cut;
+            return $relative === '' ? basename($normalizedPath) : $relative;
         }
 
-        return $path;
+        return $normalizedPath;
     }
 
     /**
