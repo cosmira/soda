@@ -58,7 +58,7 @@ final readonly class MethodOrderNodeScanner
     /**
      * Count indirect uses too; unresolved calls cannot establish exclusive ownership.
      *
-     * @param list<array{Stmt\ClassMethod, string, list<Expr\MethodCall|Expr\StaticCall>}> $sequences
+     * @param list<array{Stmt\ClassMethod, string, array<int, string>}> $sequences
      *
      * @return array<string, string|false>
      */
@@ -68,8 +68,8 @@ final readonly class MethodOrderNodeScanner
         $direct = [];
         foreach ($sequences as [$method, $name, $sequence]) {
             array_push($bodies, ...($method->stmts ?? []));
-            foreach ($sequence as $call) {
-                $direct[spl_object_id($call)] = $name;
+            foreach (array_keys($sequence) as $call) {
+                $direct[$call] = $name;
             }
         }
 
@@ -114,16 +114,12 @@ final readonly class MethodOrderNodeScanner
     /**
      * Read only direct expression statements in a straight-line caller.
      *
-     * @return list<Expr\MethodCall|Expr\StaticCall>
+     * @return array<int, string> Targets indexed by call node identity.
      */
     private function sequence(Stmt\ClassMethod $method): array
     {
         $calls = [];
-        foreach ($method->stmts ?? [] as $statement) {
-            if ($statement->getType() === 'Stmt_Nop') {
-                continue;
-            }
-
+        foreach (StatementLists::executable($method->stmts ?? []) as $statement) {
             if (! $statement instanceof Stmt\Expression) {
                 return [];
             }
@@ -134,8 +130,9 @@ final readonly class MethodOrderNodeScanner
 
             $expression = $statement->expr;
             $direct = $expression instanceof Expr\MethodCall || $expression instanceof Expr\StaticCall;
-            if ($direct && CallableIdentity::isInvocation($expression) && $this->target($expression) !== null) {
-                $calls[] = $expression;
+            $target = $direct && CallableIdentity::isInvocation($expression) ? $this->target($expression) : null;
+            if ($target !== null) {
+                $calls[spl_object_id($expression)] = $target;
             }
         }
 
@@ -145,24 +142,21 @@ final readonly class MethodOrderNodeScanner
     /**
      * Preserve only helpers whose ownership is established by the complete class.
      *
-     * @param list<Expr\MethodCall|Expr\StaticCall> $sequence
-     * @param array<string, string|false>           $owners
-     * @param array<string, true>                   $private
+     * @param array<int, string>          $sequence
+     * @param array<string, string|false> $owners
+     * @param array<string, true>         $private
      *
      * @return list<string>
      */
     private function exclusiveCalls(array $sequence, array $owners, array $private, string $caller): array
     {
         $calls = [];
-        foreach ($sequence as $call) {
-            $target = $this->target($call);
-            if ($target === null || $target === $caller) {
+        foreach ($sequence as $target) {
+            if ($target === $caller || ! array_key_exists($target, $private) || ($owners[$target] ?? false) !== $caller) {
                 continue;
             }
 
-            if (array_key_exists($target, $private) && ($owners[$target] ?? false) === $caller) {
-                $calls[] = $target;
-            }
+            $calls[] = $target;
         }
 
         return $calls;
