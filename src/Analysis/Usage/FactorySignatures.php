@@ -134,22 +134,27 @@ trait FactorySignatures
     private static function documentedReturn(string $comment): ?string
     {
         $doc = preg_replace('~^\h*\*\h?~m', '', str_replace(["\r\n", "\r"], "\n", $comment)) ?? self::failDocblock();
-        $tag = '^\h*(?:/\*\*\h*)?@(?:phpstan-|psalm-)?return\s+';
-        $count = preg_match_all('~'.$tag.'~mi', $doc);
+        $pattern = <<<'REGEX'
+            #^\h*(?:/\*\*\h*)?
+            (?:
+                (?<fence>(?<marker>[`~])\k<marker>{2,}+)[^\n]*(?:\n|\z)
+                (?s:.*?)(?:^\h*\k<fence>\k<marker>*\h*$|\z)
+                (*SKIP)(*F)
+            |
+                @(?:phpstan-|psalm-)?return(?=\s)
+                (?:\s+(?<type>\\?[a-z_\x80-\xff][\w\x80-\xff]*(?:\\[a-z_\x80-\xff][\w\x80-\xff]*)*)
+                    (?=\s|\*/)(?!\s*[|&<\[]))?
+            )
+            #mix
+            REGEX;
+        $count = preg_match_all($pattern, $doc, $matches, PREG_SET_ORDER);
         if ($count === false) {
             self::failDocblock();
         }
 
-        if ($count !== 1) {
-            return null;
-        }
+        $type = $count === 1 ? (array_column($matches, 'type')[0] ?? null) : null;
 
-        $found = preg_match('~'.$tag.'\K\\\\?[a-z_\x80-\xff][\w\x80-\xff]*(?:\\\\[a-z_\x80-\xff][\w\x80-\xff]*)*(?=\s|\*/)(?!\s*[|&<\[])~mi', $doc, $match);
-        if ($found === false) {
-            self::failDocblock();
-        }
-
-        return $found === 0 ? null : strtolower($match[0]);
+        return $type === null ? null : strtolower($type);
     }
 
     /**

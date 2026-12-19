@@ -167,7 +167,7 @@ Ordinary native backing fields still retain their compatible input families.
 
 For a dynamically selected implementation, the factory’s declared return class bounds the receiver family. Without a native return type, Soda also recognizes a single class named in `@return`, `@phpstan-return` or `@psalm-return`.
 A return type such as `namespace\Handler` refers to the current namespace even when an import uses the alias `Handler`.
-Only tags at the start of a PHPDoc line count. Mentioning `@return` in the description does not introduce another type.
+Only tags at the start of a PHPDoc line outside a fenced code example count. Mentioning `@return` in the description does not introduce another type.
 Multiple return tags, unions and intersections do not identify a single receiver family.
 If the regular expression engine fails while reading an external factory contract, analysis stops and reports the dependency path and the error.
 
