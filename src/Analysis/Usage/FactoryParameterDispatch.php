@@ -344,6 +344,11 @@ trait FactoryParameterDispatch
         $statement = self::parentOf($assignment);
         $block = $statement instanceof Stmt\Expression ? self::parentOf($statement) : null;
 
+        // A sole assignment in a do loop runs before both the test and the next statement.
+        if ($block?->getType() === 'Stmt_Do' && (get_object_vars($block)['stmts'] ?? null) === [$statement]) {
+            $block = self::parentOf($block);
+        }
+
         return $block instanceof Node && self::isInsideCondition($call, $block);
     }
 

@@ -48,6 +48,19 @@ final class FactoryHookContractsTest extends TestCase
         self::assertCount($expected, $this->findings($source));
     }
 
+    #[TestWith(['do { $method = "create".$driver."Driver"; } while ($this->$method());', 0])]
+    #[TestWith(['do { $method = "create".$driver."Driver"; } while (ready()); return $this->$method();', 0])]
+    #[TestWith(['while ($this->$method()) { $method = "create".$driver."Driver"; }', 1])]
+    #[TestWith(['do { if (skip()) { continue; } $method = "create".$driver."Driver"; } while ($this->$method());', 1])]
+    #[TestWith(['if (ready()) { do { $method = "create".$driver."Driver"; } while (again()); } return $this->$method();', 1])]
+    public function testLoopSelectorMustRunBeforeTheCall(string $body, int $expected): void
+    {
+        $source = 'class Manager { function driver($driver, $method = "other") { '.$body.' } }
+            class Engines extends Manager { protected function createNullDriver() { return new Product(); } }';
+
+        self::assertCount($expected, $this->findings($source));
+    }
+
     public function testDeclaredParentMethodIsAContractButPrivateMethodIsNot(): void
     {
         self::assertSame([], $this->findings('abstract class Manager { abstract protected function build(); } class Engines extends Manager { protected function build() { return new Product(); } }'));

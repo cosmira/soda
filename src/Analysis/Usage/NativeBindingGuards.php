@@ -155,10 +155,14 @@ trait NativeBindingGuards
     private static function isInsideCondition(Node $node, Node $condition): bool
     {
         $fields = get_object_vars($condition);
+        if (! is_array($fields['stmts'] ?? null)) {
+            return false;
+        }
+
         $child = $node;
         for ($owner = self::parentOf($node); $owner instanceof Node; $owner = self::parentOf($owner)) {
             if ($owner === $condition) {
-                return in_array($child, $fields['stmts'] ?? [], true);
+                return in_array($child, $fields['stmts'], true);
             }
 
             $child = $owner;
