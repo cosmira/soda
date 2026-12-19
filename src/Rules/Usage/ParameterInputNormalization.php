@@ -57,12 +57,16 @@ final readonly class ParameterInputNormalization
 
         $allowed = [];
         foreach ($body as $statement) {
+            if ($statement->getType() === 'Stmt_Nop') {
+                continue;
+            }
+
             if (! $statement instanceof Stmt\Expression) {
                 break;
             }
 
             $name = $this->normalizedParameter($statement->expr, $callable);
-            if ($name === null || ! isset($parameters[$name])) {
+            if ($name === null || ! array_key_exists($name, $parameters)) {
                 break;
             }
 

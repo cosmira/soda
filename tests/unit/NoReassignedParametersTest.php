@@ -76,6 +76,20 @@ final class NoReassignedParametersTest extends TestCase
         self::assertCount($expected, FiveRuleFixture::findings(new NoReassignedParameters, $source));
     }
 
+    #[TestWith(['/* heading */;', 0])]
+    #[TestWith(['/* heading */; observe();', 2])]
+    public function testOnlyExecutableStatementsEndTheEntryNormalizationPrefix(string $prefix, int $expected): void
+    {
+        $source = '<?php function run($input, $label) { '.$prefix.'
+            $input = trim($input);
+            /* next input */;
+            $label = trim($label);
+            return [$input, $label];
+        }';
+
+        self::assertCount($expected, FiveRuleFixture::findings(new NoReassignedParameters, $source));
+    }
+
     public function testOptionalInputMayBeInitializedOnceAtEntry(): void
     {
         $source = '<?php function run(?string $column = null) { $column ??= column(); $column ??= other(); }';
