@@ -56,6 +56,30 @@ PHP;
         self::assertSame([2], array_column($this->findings(new MaxEfferentCoupling(1), $source), 'value'));
     }
 
+    public function testNestedFunctionSignatureContributesToItsEnclosingClass(): void
+    {
+        $source = <<<'PHP'
+            <?php
+            namespace App\Analysis;
+            use App\Commands\Run as Command;
+            use App\Commands\Result;
+
+            function external(\App\Commands\Standalone $input): void {}
+
+            class Worker {
+                public function register(): void {
+                    function handle(Command $input): ?Result {
+                        return null;
+                    }
+                }
+            }
+            PHP;
+
+        $rule = new ForbiddenDependencies(['App\Analysis' => ['App\Commands']]);
+        self::assertCount(2, $this->findings($rule, $source));
+        self::assertSame([2], array_column($this->findings(new MaxEfferentCoupling(1), $source), 'value'));
+    }
+
     public function testNamespaceBoundariesAndUnusedImports(): void
     {
         $rule = new ForbiddenDependencies(['\\app\\analysis\\' => ['\\APP\\COMMANDS\\']]);

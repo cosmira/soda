@@ -8,7 +8,7 @@
 
 Efferent coupling (Ce) counts the distinct outside types a class depends on: every one of them is a reason the class may change and a dependency that must be understood and stubbed in tests. The rule reports classes whose outgoing dependency count exceeds the limit. Review which dependencies belong to this operation; remove unnecessary indirection, and introduce a boundary only when it represents a meaningful collaboration, not merely to lower the count.
 
-Types declared on class constants and property setter parameters count even when the body never instantiates them. References to the same fully qualified type count once, even when their capitalization differs.
+Types declared on class constants and property setter parameters count even when the body never instantiates them. Type declarations in a function defined inside a method count toward the enclosing class. References to the same fully qualified type count once, even when their capitalization differs.
 
 When a factory creates an anonymous class, its constructor arguments, base class, interfaces and traits count toward the factory. Dependencies inside its methods belong to that anonymous class. A nested named class has its own dependency count.
 

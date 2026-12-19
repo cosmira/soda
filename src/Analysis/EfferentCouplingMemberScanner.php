@@ -12,7 +12,6 @@ use PhpParser\Node\Expr\StaticCall;
 use PhpParser\Node\Expr\StaticPropertyFetch;
 use PhpParser\Node\Stmt\Catch_;
 use PhpParser\Node\Stmt\ClassConst;
-use PhpParser\Node\Stmt\Function_;
 use PhpParser\Node\Stmt\Property;
 
 /** Collects type references from member signatures, class operands and catches. */
@@ -34,7 +33,7 @@ final readonly class EfferentCouplingMemberScanner
             $this->types->recordType($node->type);
         }
 
-        if ($node instanceof Node\FunctionLike && ! $node instanceof Function_) {
+        if ($node instanceof Node\FunctionLike) {
             foreach ($node->getParams() as $parameter) {
                 $this->types->recordType($parameter->type);
             }
