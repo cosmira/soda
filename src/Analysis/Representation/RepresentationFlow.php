@@ -180,7 +180,7 @@ final class RepresentationFlow
     {
         $existing = $this->types[$id] ?? null;
         if ($existing === null) {
-            $this->types[$id] = ['file' => $file] + $type;
+            $this->types[$id] = ['file' => $file, 'ambiguous' => false] + $type;
 
             return;
         }

@@ -93,7 +93,7 @@ trait RepresentationExpressions
     /**
      * Indexed declarations, with source paths attached after file collection.
      *
-     * @var array<string, Declaration&array{file: string, ambiguous?: bool, ...}>
+     * @var array<string, Declaration&array{file: string, ambiguous: bool, ...}>
      */
     private array $types = [];
 
