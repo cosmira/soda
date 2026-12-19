@@ -183,6 +183,26 @@ final class RepresentationFlowSafetyTest extends TestCase
         self::assertCount($expected, $report['candidates']);
     }
 
+    #[TestWith(['string $suffix = null', '', 1])]
+    #[TestWith(['string $suffix = null', ', null', 1])]
+    #[TestWith(['string|int $suffix = null', ', suffix: null', 1])]
+    #[TestWith(['string $suffix = ""', ', null', 0])]
+    public function testNullDefaultMakesTheParameterNullable(string $parameter, string $argument, int $expected): void
+    {
+        $report = $this->report(['final readonly class Text {
+            public function __construct(public string $value) {}
+        }
+        function clean(string $text, '.$parameter.'): string { return trim($text); }
+        function run(Text $input): Text { return new Text(clean($input->value'.$argument.')); }']);
+
+        self::assertCount($expected, $report['candidates']);
+        if ($expected === 0) {
+            self::assertStringContainsString('Argument representation does not satisfy', (string) json_encode($report['partial']));
+        } else {
+            self::assertSame([], $report['partial']);
+        }
+    }
+
     #[TestWith(['$input->__construct("Ada")->value()'])]
     #[TestWith(['$input->__CONSTRUCT("Ada")->value()'])]
     public function testExplicitConstructorCallsDoNotAllocateObjects(string $expression): void

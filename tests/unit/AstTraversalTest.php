@@ -366,6 +366,7 @@ final class AstTraversalTest extends TestCase
     #[TestWith([RepresentationFacts::class])]
     #[TestWith([NamingVisitor::class])]
     #[TestWith([EfferentCouplingVisitor::class])]
+    #[TestWith([MethodFingerprints::class])]
     public function testImportedDeclarationsAgreeAcrossResolverModes(string $collector): void
     {
         $source = <<<'PHP'
@@ -380,6 +381,11 @@ final class AstTraversalTest extends TestCase
                 #[Replaces]
                 public function make(One|Two $input): Task {
                     return One::make(new Two($input));
+                }
+                public function select(Task|null $first, Task $second): Task {
+                    if ($first instanceof Local) { return $first; }
+                    if ($second instanceof Local) { return $second; }
+                    throw new \LogicException;
                 }
                 public function forward($item) { return One::run($item); }
                 public static function receive($item) {}
@@ -396,6 +402,7 @@ final class AstTraversalTest extends TestCase
             $coupling = new EfferentCouplingVisitor;
             $nodes = (new NodeTraverser($resolver, new ParentConnectingVisitor, $naming, $coupling))->traverse($this->parseSnippet($source));
             $results[] = match ($collector) {
+                MethodFingerprints::class      => (new MethodFingerprints)->collect($nodes),
                 NamingVisitor::class           => $naming->facts(),
                 EfferentCouplingVisitor::class => $coupling->dependenciesByClass(),
                 default                        => $collector::collect($nodes),

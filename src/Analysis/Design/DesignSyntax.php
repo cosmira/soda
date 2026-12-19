@@ -101,14 +101,15 @@ trait DesignSyntax
                 return [$slot];
             }
 
+            $node = $value instanceof Node\Name ? ClassFactsExtractor::resolvedName($value) : $value;
             $fields = array_map(
                 function (mixed $part) use (&$variables, $slots): mixed {
                     return $this->syntax($part, $variables, $slots);
                 },
-                $this->syntaxFields($value),
+                $this->syntaxFields($node),
             );
 
-            return [$value->getType()] + $fields;
+            return [$node->getType()] + $fields;
         }
 
         if (is_array($value)) {

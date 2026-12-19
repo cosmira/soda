@@ -154,7 +154,7 @@ final class RepresentationFlow
         }
 
         foreach ($flow['callables'] as $id => $callable) {
-            if (isset($this->callables[$id])) {
+            if (array_key_exists($id, $this->callables)) {
                 $this->quarantine($id, $callable['line'], 'Ambiguous duplicate declaration.');
 
                 continue;

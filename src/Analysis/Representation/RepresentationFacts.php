@@ -348,9 +348,8 @@ final class RepresentationFacts
 
         $value = self::expression($following->expr, $class, $remaining);
         $variables = self::returnedVariables($value);
-        $name = $target['name'];
 
-        return $remaining >= 0 && $variables !== null && isset($variables[$name]);
+        return $remaining >= 0 && ($variables[$target['name']] ?? false);
     }
 
     /**
@@ -397,7 +396,7 @@ final class RepresentationFacts
      */
     private static function declarationReason(Stmt\ClassLike $type, array $unconditional, array $types, string $id, array &$duplicates): ?string
     {
-        if (isset($types[$id])) {
+        if (array_key_exists($id, $types)) {
             $duplicates[$id] = true;
 
             return self::DUPLICATE_DECLARATION;
@@ -438,15 +437,13 @@ final class RepresentationFacts
             return;
         }
 
-        foreach ($callables as $id => $callable) {
+        foreach ($callables as $callable) {
             $class = $callable['class'];
             if ($class === null || ! array_key_exists($class, $duplicates)) {
                 continue;
             }
 
-            $callable['statements'] = [self::barrier(self::DUPLICATE_DECLARATION, $callable['line'])];
-            $callable['terminal'] = false;
-            $callables[$id] = $callable;
+            self::store($callables, $callable, self::DUPLICATE_DECLARATION);
         }
     }
 
@@ -484,7 +481,7 @@ final class RepresentationFacts
     private static function store(array &$callables, array $callable, ?string $reason): void
     {
         $id = $callable['id'];
-        $barrier = isset($callables[$id]) ? self::DUPLICATE_DECLARATION : $reason;
+        $barrier = array_key_exists($id, $callables) ? self::DUPLICATE_DECLARATION : $reason;
         if ($barrier !== null) {
             $callable['statements'] = [self::barrier($barrier, $callable['line'])];
             $callable['terminal'] = false;
@@ -626,8 +623,15 @@ final class RepresentationFacts
                 continue;
             }
 
-            $parameters[] = ['name' => $parameterName, 'type' => self::nativeType($parameter->type, $class),
-                'byRef'             => $parameter->byRef, 'variadic' => $parameter->variadic, 'default' => $parameter->default === null ? null : self::expression($parameter->default, $class, $remaining)];
+            $default = $parameter->default === null ? null : self::expression($parameter->default, $class, $remaining);
+            $type = self::nativeType($parameter->type, $class);
+            $parameters[] = [
+                'name'     => $parameterName,
+                'type'     => self::typeWithDefault($type, $parameter->isPromoted() ? null : $default),
+                'byRef'    => $parameter->byRef,
+                'variadic' => $parameter->variadic,
+                'default'  => $default,
+            ];
             if ($parameter->variadic) {
                 $statements[] = self::barrier(self::VARIADIC_PARAMETER, $parameter->getStartLine());
             }

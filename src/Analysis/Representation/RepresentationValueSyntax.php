@@ -196,6 +196,24 @@ trait RepresentationValueSyntax
     }
 
     /**
+     * A literal null default makes a parameter nullable. Property promotion requires an explicit nullable type.
+     *
+     * @param Expression|null $default
+     */
+    private static function typeWithDefault(?string $type, ?array $default): ?string
+    {
+        if (($default['op'] ?? null) !== self::VALUE_LITERAL || ($default['type'] ?? null) !== self::NATIVE_NULL) {
+            return $type;
+        }
+
+        if ($type === null || $type === 'mixed' || str_starts_with($type, '?') || in_array(self::NATIVE_NULL, explode('|', $type), true)) {
+            return $type;
+        }
+
+        return $type.'|'.self::NATIVE_NULL;
+    }
+
+    /**
      * Normalize native contracts after name resolution; leave late static binding unknown.
      */
     private static function nativeType(?Node $type, ?string $class): ?string
@@ -204,17 +222,15 @@ trait RepresentationValueSyntax
             return null;
         }
 
-        if ($type instanceof Node\NullableType) {
-            return '?'.self::nativeType($type->type, $class);
-        }
-
         if ($type instanceof Node\UnionType || $type instanceof Node\IntersectionType) {
             return implode($type instanceof Node\UnionType ? '|' : '&', array_map(static fn (Node $part): string => self::nativeType($part, $class) ?? '', $type->types));
         }
 
-        $name = self::nativeName($type);
+        $nullable = $type instanceof Node\NullableType;
+        $name = self::nativeName($nullable ? $type->type : $type);
+        $resolved = $name === 'self' ? ($class ?? $name) : $name;
 
-        return $name === 'self' ? $class : $name;
+        return $nullable ? '?'.$resolved : $resolved;
     }
 
     /**

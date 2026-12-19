@@ -31,8 +31,8 @@ final class MethodFingerprints
     {
         $rows = [];
         foreach ((new NodeFinder)->findInstanceOf($nodes, Stmt\ClassMethod::class) as $method) {
-            $owner = $method->getAttribute('parent');
-            $class = $owner instanceof Stmt\ClassLike ? ($owner->namespacedName ?? null) : null;
+            $attributes = $method->getAttributes();
+            $class = ($attributes['parent'] ?? null) instanceof Stmt\ClassLike ? ($attributes['parent']->namespacedName ?? null) : null;
             if (! $class instanceof Node\Name) {
                 continue;
             }
@@ -117,7 +117,7 @@ final class MethodFingerprints
                 continue;
             }
 
-            $kind = $node->getType();
+            $kind = $node instanceof Node\Name ? 'Name_FullyQualified' : $node->getType();
             if ($kind === 'UnionType') {
                 $size--;
                 $kind = 'NullableType';

@@ -38,12 +38,11 @@ trait MethodVariants
         $names = [];
         $sources = [];
         foreach ($nodes as $node) {
-            $parent = $node->getAttribute('parent');
-            if ($node instanceof Node\Name\FullyQualified && $parent instanceof Node) {
-                $names += $this->typeSlot($node, $parent);
+            if ($node instanceof Node\Name) {
+                $names += $this->typeSlot($node);
             }
 
-            if ($node instanceof Expr\Assign && $parent instanceof Stmt\Expression) {
+            if ($node instanceof Expr\Assign && $node->getAttribute('parent') instanceof Stmt\Expression) {
                 $name = $this->localName($node->var);
                 if ($name !== null) {
                     $sources[$name][] = $node->expr;
@@ -65,19 +64,26 @@ trait MethodVariants
     }
 
     /**
-     * Keep the original spelling, but compare a nullable declaration as a single slot.
+     * Index the original node even when the resolver keeps its target in an attribute.
      *
      * @return array<int, string>
      */
-    private function typeSlot(Node\Name\FullyQualified $name, Node $parent): array
+    private function typeSlot(Node\Name $name): array
     {
+        $resolved = ClassFactsExtractor::resolvedName($name);
+        $attributes = $name->getAttributes();
+        if (! $resolved instanceof Node\Name\FullyQualified || ! ($attributes['parent'] ?? null) instanceof Node) {
+            return [];
+        }
+
+        $parent = $attributes['parent'];
         $slot = match ($parent->getType()) {
             'Param', 'Stmt_ClassMethod', 'Expr_Closure' => $name,
             'NullableType', 'UnionType'                 => ClassFactsExtractor::namedType($parent) === null ? null : $parent,
             default                                     => null,
         };
 
-        return $slot instanceof Node ? [spl_object_id($slot) => $name->toString()] : [];
+        return $slot instanceof Node ? [spl_object_id($slot) => $resolved->toString()] : [];
     }
 
     /**
