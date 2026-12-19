@@ -55,10 +55,12 @@ final class StatementLists
                 continue;
             }
 
-            /** @var Stmt[] $statements */
-            $statements = get_object_vars($node)['stmts'] ?? [];
-            if ($statements !== []) {
-                $bodies[] = array_values($statements);
+            if (in_array('stmts', $node->getSubNodeNames(), true)) {
+                /** @var Stmt[] $statements */
+                $statements = get_object_vars($node)['stmts'] ?? [];
+                if ($statements !== []) {
+                    $bodies[] = array_values($statements);
+                }
             }
 
             $this->collect($node, $bodies);
@@ -72,14 +74,15 @@ final class StatementLists
      */
     private static function children(Node $node): iterable
     {
-        foreach (get_object_vars($node) as $child) {
-            foreach (is_array($child) ? $child : [$child] as $value) {
-                if (! $value instanceof Stmt) {
-                    continue;
-                }
+        $keys = array_fill_keys($node->getSubNodeNames(), null);
+        $fields = array_replace($keys, array_intersect_key(get_object_vars($node), $keys));
+        $groups = array_map(
+            static fn (mixed $value): array => array_filter(is_array($value) ? $value : [$value], static fn (mixed $child): bool => $child instanceof Stmt),
+            $fields,
+        );
 
-                yield $value;
-            }
+        foreach ($groups as $statements) {
+            yield from $statements;
         }
     }
 

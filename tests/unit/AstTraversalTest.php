@@ -9,6 +9,7 @@ use Cosmira\Soda\Analysis\CallableMetricsVisitor;
 use Cosmira\Soda\Analysis\ClassFactsExtractor;
 use Cosmira\Soda\Analysis\Complexity\CognitiveComplexity;
 use Cosmira\Soda\Analysis\Complexity\CompoundConditionFingerprint;
+use Cosmira\Soda\Analysis\Complexity\StatementLists;
 use Cosmira\Soda\Analysis\Composition\ClassBehaviorFacts;
 use Cosmira\Soda\Analysis\Control\DispatchedTypeValues;
 use Cosmira\Soda\Analysis\Control\LiteralDispatch;
@@ -69,6 +70,30 @@ use PHPUnit\Framework\TestCase;
 final class AstTraversalTest extends TestCase
 {
     use ParsesPhpSnippets;
+
+    public function testStatementListsIgnoreFieldsOutsideTheParserSchema(): void
+    {
+        [$source, $metadata] = $this->parseSnippet('if (ready()) { work(); } if (debug()) { logMessage(); }');
+        $note = new class($metadata) extends Node\Stmt\Nop
+        {
+            public function __construct(Node\Stmt $metadata)
+            {
+                parent::__construct();
+                $this->stmts = [$metadata];
+            }
+
+            public array $stmts;
+        };
+        $root = new class($source, $note, $metadata) extends Node\Stmt\Block
+        {
+            public function __construct(Node\Stmt $statement, Node\Stmt $note, public readonly Node\Stmt $metadata)
+            {
+                parent::__construct([$statement, $note]);
+            }
+        };
+
+        self::assertSame([$source->stmts], (new StatementLists)->within($root));
+    }
 
     #[TestWith(['set => $value;', 0, 0])]
     #[TestWith(['set(string $text) => $text;', 0, 0])]
