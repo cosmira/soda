@@ -128,6 +128,7 @@ expanded configuration produced by `init`.
 Use `RuleCatalog::standard()` for the complete standard bundle, or
 `RuleCatalog::checks('complexity')` for its complexity section. Both use the
 arguments in the built-in catalog. Optional rules must be added explicitly.
+An unknown section name is a configuration error.
 
 The [rule reference](rules/README.md) lists constructor options and standard
 membership. To inspect your installed version, run:

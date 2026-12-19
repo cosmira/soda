@@ -123,7 +123,10 @@ final class RuleCatalog
             $config->rule($entry['class']);
         }
 
-        return $config->checks();
+        $optional = $config->checks();
+        throw_if($optional === [], ConfigException::class, "Unknown rule section '{$section}'.");
+
+        return $optional;
     }
 
     /**
