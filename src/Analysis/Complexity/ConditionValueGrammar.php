@@ -20,20 +20,13 @@ final class ConditionValueGrammar
     {
         $subject = $node instanceof Expr ? self::unwrap($node) : $node;
 
-        if ($subject instanceof Expr\Instanceof_) {
-            return self::isPredicateValue($subject->expr) && self::isSimple($subject->class);
-        }
-
-        if ($subject instanceof Expr\BinaryOp\Coalesce) {
-            return self::isPredicateValue($subject->left) && self::isPredicateValue($subject->right);
-        }
-
-        $isPredicate = $subject instanceof Expr\CallLike || in_array($subject->getType(), ['Expr_Isset', 'Expr_Empty'], true);
-        if ($isPredicate) {
-            return self::hasSimpleChildren($subject);
-        }
-
-        return self::isSimple($subject);
+        return match (true) {
+            $subject instanceof Expr\Instanceof_       => self::isPredicateValue($subject->expr) && self::isSimple($subject->class),
+            $subject instanceof Expr\BinaryOp\Coalesce => self::isPredicateValue($subject->left) && self::isPredicateValue($subject->right),
+            $subject instanceof Expr\CallLike,
+            in_array($subject->getType(), ['Expr_Isset', 'Expr_Empty'], true) => self::hasSimpleChildren($subject),
+            default                                                           => self::isSimple($subject),
+        };
     }
 
     /**
@@ -60,7 +53,7 @@ final class ConditionValueGrammar
 
         $isValue = $node instanceof Node\Scalar || in_array($node->getType(), [
             'Name', 'Name_FullyQualified', 'Name_Relative', 'Identifier', 'VarLikeIdentifier', 'Arg', 'VariadicPlaceholder',
-            'Scalar_String', 'Scalar_Int', 'Scalar_Float', 'Scalar_InterpolatedString', 'InterpolatedStringPart',
+            'InterpolatedStringPart',
             'Expr_Clone', 'Expr_Variable', 'Expr_ConstFetch', 'Expr_ClassConstFetch', 'Expr_PropertyFetch', 'Expr_NullsafePropertyFetch',
             'Expr_Cast_Int', 'Expr_Cast_String', 'Expr_Cast_Double', 'Expr_Cast_Bool', 'Expr_Cast_Array', 'Expr_Cast_Object',
             'Expr_Assign', 'Expr_AssignRef', 'Expr_BinaryOp_Coalesce', 'Expr_StaticPropertyFetch', 'Expr_ArrayDimFetch', 'Expr_Array', 'ArrayItem', 'Expr_UnaryMinus', 'Expr_UnaryPlus',
