@@ -124,17 +124,26 @@ final class PreferNullCoalesceAssignment extends Check
      */
     private function hasArrayBinding(Assign $assignment, string $name): bool
     {
-        $statement = $assignment->getAttribute(self::PARENT);
-        if (! $statement instanceof Node\Stmt\Expression) {
+        $owner = $assignment->getAttributes();
+        if (! (($owner[self::PARENT] ?? null) instanceof Node\Stmt\Expression)) {
             return false;
         }
 
-        $scope = $statement->getAttribute(self::PARENT);
-        if (! $scope instanceof FunctionLike) {
+        $statement = $owner[self::PARENT];
+        $links = $statement->getAttributes();
+        if (! (($links[self::PARENT] ?? null) instanceof FunctionLike)) {
             return false;
         }
 
-        return (array_values($scope->getStmts() ?? [])[0] ?? null) === $statement
-            && ($this->input($scope, $name)['type'] ?? null) === 'array';
+        $scope = $links[self::PARENT];
+        foreach ($scope->getStmts() ?? [] as $first) {
+            if ($first->getType() === 'Stmt_Nop') {
+                continue;
+            }
+
+            return $first === $statement && ($this->input($scope, $name)['type'] ?? null) === 'array';
+        }
+
+        return false;
     }
 }

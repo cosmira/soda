@@ -33,6 +33,8 @@ final class PreferNullCoalesceAssignmentTest extends TestCase
         yield 'explicit setter input wins' => ['class Book { public array $tags { set(mixed $value) { $value[0] = $value[0] ?? "draft"; } } }', 0];
         yield 'plain variable' => ['$value = $value ?? "draft";', 1];
         yield 'fallback to null literal' => ['$value = $value ?? null;', 1];
+        yield 'empty statement before first array write' => ['function fill(array $data) { /* untouched */ ; $data[0] = $data[0] ?? 1; }', 1];
+        yield 'earlier call can change array binding' => ['function fill(array $data) { update($data); $data[0] = $data[0] ?? 1; }', 0];
         yield 'array dimension' => ['function initialize(array $cache) { $cache["key"] = $cache["key"] ?? []; }', 1];
         yield 'variable name may invoke string conversion' => ['$$name = $$name ?? 2;', 0];
         yield 'static property name may invoke string conversion' => ['Record::$$name = Record::$$name ?? 2;', 0];
