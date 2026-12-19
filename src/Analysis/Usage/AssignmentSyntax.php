@@ -73,13 +73,16 @@ final class AssignmentSyntax
             return true;
         }
 
-        $properties = get_object_vars($node);
-        foreach ($node->getSubNodeNames() as $key) {
-            $value = $properties[$key];
-            foreach (is_array($value) ? $value : [$value] as $child) {
-                if ($child instanceof Node && self::hasAssignment($child)) {
-                    return true;
-                }
+        $keys = array_flip($node->getSubNodeNames());
+        $fields = array_intersect_key(get_object_vars($node), $keys);
+        $groups = array_map(
+            static fn (mixed $value): array => array_filter(is_array($value) ? $value : [$value], static fn (mixed $child): bool => $child instanceof Node),
+            $fields,
+        );
+
+        foreach (array_merge(...array_values($groups)) as $child) {
+            if (self::hasAssignment($child)) {
+                return true;
             }
         }
 
