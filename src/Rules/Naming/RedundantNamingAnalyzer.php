@@ -74,10 +74,7 @@ final readonly class RedundantNamingAnalyzer
         $methodChecker = new MethodRedundancyChecker($this->similarityThreshold, $this->minWordLength);
 
         foreach ($data['classes'] as $classData) {
-            $v = $this->checkClass($classData, $data['existingTypes'] ?? []);
-            if ($v !== null) {
-                $violations[] = $v;
-            }
+            $violations[] = $this->checkClass($classData, $data['existingTypes'] ?? []);
         }
 
         foreach ($data['methods'] as $methodData) {
@@ -85,13 +82,10 @@ final readonly class RedundantNamingAnalyzer
                 continue;
             }
 
-            $finding = $methodChecker->check($methodData);
-            if ($finding !== null) {
-                $violations[] = $finding;
-            }
+            $violations[] = $methodChecker->check($methodData);
         }
 
-        return $violations;
+        return array_values(array_filter($violations));
     }
 
     /**
@@ -104,8 +98,9 @@ final readonly class RedundantNamingAnalyzer
      */
     private function checkClass(array $classData, array $existingTypes): ?array
     {
-        $shortName = $this->shortClassName($classData['class']);
-        if ($this->shouldIgnoreClass($shortName)) {
+        $namespace = explode('\\', $classData['class']);
+        $shortName = array_pop($namespace);
+        if (Str::endsWith($shortName, self::CLASS_SUFFIX_IGNORE)) {
             return null;
         }
 
@@ -119,15 +114,12 @@ final readonly class RedundantNamingAnalyzer
         $prefix = implode('', $words);
         $suggested = $prefix.$lastWord;
 
-        $position = strrpos($classData['class'], '\\');
-        $qualified = $position === false ? $suggested : substr($classData['class'], 0, $position + 1).$suggested;
+        $qualified = implode('\\', [...$namespace, $suggested]);
         $occupied = in_array(strtolower($qualified), $existingTypes, true);
 
         $ok = ! $occupied && strlen($lastWord) >= $this->minWordLength
             && in_array($lastWord, self::GENERIC_SUFFIXES, true)
-            && in_array($middle, self::REDUNDANT_MIDDLE, true)
-            && $prefix !== ''
-            && $suggested !== $shortName;
+            && in_array($middle, self::REDUNDANT_MIDDLE, true);
 
         return $ok ? [
             'type'       => 'class',
@@ -138,30 +130,6 @@ final readonly class RedundantNamingAnalyzer
             'similarity' => 100.0,
             'line'       => $classData['line'],
         ] : null;
-    }
-
-    /**
-     * Remove the namespace prefix from a qualified class name.
-     */
-    private function shortClassName(string $fqcn): string
-    {
-        $pos = strrpos($fqcn, '\\');
-
-        return $pos !== false ? substr($fqcn, $pos + 1) : $fqcn;
-    }
-
-    /**
-     * Decide whether to ignore class under the current policy.
-     */
-    private function shouldIgnoreClass(string $shortName): bool
-    {
-        foreach (self::CLASS_SUFFIX_IGNORE as $suffix) {
-            if (str_ends_with($shortName, $suffix)) {
-                return true;
-            }
-        }
-
-        return false;
     }
 
     /**

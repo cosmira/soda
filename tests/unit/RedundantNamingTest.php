@@ -52,6 +52,21 @@ PHP;
         $this->assertSame('PostCollection', $violations[0]['suggested']);
     }
 
+    public function testClassSuggestionPreservesItsNameAfterAMultibyteNamespace(): void
+    {
+        $encoding = mb_internal_encoding();
+        mb_internal_encoding('ISO-8859-1');
+
+        try {
+            $violations = $this->parseAndAnalyse('<?php namespace Équipe; class OrderItemRepository {}');
+        } finally {
+            mb_internal_encoding($encoding);
+        }
+
+        self::assertSame(['OrderItemRepository'], array_column($violations, 'current'));
+        self::assertSame(['OrderRepository'], array_column($violations, 'suggested'));
+    }
+
     public function testPostCollectionExampleRemovesEveryRepeatedContextWord(): void
     {
         $violations = $this->parseAndAnalyse(<<<'PHP'
