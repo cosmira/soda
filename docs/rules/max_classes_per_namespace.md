@@ -22,7 +22,7 @@ namespace App\Billing\Payments;    // Payment, PaymentGateway, PaymentReceipt
 namespace App\Shipping;            // Shipment, Carrier, DeliveryEstimate
 ```
 
-Counting happens after all declarations are collected and is exact per namespace, across all analyzed files: classes and traits declared anywhere under `App\Support` add up (traits count like classes). Nested namespaces such as `App\Support\Sub` are counted separately. At the default `limit` of `15`, the ❌ case fires from the 16th type in the namespace.
+Counting happens after all declarations are collected and is exact per namespace, across all analyzed files: classes and traits declared anywhere under `App\Support` add up (traits count like classes). Namespace names are compared without regard to case. Reports keep the first spelling and file. Nested namespaces such as `App\Support\Sub` are counted separately. At the default `limit` of `15`, the ❌ case fires from the 16th type in the namespace.
 
 ## Options
 

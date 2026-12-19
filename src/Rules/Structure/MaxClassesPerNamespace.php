@@ -45,9 +45,11 @@ final class MaxClassesPerNamespace extends Check
         }
 
         foreach ($project->namespaces() as $namespace => $row) {
-            if ($row['count'] > $this->limit) {
-                yield new Violation($this->id(), $row['file'], $row['count'], $this->limit, class: $namespace);
+            if ($row['count'] <= $this->limit) {
+                continue;
             }
+
+            yield new Violation($this->id(), $row['file'], $row['count'], $this->limit, class: $namespace);
         }
     }
 }

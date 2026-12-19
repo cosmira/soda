@@ -168,18 +168,22 @@ final class ProjectFacts
     }
 
     /**
-     * Aggregate namespace counts while retaining the first contributing file.
+     * Aggregate case-insensitive namespace counts and keep the first spelling and location.
      *
      * @return array<string, array{count: int, file: string}>
      */
     public function namespaces(): array
     {
         $result = [];
+        $names = [];
         foreach ($this->files as $file => $data) {
             foreach ($data['namespaces'] as $namespace => $count) {
-                $previous = $result[$namespace] ?? ['count' => 0, 'file' => $file];
+                $key = strtolower($namespace);
+                $names[$key] ??= $namespace;
+                $name = $names[$key];
+                $previous = $result[$name] ?? ['count' => 0, 'file' => $file];
                 $previous['count'] += $count;
-                $result[$namespace] = $previous;
+                $result[$name] = $previous;
             }
         }
 
