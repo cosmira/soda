@@ -53,10 +53,7 @@ trait RecognizesModeParameters
      *
      * @return array<int, string>
      */
-    private function origins(Expr $expression, array $origins): array
-    {
-        return $expression instanceof Expr\Variable && is_string($expression->name) ? ($origins[$expression->name] ?? []) : [];
-    }
+    abstract private function origins(Node $expression, array $origins): array;
 
     /**
      * Negation preserves the choice for a declared flag but collapses other inputs to truthiness.

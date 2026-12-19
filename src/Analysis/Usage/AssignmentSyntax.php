@@ -44,8 +44,9 @@ final class AssignmentSyntax
         }
 
         $target = ParameterWriteTargets::from($node)[0] ?? null;
+        $name = $target instanceof Expr\Variable ? array_key_first(ParameterWriteTargets::bindings($target)) : null;
 
-        return $target instanceof Expr\Variable && is_string($target->name) ? $target->name : null;
+        return is_string($name) ? $name : null;
     }
 
     /**
@@ -53,7 +54,7 @@ final class AssignmentSyntax
      */
     public static function assignedScalar(?Expr $expression, string $name): ?Node\Scalar
     {
-        if (! $expression instanceof Expr\Assign || ! $expression->var instanceof Expr\Variable || $expression->var->name !== $name) {
+        if (! $expression instanceof Expr\Assign || ! $expression->var instanceof Expr\Variable || ! array_key_exists($name, ParameterWriteTargets::bindings($expression->var))) {
             return null;
         }
 

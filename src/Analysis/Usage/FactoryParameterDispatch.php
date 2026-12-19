@@ -607,7 +607,7 @@ trait FactoryParameterDispatch
         $returnsThis = $last instanceof Stmt\Return_ && $last->expr instanceof Expr\Variable && $last->expr->name === self::THIS_VARIABLE;
         $pure = ($body[0] ?? null) === self::parentOf($assignment) && (count($body) === 1 || $returnsThis);
 
-        return ['source' => $source, 'constructor' => $method->name->toLowerString() === '__construct', 'setter' => $pure && ! isset($source['getter']), 'prefix' => $prefix ?? []];
+        return ['source' => $source, 'constructor' => $method->name->toLowerString() === '__construct', 'setter' => $pure && ($source['getter'] ?? null) === null, 'prefix' => $prefix ?? []];
     }
 
     /**

@@ -169,6 +169,30 @@ final class ParameterControlAnalysis
     }
 
     /**
+     * Only direct aliases retain an input identity; computed discriminators are separate values.
+     *
+     * @param Origins $origins
+     *
+     * @return array<int, string>
+     */
+    private function origins(Node $expression, array $origins): array
+    {
+        $name = $this->variableName($expression);
+
+        return $name === null ? [] : ($origins[$name] ?? []);
+    }
+
+    /**
+     * A direct or literally named variable has one binding. Destructuring is not an alias.
+     */
+    private function variableName(Node $node): ?string
+    {
+        $name = $node instanceof Expr\Variable ? array_key_first(ParameterWriteTargets::bindings($node)) : null;
+
+        return is_string($name) ? $name : null;
+    }
+
+    /**
      * Assignment right-hand sides run before their target binding is replaced.
      *
      * @param Origins $origins
@@ -182,7 +206,8 @@ final class ParameterControlAnalysis
         }
 
         $assignment = $this->expression($node);
-        if (! $assignment instanceof Expr\Assign || ! $assignment->var instanceof Expr\Variable || ! is_string($assignment->var->name)) {
+        $name = $assignment instanceof Expr\Assign ? $this->variableName($assignment->var) : null;
+        if (! $assignment instanceof Expr\Assign || $name === null) {
             $current = $this->branches($node, $origins);
             if ($current === null) {
                 return null;
@@ -205,7 +230,7 @@ final class ParameterControlAnalysis
             return null;
         }
 
-        $current[$assignment->var->name] = $this->aliasOrigins($assignment->expr, $current, $this->booleanInputs);
+        $current[$name] = $this->aliasOrigins($assignment->expr, $current, $this->booleanInputs);
 
         return $current;
     }
@@ -399,11 +424,7 @@ final class ParameterControlAnalysis
         $variables = (new NodeFinder)->find($conditions, static fn (Node $node): bool => $node instanceof Expr\Variable || $node instanceof Node\FunctionLike);
 
         foreach ($variables as $node) {
-            if (! $node instanceof Expr\Variable || ! is_string($node->name)) {
-                return null;
-            }
-
-            $sources = $origins[$node->name] ?? [];
+            $sources = $this->origins($node, $origins);
             if ($sources === []) {
                 return null;
             }

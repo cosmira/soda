@@ -40,7 +40,7 @@ final class NoModeParameters extends Check
      */
     public function checkFile(FileFacts $file): iterable
     {
-        if (isset($file->metrics['modeSelections'])) {
+        if (array_key_exists('modeSelections', $file->metrics)) {
             return;
         }
 

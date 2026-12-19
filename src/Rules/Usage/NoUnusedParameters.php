@@ -439,7 +439,7 @@ final class NoUnusedParameters extends Check
         foreach ($surface['methods'] as $method) {
             $flow = $this->methodFlow($method, $types);
             $effects = ($flow['blocked'] ?? []) + ($flow['writes'] ?? []);
-            if (($flow['receiverEscapes'] ?? false) || isset($effects[$field]) || isset($effects['*'])) {
+            if (($flow['receiverEscapes'] ?? false) || array_key_exists($field, $effects) || array_key_exists('*', $effects)) {
                 return false;
             }
         }
@@ -523,20 +523,22 @@ final class NoUnusedParameters extends Check
     private function propertyDispatches(array $calls, array $types, array $surfaces, array $functions): iterable
     {
         foreach ($calls as $call) {
-            if (! isset($call['property'], $call['caller'])) {
+            $property = $call['property'] ?? null;
+            $origin = $call['caller'] ?? null;
+            if ($property === null || $origin === null) {
                 yield $call;
 
                 continue;
             }
 
             foreach ($surfaces as $surface) {
-                $callers = array_filter($surface['methods'], static fn (array $method): bool => $method['origin'] === $call['caller']);
+                $callers = array_filter($surface['methods'], static fn (array $method): bool => $method['origin'] === $origin);
                 $caller = array_shift($callers);
                 if ($caller === null) {
                     continue;
                 }
 
-                $bound = $this->propertyBound($call['property'], $surface, $types, $functions, $caller);
+                $bound = $this->propertyBound($property, $surface, $types, $functions, $caller);
                 if ($bound === null) {
                     continue;
                 }
@@ -618,7 +620,7 @@ final class NoUnusedParameters extends Check
         foreach ($surface['methods'] as $method) {
             $flow = $this->methodFlow($method, $types);
             $blocked = $flow['blocked'] ?? [];
-            if (isset($blocked[$field]) || isset($blocked['*']) || array_intersect_key($functions, array_flip($flow['guards'] ?? [])) !== []) {
+            if (array_key_exists($field, $blocked) || array_key_exists('*', $blocked) || array_intersect_key($functions, array_flip($flow['guards'] ?? [])) !== []) {
                 return null;
             }
 
@@ -649,7 +651,7 @@ final class NoUnusedParameters extends Check
         $origins = $surface['propertyOrigins'] ?? [];
         $visible = ($properties[$field] ?? '') !== self::PRIVATE_VISIBILITY || ($origins[$field] ?? null) === $method['scope'];
 
-        return isset($properties[$field]) && ! isset($blocked[$field]) && $visible;
+        return array_key_exists($field, $properties) && ! array_key_exists($field, $blocked) && $visible;
     }
 
     /**
@@ -714,7 +716,7 @@ final class NoUnusedParameters extends Check
      */
     private function openSourceBounds(array $source, array $surfaces, array $types): iterable
     {
-        if (! isset($source['getter'])) {
+        if (! array_key_exists('getter', $source)) {
             yield $source['type'];
 
             return;
@@ -875,7 +877,7 @@ final class NoUnusedParameters extends Check
         }
 
         $seen[$name] = true;
-        if (! isset($types[$name])) {
+        if (! array_key_exists($name, $types)) {
             $loaded = class_exists($name, false) || interface_exists($name, false) || trait_exists($name, false);
 
             return ! $loaded || ! (new \ReflectionClass($name))->isInternal();
