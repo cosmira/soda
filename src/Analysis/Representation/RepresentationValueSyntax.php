@@ -170,6 +170,14 @@ trait RepresentationValueSyntax
     }
 
     /**
+     * A computed argument position may select the same slot as the catch variable.
+     */
+    private static function canReadArgument(?Node $offset, int $position): bool
+    {
+        return ! $offset instanceof Node\Scalar\Int_ || $offset->value === $position;
+    }
+
+    /**
      * Resolve a declared parameter name shared by signature and constructor promotion facts.
      */
     private static function parameterName(Node $variable): ?string

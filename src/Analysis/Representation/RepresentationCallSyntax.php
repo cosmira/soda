@@ -140,7 +140,7 @@ trait RepresentationCallSyntax
     /**
      * A later attempt can expose the previous exception without naming it as a variable.
      */
-    private static function canExposeFailure(Node $node, string $name): bool
+    private static function canExposeFailure(Node $node, string $name, ?int $failurePosition): bool
     {
         if (! $node instanceof Expr\FuncCall || ! $node->name instanceof Name || ! CallableIdentity::isInvocation($node)) {
             return false;
@@ -148,6 +148,8 @@ trait RepresentationCallSyntax
 
         return match (self::nativeName($node->name)) {
             'extract', 'get_defined_vars' => true,
+            'func_get_args'               => $failurePosition !== null,
+            'func_get_arg'                => $failurePosition !== null && self::canReadArgument(array_values($node->getArgs())[0]->value ?? null, $failurePosition),
             'compact'                     => self::canSelectFailure($node->getArgs(), $name),
             default                       => false,
         };

@@ -51,6 +51,7 @@ caller’s local variables this way.
 
 A later attempt can read the previous failure
 through `get_defined_vars()` or `compact("error")` when the catch binds `$error`.
+When the catch overwrites a fixed parameter, `func_get_args()` or `func_get_arg()` can also read that failure.
 Only values in a nested list passed to `compact()` select local names.
 
 A catch may also define its fallback in one ordinary local assignment and use

@@ -162,9 +162,14 @@ final class RepresentationFacts
             return null;
         }
 
-        $failure = self::retryThrow($loop, $scope, $name);
+        $outcome = self::retryThrow($loop, $scope, $name);
+        if ($outcome === null) {
+            return null;
+        }
 
-        return $failure instanceof Node && self::hasRetryValues($attempt, $loop, $failure, $name)
+        [$failure, $failurePosition] = $outcome;
+
+        return self::hasRetryValues($attempt, $loop, $failure, $name, $failurePosition)
             ? $catch->getStartFilePos() : null;
     }
 
@@ -189,13 +194,22 @@ final class RepresentationFacts
 
     /**
      * Exhaustion must throw the local failure without sharing it through a reference.
+     *
+     * @return array{Throw_, ?int}|null
      */
-    private static function retryThrow(Stmt\Foreach_ $loop, Stmt\ClassMethod|Stmt\Function_ $scope, string $name): ?Throw_
+    private static function retryThrow(Stmt\Foreach_ $loop, Stmt\ClassMethod|Stmt\Function_ $scope, string $name): ?array
     {
-        foreach ($scope->params as $parameter) {
-            if ($parameter->byRef && self::parameterName($parameter->var) === $name) {
+        $failurePosition = null;
+        foreach (array_values($scope->params) as $position => $parameter) {
+            if (self::parameterName($parameter->var) !== $name) {
+                continue;
+            }
+
+            if ($parameter->byRef) {
                 return null;
             }
+
+            $failurePosition = $parameter->variadic ? null : $position;
         }
 
         $body = StatementLists::executable($scope->stmts ?? []);
@@ -204,13 +218,13 @@ final class RepresentationFacts
             return null;
         }
 
-        return $last->expr instanceof Throw_ ? $last->expr : null;
+        return $last->expr instanceof Throw_ ? [$last->expr, $failurePosition] : null;
     }
 
     /**
      * Bounded scalar syntax preserves the selector and final error bindings without retaining ASTs.
      */
-    private static function hasRetryValues(Node\Expr $attempt, Stmt\Foreach_ $loop, Throw_ $failure, string $name): bool
+    private static function hasRetryValues(Node\Expr $attempt, Stmt\Foreach_ $loop, Throw_ $failure, string $name, ?int $failurePosition): bool
     {
         $remaining = self::MAX_FACTS;
         $iterable = self::expression($loop->expr, null, $remaining);
@@ -229,7 +243,7 @@ final class RepresentationFacts
 
         return $error['op'] === self::VALUE_VARIABLE && $error['name'] === $name && $remaining >= 0
             && ! self::hasOutcomeGap([$iterable, $value], $name)
-            && ! (new NodeFinder)->findFirst($attempt, static fn (Node $node): bool => self::canExposeFailure($node, $name)) instanceof Node;
+            && ! (new NodeFinder)->findFirst($attempt, static fn (Node $node): bool => self::canExposeFailure($node, $name, $failurePosition)) instanceof Node;
     }
 
     /**
@@ -253,7 +267,7 @@ final class RepresentationFacts
 
             $fields = get_object_vars($node);
             foreach ($node->getSubNodeNames() as $field) {
-                $child = $fields[$field];
+                $child = $fields[$field] ?? null;
                 if (! $child instanceof Node && ! is_array($child)) {
                     continue;
                 }

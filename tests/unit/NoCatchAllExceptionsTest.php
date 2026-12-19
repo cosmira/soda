@@ -359,6 +359,12 @@ final class NoCatchAllExceptionsTest extends TestCase
         $attempt = 'function target($selectors){foreach((array)$selectors as $selector){try{return probe(extract($selector));}catch(\\Exception $error){}}throw $error;}';
         $snapshot = static fn (string $call): string => str_replace('extract($selector)', $call, $attempt);
         yield 'selector retry: snapshot of previous failure' => [$snapshot('get_defined_vars()'), 1];
+        $parameterSnapshot = static fn (string $call): string => str_replace('target($selectors)', 'target($selectors, $error = null)', $snapshot($call));
+        yield 'selector retry: all arguments can expose a previous failure' => [$parameterSnapshot('func_get_args()'), 1];
+        yield 'selector retry: named argument position can expose a previous failure' => [$parameterSnapshot('func_get_arg(position: 1)'), 1];
+        yield 'selector retry: unrelated argument position keeps the failure local' => [$parameterSnapshot('func_get_arg(0)'), 0];
+        yield 'selector retry: variadic rebinding does not replace the original arguments' => [str_replace('$error = null', '...$error', $parameterSnapshot('func_get_args()')), 0];
+        yield 'selector retry: argument snapshot without a matching parameter' => [$snapshot('func_get_args()'), 0];
         yield 'selector retry: compact previous failure' => [$snapshot('compact("selector", "error")'), 1];
         yield 'selector retry: nested failure name' => [$snapshot('compact([["error"]])'), 1];
         yield 'selector retry: computed local' => [$snapshot('compact($selector)'), 1];
