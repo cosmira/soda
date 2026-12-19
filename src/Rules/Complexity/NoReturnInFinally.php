@@ -53,7 +53,7 @@ final class NoReturnInFinally extends Check
      */
     private function isInsideFinally(Node $node): bool
     {
-        $parent = $node->getAttribute('parent');
+        $parent = $this->parent($node);
         while ($parent instanceof Node) {
             if ($parent instanceof Stmt\Finally_) {
                 return true;
@@ -63,9 +63,19 @@ final class NoReturnInFinally extends Check
                 return false;
             }
 
-            $parent = $parent->getAttribute('parent');
+            $parent = $this->parent($parent);
         }
 
         return false;
+    }
+
+    /**
+     * A file-level return has no enclosing AST node.
+     */
+    private function parent(Node $node): ?Node
+    {
+        $attributes = $node->getAttributes();
+
+        return ($attributes['parent'] ?? null) instanceof Node ? $attributes['parent'] : null;
     }
 }
