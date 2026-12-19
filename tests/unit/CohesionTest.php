@@ -11,7 +11,6 @@ use Cosmira\Soda\Analysis\ProjectFacts;
 use Cosmira\Soda\Research\MaxDisconnectedMethodGroups;
 use PhpParser\NodeTraverser;
 use PhpParser\NodeVisitor\NameResolver;
-use PhpParser\NodeVisitor\ParentConnectingVisitor;
 use PhpParser\Parser;
 use PhpParser\ParserFactory;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -37,8 +36,8 @@ final class CohesionTest extends TestCase
                 }
             }
             PHP);
-        $nodes = (new NodeTraverser(new NameResolver, new ParentConnectingVisitor))->traverse($nodes);
-        $method = (new Cohesion)->collect($nodes)['Target']['methods']['run'];
+        $resolved = (new NodeTraverser(new NameResolver))->traverse($nodes);
+        $method = (new Cohesion)->collect($resolved)['Target']['methods']['run'];
 
         self::assertSame(['second', 'first'], $method['fields']);
         self::assertSame(['__invoke', 'save'], $method['calls']);

@@ -68,8 +68,9 @@ trait CohesionMethods
     private function relations(array $nodes): array
     {
         $result = ['fields' => [], 'calls' => [], 'unknown' => []];
-        while ($nodes !== []) {
-            $node = array_pop($nodes);
+        $pending = array_values(array_map(static fn (Node $node): array => [$node, null], $nodes));
+        while ($pending !== []) {
+            [$node, $parent] = array_pop($pending);
             if ($node instanceof Node\FunctionLike) {
                 $result['unknown'][] = 'nested callable may capture this';
 
@@ -80,13 +81,15 @@ trait CohesionMethods
                 continue;
             }
 
-            $relation = $this->localRelation($node) ?? $this->staticRelation($node) ?? $this->thisUsage($node);
+            $relation = $this->localRelation($node) ?? $this->staticRelation($node) ?? $this->thisUsage($node, $parent);
             if ($relation !== null) {
                 [$category, $value] = $relation;
                 $result[$category][] = $value;
             }
 
-            array_push($nodes, ...$this->children($node));
+            foreach ($this->children($node) as $child) {
+                $pending[] = [$child, $node];
+            }
         }
 
         $result['calls'] = array_map(strtolower(...), $result['calls']);
@@ -159,9 +162,8 @@ trait CohesionMethods
      *
      * @return Relation|null
      */
-    private function thisUsage(Node $node): ?array
+    private function thisUsage(Node $node, ?Node $parent): ?array
     {
-        $parent = $node->getAttribute('parent');
         $isThis = $node instanceof Expr\Variable && $node->name === 'this';
         $isLocal = $isThis && $parent instanceof Node;
         if (! $isLocal) {
@@ -184,14 +186,15 @@ trait CohesionMethods
      */
     private function children(Node $node): iterable
     {
-        $properties = get_object_vars($node);
-        foreach ($node->getSubNodeNames() as $field) {
-            $value = $properties[$field];
-            foreach (is_array($value) ? $value : [$value] as $child) {
-                if ($child instanceof Node) {
-                    yield $child;
-                }
-            }
+        $keys = array_fill_keys($node->getSubNodeNames(), null);
+        $fields = array_replace($keys, array_intersect_key(get_object_vars($node), $keys));
+        $groups = array_map(
+            static fn (mixed $value): array => array_filter(is_array($value) ? $value : [$value], static fn (mixed $child): bool => $child instanceof Node),
+            $fields,
+        );
+
+        foreach ($groups as $children) {
+            yield from $children;
         }
     }
 }
