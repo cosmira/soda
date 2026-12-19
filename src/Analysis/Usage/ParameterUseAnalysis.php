@@ -440,7 +440,7 @@ final readonly class ParameterUseAnalysis
     }
 
     /**
-     * Evaluate the right-hand value before replacing a parameter; reference writes are useful output.
+     * Computed locations run before the right-hand value; simple locations are fetched at the write.
      *
      * @param Expr\Assign|Expr\AssignRef $node
      * @param State                      $state
@@ -449,9 +449,52 @@ final readonly class ParameterUseAnalysis
      */
     private function assignment(Expr $node, array $state): array
     {
+        if ($this->receiverField($node->var) !== null) {
+            [$computed, $bindings] = $this->assignmentAddress($node->var);
+
+            return $this->scan([...$computed, $node->expr, ...$bindings], $state);
+        }
+
         $current = $this->scan([$node->expr], $state);
 
         return $node->getType() === 'Expr_AssignRef' ? $this->unbind([$node->var], $current) : $this->write($node->var, $current);
+    }
+
+    /**
+     * Separate computed dereference operands from local variables fetched by the write.
+     *
+     * @return array{list<Node>, list<Node>}
+     */
+    private function assignmentAddress(Expr $target): array
+    {
+        $computed = [];
+        $bindings = [];
+        $pending = [$target];
+        while ($pending !== []) {
+            $operand = array_pop($pending);
+            $fields = get_object_vars($operand);
+            $parts = match ($operand->getType()) {
+                'Expr_ArrayDimFetch'        => [$fields['dim'] ?? null, $fields['var'] ?? null],
+                'Expr_PropertyFetch'        => [$fields['name'] ?? null, $fields['var'] ?? null],
+                'Expr_StaticPropertyFetch'  => [$fields['name'] ?? null, $fields['class'] ?? null],
+                default                     => null,
+            };
+            if ($parts !== null) {
+                array_push($pending, ...$this->operands($parts));
+
+                continue;
+            }
+
+            if ($operand->getType() === 'Expr_Variable' && is_string($fields['name'] ?? null)) {
+                $bindings[] = $operand;
+
+                continue;
+            }
+
+            $computed[] = $operand;
+        }
+
+        return [$computed, $bindings];
     }
 
     /**

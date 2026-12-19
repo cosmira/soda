@@ -480,6 +480,14 @@ final class NoUnusedParametersTest extends TestCase
         yield 'empty loop retains original input' => ['foreach (rows() as $input) {} return $input;', 0];
         yield 'iterable assignment runs even for empty loop' => ['foreach (($input = rows()) as $row) {} return $input;', 1];
         yield 'nested foreach destructuring' => ['foreach (rows() as [[$input]]) { echo $input; }', 1];
+        yield 'computed index can replace input before the value is read' => ['$items[$input = 1] = $input;', 1];
+        yield 'computed index can read input before the value replaces it' => ['$items[+$input] = ($input = 1);', 0];
+        yield 'simple index reads input after the value replaces it' => ['$items[$input] = ($input = 1);', 1];
+        yield 'computed nested index reads input before the value replaces it' => ['$items[+$input]["key"] = ($input = 1);', 0];
+        yield 'computed property name reads input before the value replaces it' => ['$object->{strval($input)} = ($input = "new");', 0];
+        yield 'simple property name reads input after the value replaces it' => ['$object->{$input} = ($input = "new");', 1];
+        yield 'destructuring computes the value before the index' => ['[$items[$input = 1]] = [$input];', 0];
+        yield 'computed reference target can replace input before the value is read' => ['$items[$input = 1] =& $input;', 1];
         yield 'destructuring overwrites input' => ['[, [$input]] = row(); return $input;', 1];
         yield 'list assignment reads right side first' => ['list($input) = transform($input); return $input;', 0];
         yield 'destructuring key reads input' => ['[$input => $item] = row(); return $item;', 0];
