@@ -4,9 +4,11 @@ declare(strict_types=1);
 
 namespace Cosmira\Soda;
 
+use Cosmira\Soda\Analysis\Composition\ClassBehaviorFacts;
 use Cosmira\Soda\Analysis\FactCollector;
 use Cosmira\Soda\Analysis\ProjectFacts;
 use Cosmira\Soda\Rules\Structure\MaxDelegationDepth;
+use PhpParser\ParserFactory;
 use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
 
@@ -103,6 +105,35 @@ final class MaxDelegationDepthTest extends TestCase
             function run($x) { $_SESSION = $x; return $this->second($_SESSION); }
             function second($x) { return Terminal::run($x); }
         }'], 1));
+    }
+
+    #[TestWith(['Step::send($x)'])]
+    #[TestWith(['$this->next->send($x)'])]
+    public function testInaccessibleMethodsCannotExtendAChainThroughMagicDispatch(string $call): void
+    {
+        $findings = $this->findings([
+            '<?php class Step {
+                private static function send($x) { return Terminal::run($x); }
+                public static function __callStatic($name, $args) { return count($args); }
+                public function __call($name, $args) { return count($args); }
+            }',
+            '<?php class Workflow { private Step $next; function run($x) { return '.$call.'; } }',
+        ], 1);
+
+        self::assertSame([], $findings);
+    }
+
+    public function testMalformedForwardingFactsFailBeforeGraphTraversal(): void
+    {
+        $nodes = (new ParserFactory)->createForNewestSupportedVersion()->parse('<?php class Step { function run() { return self::next(); } }');
+        $types = ClassBehaviorFacts::collect($nodes);
+        $types['step']['methods']['run']['target'] = 'next';
+        $project = new ProjectFacts;
+        $project->files['step.php'] = ['classBehavior' => $types];
+
+        $this->expectException(\InvalidArgumentException::class);
+        $this->expectExceptionMessage('next');
+        iterator_to_array((new MaxDelegationDepth)->checkProject($project));
     }
 
     public function testLocalPrivateMethodsAndStaticCallsCannotHideDepth(): void

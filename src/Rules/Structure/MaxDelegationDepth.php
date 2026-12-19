@@ -140,29 +140,52 @@ final class MaxDelegationDepth extends Check
             return null;
         }
 
-        [$receiver, $name] = explode('::', $forward, 2);
+        $parts = explode('::', $forward, 3);
+        if (! array_key_exists(1, $parts) || array_key_exists(2, $parts) || in_array('', $parts, true)) {
+            throw new \InvalidArgumentException("Invalid forwarding target '{$forward}' in ".$method['file']);
+        }
+
+        [$receiver, $name] = $parts;
         $scope = $method['scope'] ?? $class;
-        $lexical = $types[$scope] ?? $host;
-        if ($receiver === '@self') {
-            $methods = $lexical['methods'];
-            $target = $methods[$name] ?? [];
-            $receiver = ($target['visibility'] ?? null) === self::PRIVATE_VISIBILITY ? $scope : $class;
+        $owner = $this->receiver($receiver, $name, $scope, $types[$scope] ?? $host, $host);
+        if ($owner === null) {
+            return null;
         }
 
-        if ($receiver === '@scope') {
-            $receiver = $scope;
-        }
+        $key = strtolower($owner);
+        $private = $this->privateScope($types[$key] ?? [], $name);
 
-        if ($receiver === '@parent') {
-            $receiver = $lexical['parent'] ?? null;
-        }
+        return $private === null || $private === $scope ? $key.'::'.$name : null;
+    }
 
-        if (is_string($receiver) && str_starts_with($receiver, '@property:')) {
-            $property = substr($receiver, strlen('@property:'));
-            $receiver = $this->propertyReceiver($property, $scope, $lexical, $host);
-        }
+    /**
+     * Inherited private methods remain callable only from their declaring class.
+     *
+     * @param ProjectDeclaration|array{} $type
+     */
+    private function privateScope(array $type, string $name): ?string
+    {
+        $methods = $type['methods'] ?? [];
+        $method = $methods[$name] ?? null;
 
-        return $receiver === null ? null : strtolower($receiver).'::'.$name;
+        return $method !== null && $method['visibility'] === self::PRIVATE_VISIBILITY ? $method['scope'] : null;
+    }
+
+    /**
+     * Resolve symbolic receivers in the declaring scope before checking access.
+     *
+     * @param ProjectDeclaration $lexical
+     * @param ProjectDeclaration $host
+     */
+    private function receiver(string $receiver, string $name, string $scope, array $lexical, array $host): ?string
+    {
+        return match (true) {
+            $receiver === '@self'                    => $this->privateScope($lexical, $name) ?? $host['name'],
+            $receiver === '@scope'                   => $scope,
+            $receiver === '@parent'                  => $lexical['parent'],
+            str_starts_with($receiver, '@property:') => $this->propertyReceiver(substr($receiver, strlen('@property:')), $scope, $lexical, $host),
+            default                                  => $receiver,
+        };
     }
 
     /**

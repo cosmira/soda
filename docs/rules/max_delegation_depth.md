@@ -13,6 +13,9 @@ Soda follows local copies of parameters and returned results. An assignment to `
 If two declarations share a type name, Soda cannot choose which implementation
 runs. It stops following calls at that type.
 
+A call to a private method from outside its declaring scope can invoke magic
+dispatch. Soda stops there instead of following the inaccessible method body.
+
 Each cycle is reported once. If both `run()` and `resume()` lead into
 `first() → second() → first()`, the diagnostic counts the two methods in
 the loop and points to one of them.
