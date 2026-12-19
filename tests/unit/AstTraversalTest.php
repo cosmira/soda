@@ -71,6 +71,15 @@ final class AstTraversalTest extends TestCase
 {
     use ParsesPhpSnippets;
 
+    public function testExceptionFormattingPreservesArgumentOrderRegardlessOfParserKeys(): void
+    {
+        $nodes = $this->parseSnippet('throw new Failure(\sprintf("%s: %s", left(), right()));');
+        $call = (new NodeFinder)->findFirstInstanceOf($nodes, Node\Expr\FuncCall::class);
+        $call->args = array_combine(['format', 'left', 'right'], $call->args);
+
+        self::assertSame('function:left|function:right', (new OperationSequence)->encode($nodes));
+    }
+
     public function testStatementListsIgnoreFieldsOutsideTheParserSchema(): void
     {
         [$source, $metadata] = $this->parseSnippet('if (ready()) { work(); } if (debug()) { logMessage(); }');

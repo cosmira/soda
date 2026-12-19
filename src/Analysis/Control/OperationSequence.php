@@ -115,7 +115,7 @@ final class OperationSequence
         foreach ($constructor->getArgs() as $argument) {
             $value = $argument->value;
             if ($this->isExceptionMessage($value)) {
-                array_push($arguments, ...$value->getArgs());
+                array_push($arguments, ...array_values($value->getArgs()));
 
                 continue;
             }
@@ -133,14 +133,13 @@ final class OperationSequence
      */
     private function children(Node $node): array
     {
-        $properties = get_object_vars($node);
-        $children = [];
-        foreach ($node->getSubNodeNames() as $field) {
-            $value = $properties[$field];
-            $parts = is_array($value) ? array_values($value) : [$value];
-            array_push($children, ...$parts);
-        }
+        $keys = array_fill_keys($node->getSubNodeNames(), null);
+        $fields = array_replace($keys, array_intersect_key(get_object_vars($node), $keys));
+        $groups = array_map(
+            static fn (mixed $value): array => array_values(array_filter(is_array($value) ? $value : [$value], static fn (mixed $child): bool => $child instanceof Node)),
+            $fields,
+        );
 
-        return array_filter($children, static fn (mixed $child): bool => $child instanceof Node);
+        return array_merge(...array_values($groups));
     }
 }
