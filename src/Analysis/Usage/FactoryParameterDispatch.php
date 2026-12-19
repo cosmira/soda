@@ -69,7 +69,9 @@ trait FactoryParameterDispatch
 
                 $assignments ??= (new NodeFinder)->findInstanceOf($method->stmts ?? [], Assign::class);
                 $assignment = self::ownSelector($call, $method, $assignments);
-                if (! $assignment instanceof Assign || ! self::doesAssignmentDominate($assignment, $call)) {
+                if (! $assignment instanceof Assign
+                    || ! self::doesAssignmentDominate($assignment, $call)
+                    || self::hasOpaqueBindings($method, $assignment->getEndFilePos(), $call->getStartFilePos())) {
                     continue;
                 }
 
@@ -341,13 +343,8 @@ trait FactoryParameterDispatch
     {
         $statement = self::parentOf($assignment);
         $block = $statement instanceof Stmt\Expression ? self::parentOf($statement) : null;
-        if (! $block instanceof Node) {
-            return false;
-        }
 
-        $statements = get_object_vars($block)['stmts'] ?? [];
-
-        return in_array($statement, $statements, true) && self::isInsideCondition($call, $block);
+        return $block instanceof Node && self::isInsideCondition($call, $block);
     }
 
     /**

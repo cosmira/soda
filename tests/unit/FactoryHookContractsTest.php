@@ -6,6 +6,7 @@ namespace Cosmira\Soda;
 
 use Cosmira\Soda\Analysis\Runner;
 use Cosmira\Soda\Config\RuleCatalog;
+use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
 
 final class FactoryHookContractsTest extends TestCase
@@ -30,6 +31,21 @@ final class FactoryHookContractsTest extends TestCase
         ] as $body) {
             self::assertCount(1, $this->findings('class Manager { function driver($driver) { '.$body.' } } class Engines extends Manager { protected function createNullDriver() { return new Product(); } }'), $body);
         }
+    }
+
+    #[TestWith(['goto invoke; $method = "create".$driver."Driver"; invoke:', 1])]
+    #[TestWith(['$method = "create".$driver."Driver"; extract(["method" => "other"]);', 1])]
+    #[TestWith(['$method = "create".$driver."Driver"; $name = "method"; $$name = "other";', 1])]
+    #[TestWith(['$method = "create".$driver."Driver"; $fn = function () { extract(values()); };', 0])]
+    #[TestWith(['$method = "create".$driver."Driver"; $fn = function () { goto done; done: return; };', 0])]
+    #[TestWith(['extract(values()); $method = "create".$driver."Driver";', 0])]
+    #[TestWith(['$method = "create".$driver."Driver"; $this->$method(); extract(values()); $method = "other";', 0])]
+    public function testFactorySelectorMustReachTheCallInItsOwnScope(string $body, int $expected): void
+    {
+        $source = 'class Manager { function driver($driver, $method = "other") { '.$body.' return $this->$method(); } }
+            class Engines extends Manager { protected function createNullDriver() { return new Product(); } }';
+
+        self::assertCount($expected, $this->findings($source));
     }
 
     public function testDeclaredParentMethodIsAContractButPrivateMethodIsNot(): void

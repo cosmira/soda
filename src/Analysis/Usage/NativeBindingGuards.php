@@ -235,9 +235,9 @@ trait NativeBindingGuards
     }
 
     /**
-     * Unknown local symbol-table writes can replace a receiver without naming its binding.
+     * A jump can bypass the assignment. Other writes matter only while the binding is live.
      */
-    private static function hasOpaqueBindings(Stmt\ClassMethod $method): bool
+    private static function hasOpaqueBindings(Stmt\ClassMethod $method, int $start = -1, int $end = PHP_INT_MAX): bool
     {
         $unsafe = (new NodeFinder)->find($method->stmts ?? [], static function (Node $node): bool {
             if ($node instanceof FuncCall) {
@@ -250,6 +250,10 @@ trait NativeBindingGuards
                 || ($node instanceof Expr\Variable && ! is_string($node->name));
         });
         foreach ($unsafe as $node) {
+            if ($node->getType() !== 'Stmt_Goto' && ($node->getEndFilePos() < $start || $node->getStartFilePos() > $end)) {
+                continue;
+            }
+
             if (self::isOwnedBy($node, $method)) {
                 return true;
             }
