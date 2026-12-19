@@ -84,11 +84,9 @@ trait ConfigurationEvidence
     private function configurationCalls(array $statements, string $receiver): array
     {
         $calls = [];
-        $returnsObject = false;
         foreach ($statements as $next) {
-            if ($this->isReturnedReceiver($next, $receiver)) {
-                $returnsObject = true;
-                break;
+            if ($next instanceof Stmt\Return_ && $next->expr instanceof Expr\Variable) {
+                return ['calls' => $calls, 'returnsObject' => $next->expr->name === $receiver];
             }
 
             $call = $this->directCall($next);
@@ -104,15 +102,7 @@ trait ConfigurationEvidence
             }
         }
 
-        return ['calls' => $calls, 'returnsObject' => $returnsObject];
-    }
-
-    /**
-     * A direct return completes construction without inventing an execution method.
-     */
-    private function isReturnedReceiver(Stmt $statement, string $receiver): bool
-    {
-        return $statement instanceof Stmt\Return_ && $statement->expr instanceof Expr\Variable && $statement->expr->name === $receiver;
+        return ['calls' => $calls, 'returnsObject' => false];
     }
 
     /**

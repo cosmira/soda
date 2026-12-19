@@ -121,23 +121,14 @@ trait TellDontAskScopes
      */
     private function isReflectedPropertyList(Expr $source, ?Expr $assignment): bool
     {
-        if ($source instanceof Expr\Variable && $assignment instanceof Expr\Assign
-            && $assignment->var instanceof Expr\Variable && $assignment->var->name === $source->name) {
-            return $this->isReflectionCall($assignment->expr);
-        }
+        $assigned = $source instanceof Expr\Variable && $assignment instanceof Expr\Assign
+            && $assignment->var instanceof Expr\Variable && $assignment->var->name === $source->name;
+        $call = $assigned ? $assignment->expr : $source;
 
-        return $this->isReflectionCall($source);
-    }
-
-    /**
-     * A project class with a getProperties method can expose its own domain objects.
-     */
-    private function isReflectionCall(Expr $source): bool
-    {
-        return $source instanceof Expr\MethodCall && CallableIdentity::isInvocation($source)
-            && $source->var instanceof Expr\New_
-            && in_array(ClassFactsExtractor::namedType($source->var->class), ['reflectionclass', 'reflectionobject'], true)
-            && strtolower($this->fingerprint->callName($source) ?? '') === 'getproperties';
+        return $call instanceof Expr\MethodCall && CallableIdentity::isInvocation($call)
+            && $call->var instanceof Expr\New_
+            && in_array(ClassFactsExtractor::namedType($call->var->class), ['reflectionclass', 'reflectionobject'], true)
+            && strtolower($this->fingerprint->callName($call) ?? '') === 'getproperties';
     }
 
     /**

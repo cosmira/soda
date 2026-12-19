@@ -357,6 +357,7 @@ PHP]));
         yield 'argument has effects' => ['$r = new \\Domain\\Report; $r->setPeriod(read()); $r->setFormat("csv"); $r->download();'];
         yield 'wrong argument count' => ['$r = new \\Domain\\Report; $r->setPeriod(); $r->setFormat("csv"); $r->download();'];
         yield 'one configuration call' => ['$r = new \\Domain\\Report; $r->setPeriod($period); $r->download();'];
+        yield 'another object returned' => ['$r = new \\Domain\\Report; $r->setPeriod($period); $r->setFormat("csv"); return $other;'];
         yield 'unknown execution' => ['$r = new \\Domain\\Report; $r->setPeriod($period); $r->setFormat("csv"); $r->missing();'];
     }
 
