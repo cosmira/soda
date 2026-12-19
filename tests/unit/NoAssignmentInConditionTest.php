@@ -51,6 +51,24 @@ PHP);
         }
     }
 
+    public function testTernaryBranchesOnlyInheritAnEnclosingCondition(): void
+    {
+        $file = $this->tempFile(<<<'PHP'
+<?php
+$result = $ready ? ($local = read()) : null;
+if ($ready ? ($value = read()) : null) {}
+if (accept(fn () => $ready ? ($deferred = read()) : null)) {}
+if (accept(fn () => ($inner = read()) ? 1 : 0)) {}
+PHP);
+
+        try {
+            $violations = CheckFixture::forRule(new NoAssignmentInCondition, $this->context([$file => $this->minimalMetrics()]));
+            self::assertSame([3, 5], array_column($violations->all(), 'line'));
+        } finally {
+            unlink($file);
+        }
+    }
+
     public function testReferenceAssignmentsFollowTheSameConditionBoundaries(): void
     {
         $file = $this->tempFile(<<<'PHP'

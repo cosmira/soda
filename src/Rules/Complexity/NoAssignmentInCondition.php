@@ -11,6 +11,7 @@ use Cosmira\Soda\Contracts\Check;
 use Cosmira\Soda\Reporting\Rule;
 use Cosmira\Soda\Reporting\Violation;
 use PhpParser\Node;
+use PhpParser\NodeFinder;
 
 /**
  * Forbids assignments inside control-flow conditions.
@@ -61,8 +62,11 @@ final class NoAssignmentInCondition extends Check
     private function assignmentLines(array $nodes): array
     {
         $lines = [];
-        foreach ($nodes as $node) {
-            $this->collectLines($node, null, $lines);
+        foreach ((new NodeFinder)->find($nodes, AssignmentSyntax::isAssignment(...)) as $assignment) {
+            $line = $assignment->getStartLine();
+            if ($line > 0 && $this->isInCondition($assignment)) {
+                $lines[$line] = true;
+            }
         }
 
         ksort($lines, SORT_NUMERIC);
@@ -71,55 +75,25 @@ final class NoAssignmentInCondition extends Check
     }
 
     /**
-     * A nested callable has its own conditions even when declared inside a test.
-     *
-     * @param array<positive-int, true> $lines
+     * A ternary branch can belong to an outer test, but a nested callable owns its body.
      */
-    private function collectLines(Node $node, ?Node\Expr $condition, array &$lines): void
+    private function isInCondition(Node $assignment): bool
     {
-        if ($condition instanceof Node\Expr && AssignmentSyntax::isAssignment($node)) {
-            $line = $node->getStartLine();
-            if ($line > 0) {
-                $lines[$line] = true;
+        $node = $assignment;
+        while (! $node instanceof Node\FunctionLike && ! $node instanceof Node\Stmt\ClassLike) {
+            $attributes = $node->getAttributes();
+            if (! (($attributes['parent'] ?? null) instanceof Node)) {
+                return false;
             }
-        }
 
-        $outer = $node instanceof Node\FunctionLike || $node instanceof Node\Stmt\ClassLike ? null : $condition;
-        $test = ConditionExtractor::extract($node);
-        foreach ($this->children($node) as $child) {
-            $this->collectLines($child, $child === $test ? $test : $outer, $lines);
-        }
-    }
-
-    /**
-     * Follow syntax edges only, excluding parent attributes and scalar fields.
-     *
-     * @return list<Node>
-     */
-    private function children(Node $node): array
-    {
-        $children = [];
-        $properties = get_object_vars($node);
-        foreach ($node->getSubNodeNames() as $key) {
-            $value = $properties[$key];
-            foreach (is_array($value) ? $value : [$value] as $child) {
-                if (! $child instanceof Node || $this->isLeaf($child)) {
-                    continue;
-                }
-
-                $children[] = $child;
+            $parent = $attributes['parent'];
+            if (ConditionExtractor::extract($parent) === $node) {
+                return true;
             }
+
+            $node = $parent;
         }
 
-        return $children;
-    }
-
-    /**
-     * A variable variable can evaluate an assignment while resolving its name.
-     */
-    private function isLeaf(Node $node): bool
-    {
-        return $node instanceof Node\Identifier || $node instanceof Node\Name
-            || ($node instanceof Node\Expr\Variable && is_string($node->name));
+        return false;
     }
 }
