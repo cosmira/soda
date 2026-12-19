@@ -10,7 +10,7 @@ A long sequence of assignments makes the reader remember several values at once.
 
 The implicit `$value` in a property setter is an input. Assigning to it ends a run of new local bindings.
 
-Soda checks each run of first assignments in the direct body of a callable, including runs after a guard. A statement that does something else ends the run. Assignments inside a nested branch do not extend it. A name already used in that scope cannot start another first assignment. Each excessive run produces one report at its first assignment.
+Soda checks each run of first assignments in the direct body of a callable, including runs after a guard. A statement that does something else ends the run. Assignments inside a nested branch do not extend it. A name already used in that scope cannot start another first assignment. For example, `fn () => $total` captures the outer variable, while `fn ($total) => $total` uses its own parameter. Each excessive run produces one report at its first assignment.
 
 ## Examples
 

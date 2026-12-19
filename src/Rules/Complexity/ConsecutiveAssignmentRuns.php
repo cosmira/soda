@@ -5,7 +5,9 @@ declare(strict_types=1);
 namespace Cosmira\Soda\Rules\Complexity;
 
 use Cosmira\Soda\Analysis\CallableIdentity;
+use Cosmira\Soda\Analysis\Complexity\StatementLists;
 use Cosmira\Soda\Analysis\Usage\AssignmentSyntax;
+use Cosmira\Soda\Analysis\Usage\LocalVariableScope;
 use PhpParser\Node;
 use PhpParser\Node\Expr;
 use PhpParser\Node\Stmt;
@@ -17,21 +19,28 @@ use PhpParser\Node\Stmt;
  */
 final class ConsecutiveAssignmentRuns
 {
+    use LocalVariableScope;
+
     /**
      * Collect maximal runs without counting input bindings or previously encountered locals.
      *
-     * @return list<list<array{name: string, line: int}>>
+     * @return list<non-empty-list<array{name: string, line: int}>>
      */
     public function collect(Node\FunctionLike $callable): array
     {
-        $seen = $this->inputs($callable);
+        $body = $callable instanceof Node\PropertyHook ? $callable->body : $callable->getStmts();
+        if (! is_array($body) || $body === []) {
+            return [];
+        }
+
+        $seen = array_fill_keys(array_keys(CallableIdentity::inputs($callable)), true);
+        if ($callable instanceof Expr\Closure) {
+            $seen += $this->localNames($callable);
+        }
+
         $runs = [];
         $run = [];
-        foreach ($callable->getStmts() ?? [] as $statement) {
-            if ($statement instanceof Stmt\Nop) {
-                continue;
-            }
-
+        foreach (StatementLists::executable($body) as $statement) {
             $binding = $this->initialBinding($statement, $seen);
             if ($binding !== null) {
                 $run[] = $binding;
@@ -53,69 +62,17 @@ final class ConsecutiveAssignmentRuns
     }
 
     /**
-     * Reserve closure captures without attributing deferred bodies to the enclosing scope.
+     * Nested functions contribute captured names, never their own local bindings.
      *
      * @return array<string, true>
      */
-    private function localNames(Node $node): array
-    {
-        if ($node instanceof Expr\Closure) {
-            $names = [];
-            foreach ($node->uses as $use) {
-                if (is_string($use->var->name)) {
-                    $names[$use->var->name] = true;
-                }
-            }
-
-            return $names;
-        }
-
-        if ($node instanceof Node\FunctionLike || $node instanceof Stmt\ClassLike) {
-            return [];
-        }
-
-        if ($node instanceof Expr\Variable && is_string($node->name)) {
-            return [$node->name => true];
-        }
-
-        return $this->childNames($node);
-    }
-
-    /**
-     * Traverse AST child fields while localNames applies each lexical boundary.
-     *
-     * @return array<string, true>
-     */
-    private function childNames(Node $node): array
+    private function localNames(Node $scope): array
     {
         $names = [];
-        $fields = get_object_vars($node);
-        foreach ($node->getSubNodeNames() as $name) {
-            $children = $fields[$name];
-            foreach (is_array($children) ? $children : [$children] as $child) {
-                if ($child instanceof Node) {
-                    $names += $this->localNames($child);
-                }
-            }
-        }
-
-        return $names;
-    }
-
-    /**
-     * Reserve parameters and explicit closure captures before scanning the body.
-     *
-     * @return array<string, true>
-     */
-    private function inputs(Node\FunctionLike $node): array
-    {
-        $names = array_fill_keys(array_keys(CallableIdentity::inputs($node)), true);
-
-        if ($node instanceof Expr\Closure) {
-            foreach ($node->uses as $use) {
-                if (is_string($use->var->name)) {
-                    $names[$use->var->name] = true;
-                }
+        foreach (self::localNodes([$scope]) as $node) {
+            $variable = self::capturedVariable($node) ?? $node;
+            if ($variable instanceof Expr\Variable && is_string($variable->name)) {
+                $names[$variable->name] = true;
             }
         }
 

@@ -4,13 +4,24 @@ declare(strict_types=1);
 
 namespace Cosmira\Soda\Tests;
 
+use Cosmira\Soda\Analysis\FileFacts;
 use Cosmira\Soda\Rules\Complexity\MaxConsecutiveLocalAssignments;
 use InvalidArgumentException;
+use PhpParser\Node\Expr\Variable;
+use PhpParser\Node\PropertyHook;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
 final class MaxConsecutiveLocalAssignmentsTest extends TestCase
 {
+    public function testExpressionSetterHasNoLocalAssignmentRun(): void
+    {
+        $hook = new PropertyHook('set', new Variable('value'));
+        $file = new FileFacts('example.php', '', [$hook], []);
+
+        self::assertSame([], [...(new MaxConsecutiveLocalAssignments(0))->checkFile($file)]);
+    }
+
     public function testImplicitSetterInputIsNotALocal(): void
     {
         $source = '<?php class Book { public int $pages { set { $value = 1; $count = 2; $this->pages = $count; } } }';
@@ -70,6 +81,10 @@ final class MaxConsecutiveLocalAssignmentsTest extends TestCase
             ['$callback=function () use ($a) {}; execute(); $a=1; $b=2; $c=3;', 0],
             ['$callback=function () use ($a) { $b=1; $c=2; $d=3; };', 1],
             ['$callback=fn () => ($a=1);', 0],
+            ['$callback=fn () => $a; execute(); $a=1; $b=2; $c=3;', 0],
+            ['$callback=fn () => fn () => $a; execute(); $a=1; $b=2; $c=3;', 0],
+            ['$callback=fn ($a) => $a; execute(); $a=1; $b=2; $c=3;', 1],
+            ['$callback=fn ($a) => fn () => $a; execute(); $a=1; $b=2; $c=3;', 1],
             ['function nested() { $a=1; $b=2; $c=3; }', 1],
             ['$object=new class { function run() { $a=1; $b=2; $c=3; } };', 1],
             ['return;', 0],
