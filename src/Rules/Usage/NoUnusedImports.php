@@ -147,7 +147,7 @@ final class NoUnusedImports extends Check
             '/(?<![\w.+-])[\w.+-]+@[\w.-]+/',
             <<<'REGEX'
             ~(?: @(?:phpstan-|psalm-)?(?:return|param|var|property(?:-read|-write)?)\s+ | \G(?!\A) )
-             [^@'"]*+ \K (?: "(?:[^"@\\]++|\\.)*+" | '(?:[^'@\\]++|\\.)*+' )
+             [^@'"]*+ (?<![\w\x80-\xff]) \K (?: "(?:[^"\\\r\n]++|\\.)*+" | '(?:[^'\\\r\n]++|\\.)*+' )
             ~x
             REGEX,
             <<<'REGEX'
@@ -163,11 +163,11 @@ final class NoUnusedImports extends Check
             return;
         }
 
-        if (preg_match_all('/(?<!::)(?<![\\\\$\\w\\x80-\\xff])[a-zA-Z_\\x80-\\xff][\\w\\x80-\\xff]*/', $tags, $matches) === false) {
+        if (preg_match_all('/(?<!::)(?<![\\\\$\\w\\x80-\\xff])[a-zA-Z_\\x80-\\xff][\\w\\x80-\\xff]*/', $tags, $matches, PREG_SET_ORDER) === false) {
             throw new ParserException('Cannot parse PHPDoc: '.preg_last_error_msg());
         }
 
-        foreach ($matches[0] as $alias) {
+        foreach (array_column($matches, 0) as $alias) {
             yield $this->key(Use_::TYPE_NORMAL, $alias);
         }
     }
