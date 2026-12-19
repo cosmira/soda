@@ -29,13 +29,8 @@ trait OwnerGroups
     private function groups(array $type): array
     {
         $remaining = $this->ownerEdges($type);
-        if ($remaining === null) {
-            return [];
-        }
-
-        $methods = $type['methods'];
         $groupOf = [];
-        foreach (array_keys($methods) as $start) {
+        foreach (array_keys($remaining) as $start) {
             $pending = [$start];
             while ($pending !== []) {
                 $name = array_pop($pending);
@@ -52,8 +47,13 @@ trait OwnerGroups
 
         // Fingerprints and reported locations follow declaration order, not traversal order.
         $groups = [];
-        foreach ($methods as $name => $method) {
-            $groups[$groupOf[$name]][] = $method;
+        foreach ($type['methods'] as $name => $method) {
+            $group = $groupOf[$name] ?? null;
+            if ($group === null) {
+                continue;
+            }
+
+            $groups[$group][] = $method;
         }
 
         return array_values($groups);
@@ -64,20 +64,20 @@ trait OwnerGroups
      *
      * @param OwnerType $type
      *
-     * @return array<string, list<string>>|null
+     * @return array<string, list<string>>
      */
-    private function ownerEdges(array $type): ?array
+    private function ownerEdges(array $type): array
     {
         if (! $type['eligible']) {
-            return null;
+            return [];
         }
 
         $methods = $type['methods'];
         $firstReader = [];
-        $edges = array_fill_keys(array_keys($methods), []);
+        $edges = [];
         foreach ($methods as $name => $method) {
             if ($method['unknown'] || $method['static']) {
-                return null;
+                return [];
             }
 
             $targets = $method['calls'];
@@ -89,7 +89,7 @@ trait OwnerGroups
 
             foreach ($targets as $target) {
                 if (! array_key_exists($target, $methods)) {
-                    return null;
+                    return [];
                 }
 
                 if ($name !== $target) {

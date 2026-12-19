@@ -149,9 +149,12 @@ final class NoUnusedParameters extends Check
         $imports = [];
         foreach ($surfaces as $class => $surface) {
             foreach ($surface['methods'] as $name => $method) {
-                if ($method['scope'] === $class && $method['origin'] !== $class.'::'.$name && $method['visibility'] !== self::PRIVATE_VISIBILITY) {
-                    $imports[$method['origin']][] = [$class, $name];
+                $origin = $method['origin'];
+                if ($method['scope'] !== $class || $origin === $class.'::'.$name || $method['visibility'] === self::PRIVATE_VISIBILITY) {
+                    continue;
                 }
+
+                $imports[$origin][] = [$class, $name];
             }
         }
 

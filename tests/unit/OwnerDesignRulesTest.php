@@ -173,6 +173,7 @@ PHP]));
         $this->assertCount(1, $findings);
         $this->assertSame(3, $findings[0]->value);
         $this->assertStringContainsString('Group these methods together', (string) $findings[0]->message);
+        self::assertMatchesRegularExpression('/::archive\(\).*::restore\(\).*::isActive\(\)/s', (string) $findings[0]->message);
         $this->assertStringContainsString('Keep the behavior on Domain\\Post', (string) $findings[0]->message);
         $this->assertSame([], $this->findings(new ScatteredOwnerConcern, [$this->archive('Post')]));
     }
