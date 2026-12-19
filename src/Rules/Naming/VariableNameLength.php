@@ -8,6 +8,7 @@ use Cosmira\Soda\Analysis\FileFacts;
 use Cosmira\Soda\Contracts\Check;
 use Cosmira\Soda\Reporting\Rule;
 use Cosmira\Soda\Reporting\Violation;
+use PhpParser\Node;
 use PhpParser\Node\Expr\Variable;
 use PhpParser\Node\FunctionLike;
 use PhpParser\NodeFinder;
@@ -46,25 +47,48 @@ final class VariableNameLength extends Check
     {
         $seen = [];
         foreach ((new NodeFinder)->findInstanceOf($file->nodes, Variable::class) as $node) {
-            $parent = $node->getAttribute('parent');
+            $name = $node->name;
+            $parent = $this->parent($node);
             $isDynamicName = $parent instanceof Variable && $parent->name === $node;
-            if (! is_string($node->name) || $isDynamicName || $node->name === 'this' || in_array($node->name, self::SUPERGLOBALS, true)) {
+            if (! is_string($name) || $isDynamicName || $name === 'this' || in_array($name, self::SUPERGLOBALS, true)) {
                 continue;
             }
 
-            $scope = $parent;
-            while ($scope !== null && ! $scope instanceof FunctionLike) {
-                $scope = $scope->getAttribute('parent');
-            }
-
-            $key = spl_object_id($scope ?? $file).':'.$node->name;
+            $key = spl_object_id($this->scope($parent) ?? $file).':'.$name;
             if (array_key_exists($key, $seen)) {
                 continue;
             }
 
             $seen[$key] = true;
-            yield from $this->violationsForName($file->path, $node->name, $node->getStartLine(), $this->min, $this->max);
+            yield from $this->violationsForName($file->path, $name, $node->getStartLine(), $this->min, $this->max);
         }
+    }
+
+    /**
+     * Nested callables have their own first occurrence for each variable.
+     */
+    private function scope(?Node $parent): ?FunctionLike
+    {
+        $scope = $parent;
+        while ($scope instanceof Node) {
+            if ($scope instanceof FunctionLike) {
+                return $scope;
+            }
+
+            $scope = $this->parent($scope);
+        }
+
+        return null;
+    }
+
+    /**
+     * FileFacts links child nodes and leaves roots detached.
+     */
+    private function parent(Node $node): ?Node
+    {
+        $attributes = $node->getAttributes();
+
+        return ($attributes['parent'] ?? null) instanceof Node ? $attributes['parent'] : null;
     }
 
     /**

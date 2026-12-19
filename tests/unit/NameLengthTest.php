@@ -24,6 +24,19 @@ final class NameLengthTest extends TestCase
         self::assertSame([2, 5], array_column(FiveRuleFixture::findings(new VariableNameLength, $source), 'line'));
     }
 
+    public function testNestedCallableHasItsOwnFirstOccurrence(): void
+    {
+        $source = <<<'PHP'
+            <?php
+            function run($longParameterName) {
+                $callback = fn ($longParameterName) => $longParameterName;
+                return $callback($longParameterName);
+            }
+            PHP;
+
+        self::assertSame([2, 3], array_column(FiveRuleFixture::findings(new VariableNameLength, $source), 'line'));
+    }
+
     public function testClassAndMethodNamesAcceptTwoCharactersAndRejectOne(): void
     {
         $file = $this->writeFixture('<?php class X {} class TD { public function me() {} public function id() {} public function to() {} public function x() {} }');
