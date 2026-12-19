@@ -141,19 +141,19 @@ final readonly class InheritedParameterContracts
     /**
      * A trait's self reference binds to the consuming class, which can replace its methods.
      */
-    private static function isReplaceableClassCall(?Node $owner, Stmt\ClassLike $class): bool
+    private static function isReplaceableClassCall(Node $owner, Stmt\ClassLike $class, Stmt\ClassMethod $method): bool
     {
-        if (! $owner instanceof Name) {
-            return false;
+        $name = match (true) {
+            $owner instanceof Name                                                      => $owner->toLowerString(),
+            ! $method->isStatic() && self::variableName($owner) === self::THIS_VARIABLE => 'static',
+            default                                                                     => null,
+        };
+
+        if ($name === 'self') {
+            return $class instanceof Stmt\Trait_;
         }
 
-        $name = $owner->toLowerString();
-
-        if ($class instanceof Stmt\Trait_) {
-            return $name === 'self' || $name === 'static';
-        }
-
-        return $name === 'static' && $class instanceof Stmt\Class_ && ! $class->isFinal();
+        return $name === 'static' && ($class instanceof Stmt\Trait_ || ($class instanceof Stmt\Class_ && ! $class->isFinal()));
     }
 
     /**

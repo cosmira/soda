@@ -32,7 +32,7 @@ trait FactoryParameterDispatch
     /**
      * Distinguish late binding from a fixed class call.
      */
-    abstract private static function isReplaceableClassCall(?Node $owner, Stmt\ClassLike $class): bool;
+    abstract private static function isReplaceableClassCall(Node $owner, Stmt\ClassLike $class, ClassMethod $method): bool;
 
     /**
      * Exclude sealed declarations from runtime selection.
@@ -361,14 +361,16 @@ trait FactoryParameterDispatch
     {
         $fields = get_object_vars($call);
         $name = ($fields['name'] ?? null) instanceof Node ? self::literalMember($fields['name']) : null;
-        $receiver = $fields['var'] ?? null;
-        $isThis = $receiver instanceof Expr\Variable && $receiver->name === self::THIS_VARIABLE && ! $method->isStatic();
-        $isLateBound = self::isReplaceableClassCall($fields['class'] ?? null, $class);
         if ($name === null || ! self::isInvokedBy($call, $method)) {
             return null;
         }
 
-        return $isThis || $isLateBound ? [strtolower($name), $isLateBound] : null;
+        if (self::isInstanceCall($call)) {
+            return ! $method->isStatic() && self::variableName($call->var) === self::THIS_VARIABLE ? [strtolower($name), false] : null;
+        }
+
+        return ($fields['class'] ?? null) instanceof Node && self::isReplaceableClassCall($fields['class'], $class, $method)
+            ? [strtolower($name), true] : null;
     }
 
     /**

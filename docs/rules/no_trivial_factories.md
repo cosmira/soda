@@ -10,7 +10,7 @@ A factory that only forwards arguments adds another name for an existing
 constructor. Consider direct construction when the method adds no creation logic
 or published extension contract. Preserve argument names and type contracts.
 
-A call such as `static::{"PRODUCT"}()` preserves the same override point as `static::product()`.
+A call such as `static::{"PRODUCT"}()` preserves the same override point as `static::product()`. Inside an instance method, `$this::product()` also selects the implementation on the runtime class. A reference such as `$this::product(...)` creates a callable without invoking it.
 
 ## Examples
 
