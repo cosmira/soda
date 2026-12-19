@@ -183,6 +183,19 @@ final class StandardRuleBoundariesTest extends TestCase
         }
     }
 
+    public function testDirectNullsafeReflectionCallsDescribeTheirOperation(): void
+    {
+        $findings = FiveRuleFixture::findings(new NoReflection, <<<'PHP'
+            <?php
+            (new ReflectionClass($type))?->newInstanceWithoutConstructor();
+            (new ReflectionClass($type))?->getFileName();
+            PHP);
+
+        self::assertCount(2, $findings);
+        self::assertStringContainsString('skips the constructor', $findings[0]->message);
+        self::assertStringContainsString('false', $findings[1]->message);
+    }
+
     public function testAReflectorCanServeBothDiscoveryAndConstruction(): void
     {
         $findings = FiveRuleFixture::findings(new NoReflection, <<<'PHP'

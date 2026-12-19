@@ -57,22 +57,34 @@ final class NoReflection extends Check
     }
 
     /**
-     * Only a direct construction call proves that a class lookup bypasses initialization.
+     * Operation-specific advice applies only while the reflector's use is known.
      */
     private function message(Expr\New_ $node, string $type): string
     {
-        $call = $node->getAttribute('parent');
-        $name = $call instanceof Expr\MethodCall && $call->var === $node && CallableIdentity::isInvocation($call)
-            ? $call->name : null;
-        $method = $name instanceof Node\Identifier ? $name->toLowerString() : null;
-
-        return match ($method) {
+        return match ($this->directOperation($node)) {
             'newinstancewithoutconstructor'                                           => 'This skips the constructor. Check which invariants the object needs before use. Prefer a factory when you own the type.',
             'getfilename'                                                             => 'Internal PHP types and functions can return false from getFileName(). Check that the caller handles it before using the path.',
             'getparameters', 'getnumberofparameters', 'getnumberofrequiredparameters' => 'Check the callable signature with optional and variadic parameters. A parameter count alone cannot show which arguments are required.',
             'getattributes'                                                           => 'Check what happens when no attributes match or a repeatable attribute appears twice.',
             default                                                                   => $this->lookup($type),
         };
+    }
+
+    /**
+     * A first-class callable or indirect use does not execute an operation on the new reflector.
+     */
+    private function directOperation(Expr\New_ $node): ?string
+    {
+        $attributes = $node->getAttributes();
+        if (! (($attributes['parent'] ?? null) instanceof Expr\MethodCall)
+            && ! (($attributes['parent'] ?? null) instanceof Expr\NullsafeMethodCall)) {
+            return null;
+        }
+
+        $call = $attributes['parent'];
+        $name = $call->var === $node && CallableIdentity::isInvocation($call) ? $call->name : null;
+
+        return $name instanceof Node\Identifier ? $name->toLowerString() : null;
     }
 
     /**
