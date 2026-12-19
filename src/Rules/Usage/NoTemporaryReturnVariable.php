@@ -117,17 +117,18 @@ final class NoTemporaryReturnVariable extends Check
     {
         $comment = $statement->getDocComment()?->getText() ?? '';
         $comment = preg_replace('/^\h*\*\h?/m', '', str_replace(["\r\n", "\r"], "\n", $comment)) ?? $this->failDocblock();
-        if (preg_match_all('~^\h*(?:/\*\*\h*)?@(?:phpstan-|psalm-)?var\s+(.+?)(?=\n[ \t]*@[a-zA-Z]|\*/|\z)~ms', $comment, $annotations) === false) {
+
+        $pattern = <<<'REGEX'
+            ~^\h*(?:/\*\*\h*)?@(?:phpstan-|psalm-)?var\s++
+            (?=\??[a-zA-Z_\x80-\xff\\]|-?[0-9]|['"(]|\$this\b)
+            (.+?)(?=\n\h*@[a-zA-Z]|\*/|\z)~msx
+            REGEX;
+        if (preg_match_all($pattern, $comment, $annotations, PREG_SET_ORDER) === false) {
             $this->failDocblock();
         }
 
-        foreach ($annotations[1] as $annotation) {
-            $hasType = preg_match('/^(?:\??[a-zA-Z_\x80-\xff\\\\]|-?[0-9]|[\'"(]|\$this\b)/', $annotation);
-            if ($hasType === false) {
-                $this->failDocblock();
-            }
-
-            if ($hasType === 1 && $this->doesAnnotationTarget($annotation, $variable)) {
+        foreach (array_column($annotations, 1) as $annotation) {
+            if ($this->doesAnnotationTarget($annotation, $variable)) {
                 return true;
             }
         }
@@ -142,7 +143,7 @@ final class NoTemporaryReturnVariable extends Check
      */
     private function doesAnnotationTarget(string $annotation, string $variable): bool
     {
-        $typeSource = preg_replace('/\'(?:[^\'\\\\]|\\\\.)*\'|"(?:[^"\\\\]|\\\\.)*"/s', "'literal'", $annotation) ?? $this->failDocblock();
+        $typeSource = preg_replace('/\'(?:[^\'\\\\]++|\\\\.)*+\'|"(?:[^"\\\\]++|\\\\.)*+"/s', "'literal'", $annotation) ?? $this->failDocblock();
         $depth = 0;
         foreach (PhpToken::tokenize('<?php '.$typeSource) as $token) {
             if ($token->id === T_VARIABLE && $depth === 0 && $token->text !== '$this') {

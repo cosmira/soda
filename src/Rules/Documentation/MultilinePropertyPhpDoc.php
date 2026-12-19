@@ -137,7 +137,7 @@ final class MultilinePropertyPhpDoc extends Check
      */
     private function annotationTarget(string $annotation): ?string
     {
-        $typeSource = preg_replace('/\'(?:[^\'\\\\]|\\\\.)*\'|"(?:[^"\\\\]|\\\\.)*"/s', "'literal'", $annotation) ?? $this->failDocblock();
+        $typeSource = preg_replace('/\'(?:[^\'\\\\]++|\\\\.)*+\'|"(?:[^"\\\\]++|\\\\.)*+"/s', "'literal'", $annotation) ?? $this->failDocblock();
         $depth = 0;
         foreach (PhpToken::tokenize('<?php '.$typeSource) as $token) {
             if ($token->id === T_VARIABLE && $depth === 0 && $token->text !== '$this') {

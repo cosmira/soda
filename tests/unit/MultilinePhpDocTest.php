@@ -53,6 +53,16 @@ final class MultilinePhpDocTest extends TestCase
         }
     }
 
+    #[TestWith([NoTemporaryReturnVariable::class, 'function run() { /** @var %s $item */ $item = load(); return $item; }'])]
+    #[TestWith([MultilinePropertyPhpDoc::class, "class A { /**\n * Configuration.\n * @param %s \$item\n */ function __construct(public \$item) {} }"])]
+    public function testLongQuotedShapeKeysDoNotExhaustTheRegexStack(string $rule, string $body): void
+    {
+        $type = "array{'".str_repeat('x', 50000)."': int}";
+        $source = '<?php '.sprintf($body, $type);
+
+        self::assertSame([], FiveRuleFixture::findings(new $rule, $source));
+    }
+
     #[TestWith([NoNumericArrayIndex::class, '/** @param array{int,%s} $row */ function render(array $row) { return $row[0].$row[1]; }'])]
     #[TestWith([NoDeprecatedClassConstants::class, 'class A { /** @deprecated %s */ const OLD = 1; } echo A::OLD;'])]
     #[TestWith([NoTemporaryReturnVariable::class, 'function run() { /** @var %s $item */ $item = load(); return $item; }'])]

@@ -85,6 +85,22 @@ PHP,
         }
     }
 
+    public function testAnEmptyTagCannotConsumeTheFollowingTypeAssertion(): void
+    {
+        $source = <<<'PHP'
+function run() {
+    /**
+     * @var
+     * @phpstan-var list<string> $result
+     */
+    $result = load();
+    return $result;
+}
+PHP;
+
+        self::assertSame([], $this->violations($source));
+    }
+
     /** @return list<Violation> */
     private function violations(string $source): array
     {
