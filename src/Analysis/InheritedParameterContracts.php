@@ -381,7 +381,7 @@ final readonly class InheritedParameterContracts
                 continue;
             }
 
-            if (isset($signature['required'], $signature['reads'])) {
+            if (array_key_exists('required', $signature) && array_key_exists('reads', $signature)) {
                 yield $signature;
             }
         }
@@ -416,13 +416,13 @@ final readonly class InheritedParameterContracts
      */
     private function signature(string $type, string $method, array &$cache = []): array
     {
-        if (! isset($this->types[$type])) {
+        if (! array_key_exists($type, $this->types)) {
             return $this->nativeSignature($type, $method);
         }
 
         $declaration = $this->types[$type];
         $methods = $declaration['methods'];
-        if (isset($methods[$method])) {
+        if (array_key_exists($method, $methods)) {
             return ['origin' => $type.'::'.$method] + $methods[$method];
         }
 

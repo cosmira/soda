@@ -68,6 +68,12 @@ final class NoNumericArrayIndexTest extends TestCase
         yield 'long literal conflict' => ['/** @param array{string, int} $row @phpstan-param array{\''.str_repeat('a', 20000).'\', int} $row */ function render(array $row) { return $row[0].$row[1]; }', 0];
         yield 'escaped quote in conflicting literal' => ['/** @param array{string, int} $row @phpstan-param array{"a\"@b", int} $row */ function render(array $row) { return $row[0].$row[1]; }', 0];
         yield 'explicit tuple' => ['/** @param array{0: string, 1: int} $row */ function render(array $row) { return $row[1].$row[0]; }', 1];
+        yield 'quoted positions' => [$doc.'function render(array $row) { return $row["0"].$row["1"]; }', 1];
+        yield 'same position in both notations' => [$doc.'function render(array $row) { return $row[0].$row["0"]; }', 0];
+        yield 'array access can distinguish offset types' => [$doc.'function render(ArrayAccess $row) { return $row["0"].$row["1"]; }', 0];
+        foreach (['01', '-0', '+1', '1.0', '1e0', (string) PHP_INT_MAX, PHP_INT_MAX.'0'] as $key) {
+            yield 'non-position '.$key => [$doc.'function render(array $row) { return $row[0].$row[1].$row["'.$key.'"]; }', 0];
+        }
         yield 'method' => ['class View { '.$doc.'public function render(array $row) { return $row[0].$row[1]; } }', 1];
         yield 'list' => ['/** @param list<string> $row */ function render(array $row) { return $row[0].$row[1]; }', 0];
         yield 'unknown' => ['function render(array $row) { return $row[0].$row[1]; }', 0];
@@ -127,6 +133,8 @@ final class NoNumericArrayIndexTest extends TestCase
         yield 'PHPStan return' => [str_replace('@return', '@phpstan-return', self::localResult($tuple, $read)), 1];
         yield 'conflicting Psalm return' => [self::localResult($tuple.' @psalm-return list<Pattern>', $read), 0];
         yield 'local list' => [self::localResult('list<Pattern|TextObject>|null', $read), 0];
+        yield 'quoted local position' => [self::localResult($tuple, str_replace('$target[1]', '$target["1"]', $read)), 1];
+        yield 'non-contiguous return indexes' => [self::localResult('array{0: Pattern, 2: TextObject}|null', $read), 0];
         yield 'repeated local position' => [self::localResult($tuple, str_replace('$target[1]', '$target[0]', $read)), 0];
         yield 'dynamic local position' => [self::localResult($tuple, str_replace('$target[1]', '$target[$index]', $read)), 0];
         yield 'reassigned local result' => [self::localResult($tuple, '$target = load(); '.$read), 0];

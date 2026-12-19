@@ -134,7 +134,7 @@ final class BehaviorComposition
      */
     private function surface(string $name, array $types, array $seen = []): array
     {
-        if (isset($this->surfaces[$name])) {
+        if (array_key_exists($name, $this->surfaces)) {
             return $this->surfaces[$name];
         }
 
@@ -315,7 +315,7 @@ final class BehaviorComposition
         $methods = $base['methods'];
         foreach ($selected as $method => $candidates) {
             $concrete = array_filter($candidates, static fn (array $body): bool => ! $body['abstract']);
-            if ($concrete !== [] && ! isset($own[$method]) && ! $this->hasSingleImplementation($concrete)) {
+            if ($concrete !== [] && ! array_key_exists($method, $own) && ! $this->hasSingleImplementation($concrete)) {
                 $base['unknown'][] = 'trait method conflict '.$method;
 
                 continue;

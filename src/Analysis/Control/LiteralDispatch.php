@@ -86,7 +86,7 @@ final class LiteralDispatch
             }
 
             [$left, $right, $inverted] = $comparison;
-            if ($inverted || ($selector !== null && $selector->name !== $left->name)) {
+            if ($inverted || ($selector !== null && $this->selectorName($selector) !== $this->selectorName($left))) {
                 return null;
             }
 
@@ -118,11 +118,21 @@ final class LiteralDispatch
             [$left, $right] = [$right, $left];
         }
 
-        if (! $left instanceof Expr\Variable || ! is_string($left->name) || $this->literal($right) === null) {
+        if (! $left instanceof Expr\Variable || $this->selectorName($left) === null || $this->literal($right) === null) {
             return null;
         }
 
         return [$left, $right, str_starts_with($condition->getOperatorSigil(), '!')];
+    }
+
+    /**
+     * Compare the binding itself, not the identity of two literal name nodes.
+     */
+    private function selectorName(Expr\Variable $variable): ?string
+    {
+        $name = $variable->name instanceof Node\Scalar\String_ ? $variable->name->value : $variable->name;
+
+        return is_string($name) ? $name : null;
     }
 
     /**

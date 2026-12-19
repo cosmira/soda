@@ -235,7 +235,7 @@ final class Cohesion
 
             $composed = $this->connections($surface);
             $views[$name] = array_replace($type, ['declared' => $declared, 'composed' => $composed]);
-            if (isset($classes[$name])) {
+            if (array_key_exists($name, $classes)) {
                 $classes[$name] = array_replace($classes[$name], $composed['metrics']);
             }
         }
@@ -258,7 +258,7 @@ final class Cohesion
         $seen = [];
         while ($ancestor['parent'] !== null) {
             $name = strtolower($ancestor['parent']);
-            if (array_key_exists($name, $seen) || ! isset($types[$name])) {
+            if (array_key_exists($name, $seen) || ! array_key_exists($name, $types)) {
                 break;
             }
 

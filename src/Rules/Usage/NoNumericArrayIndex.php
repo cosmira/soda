@@ -14,7 +14,7 @@ use Cosmira\Soda\Reporting\Violation;
 use PhpParser\Node;
 use PhpParser\Node\Expr;
 use PhpParser\Node\FunctionLike;
-use PhpParser\Node\Scalar\Int_;
+use PhpParser\Node\Scalar;
 use PhpParser\Node\Stmt\Class_;
 
 /** Review repeated positional fields only when an explicit tuple contract establishes them. */
@@ -429,11 +429,7 @@ final class NoNumericArrayIndex extends Check
                 $this->failDocblock();
             }
 
-            if ($found === 0) {
-                return [];
-            }
-
-            if (isset($parts[1]) && (int) $parts[1] !== $index) {
+            if ($found === 0 || (int) ($parts[1] ?? $index) !== $index) {
                 return [];
             }
 
@@ -496,11 +492,18 @@ final class NoNumericArrayIndex extends Check
             return false;
         }
 
-        if (! $node->dim instanceof Int_ || ! in_array($node->dim->value, $positions, true)) {
+        $dim = $node->dim;
+        if (! $dim instanceof Scalar || ! property_exists($dim, 'value') || (! is_int($dim->value) && ! is_string($dim->value))) {
             return false;
         }
 
-        $reads[$node->dim->value] ??= $node->getStartLine();
+        // Let PHP normalize integer strings while preserving keys such as "01".
+        $position = $positions[$dim->value] ?? null;
+        if ($position === null) {
+            return false;
+        }
+
+        $reads[$position] ??= $node->getStartLine();
 
         return true;
     }

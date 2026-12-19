@@ -162,7 +162,7 @@ final class NoRepeatedCompoundConditions extends Check
             $origins = $owner['propertyOrigins'];
             $blocked = $owner['blockedReads'];
             $origin = $origins[$property] ?? null;
-            if ($origin === null || isset($blocked[$property])) {
+            if ($origin === null || array_key_exists($property, $blocked)) {
                 return null;
             }
 

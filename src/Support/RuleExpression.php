@@ -310,7 +310,7 @@ final class RuleExpression
      */
     private function compile(stdClass $node): Closure
     {
-        if (isset($node->field)) {
+        if (property_exists($node, 'field')) {
             /** @var Comparison $node */
             return $this->comparison($node);
         }

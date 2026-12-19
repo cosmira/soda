@@ -220,7 +220,7 @@ trait CollectsDesignFacts
         $methods = $metrics['methods'];
         $extras = [];
         foreach ((new CognitiveComplexity)->collect($nodes) as $name => $cognitive) {
-            if (isset($methods[$name])) {
+            if (array_key_exists($name, $methods)) {
                 $methods[$name] += $cognitive;
 
                 continue;
