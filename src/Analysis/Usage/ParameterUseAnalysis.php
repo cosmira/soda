@@ -99,7 +99,7 @@ final readonly class ParameterUseAnalysis
         $finally = $this->scan($node->finally->stmts, $state);
 
         $jumps = $finally['continues'] ? $joined['jumps'] ?? [] : [];
-        $outgoing = array_map(static fn (bool $alive): bool => $alive && $finally['alive'], $jumps);
+        $outgoing = $finally['alive'] ? $jumps : array_fill_keys(array_keys($jumps), false);
 
         return $this->mergeJumps([
             'jumps'     => $finally['jumps'] ?? [],

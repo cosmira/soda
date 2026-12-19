@@ -506,6 +506,9 @@ final class NoUnusedParametersTest extends TestCase
         yield 'loop condition nonzero requires entry' => ['while (1) { $input = 1; break; } return $input;', 1];
         yield 'loop condition do repeats until break' => ['do { if (stop()) { $input = 1; break; } } while (true); return $input;', 1];
         yield 'loop condition do tests after body' => ['do { consume($input); } while (false);', 0];
+        yield 'finally preserves continue to the loop step' => ['for (; ready(); consume($input)) { try { continue; } finally { audit(); } }', 0];
+        yield 'finally cannot revive overwritten input on continue' => ['for (; ready(); consume($input)) { try { $input = 1; continue; } finally { audit(); } }', 1];
+        yield 'return in finally cancels continue' => ['for (; ready(); consume($input)) { try { continue; } finally { return; } }', 1];
         yield 'loop step after jump through finally' => ['for (; ready(); consume($input)) { try { continue; } finally { $input = 1; } }', 1];
         yield 'loop step skipped by throw' => ['for (; ready(); consume($input)) { throw new Exception; }', 1];
         yield 'loop step conditional continue bypasses return' => ['for (; ready(); consume($input)) { if (skip()) { $input = 1; continue; } return; }', 1];
