@@ -54,14 +54,7 @@ final readonly class ParameterUseAnalysis
         }
 
         if (in_array($kind, ['Stmt_Break', 'Stmt_Continue'], true)) {
-            $level = get_object_vars($node)['num']->value ?? 1;
-            if (! is_int($level)) {
-                return $state;
-            }
-
-            $target = $kind === 'Stmt_Continue' ? -$level : $level;
-
-            return ['alive' => false, 'used' => false, 'continues' => false, 'jumps' => [$target => $state['alive']]];
+            return $this->jump($node, $kind, $state);
         }
 
         if ($node instanceof Stmt\Foreach_) {
@@ -81,6 +74,27 @@ final readonly class ParameterUseAnalysis
         }
 
         return $node instanceof Expr ? $this->expression($node, $state) : $this->children($node, $state);
+    }
+
+    /**
+     * An omitted level targets the nearest loop or switch. Negative keys track continues.
+     *
+     * @param State $state
+     *
+     * @return State
+     */
+    private function jump(Node $node, string $kind, array $state): array
+    {
+        $operand = $this->operands(get_object_vars($node)['num'] ?? null)[0] ?? null;
+        $levels = $operand === null ? ['value' => 1] : get_object_vars($operand);
+        if (! is_int($levels['value'] ?? null)) {
+            return $state;
+        }
+
+        $level = $levels['value'];
+        $target = $kind === 'Stmt_Continue' ? -$level : $level;
+
+        return ['alive' => false, 'used' => false, 'continues' => false, 'jumps' => [$target => $state['alive']]];
     }
 
     /**
