@@ -10,11 +10,21 @@ use Cosmira\Soda\Analysis\Runner;
 use Cosmira\Soda\Analysis\SourceCommentIssueScanner;
 use Cosmira\Soda\Rules\Structure\NoCommentedOutCode;
 use Cosmira\Soda\Rules\Structure\NoTodoFixmeComments;
+use Cosmira\Soda\Tests\FiveRuleFixture;
 use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
 
 final class SourceCommentIssueScannerTest extends TestCase
 {
+    public function testRuleReportsTheMarkerAfterAnInlineExample(): void
+    {
+        $source = '<?php // Example ``show(`TODO`)``. FIXME: retry next.';
+        $issues = FiveRuleFixture::findings(new NoTodoFixmeComments, $source);
+
+        self::assertCount(1, $issues);
+        self::assertStringStartsWith('FIXME comment:', $issues[0]->message);
+    }
+
     #[TestWith([NoTodoFixmeComments::class, 'TODO remove fallback'])]
     #[TestWith([NoCommentedOutCode::class, '$job->retry();'])]
     public function testFailedCommentScanReportsTheParserError(string $rule, string $comment): void
@@ -69,6 +79,9 @@ PHP;
         $this->assertSame(4, $issues['todoFixme'][1]['line']);
     }
 
+    #[TestWith(['// Double-tick example ``show(`TODO`)``. FIXME: retry next.', ['FIXME']])]
+    #[TestWith(['// A longer run ``example ``` TODO ``.', []])]
+    #[TestWith(['// Unclosed inline quote `` TODO: real task.', ['TODO']])]
     #[TestWith(['// See `TODO: migrate` in the example.', []])]
     #[TestWith(['/** @var Domain\Todo $todo */', []])]
     #[TestWith(['// Use Todo::class to find the workflow.', []])]
