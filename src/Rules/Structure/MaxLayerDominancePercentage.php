@@ -72,20 +72,19 @@ final class MaxLayerDominancePercentage extends Check
      *
      * @param array<string, FileMetrics> $files
      *
-     * @return array<string, array{file: string, fileCount: int, roleCounts: array<string, int>}>
+     * @return array<string, array{file: string, fileCount: int, roleCounts: non-empty-array<string, int>}>
      */
     private function aggregate(array $files): array
     {
         $directories = [];
         foreach ($files as $file => $metrics) {
             $directory = dirname($file);
-            $directories[$directory] ??= [
+            $row = $directories[$directory] ?? [
                 'file'       => $file,
                 'fileCount'  => 0,
                 'roleCounts' => [],
             ];
 
-            $row = $directories[$directory];
             $row['fileCount']++;
             $role = $this->fileRole($metrics['classes']);
             $counts = $row['roleCounts'];
@@ -143,30 +142,28 @@ final class MaxLayerDominancePercentage extends Check
     /**
      * Report unexpected architectural-role dominance in a sufficiently large directory.
      *
-     * @param array{file: string, fileCount: int, roleCounts: array<string, int>} $summary
+     * @param array{file: string, fileCount: int, roleCounts: non-empty-array<string, int>} $summary
      */
     private function violationForDirectory(string $directory, array $summary): ?Violation
     {
-        $shouldReportDirectory = $this->shouldReportDirectory($summary);
-        if (! $shouldReportDirectory) {
+        if (! $this->shouldReportDirectory($summary)) {
             return null;
         }
 
-        [$dominantRole, $dominantCount] = $this->dominantRole($summary['roleCounts']);
+        $otherRoles = $summary['roleCounts'];
+        arsort($otherRoles);
+        $dominantRole = array_key_first($otherRoles);
         $isExpectedLayer = $dominantRole === self::PLAIN_ROLE || $this->isDirectoryNamedAfterRole($directory, $dominantRole);
 
         if ($isExpectedLayer) {
             return null;
         }
 
-        $share = ($dominantCount / $summary['fileCount']) * 100;
+        $share = (array_shift($otherRoles) / $summary['fileCount']) * 100;
 
         if ($share < $this->threshold) {
             return null;
         }
-
-        $otherRoles = $summary['roleCounts'];
-        unset($otherRoles[$dominantRole]);
 
         return new Violation(rule: $this->id(), file: $summary['file'], value: (int) round($share), threshold: $this->threshold, class: $directory, message: sprintf(
             'Directory naming convention: %s suffix appears in %.1f%% of %d PHP files in %s; other roles: %s. This does not measure dependency direction.',
@@ -181,7 +178,7 @@ final class MaxLayerDominancePercentage extends Check
     /**
      * Check that the directory has enough files for a meaningful dominance measurement.
      *
-     * @param array{file: string, fileCount: int, roleCounts: array<string, int>} $summary
+     * @param array{file: string, fileCount: int, roleCounts: non-empty-array<string, int>} $summary
      */
     private function shouldReportDirectory(array $summary): bool
     {
@@ -189,21 +186,6 @@ final class MaxLayerDominancePercentage extends Check
         unset($roles[self::PLAIN_ROLE]);
 
         return $summary['fileCount'] >= max(1, $this->minFiles) && count($roles) > 1;
-    }
-
-    /**
-     * Select the most frequent architectural role and its file count.
-     *
-     * @param array<string, int> $roleCounts
-     *
-     * @return array{0: string, 1: int}
-     */
-    private function dominantRole(array $roleCounts): array
-    {
-        arsort($roleCounts);
-        $role = array_key_first($roleCounts) ?? self::PLAIN_ROLE;
-
-        return [$role, $roleCounts[$role] ?? 0];
     }
 
     /**
@@ -229,7 +211,6 @@ final class MaxLayerDominancePercentage extends Check
      */
     private function otherRoles(array $roleCounts): string
     {
-        arsort($roleCounts);
         $parts = [];
 
         foreach ($roleCounts as $role => $count) {

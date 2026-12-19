@@ -14,6 +14,15 @@ use PHPUnit\Framework\TestCase;
 
 final class MaxLayerDominancePercentageTest extends TestCase
 {
+    public function testTiedSecondaryRolesKeepTheirFirstAppearance(): void
+    {
+        $result = $this->evaluate(['threshold' => 50, 'min_files' => 4], [
+            'Controller', 'UserService', 'Job', 'UserService', 'UserService', 'UserService', 'Model', 'Model',
+        ]);
+
+        self::assertStringContainsString('Model=2, Controller=1, Job=1', $result->violations->first()->message);
+    }
+
     public function testReportsLayerMixingWhenNonPlainTypeDominatesDirectory(): void
     {
         $result = $this->evaluate(

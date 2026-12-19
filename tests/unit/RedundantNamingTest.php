@@ -11,6 +11,12 @@ use PHPUnit\Framework\TestCase;
 
 final class RedundantNamingTest extends TestCase
 {
+    public function testFunctionsAndMethodsStayInDeclarationOrder(): void
+    {
+        $facts = $this->parseNaming('<?php namespace Demo; function before() {} class Box { function open() {} } function after() {}');
+        self::assertSame(['Demo\before', 'Demo\Box::open', 'Demo\after'], array_column($facts['methods'], 'name'));
+    }
+
     use ParsesPhpSnippets;
 
     private function parseAndAnalyse(string $code): array

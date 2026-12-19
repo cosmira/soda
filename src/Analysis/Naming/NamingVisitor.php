@@ -25,6 +25,7 @@ use PhpParser\Node\Stmt\Trait_;
  * @internal
  *
  * @phpstan-import-type NamingFacts from FileFacts
+ * @phpstan-import-type NamingMethod from FileFacts
  * @phpstan-import-type NamingType from FileFacts
  */
 final class NamingVisitor extends FactVisitor
@@ -44,15 +45,18 @@ final class NamingVisitor extends FactVisitor
     ];
 
     /**
-     * Naming facts accumulated while traversing class and callable declarations.
+     * Named classes and traits in source order, including conditional duplicates.
      *
-     * @var NamingFacts
+     * @var list<array{class: string, line: int}>
      */
-    private array $result = [
-        'classes' => [],
-        'methods' => [],
-        'types'   => [],
-    ];
+    private array $classes = [];
+
+    /**
+     * Functions and methods share declaration order for diagnostics.
+     *
+     * @var list<NamingMethod>
+     */
+    private array $methods = [];
 
     /**
      * Type declarations indexed for inherited naming-contract resolution.
@@ -73,14 +77,13 @@ final class NamingVisitor extends FactVisitor
             return;
         }
 
-        if ($node instanceof ClassMethod) {
-            $this->enterMethod($node);
-
-            return;
-        }
-
-        if ($node instanceof Function_) {
-            $this->enterFunction($node);
+        $method = match (true) {
+            $node instanceof ClassMethod => $this->method($node),
+            $node instanceof Function_   => NamingMethodFacts::fromFunction($node),
+            default                      => null,
+        };
+        if ($method !== null) {
+            $this->methods[] = $method;
         }
     }
 
@@ -128,15 +131,8 @@ final class NamingVisitor extends FactVisitor
             'traits'             => [],
             'traitsResolved'     => true,
         ];
-        $isInterface = $node instanceof Interface_;
-
-        if (! $isInterface) {
-            $classes = $this->result['classes'];
-            $classes[] = [
-                'class' => $name,
-                'line'  => $node->getStartLine(),
-            ];
-            $this->result['classes'] = $classes;
+        if (! $node instanceof Interface_) {
+            $this->classes[] = ['class' => $name, 'line' => $node->getStartLine()];
         }
     }
 
@@ -186,43 +182,22 @@ final class NamingVisitor extends FactVisitor
     }
 
     /**
-     * Enter method using the current analysis state.
+     * Interface signatures and magic methods have externally fixed names.
+     *
+     * @return NamingMethod|null
      */
-    private function enterMethod(ClassMethod $node): void
+    private function method(ClassMethod $node): ?array
     {
-        $methodName = $node->name->toString();
-        if (in_array($methodName, self::MAGIC_METHODS, true)) {
-            return;
-        }
-
         $owner = $node->getAttribute(self::PARENT_ATTRIBUTE);
-        if ($owner instanceof Interface_) {
-            return;
+        if ($owner instanceof Interface_ || in_array($node->name->toString(), self::MAGIC_METHODS, true)) {
+            return null;
         }
 
         $class = $this->isNamingType($owner) ? ($owner->namespacedName ?? $owner->name)?->toString() : null;
-
-        $methods = $this->result['methods'];
         $method = NamingMethodFacts::fromClassMethod($node, $class);
         $method['declarationStart'] = $node->getStartFilePos();
-        $methods[] = $method;
-        $this->result['methods'] = $methods;
-    }
 
-    /**
-     * Enter function using the current analysis state.
-     */
-    private function enterFunction(Function_ $node): void
-    {
-        $methodResult = NamingMethodFacts::fromFunction($node);
-
-        if ($methodResult === null) {
-            return;
-        }
-
-        $methods = $this->result['methods'];
-        $methods[] = $methodResult;
-        $this->result['methods'] = $methods;
+        return $method;
     }
 
     /**
@@ -232,9 +207,7 @@ final class NamingVisitor extends FactVisitor
      */
     public function facts(): array
     {
-        $this->result['types'] = array_values($this->types);
-
-        return $this->result;
+        return ['classes' => $this->classes, 'methods' => $this->methods, 'types' => array_values($this->types)];
     }
 
     /**

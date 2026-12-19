@@ -11,10 +11,8 @@ use Cosmira\Soda\Reporting\Rule;
 use Cosmira\Soda\Reporting\Violation;
 use PhpParser\Comment\Doc;
 use PhpParser\Node;
-use PhpParser\Node\Stmt\ClassConst;
 use PhpParser\Node\Stmt\ClassLike;
 use PhpParser\Node\Stmt\ClassMethod;
-use PhpParser\Node\Stmt\Property;
 use PhpParser\NodeFinder;
 
 /**
@@ -103,45 +101,21 @@ final class NoVacuousDocblocks extends Check
         $owner = $class->name?->toString() ?? 'anonymous@'.$class->getStartLine();
 
         foreach ($class->getProperties() as $property) {
-            yield from $this->propertyViolations($file, $owner, $property);
+            foreach ($property->props as $item) {
+                $name = $item->name->toString();
+                yield from $this->violations($file, $owner, $property, $name, '$'.$name);
+            }
         }
 
         foreach ($class->getConstants() as $constant) {
-            yield from $this->constantViolations($file, $owner, $constant);
+            foreach ($constant->consts as $item) {
+                $name = $item->name->toString();
+                yield from $this->violations($file, $owner, $constant, $name, $name);
+            }
         }
 
         foreach ($class->getMethods() as $method) {
             yield from $this->methodViolations($file, $owner, $method);
-        }
-    }
-
-    /**
-     * Inspect each name declared by one property statement.
-     *
-     * @throws ParserException
-     *
-     * @return iterable<Violation>
-     */
-    private function propertyViolations(FileFacts $file, string $owner, Property $property): iterable
-    {
-        foreach ($property->props as $item) {
-            $name = $item->name->toString();
-            yield from $this->violations($file, $owner, $property, $name, '$'.$name);
-        }
-    }
-
-    /**
-     * Inspect each name declared by one constant statement.
-     *
-     * @throws ParserException
-     *
-     * @return iterable<Violation>
-     */
-    private function constantViolations(FileFacts $file, string $owner, ClassConst $constant): iterable
-    {
-        foreach ($constant->consts as $item) {
-            $name = $item->name->toString();
-            yield from $this->violations($file, $owner, $constant, $name, $name);
         }
     }
 

@@ -11,6 +11,16 @@ use PHPUnit\Framework\TestCase;
 
 final class NoVacuousDocblocksTest extends TestCase
 {
+    public function testGroupedDeclarationsKeepEachMemberLabel(): void
+    {
+        $source = '<?php class Box { /** Stores values. */ const A = 1, B = 2; /** Stores values. */ public $x, $y; }';
+        $findings = FiveRuleFixture::findings($this->rule(), $source);
+        self::assertSame(['$x', '$y', 'A', 'B'], array_map(
+            static fn ($finding) => explode(' ', $finding->message)[2],
+            $findings,
+        ));
+    }
+
     public function testReportsDescriptionsBuiltOnlyFromFillerWords(): void
     {
         $violations = CheckFixture::run([$this->rule()], [$this->fixture() => []]);
