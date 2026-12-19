@@ -87,13 +87,17 @@ final class PreferNullCoalesceAssignment extends Check
      */
     private function isInput(Expr\Variable $variable): bool
     {
-        $scope = $variable->getAttribute(self::PARENT);
-        while ($scope !== null && ! $scope instanceof FunctionLike) {
-            $scope = $scope->getAttribute(self::PARENT);
+        $node = $variable;
+        while (! $node instanceof FunctionLike) {
+            $links = $node->getAttributes();
+            if (! (($links[self::PARENT] ?? null) instanceof Node)) {
+                return false;
+            }
+
+            $node = $links[self::PARENT];
         }
 
-        return $scope instanceof FunctionLike && is_string($variable->name)
-            && $this->input($scope, $variable->name) !== null;
+        return is_string($variable->name) && $this->input($node, $variable->name) !== null;
     }
 
     /**
@@ -125,11 +129,11 @@ final class PreferNullCoalesceAssignment extends Check
     private function hasArrayBinding(Assign $assignment, string $name): bool
     {
         $owner = $assignment->getAttributes();
-        if (! (($owner[self::PARENT] ?? null) instanceof Node\Stmt\Expression)) {
+        $statement = $owner[self::PARENT] ?? null;
+        if (! $statement instanceof Node || $statement->getType() !== 'Stmt_Expression') {
             return false;
         }
 
-        $statement = $owner[self::PARENT];
         $links = $statement->getAttributes();
         if (! (($links[self::PARENT] ?? null) instanceof FunctionLike)) {
             return false;

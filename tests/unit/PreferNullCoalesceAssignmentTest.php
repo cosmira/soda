@@ -38,7 +38,8 @@ final class PreferNullCoalesceAssignmentTest extends TestCase
         yield 'array dimension' => ['function initialize(array $cache) { $cache["key"] = $cache["key"] ?? []; }', 1];
         yield 'variable name may invoke string conversion' => ['$$name = $$name ?? 2;', 0];
         yield 'static property name may invoke string conversion' => ['Record::$$name = Record::$$name ?? 2;', 0];
-        yield 'simple class variable' => ['$class::$key = $class::$key ?? 2;', 1];
+        yield 'autoload can change the class variable even with a literal fallback' => ['$class::$key = $class::$key ?? 2;', 0];
+        yield 'fallback can change the static property owner' => ['function target($class) { $class::$key = $class::$key ?? switchOwner($class); }', 0];
         yield 'class conversion may invoke user code' => ['((string) $name)::$key = ((string) $name)::$key ?? 2;', 0];
         yield 'concatenation may invoke user code' => ['("Prefix".$name)::$key = ("Prefix".$name)::$key ?? 2;', 0];
         yield 'fixed static property' => ['Record::$key = Record::$key ?? 2;', 1];

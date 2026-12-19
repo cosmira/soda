@@ -46,9 +46,8 @@ final readonly class StateWriteSearch
             $node instanceof Expr\Variable            => ! is_string($node->name),
             $node instanceof Expr\PropertyFetch       => ! self::isPlainProperty($node),
             $node instanceof Expr\ArrayDimFetch       => ! self::isInertArrayTarget($node),
-            $node instanceof Expr\StaticPropertyFetch => $node->name instanceof Expr
-                || ($node->class instanceof Expr && (! $node->class instanceof Expr\Variable || ! is_string($node->class->name))),
-            default => true,
+            $node instanceof Expr\StaticPropertyFetch => $node->name instanceof Expr || $node->class instanceof Expr,
+            default                                   => true,
         };
     }
 
