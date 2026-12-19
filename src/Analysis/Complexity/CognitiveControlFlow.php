@@ -87,14 +87,15 @@ trait CognitiveControlFlow
         $pending = [];
         $leaves = [];
         $previous = null;
-        $cursor = $node;
-        while (true) {
-            $kind = $this->operator($cursor);
-            if ($cursor instanceof Expr\BinaryOp && $kind !== null) {
+        for ($cursor = $node; ; $cursor = $operator->right) {
+            while ($cursor instanceof Expr\BinaryOp) {
+                $kind = $this->operator($cursor);
+                if ($kind === null) {
+                    break;
+                }
+
                 $pending[] = [$cursor, $kind];
                 $cursor = $cursor->left;
-
-                continue;
             }
 
             $leaves[] = $cursor;
@@ -107,8 +108,6 @@ trait CognitiveControlFlow
                 $this->record($operator, 1, 'boolean '.$kind.' sequence');
                 $previous = $kind;
             }
-
-            $cursor = $operator->right;
         }
 
         foreach ($leaves as $leaf) {

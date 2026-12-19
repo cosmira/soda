@@ -97,13 +97,14 @@ final class CognitiveComplexity
         }
 
         $increment = $this->structuralIncrement($node, $depth);
+        $bodyDepth = $depth;
         if ($increment > 0) {
             $this->record($node, $increment, $node->getType());
+            $bodyDepth++;
         }
 
         $this->recordJump($node);
         $this->recordRecursion($node);
-        $bodyDepth = $increment > 0 ? $depth + 1 : $depth;
         $this->scanChildren($node, $depth, $bodyDepth);
     }
 
@@ -150,14 +151,9 @@ final class CognitiveComplexity
             return strtolower(CallableIdentity::name($node)) === strtolower($this->name);
         }
 
-        $calledMethod = $this->localMethodName($node);
-        if ($calledMethod === null) {
-            return false;
-        }
-
         $separator = strrpos($this->name, '::');
 
-        return $separator !== false && strtolower(substr($this->name, $separator + 2)) === $calledMethod;
+        return $separator !== false && strtolower(substr($this->name, $separator + 2)) === $this->localMethodName($node);
     }
 
     /**
@@ -171,11 +167,9 @@ final class CognitiveComplexity
             default                                                                    => null,
         };
 
-        return match (true) {
-            $name instanceof Node\Identifier     => $name->toLowerString(),
-            $name instanceof Node\Scalar\String_ => strtolower($name->value),
-            default                              => null,
-        };
+        $literal = $name instanceof Node\Scalar\String_ ? strtolower($name->value) : null;
+
+        return $name instanceof Node\Identifier ? $name->toLowerString() : $literal;
     }
 
     /**
@@ -187,12 +181,8 @@ final class CognitiveComplexity
             return $receiver->toLowerString() === 'self';
         }
 
-        if (! $receiver instanceof Expr\Variable) {
-            return false;
-        }
+        $name = $receiver instanceof Expr\Variable ? $receiver->name : null;
 
-        $name = $receiver->name instanceof Node\Scalar\String_ ? $receiver->name->value : $receiver->name;
-
-        return $name === 'this';
+        return ($name instanceof Node\Scalar\String_ ? $name->value : $name) === 'this';
     }
 }

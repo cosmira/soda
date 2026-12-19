@@ -199,7 +199,7 @@ final class AvoidRedundantNaming extends Check
             $naming = $metrics['naming'] ?? [];
             foreach ($naming['types'] ?? [] as $type) {
                 $name = strtolower($type['name']);
-                if (! ($type['unconditional'] ?? false) || ($type['ambiguous'] ?? false) || isset($index[$name])) {
+                if (! ($type['unconditional'] ?? false) || ($type['ambiguous'] ?? false) || array_key_exists($name, $index)) {
                     $excluded[$name] = true;
                 }
 

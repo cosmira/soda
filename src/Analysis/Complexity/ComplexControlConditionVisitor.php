@@ -6,6 +6,7 @@ namespace Cosmira\Soda\Analysis\Complexity;
 
 use Cosmira\Soda\Analysis\ConditionExtractor;
 use Cosmira\Soda\Analysis\FactVisitor;
+use Cosmira\Soda\Analysis\Usage\AssignmentSyntax;
 use PhpParser\Node;
 use PhpParser\Node\Expr;
 use PhpToken;
@@ -65,7 +66,7 @@ final class ComplexControlConditionVisitor extends FactVisitor
     protected function doEnterNode(Node $node): void
     {
         $condition = ConditionExtractor::extract($node);
-        if ($condition instanceof Expr && $this->hasUngroupedLogic($condition)) {
+        if ($condition instanceof Expr && $this->hasUngroupedLogic(ConditionValueGrammar::unwrap($condition))) {
             $this->occurrences[] = ['line' => $condition->getStartLine(), 'reason' => 'mixed_logic'];
         }
     }
@@ -83,9 +84,8 @@ final class ComplexControlConditionVisitor extends FactVisitor
     /**
      * Calls and other value expressions are atoms, regardless of their call depth.
      */
-    private function hasUngroupedLogic(Expr $node): bool
+    private function hasUngroupedLogic(Expr $subject): bool
     {
-        $subject = ConditionValueGrammar::unwrap($node);
         $operator = $this->logicalOperator($subject);
         if ($operator === null || ! $subject instanceof Expr\BinaryOp) {
             return false;
@@ -98,7 +98,7 @@ final class ComplexControlConditionVisitor extends FactVisitor
                 return true;
             }
 
-            if ($this->hasUngroupedLogic($child)) {
+            if ($this->hasUngroupedLogic($value)) {
                 return true;
             }
         }
@@ -118,13 +118,10 @@ final class ComplexControlConditionVisitor extends FactVisitor
             return false;
         }
 
-        if (ConditionValueGrammar::unwrap($node) === $node) {
-            return true;
-        }
-
-        $child = get_object_vars($node)['expr'] ?? null;
-
-        return $child instanceof Expr && $this->isUngrouped($child);
+        return match (true) {
+            $node instanceof Expr\BooleanNot, $node instanceof Expr\Cast, AssignmentSyntax::isAssignment($node) => $this->isUngrouped($node->expr),
+            default                                                                                             => true,
+        };
     }
 
     /**
