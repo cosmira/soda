@@ -44,7 +44,7 @@ trait ForeignUpdateEvidence
 
         $bindings = $context['bindings'];
         $binding = $bindings[$invocation['receiver']] ?? null;
-        $argument = $call->args[array_key_first($call->args)];
+        [$argument] = array_values($call->args);
         if ($binding === null || ! $argument instanceof Node\Arg || $argument->byRef || $argument->unpack) {
             return null;
         }

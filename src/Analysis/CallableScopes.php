@@ -52,7 +52,9 @@ trait CallableScopes
      */
     protected function currentMethod(): ?string
     {
-        return $this->methodScopes === [] ? null : $this->methodScopes[array_key_last($this->methodScopes)];
+        $name = end($this->methodScopes);
+
+        return $name === false ? null : $name;
     }
 
     /**
