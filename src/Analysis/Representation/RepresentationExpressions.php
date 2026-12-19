@@ -555,7 +555,7 @@ trait RepresentationExpressions
             'md5'           => [...$text, 'kind' => 'changed:string'], 'sha1' => [...$text, 'kind' => 'changed:string'],
             'hash'          => ['kind' => 'hash', 'min' => 2, 'names' => ['algo', 'data'], 'source' => 'data'],
             'array_reverse' => [...$array, 'names' => ['array', 'preserve_keys']],
-            'array_values'  => [...$array, 'kind' => self::PROFILE_VALUES], 'array_filter' => $array,
+            'array_values'  => [...$array, 'kind' => self::PROFILE_VALUES],
         ];
 
         return $contracts[$name] ?? null;

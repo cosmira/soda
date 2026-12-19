@@ -30,6 +30,8 @@ A cast to the value's existing scalar type preserves the path without counting a
 
 PHP converts a key like `"1"` to an integer and keeps `"01"` as a string. The check uses these stored key types when evaluating `array_values()`. `array_reverse()` preserves key types even when it renumbers integer keys. Dynamic or overwritten keys leave the path unresolved.
 
+The result of `array_filter()` stays unresolved because filtering can remove every key or element of a recorded type.
+
 Repeated exclusions and gaps count once toward their respective limits. The report marks coverage as truncated when a distinct entry cannot be retained.
 
 Soda follows quoted names such as `$input->{"VALUE"}()` and `$input->{"text"}`. Property names retain their case.

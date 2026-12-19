@@ -126,6 +126,24 @@ final class RepresentationChurnTest extends TestCase
         self::assertCount($expected, $report['candidates']);
     }
 
+    public function testFilterDoesNotProveRepresentationPreservation(): void
+    {
+        $report = $this->sourceReport(<<<'PHP'
+            final readonly class Rows {
+                public function __construct(private array $items) {}
+                public function all(): array { return $this->items; }
+            }
+            function run(): Rows {
+                $rows = new Rows([0, 'retained']);
+
+                return new Rows(\array_filter($rows->all()));
+            }
+            PHP);
+
+        self::assertSame([], $report['candidates']);
+        self::assertContains('No applicable exact core profile for array_filter.', array_column($report['partial'], 'reason'));
+    }
+
     public function testCrossFileInjectedPipelineReportsAnEvidencePathWithoutClaimingAViolation(): void
     {
         $files = $this->files('text');

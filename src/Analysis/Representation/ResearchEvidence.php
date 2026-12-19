@@ -205,6 +205,6 @@ final class ResearchEvidence
         return ['candidates' => array_values($this->candidates), 'partial' => array_values($this->partial),
             'excluded'       => array_values($this->excluded), 'coverage' => $this->coverage, 'limits' => $this->limits,
             'profiles'       => ['php-core-v1:trim,ltrim,rtrim,str_replace,strtolower,strtoupper',
-                'php-core-v1:strlen,md5,sha1,hash', 'php-core-v1:array_reverse,array_values,array_filter']];
+                'php-core-v1:strlen,md5,sha1,hash', 'php-core-v1:array_reverse,array_values']];
     }
 }
