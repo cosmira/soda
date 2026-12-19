@@ -625,6 +625,17 @@ final class AstTraversalTest extends TestCase
         self::assertSame($nodes[0]->finally, $returned[0]->getAttribute('parent'));
     }
 
+    public function testFileFactsRejectsAnUninitializedSyntaxField(): void
+    {
+        $statement = new Node\Stmt\Expression(new Node\Expr\Variable('value'));
+        unset($statement->expr);
+
+        $this->expectException(\LogicException::class);
+        $this->expectExceptionMessage('Missing AST field Stmt_Expression::expr.');
+
+        new FileFacts('broken.php', '', [$statement], []);
+    }
+
     public function testConnectedFileKeepsItsOriginalNodes(): void
     {
         $nodes = (new NodeTraverser(new ParentConnectingVisitor))->traverse($this->parseSnippet('class Box { function show() { send(); } }'));

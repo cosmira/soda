@@ -178,7 +178,7 @@ final readonly class FileFacts
 
             $fields = get_object_vars($node);
             foreach ($node->getSubNodeNames() as $field) {
-                $child = $fields[$field];
+                $child = $fields[$field] ?? self::nullSubNode($node, $fields, $field);
                 if ($child instanceof Node) {
                     $child = [$child];
                 }
@@ -190,6 +190,20 @@ final readonly class FileFacts
         }
 
         return true;
+    }
+
+    /**
+     * Optional syntax children are explicit nulls; a missing field is a broken node.
+     *
+     * @param array<array-key, mixed> $fields
+     */
+    private static function nullSubNode(Node $node, array $fields, string $field): null
+    {
+        if (! array_key_exists($field, $fields)) {
+            throw new \LogicException(sprintf('Missing AST field %s::%s.', $node->getType(), $field));
+        }
+
+        return null;
     }
 
     /**
