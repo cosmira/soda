@@ -80,21 +80,11 @@ final class ParameterReassignmentVisitor extends NodeVisitorAbstract
      */
     public function enterNode(Node $node): ?int
     {
-        $id = spl_object_id($node);
-        if ($node instanceof Node\FunctionLike || $node instanceof Node\Stmt\ClassLike) {
-            $this->scopes[$id] = [$this->active, $this->normalizations];
-            $this->active = $node instanceof Node\FunctionLike ? $this->parameters($node) : [];
-            $this->normalizations = $this->allowInputNormalization && $node instanceof Node\FunctionLike
-                ? $this->normalizer->assignments($node, array_filter($this->active)) : [];
-
+        if (array_key_exists(spl_object_id($node), $this->normalizations)) {
             return null;
         }
 
-        if (array_key_exists($id, $this->normalizations)) {
-            return null;
-        }
-
-        if ($node instanceof Node\Stmt && property_exists($node, 'stmts')) {
+        if ($node instanceof Node\FunctionLike || ($node instanceof Node\Stmt && property_exists($node, 'stmts'))) {
             $this->enterBlock($node);
         }
 
@@ -118,6 +108,16 @@ final class ParameterReassignmentVisitor extends NodeVisitorAbstract
         }
 
         $this->scopes[spl_object_id($node)] = [$this->active, $this->normalizations];
+        if ($node instanceof Node\FunctionLike) {
+            $this->active = $this->parameters($node);
+            $this->normalizations = $this->allowInputNormalization
+                ? $this->normalizer->assignments($node, array_filter($this->active)) : [];
+        }
+
+        if ($node instanceof Node\Stmt\ClassLike) {
+            $this->active = [];
+            $this->normalizations = [];
+        }
     }
 
     /**
@@ -226,39 +226,23 @@ final class ParameterReassignmentVisitor extends NodeVisitorAbstract
     }
 
     /**
-     * Start a fresh parameter scope and carry only explicit by-reference captures from its owner.
+     * Only explicit reference captures carry parameter bindings into a nested scope.
      *
      * @return array<string, bool>
      */
     private function parameters(Node\FunctionLike $node): array
     {
-        $parameters = $this->referenceCaptures($node);
+        $parameters = [];
+        foreach ($node instanceof Expr\Closure ? $node->uses : [] as $use) {
+            $name = $use->var->name;
+            if ($use->byRef && is_string($name) && isset($this->active[$name])) {
+                $parameters[$name] = false;
+            }
+        }
 
         foreach (CallableIdentity::inputs($node) as $name => $input) {
             if (! $input['byRef'] && ! in_array($name, $this->ignoredParameters, true)) {
                 $parameters[$name] = true;
-            }
-        }
-
-        return $parameters;
-    }
-
-    /**
-     * Carry tracked outer bindings only through explicit reference captures.
-     *
-     * @return array<string, bool>
-     */
-    private function referenceCaptures(Node\FunctionLike $node): array
-    {
-        if (! $node instanceof Expr\Closure) {
-            return [];
-        }
-
-        $parameters = [];
-        foreach ($node->uses as $use) {
-            $name = $use->var->name;
-            if ($use->byRef && is_string($name) && isset($this->active[$name])) {
-                $parameters[$name] = false;
             }
         }
 
