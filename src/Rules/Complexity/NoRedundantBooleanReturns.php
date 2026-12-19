@@ -35,8 +35,12 @@ final class NoRedundantBooleanReturns extends Check
             }
 
             $positive = $this->tryBooleanReturn($this->singleReturn($branch->stmts));
+            if ($positive === null) {
+                continue;
+            }
+
             $negative = $this->tryBooleanReturn($this->fallback($branch, $file));
-            if ($positive === null || $negative === null || $positive === $negative) {
+            if ($negative === null || $positive === $negative) {
                 continue;
             }
 
@@ -95,13 +99,9 @@ final class NoRedundantBooleanReturns extends Check
             return $this->singleReturn($branch->else->stmts);
         }
 
-        $parent = $branch->getAttribute('parent');
-        $lists = $parent instanceof Node ? get_object_vars($parent) : [$file->nodes];
-        foreach ($lists as $statements) {
-            if (! is_array($statements)) {
-                continue;
-            }
-
+        $attributes = $branch->getAttributes();
+        $lists = ($attributes['parent'] ?? null) instanceof Node ? get_object_vars($attributes['parent']) : [$file->nodes];
+        foreach (array_filter($lists, is_array(...)) as $statements) {
             $statements = array_values($statements);
             $position = array_search($branch, $statements, true);
             if (! is_int($position)) {

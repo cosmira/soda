@@ -26,6 +26,8 @@ final class NoRedundantBooleanReturnsTest extends TestCase
             ['if ($value) { return TRUE; } return FALSE;', 1],
             ['if ($value) return false; return true;', 1],
             ['if ($value) return false; /* fallback */ ; return true;', 1],
+            ['switch ($x) { case 1: if (ready()) return true; return false; }', 1],
+            ['switch ($x) { case 1: if (ready()) return true; default: return false; }', 0],
             ['while (next()) { if ($value) { return true; } return false; }', 1],
             ['$later = function () { if (ready()) { return true; } return false; };', 1],
             ['$task = new class { function run() { if (ready()) { return true; } return false; } };', 1],
@@ -46,6 +48,13 @@ final class NoRedundantBooleanReturnsTest extends TestCase
             ['if ($value) { yield true; } else { yield false; }', 0],
             ['$later = function () { if ($value) { return true; } }; return false;', 0],
         ];
+    }
+
+    public function testAdjacentReturnInAPropertyHook(): void
+    {
+        $source = '<?php class User { public bool $active { get { if (ready()) return true; return false; } } }';
+
+        self::assertCount(1, FiveRuleFixture::findings(new NoRedundantBooleanReturns, $source));
     }
 
     public function testDiagnosticsPreserveBooleanConversion(): void
