@@ -181,6 +181,7 @@ final class MaxDelegationDepth extends Check
     {
         return match (true) {
             $receiver === '@self'                    => $this->privateScope($lexical, $name) ?? $host['name'],
+            $receiver === '@static'                  => $host['name'],
             $receiver === '@scope'                   => $scope,
             $receiver === '@parent'                  => $lexical['parent'],
             str_starts_with($receiver, '@property:') => $this->propertyReceiver(substr($receiver, strlen('@property:')), $scope, $lexical, $host),

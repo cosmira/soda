@@ -136,6 +136,21 @@ final class MaxDelegationDepthTest extends TestCase
         iterator_to_array((new MaxDelegationDepth)->checkProject($project));
     }
 
+    #[TestWith(['static', ['Base']])]
+    #[TestWith(['self', ['Base', 'Child']])]
+    public function testStaticDispatchRespectsTheCalledClass(string $receiver, array $expected): void
+    {
+        $findings = $this->findings(['<?php class Base {
+            public static function run($x) { return '.$receiver.'::step($x); }
+            private static function step($x) { return Terminal::run($x); }
+        }
+        class Child extends Base {
+            public static function step($x) { return trim($x); }
+        }'], 1);
+
+        self::assertSame($expected, array_column($findings, 'class'));
+    }
+
     public function testLocalPrivateMethodsAndStaticCallsCannotHideDepth(): void
     {
         $findings = $this->findings(['<?php class Workflow {

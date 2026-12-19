@@ -180,7 +180,7 @@ final class ForwardedCall
         $class = ClassFactsExtractor::resolvedName($call->class)->toLowerString();
 
         return match ($class) {
-            'self'  => '@scope', 'static' => '@self', 'parent' => '@parent',
+            'self'  => '@scope', 'static' => '@static', 'parent' => '@parent',
             default => $class,
         };
     }

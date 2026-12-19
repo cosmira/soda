@@ -16,6 +16,9 @@ runs. It stops following calls at that type.
 A call to a private method from outside its declaring scope can invoke magic
 dispatch. Soda stops there instead of following the inaccessible method body.
 
+An inherited method resolves `static::` against the called class. `self::` stays
+bound to the declaring class.
+
 Each cycle is reported once. If both `run()` and `resume()` lead into
 `first() → second() → first()`, the diagnostic counts the two methods in
 the loop and points to one of them.
