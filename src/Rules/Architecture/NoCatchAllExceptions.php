@@ -86,17 +86,13 @@ final class NoCatchAllExceptions extends Check
     private function hasEnclosingFinally(Node $node): bool
     {
         $child = $node;
-        while (true) {
+        while (! $child instanceof Node\FunctionLike) {
             $attributes = $child->getAttributes();
             if (! (($attributes['parent'] ?? null) instanceof Node)) {
                 break;
             }
 
             $parent = $attributes['parent'];
-            if ($parent instanceof Node\FunctionLike) {
-                break;
-            }
-
             if ($parent instanceof Stmt\TryCatch && $parent->finally instanceof Node && $parent->finally !== $child) {
                 return true;
             }
@@ -247,8 +243,8 @@ final class NoCatchAllExceptions extends Check
         }
 
         $kind = $node->getType();
-        if ($node instanceof Stmt\Return_) {
-            return ! $node->expr instanceof Node;
+        if ($kind === 'Stmt_Return') {
+            return ! ((get_object_vars($node)['expr'] ?? null) instanceof Node);
         }
 
         if (in_array($kind, ['Stmt_Break', 'Stmt_Continue'], true)) {
@@ -273,6 +269,12 @@ final class NoCatchAllExceptions extends Check
     private function doesExitProcess(Stmt\TryCatch $node): bool
     {
         $first = StatementLists::executable($node->stmts)[0] ?? null;
+        if ($first instanceof Stmt\For_) {
+            $initial = reset($first->init);
+
+            return $initial !== false && in_array($initial->getType(), ['Expr_Exit', 'Expr_FuncCall'], true) && StatementLists::isExit($initial);
+        }
+
         if ($first === null || ! in_array($first->getType(), ['Stmt_Expression', 'Stmt_Return', 'Stmt_Foreach', 'Stmt_If', 'Stmt_While', 'Stmt_Switch'], true)) {
             return false;
         }
