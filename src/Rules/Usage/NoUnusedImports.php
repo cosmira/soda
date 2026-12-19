@@ -146,8 +146,13 @@ final class NoUnusedImports extends Check
         $doc = preg_replace([
             '/(?<![\w.+-])[\w.+-]+@[\w.-]+/',
             <<<'REGEX'
+            ~(?: @(?:phpstan-|psalm-)?(?:return|param|var|property(?:-read|-write)?)\s+ | \G(?!\A) )
+             [^@'"]*+ \K (?: "(?:[^"@\\]++|\\.)*+" | '(?:[^'@\\]++|\\.)*+' )
+            ~x
+            REGEX,
+            <<<'REGEX'
             ~[{,]\s*(?:\*\h*)?
-             (?: [\w\x80-\xff-]+ | "(?:[^"\\]|\\.)*" | '(?:[^'\\]|\\.)*' )
+             (?: [\w\x80-\xff-]+ | "(?:[^"\\]++|\\.)*+" | '(?:[^'\\]++|\\.)*+' )
              \??\s*:(?!:) # Keep class constants such as Status::Open.
             ~x
             REGEX,

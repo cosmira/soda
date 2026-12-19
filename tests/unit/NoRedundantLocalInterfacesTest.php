@@ -239,6 +239,7 @@ final class NoRedundantLocalInterfacesTest extends TestCase
         yield 'constant name' => ['namespace Contracts; /** @return Other::Subject */ function consume() {}', 1];
         yield 'shape value without space' => ['namespace Contracts; /** @return array{id:Subject} */ function consume() {}', 0];
         yield 'array shape key is not a type' => ['namespace App; use Contracts\\Subject as Entry; /** @return array{Entry: string} */ function consume() {}', 1];
+        yield 'type after long literal' => ['namespace Contracts; /** @return array{"'.str_repeat('a', 20000).'", Subject} */ function consume() {}', 0];
         yield 'literal generic argument is not a type' => ['namespace App; use Contracts\\Subject as Entry; /** @return array<string, "Entry"> */ function consume() {}', 1];
         yield 'unbalanced generic is not a type' => ['namespace App; use Contracts\\Subject as Entry; /** @return array<int, Entry */ function consume() {}', 1];
         yield 'dangling union is not a type' => ['namespace App; use Contracts\\Subject as Entry; /** @return Entry| */ function consume() {}', 1];

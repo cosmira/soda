@@ -47,7 +47,7 @@ final class InterfaceFacts
         (?(DEFINE)
             (?<identifier> [a-z_\x80-\xff][\w\x80-\xff]* )
             (?<name> \\? [a-z_\x80-\xff][\w\x80-\xff-]* (?: \\ (?&identifier) )* )
-            (?<literal> \'(?:[^\'\\]|\\.)*\' | "(?:[^"\\]|\\.)*" | -?[0-9]+ )
+            (?<literal> \'(?:[^\'\\]++|\\.)*+\' | "(?:[^"\\]++|\\.)*+" | -?[0-9]+ )
             (?<type> \?? (?&atom) (?: \s* [|&] \s* \?? (?&atom) )* )
             (?<generic> < \s* (?&type) (?: \s*,\s* (?&type) )* \s* > )
             (?<arguments> (?&type) (?: \s* & )? (?: \s* \.\.\. )? (?: \s* \$(?&identifier) )? (?: \s* = )? )
@@ -289,7 +289,7 @@ final class InterfaceFacts
         foreach (self::annotations($comment->getText()) as $tag => $payload) {
             $type = self::typeExpression($tag, $payload, $node, $resolver);
             $type = preg_replace('/(?<![\w\x80-\xff])int<\s*(?:min|-?[0-9]+)\s*,\s*(?:max|-?[0-9]+)\s*>/i', '', $type) ?? self::failDocblock();
-            $type = preg_replace('/\'(?:[^\'\\\\]|\\\\.)*\'|"(?:[^"\\\\]|\\\\.)*"/s', '', $type) ?? self::failDocblock();
+            $type = preg_replace('/\'(?:[^\'\\\\]++|\\\\.)*+\'|"(?:[^"\\\\]++|\\\\.)*+"/s', '', $type) ?? self::failDocblock();
             if (preg_match_all('/(?<!::)(?<![\w\x80-\xff$\\\\-])\\\\?[A-Za-z_\x80-\xff][\w\x80-\xff-]*(?:\\\\'.self::IDENTIFIER.')*(?![\w\x80-\xff\\\\-]|\??\s*:(?!:))/', $type, $classes) === false) {
                 self::failDocblock();
             }

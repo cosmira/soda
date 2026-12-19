@@ -44,6 +44,8 @@ ordinary comments and method names do not count as references. Soda conservative
 keeps type names found in PHPDoc tags, including annotations and multiline types.
 Email addresses and array shape keys do not count as type references.
 In `@return array{Check: Result}`, only `Result` can use a class import.
+In `@return "Check"|Result`, `"Check"` is a string literal. Custom annotations such as
+`@Relation(targetEntity="Check")` can still refer to the imported class.
 In `@see Soda::configure()`, only `Soda` can refer to an imported class.
 It can keep an unnecessary import if a tag description mentions its name.
 

@@ -31,6 +31,13 @@ final class NoUnusedImportsTest extends TestCase
         self::assertStringContainsString('Cannot parse PHPDoc', $issues[0]->message);
     }
 
+    #[TestWith(["use Lib\\Check; /** @return string Owner's label. @see Check user's guide */ function rows() {}", 0])]
+    #[TestWith(['use Lib\Check; /** @return "Check" */ function rows() {}', 1])]
+    #[TestWith(["use Lib\\Check; /** @param 'Check'|null \$value */ function rows(\$value) {}", 1])]
+    #[TestWith(['use Lib\Check; /** @phpstan-return array{tag: "Check", status: "a\" Check"} */ function rows() {}', 1])]
+    #[TestWith(['use Lib\Check; /** @return array{tag: "Check", value: Check} */ function rows() {}', 0])]
+    #[TestWith(['use Lib\Check; /** @Relation(targetEntity="Check") */ class Owner {}', 0])]
+    #[TestWith(['use Lib\Check; /** @return "tag" @Relation(targetEntity="Check") */ function rows() {}', 0])]
     #[TestWith(['use Lib\Check; /** @return array{"a\" Check": int} */ function rows() {}', 1])]
     #[TestWith(['use Lib\Check; /** @return array{"a\" Check": Check} */ function rows() {}', 0])]
     #[TestWith(["use Lib\\Check; /** @return array{'Check'?: string} */ function rows() {}", 1])]
