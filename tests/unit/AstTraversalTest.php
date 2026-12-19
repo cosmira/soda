@@ -69,6 +69,7 @@ final class AstTraversalTest extends TestCase
     #[TestWith([NoProcessConfigurationMutation::class, 'function chdir as move; move("/");', 1])]
     #[TestWith([NoEnvironmentReads::class, 'function getenv as read; read("PATH");', 1])]
     #[TestWith([NoRuntimeHooks::class, 'function set_error_handler as hook; hook(...);', 1])]
+    #[TestWith([NoRuntimeContractProbes::class, 'function property_exists as has; $probe = has(...); has($o, "field");', 1])]
     #[TestWith([NoRuntimeContractProbes::class, 'function method_exists as supports; supports($o, "run");', 1])]
     #[TestWith([NoServiceLocatorCalls::class, 'function resolve as locate; locate("db");', 1])]
     #[TestWith([NoDynamicInvocation::class, 'function call_user_func as invoke; invoke($f);', 1])]
