@@ -230,7 +230,7 @@ final class ClassFactsExtractor
             return null;
         }
 
-        $target = $parameter->type->isSpecialClassName() ? strtolower($owner) : $parameter->type->toLowerString();
+        $target = $parameter->type->isSpecialClassName() ? strtolower($owner) : self::resolvedName($parameter->type)->toLowerString();
 
         return ['target' => $target, 'parameter' => $parameter->var->name, 'line' => $parameter->getStartLine()];
     }

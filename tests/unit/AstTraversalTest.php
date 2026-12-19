@@ -479,6 +479,21 @@ final class AstTraversalTest extends TestCase
         self::assertSame(['First', 'Second'], ClassFactsExtractor::extendedInterfaceNames($interface));
     }
 
+    #[TestWith([true])]
+    #[TestWith([false])]
+    public function testConstructorAliasesKeepTheirDependencyTarget(bool $replace): void
+    {
+        $nodes = $this->parseSnippet('namespace App; use Domain\Store as Storage;
+            final class Cart { public function __construct(Storage $store) {} }');
+        $resolver = new NameResolver(null, ['replaceNodes' => $replace]);
+        $nodes = (new NodeTraverser($resolver))->traverse($nodes);
+        $class = (new NodeFinder)->findFirstInstanceOf($nodes, Node\Stmt\Class_::class);
+
+        $facts = ClassFactsExtractor::extract($class);
+
+        self::assertSame(['domain\\store'], array_column($facts['construction'], 'target'));
+    }
+
     public function testVisitorsDoNotIndexUnresolvedNamesAsGlobalDeclarations(): void
     {
         $nodes = $this->parseSnippet('namespace App; interface Size {} class Box { function size() { return 1; } } function size() {}');
