@@ -117,66 +117,51 @@ final readonly class ParameterInputNormalization
     }
 
     /**
-     * Permit scalar casts and a small vocabulary of conventional string normalization calls.
+     * Unwrap at least one normalization and require the original input at the center.
      */
     private function isNormalization(Expr $expression, string $parameter): bool
     {
-        if ($this->isScalarCast($expression)) {
-            return $this->isInput($expression->expr, $parameter) || $this->isNormalization($expression->expr, $parameter);
-        }
+        $input = $expression;
+        do {
+            $input = match (true) {
+                $input instanceof Expr\FuncCall => $this->normalizationInput($input),
+                $input instanceof Expr\Cast && in_array($input->getType(), [
+                    'Expr_Cast_String', 'Expr_Cast_Int', 'Expr_Cast_Double', 'Expr_Cast_Bool',
+                ], true) => $input->expr,
+                default  => null,
+            };
+        } while ($input instanceof Expr\FuncCall || $input instanceof Expr\Cast);
 
-        return $expression instanceof Expr\FuncCall && $this->isNormalizationCall($expression, $parameter);
+        return $input instanceof Expr\Variable && $input->name === $parameter;
     }
 
     /**
-     * Limit cast exceptions to scalar representations, excluding object/array reshaping.
-     *
-     * @phpstan-assert-if-true Expr\Cast $expression
+     * Only a known builtin with literal options preserves the input being normalized.
      */
-    private function isScalarCast(Expr $expression): bool
-    {
-        return $expression instanceof Expr\Cast && in_array($expression->getType(), [
-            'Expr_Cast_String', 'Expr_Cast_Int', 'Expr_Cast_Double', 'Expr_Cast_Bool',
-        ], true);
-    }
-
-    /**
-     * Resolve the supported vocabulary and reject optional output arguments.
-     */
-    private function isNormalizationCall(Expr\FuncCall $call, string $parameter): bool
-    {
-        $names = $this->normalizerParameters($call);
-        if ($names === null) {
-            return false;
-        }
-
-        $args = $this->normalizationArguments($call, $names);
-        $input = $args['subject'] ?? $args['string'] ?? null;
-        if ($input === null || (! $this->isInput($input, $parameter) && ! $this->isNormalization($input, $parameter))) {
-            return false;
-        }
-
-        if (array_key_exists('string', $args)) {
-            return ! array_key_exists('characters', $args) || $this->isScalarLiteral($args['characters']);
-        }
-
-        return array_key_exists('search', $args) && array_key_exists('replace', $args)
-            && $this->isReplacement($args['search'], $args['replace']);
-    }
-
-    /**
-     * An unqualified namespace call can resolve to a source function instead of PHP's builtin.
-     *
-     * @return list<string>|null
-     */
-    private function normalizerParameters(Expr\FuncCall $call): ?array
+    private function normalizationInput(Expr\FuncCall $call): ?Expr
     {
         $name = ParameterRead::functionName($call);
         if (! $name instanceof Node\Name || in_array(strtolower(CallableIdentity::name($call)), $this->declaredFunctions, true)) {
             return null;
         }
 
-        return self::NORMALIZERS[$name->toLowerString()] ?? null;
+        $names = self::NORMALIZERS[$name->toLowerString()] ?? null;
+        if ($names === null) {
+            return null;
+        }
+
+        $args = $this->normalizationArguments($call, $names);
+        if (array_key_exists('string', $args)) {
+            $valid = ! array_key_exists('characters', $args) || $this->isScalarLiteral($args['characters']);
+
+            return $valid ? $args['string'] : null;
+        }
+
+        if (! array_key_exists('search', $args) || ! array_key_exists('replace', $args)) {
+            return null;
+        }
+
+        return $this->isReplacement($args['search'], $args['replace']) ? ($args['subject'] ?? null) : null;
     }
 
     /**
@@ -251,13 +236,5 @@ final readonly class ParameterInputNormalization
     private function isScalarLiteral(Expr $value): bool
     {
         return in_array($value->getType(), ['Scalar_String', 'Scalar_Int', 'Scalar_Float'], true);
-    }
-
-    /**
-     * Only the same statically named input can participate in its normalization.
-     */
-    private function isInput(Expr $expression, string $parameter): bool
-    {
-        return $expression instanceof Expr\Variable && $expression->name === $parameter;
     }
 }
