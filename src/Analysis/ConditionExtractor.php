@@ -26,7 +26,7 @@ final class ConditionExtractor
             $node instanceof If_, $node instanceof ElseIf_,
             $node instanceof While_, $node instanceof Do_,
             $node instanceof Expr\Ternary => $node->cond,
-            $node instanceof For_         => $node->cond === [] ? null : $node->cond[array_key_last($node->cond)],
+            $node instanceof For_         => array_slice($node->cond, -1)[0] ?? null,
             default                       => null,
         };
     }

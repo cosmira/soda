@@ -66,19 +66,20 @@ final class NoRepeatedStringLiterals extends Check
     public function checkFile(FileFacts $file): iterable
     {
         $collector = new ClassStringLiterals($this->includeArrayKeys);
+        $threshold = $this->minOccurrences - 1;
         foreach ((new NodeFinder)->findInstanceOf($file->nodes, ClassLike::class) as $class) {
             foreach ($collector->collect($class) as $group) {
                 $lines = $group['lines'];
-                $count = count($lines);
-                if (! $this->isRepeated($group['value'], $count)) {
+                $line = $lines[$threshold] ?? null;
+                if ($line === null || ! $this->isEligible($group['value'])) {
                     continue;
                 }
 
                 $literal = json_encode($group['value']);
                 yield new Violation(
-                    rule: $this->id(), file: $file->path, value: $count, threshold: $this->minOccurrences - 1,
+                    rule: $this->id(), file: $file->path, value: count($lines), threshold: $threshold,
                     class: ($class->namespacedName ?? $class->name)?->toString() ?? '{anonymous-class@'.$class->getStartLine().'}',
-                    line: $lines[$this->minOccurrences - 1],
+                    line: $line,
                     message: 'Repeated string '.($literal === false ? '0x'.bin2hex($group['value']) : $literal).' at lines '.implode(', ', $lines)
                         .'. Name a shared protocol value when it has one meaning; configure intentional repetitions explicitly.',
                 );
@@ -87,11 +88,11 @@ final class NoRepeatedStringLiterals extends Check
     }
 
     /**
-     * Apply exact exceptions and documented count and byte-length boundaries.
+     * Exclude blank values, short literals and exact exceptions.
      */
-    private function isRepeated(string $value, int $count): bool
+    private function isEligible(string $value): bool
     {
-        return $count >= $this->minOccurrences && strlen($value) >= $this->minLength
-            && trim($value, " \t\n\r\v\f") !== '' && ! in_array($value, $this->ignoredStrings, true);
+        return strlen($value) >= $this->minLength && trim($value, " \t\n\r\v\f") !== ''
+            && ! in_array($value, $this->ignoredStrings, true);
     }
 }
