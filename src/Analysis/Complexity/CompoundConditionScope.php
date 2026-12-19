@@ -69,7 +69,8 @@ final class CompoundConditionScope
     public function conditions(array $nodes): iterable
     {
         $aliases = [];
-        foreach ($nodes as $node) {
+        $entries = array_map(static fn (mixed $node): ?Node => $node instanceof Node ? $node : null, $nodes);
+        foreach (array_filter($entries, static fn (?Node $node): bool => ! $node instanceof Stmt\Nop) as $node) {
             $next = [];
             $assignment = $node instanceof Stmt\Expression ? $node->expr : null;
             if ($assignment instanceof Expr\Assign && $assignment->var instanceof Expr\Variable && is_string($assignment->var->name)) {
@@ -116,10 +117,12 @@ final class CompoundConditionScope
      */
     private function nestedConditions(Node $node): iterable
     {
-        $fields = get_object_vars($node);
-        foreach ($node->getSubNodeNames() as $name) {
-            $child = $fields[$name];
-            yield from $this->conditions(is_array($child) ? $child : [$child]);
+        $keys = array_fill_keys($node->getSubNodeNames(), null);
+        $fields = array_replace($keys, array_intersect_key(get_object_vars($node), $keys));
+        $groups = array_map(static fn (mixed $value): array => is_array($value) ? $value : [$value], $fields);
+
+        foreach ($groups as $children) {
+            yield from $this->conditions($children);
         }
     }
 }

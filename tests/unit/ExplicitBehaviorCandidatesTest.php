@@ -247,6 +247,8 @@ final class ExplicitBehaviorCandidatesTest extends TestCase
         $condition = '$this->active && !$this->suspended';
         $source = str_replace('if ($this->active && ! $this->suspended) {}', '$ready = '.$condition.'; $alias = $ready; if ($alias) {}', $this->repeated());
         self::assertCount(1, $this->findings(new NoRepeatedCompoundConditions, $source));
+        $withComment = str_replace('$alias = $ready; if ($alias)', '$alias = $ready; /* ready */ ; if ($alias)', $source);
+        self::assertCount(1, $this->findings(new NoRepeatedCompoundConditions, $withComment));
         $source = str_replace('$alias = $ready; if ($alias)', '$alias = $ready; mutate(); if ($alias)', $source);
         self::assertSame([], $this->findings(new NoRepeatedCompoundConditions, $source));
     }
