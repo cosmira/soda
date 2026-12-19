@@ -16,9 +16,11 @@ Construction, cloning and shell execution also stay in place: they can invoke
 user code or external processes. Property reads stay in place: object properties
 can invoke getters or hooks, and moving a property snapshot across intervening
 work can observe changed state. Static property snapshots are retained too.
-Reference bindings are excluded.
+A `match` without `default` stays in place because an unmatched input can throw
+`UnhandledMatchError` before the guard. Reference bindings are excluded.
 Callables containing `goto` are skipped because lexical order does not establish
-their execution order. Switch cases are inspected as separate statement lists.
+their execution order. A jump inside a nested closure affects only that closure.
+Switch cases are inspected as separate statement lists.
 
 Input snapshots stay before intervening writes to their source variables,
 including array-key removal, increments, destructuring and loop bindings. A guard

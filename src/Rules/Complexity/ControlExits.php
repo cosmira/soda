@@ -14,13 +14,27 @@ use PhpParser\NodeFinder;
 trait ControlExits
 {
     /**
+     * Inspect each statement list independently of its enclosing blocks.
+     *
+     * @param Node[] $nodes
+     *
+     * @return iterable<list<Stmt>>
+     */
+    private static function callableBodies(array $nodes): iterable
+    {
+        foreach (self::callableBlocks($nodes) as $blocks) {
+            yield from $blocks;
+        }
+    }
+
+    /**
      * Expression hooks have no statement list and need no synthetic assignment.
      *
      * @param Node[] $nodes
      *
-     * @return iterable<Stmt[]>
+     * @return iterable<list<list<Stmt>>>
      */
-    private static function callableBodies(array $nodes): iterable
+    private static function callableBlocks(array $nodes): iterable
     {
         $lists = new StatementLists;
         foreach ((new NodeFinder)->findInstanceOf($nodes, Node\FunctionLike::class) as $scope) {
@@ -29,8 +43,7 @@ trait ControlExits
                 continue;
             }
 
-            yield $body;
-            yield from $lists->within($scope);
+            yield [array_values($body), ...$lists->within($scope)];
         }
     }
 

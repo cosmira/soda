@@ -13,10 +13,8 @@ use Cosmira\Soda\Reporting\Violation;
 use PhpParser\Node;
 use PhpParser\Node\Expr;
 use PhpParser\Node\Expr\Variable;
-use PhpParser\Node\FunctionLike;
 use PhpParser\Node\Stmt;
 use PhpParser\Node\Stmt\Else_;
-use PhpParser\NodeFinder;
 
 /**
  * Reports declarations that only feed code placed behind an early-exit guard.
@@ -27,6 +25,7 @@ use PhpParser\NodeFinder;
 )]
 final class NoDeclarationsBeforeEarlyExit extends Check
 {
+    use ControlExits;
     use LocalVariableScope;
 
     /**
@@ -46,19 +45,14 @@ final class NoDeclarationsBeforeEarlyExit extends Check
     #[\Override]
     public function checkFile(FileFacts $file): iterable
     {
-        $finder = new NodeFinder;
-        $lists = new StatementLists;
-        foreach ($finder->findInstanceOf($file->nodes, FunctionLike::class) as $scope) {
-            $statements = $scope->getStmts();
-            if ($statements === null || $statements === []) {
-                continue;
+        foreach (self::callableBlocks($file->nodes) as $blocks) {
+            foreach ($blocks as $block) {
+                if (array_filter($block, static fn (Node $statement): bool => $statement->getType() === 'Stmt_Goto') !== []) {
+                    continue 2;
+                }
             }
 
-            if ($finder->findFirst([$scope], static fn (Node $node): bool => $node->getType() === 'Stmt_Goto') instanceof Node) {
-                continue;
-            }
-
-            foreach ([array_values($statements), ...$lists->within($scope)] as $list) {
+            foreach ($blocks as $list) {
                 yield from $this->declarationsBehindGuards($list, $file);
             }
         }
@@ -138,29 +132,21 @@ final class NoDeclarationsBeforeEarlyExit extends Check
     /**
      * Invoked code can affect the exiting path; nested callable bodies are deferred.
      */
-    private function hasEagerEffect(Node $node): bool
+    private function hasEagerEffect(Node $expression): bool
     {
-        if ($node instanceof FunctionLike || $node->getType() === 'Stmt_Class') {
-            return false;
-        }
+        foreach (self::localNodes([$expression]) as $node) {
+            if ($node instanceof Expr\Match_ && ! in_array(null, array_column($node->arms, 'conds'), true)) {
+                return true;
+            }
 
-        if (str_starts_with($node->getType(), 'Expr_AssignOp_') || in_array($node->getType(), [
-            'Expr_Assign', 'Expr_AssignRef', 'Expr_PreInc', 'Expr_PostInc', 'Expr_PreDec', 'Expr_PostDec',
-            'Expr_Yield', 'Expr_YieldFrom', 'Expr_Print', 'Expr_Include', 'Expr_Eval', 'Expr_Exit', 'Expr_Throw',
-            'Expr_FuncCall', 'Expr_MethodCall', 'Expr_NullsafeMethodCall', 'Expr_StaticCall',
-            'Expr_New', 'Expr_Clone', 'Expr_ShellExec',
-            'Expr_PropertyFetch', 'Expr_NullsafePropertyFetch', 'Expr_StaticPropertyFetch',
-        ], true)) {
-            return true;
-        }
-
-        $fields = get_object_vars($node);
-        foreach ($node->getSubNodeNames() as $name) {
-            $value = $fields[$name];
-            foreach (is_array($value) ? $value : [$value] as $child) {
-                if ($child instanceof Node && $this->hasEagerEffect($child)) {
-                    return true;
-                }
+            if (str_starts_with($node->getType(), 'Expr_AssignOp_') || in_array($node->getType(), [
+                'Expr_Assign', 'Expr_AssignRef', 'Expr_PreInc', 'Expr_PostInc', 'Expr_PreDec', 'Expr_PostDec',
+                'Expr_Yield', 'Expr_YieldFrom', 'Expr_Print', 'Expr_Include', 'Expr_Eval', 'Expr_Exit', 'Expr_Throw',
+                'Expr_FuncCall', 'Expr_MethodCall', 'Expr_NullsafeMethodCall', 'Expr_StaticCall',
+                'Expr_New', 'Expr_Clone', 'Expr_ShellExec',
+                'Expr_PropertyFetch', 'Expr_NullsafePropertyFetch', 'Expr_StaticPropertyFetch',
+            ], true)) {
+                return true;
             }
         }
 
