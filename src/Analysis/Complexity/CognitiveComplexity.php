@@ -112,14 +112,17 @@ final class CognitiveComplexity
      */
     private function scanChildren(Node $node, int $depth, int $bodyDepth): void
     {
-        $properties = get_object_vars($node);
-        foreach ($node->getSubNodeNames() as $field) {
-            $value = $properties[$field];
+        $keys = array_fill_keys($node->getSubNodeNames(), null);
+        $fields = array_replace($keys, array_intersect_key(get_object_vars($node), $keys));
+        $groups = array_map(
+            static fn (mixed $value): array => array_filter(is_array($value) ? $value : [$value], static fn (mixed $child): bool => $child instanceof Node),
+            $fields,
+        );
+
+        foreach ($groups as $field => $children) {
             $childDepth = in_array($field, ['stmts', 'cases', 'arms', 'if', 'else'], true) ? $bodyDepth : $depth;
-            foreach (is_array($value) ? $value : [$value] as $child) {
-                if ($child instanceof Node) {
-                    $this->scan($child, $childDepth);
-                }
+            foreach ($children as $child) {
+                $this->scan($child, $childDepth);
             }
         }
     }
