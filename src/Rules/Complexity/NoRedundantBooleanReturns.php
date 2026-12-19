@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Cosmira\Soda\Rules\Complexity;
 
 use Cosmira\Soda\Analysis\Complexity\StatementLists;
+use Cosmira\Soda\Analysis\Control\LiteralDispatch;
 use Cosmira\Soda\Analysis\FileFacts;
 use Cosmira\Soda\Contracts\Check;
 use Cosmira\Soda\Reporting\Rule;
@@ -66,7 +67,7 @@ final class NoRedundantBooleanReturns extends Check
             return null;
         }
 
-        return match (strtolower($expression->name->toString())) {
+        return match ((new LiteralDispatch)->literal($expression)) {
             'true'  => true,
             'false' => false,
             default => null,
@@ -107,9 +108,12 @@ final class NoRedundantBooleanReturns extends Check
                 continue;
             }
 
-            $next = $statements[$position + 1] ?? null;
+            $next = $position + 1;
+            while (($statements[$next] ?? null) instanceof Stmt\Nop) {
+                $next++;
+            }
 
-            return $next instanceof Stmt\Return_ ? $next : null;
+            return ($statements[$next] ?? null) instanceof Stmt\Return_ ? $statements[$next] : null;
         }
 
         return null;

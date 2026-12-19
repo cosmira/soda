@@ -25,6 +25,7 @@ final class NoRedundantBooleanReturnsTest extends TestCase
             ['if ($value) { return false; } else { return true; }', 1],
             ['if ($value) { return TRUE; } return FALSE;', 1],
             ['if ($value) return false; return true;', 1],
+            ['if ($value) return false; /* fallback */ ; return true;', 1],
             ['while (next()) { if ($value) { return true; } return false; }', 1],
             ['$later = function () { if (ready()) { return true; } return false; };', 1],
             ['$task = new class { function run() { if (ready()) { return true; } return false; } };', 1],

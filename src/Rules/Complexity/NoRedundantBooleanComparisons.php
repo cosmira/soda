@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Cosmira\Soda\Rules\Complexity;
 
+use Cosmira\Soda\Analysis\Control\LiteralDispatch;
 use Cosmira\Soda\Analysis\FileFacts;
 use Cosmira\Soda\Contracts\Check;
 use Cosmira\Soda\Reporting\Rule;
@@ -78,7 +79,7 @@ final class NoRedundantBooleanComparisons extends Check
             return null;
         }
 
-        return match (strtolower($expression->name->toString())) {
+        return match ((new LiteralDispatch)->literal($expression)) {
             'true'  => true,
             'false' => false,
             default => null,

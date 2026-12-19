@@ -40,9 +40,11 @@ use Cosmira\Soda\Rules\Architecture\NoRuntimeHooks;
 use Cosmira\Soda\Rules\Architecture\NoServiceLocatorCalls;
 use Cosmira\Soda\Rules\Complexity\MaxStatementsPerCallable;
 use Cosmira\Soda\Rules\Complexity\NoDeclarationsBeforeEarlyExit;
+use Cosmira\Soda\Rules\Complexity\NoRedundantBooleanComparisons;
 use Cosmira\Soda\Rules\Complexity\NoRedundantBooleanReturns;
 use Cosmira\Soda\Rules\Complexity\NoRepeatedStringLiterals;
 use Cosmira\Soda\Rules\Complexity\NoReturnInFinally;
+use Cosmira\Soda\Rules\Complexity\NoUnneededTernary;
 use Cosmira\Soda\Rules\Complexity\NoUselessConcat;
 use Cosmira\Soda\Rules\Complexity\NoUselessReturn;
 use Cosmira\Soda\Rules\Complexity\PreferCombinedGuards;
@@ -275,6 +277,17 @@ final class AstTraversalTest extends TestCase
 
         self::assertNotNull($results[0]);
         self::assertSame($results[0], $results[1]);
+    }
+
+    #[TestWith([NoRedundantBooleanReturns::class, 'if ($flag) { return namespace\true; } return false;'])]
+    #[TestWith([NoRedundantBooleanComparisons::class, 'return isset($flag) === namespace\true;'])]
+    #[TestWith([NoUnneededTernary::class, 'return $flag ? namespace\false : true;'])]
+    public function testRelativeConstantsAreNotBooleanLiterals(string $rule, string $body): void
+    {
+        $source = '<?php namespace App; function run($flag) { '.$body.' }';
+        $file = new FileFacts('example.php', $source, $this->parsePhpFile($source), []);
+
+        self::assertSame([], [...(new $rule)->checkFile($file)]);
     }
 
     #[TestWith([ClassBehaviorFacts::class])]
