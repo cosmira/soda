@@ -103,6 +103,19 @@ final class AstTraversalTest extends TestCase
         self::assertSame('{'.$name.'@7}', $findings[0]->method);
     }
 
+    #[TestWith(['get'])]
+    #[TestWith(['set'])]
+    public function testCognitiveComplexityOfAnExpressionHookNeedsNoPropertyName(string $name): void
+    {
+        $condition = new Node\Expr\BinaryOp\BooleanAnd(new Node\Expr\Variable('value'), new Node\Expr\Variable('ready'), ['startLine' => 8]);
+        $hook = new Node\PropertyHook($name, $condition, [], ['startLine' => 7]);
+
+        $rows = (new CognitiveComplexity)->collect([$hook]);
+
+        self::assertSame([1], array_column($rows, 'cognitive_complexity'));
+        self::assertSame([8], array_column(array_values($rows)[0]['cognitive_contributions'], 'line'));
+    }
+
     public function testOnlyABlockSetterCanHaveATrailingBareReturn(): void
     {
         $expression = new Node\PropertyHook('set', new Node\Expr\Variable('value'));

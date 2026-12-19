@@ -24,6 +24,22 @@ trait CognitiveControlFlow
     abstract private function record(Node $node, int $increment, string $reason): void;
 
     /**
+     * Reading a detached setter expression directly avoids synthesizing a write to an unknown property.
+     */
+    private function scanBody(Node\FunctionLike $callable): void
+    {
+        if ($callable instanceof Node\PropertyHook && $callable->body instanceof Expr) {
+            $this->scan($callable->body, 0);
+
+            return;
+        }
+
+        foreach ($callable->getStmts() ?? [] as $statement) {
+            $this->scan($statement, 0);
+        }
+    }
+
+    /**
      * Discount coalescing and shorthand ternaries; switch/match count once, not per arm.
      */
     private function structuralIncrement(Node $node, int $depth): int

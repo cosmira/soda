@@ -52,9 +52,7 @@ final class CognitiveComplexity
             $this->name = CallableIdentity::name($callable);
             $this->contributions = [];
             $this->recursive = false;
-            foreach ($callable->getStmts() ?? [] as $statement) {
-                $this->scan($statement, 0);
-            }
+            $this->scanBody($callable);
 
             $key = CallableIdentity::metricKey($callable, $this->name, $result);
             $result[$key] = [
