@@ -64,14 +64,12 @@ final class Cohesion
             }
 
             $name = CallableIdentity::type($type);
-            $members = [...$type->getProperties(), ...($type->getMethod('__construct')->params ?? [])];
-            $hooks = array_filter($members, static fn (Stmt\Property|Node\Param $member): bool => ($member->hooks ?? []) !== []);
             $types[$name] = [
                 'name'       => $name, 'line' => $type->getStartLine(),
                 ...$this->composition($type),
                 'methods'    => $this->methods($type, $name),
                 'properties' => $this->properties($type),
-                'unknown'    => $hooks === [] ? [] : ['property hooks require accessor edges'],
+                'unknown'    => self::hookLimitations($type),
             ];
         }
 

@@ -22,6 +22,19 @@ use PhpParser\Node\Stmt;
 trait TraitUseFacts
 {
     /**
+     * Both graphs lack accessor edges for ordinary and promoted property hooks.
+     *
+     * @return list<string>
+     */
+    private static function hookLimitations(Stmt\ClassLike $type): array
+    {
+        $members = [...$type->getProperties(), ...($type->getMethod('__construct')->params ?? [])];
+        $hooks = array_filter($members, static fn (Stmt\Property|Node\Param $member): bool => ($member->hooks ?? []) !== []);
+
+        return $hooks === [] ? [] : ['property hooks require accessor edges'];
+    }
+
+    /**
      * Keep aliases and precedence choices attached to their original use group.
      *
      * @return list<TraitGroup>

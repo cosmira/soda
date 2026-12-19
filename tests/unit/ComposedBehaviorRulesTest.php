@@ -4,12 +4,15 @@ declare(strict_types=1);
 
 namespace Cosmira\Soda;
 
+use Cosmira\Soda\Analysis\Composition\BehaviorComposition;
+use Cosmira\Soda\Analysis\Composition\ClassBehaviorFacts;
 use Cosmira\Soda\Analysis\FactCollector;
 use Cosmira\Soda\Analysis\ProjectFacts;
 use Cosmira\Soda\Contracts\Check;
 use Cosmira\Soda\Rules\Architecture\NoRepeatedTypeDispatch;
 use Cosmira\Soda\Rules\Complexity\NoRepeatedCompoundConditions;
 use Cosmira\Soda\Rules\Structure\NoTrivialDelegatingClasses;
+use PhpParser\ParserFactory;
 use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
 
@@ -29,6 +32,27 @@ final class ComposedBehaviorRulesTest extends TestCase
         ]);
 
         self::assertEqualsCanonicalizing($expected, array_column($findings, 'class'));
+    }
+
+    public function testConditionalMethodsKeepTheirOwnDeclaration(): void
+    {
+        $nodes = (new ParserFactory)->createForNewestSupportedVersion()->parse(<<<'PHP'
+            <?php
+            if (enabled()) {
+                class Job extends First { use One; public function run() {} }
+            } else {
+                class Job extends Second { use Two; public function stop() {} }
+            }
+            PHP);
+        $types = ClassBehaviorFacts::collect($nodes);
+        $job = $types['job'];
+
+        self::assertTrue($job['ambiguous']);
+        self::assertSame(['run'], array_keys($job['methods']));
+        self::assertSame(3, $job['line']);
+        self::assertSame('First', $job['parent']);
+        self::assertSame(['one'], $job['uses'][0]['traits']);
+        self::assertSame([], (new BehaviorComposition)->resolve($types));
     }
 
     public function testConditionalTraitsCannotProveTransparentDelegation(): void

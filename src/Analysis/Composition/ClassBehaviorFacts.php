@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace Cosmira\Soda\Analysis\Composition;
 
-use Cosmira\Soda\Analysis\Architecture\Cohesion;
 use Cosmira\Soda\Analysis\ClassFactsExtractor;
 use PhpParser\Node;
 use PhpParser\Node\Expr;
@@ -23,6 +22,7 @@ use PhpParser\NodeFinder;
 final class ClassBehaviorFacts
 {
     use SingletonStorage;
+    use TraitUseFacts;
 
     /**
      * Capture method behavior before releasing the file AST.
@@ -33,8 +33,6 @@ final class ClassBehaviorFacts
      */
     public static function collect(array $nodes): array
     {
-        $skeletons = (new Cohesion)->collect($nodes);
-
         $types = [];
         foreach ((new NodeFinder)->findInstanceOf($nodes, Stmt\ClassLike::class) as $class) {
             if ($class->name === null || $class instanceof Stmt\Interface_) {
@@ -49,28 +47,23 @@ final class ClassBehaviorFacts
                 continue;
             }
 
-            $types[$key] = self::declaration($class, $skeletons[$name], $name);
+            $types[$key] = self::declaration($class, $name);
         }
 
         return $types;
     }
 
     /**
-     * Add lexical behavior and field metadata to the declaration skeleton.
-     *
-     * @param Declaration $type
+     * Collect behavior and field metadata from the same declaration.
      *
      * @return Declaration
      */
-    private static function declaration(Stmt\ClassLike $class, array $type, string $name): array
+    private static function declaration(Stmt\ClassLike $class, string $name): array
     {
-        $type['contracts'] = $class instanceof Stmt\Class_ ? array_map(strtolower(...), ClassFactsExtractor::implementedInterfaceNames($class)) : [];
-        $type['abstract'] = $class instanceof Stmt\Class_ && $class->isAbstract();
-        $type['readonly'] = $class instanceof Stmt\Class_ && $class->isReadonly();
+        $scope = $class instanceof Stmt\Trait_ ? null : strtolower($name);
         $fields = iterator_to_array(self::fields($class));
         $methods = [];
         foreach ($class->getMethods() as $method) {
-            $scope = $class instanceof Stmt\Trait_ ? null : strtolower($name);
             $slot = self::returnedSlot($method);
             $field = $slot === null ? null : $fields[$slot] ?? null;
             $methods[$method->name->toLowerString()] = MethodBehaviorFacts::collect($method, $name, $scope) + [
@@ -78,7 +71,16 @@ final class ClassBehaviorFacts
             ];
         }
 
-        return ['methods' => $methods] + self::fieldState($fields, $name) + $type;
+        return ['methods' => $methods] + self::fieldState($fields, $name) + [
+            'name'      => $name, 'line' => $class->getStartLine(),
+            'kind'      => $scope === null ? 'trait' : 'class',
+            'parent'    => $class instanceof Stmt\Class_ ? ClassFactsExtractor::parentType($class) : null,
+            'uses'      => self::traitUses($class),
+            'unknown'   => self::hookLimitations($class),
+            'contracts' => $class instanceof Stmt\Class_ ? array_map(strtolower(...), ClassFactsExtractor::implementedInterfaceNames($class)) : [],
+            'abstract'  => $class instanceof Stmt\Class_ && $class->isAbstract(),
+            'readonly'  => $class instanceof Stmt\Class_ && $class->isReadonly(),
+        ];
     }
 
     /**
