@@ -227,13 +227,12 @@ final readonly class FileFacts
         foreach ($this->metrics[$key] as $name => $row) {
             unset($row['construction'], $row['trait_groups'], $row['trait_method_aliases'], $row['abstract_method_names']);
             [$owner] = explode('::', $name);
-            $separator = strrpos($owner, '\\');
-            yield [
-                ...$row,
-                'path'      => str_replace('\\', '/', $this->path),
-                'name'      => $row['name'] ?? $name,
-                'namespace' => $row['namespace'] ?? ($separator === false ? '' : substr($owner, 0, $separator)),
-            ];
+            $row['path'] = str_replace('\\', '/', $this->path);
+
+            $row['name'] ??= $name;
+            $row['namespace'] ??= substr($owner, 0, (int) strrpos($owner, '\\'));
+
+            yield $row;
         }
     }
 }
