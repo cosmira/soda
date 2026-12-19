@@ -306,6 +306,24 @@ final class ExplicitBehaviorCandidatesTest extends TestCase
         self::assertSame([], $this->findings(new NoRepeatedCompoundConditions, $source));
     }
 
+    #[TestWith(['$field = "suspended";', 1])]
+    #[TestWith(['$field = "suspended"; $field = $unknown;', 0])]
+    #[TestWith(['$field = "suspended"; change($field);', 0])]
+    public function testLiteralPropertyNamesCanComeFromLocalSnapshots(string $binding, int $expected): void
+    {
+        $source = str_replace(
+            'action2() { if ($this->active && ! $this->suspended)',
+            'action2() { '.$binding.' if ($this->active && ! $this->{$field})',
+            $this->repeated(),
+        );
+
+        $trait = str_replace('class Subscription', 'trait Decisions', $source).' class Subscription { use Decisions; }';
+
+        foreach ([$source, $trait] as $code) {
+            self::assertCount($expected, $this->findings(new NoRepeatedCompoundConditions, $code));
+        }
+    }
+
     public function testSharedSnapshotKeysStayCompactAndPreserveOperandOrder(): void
     {
         $body = '$ready = $this->active && ! $this->suspended;'.str_repeat('$ready = $ready || $ready;', 10);

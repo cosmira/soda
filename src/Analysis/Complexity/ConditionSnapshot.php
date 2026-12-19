@@ -39,6 +39,10 @@ final class ConditionSnapshot
 
         if ($copy instanceof Expr\PropertyFetch) {
             $copy->var = self::normalize($copy->var, $aliases);
+            $name = $copy->name;
+            if ($name instanceof Expr\Variable) {
+                $copy->name = self::normalize($name, $aliases);
+            }
         }
 
         return $copy;

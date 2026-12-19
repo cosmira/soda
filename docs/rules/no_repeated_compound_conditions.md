@@ -19,7 +19,8 @@ A parent method can read its own private property on a child instance.
 A child method cannot use that same private property. Soda keeps these
 reads separate even when both methods use the same property name.
 
-Soda follows a local assignment into the immediately following condition.
+Soda follows a local assignment into the immediately following condition,
+including a string used as the name of a declared property.
 For example, after `$ready = $this->active && !$this->paused;`, Soda recognizes the decision
 in `$label = $ready ? 'open' : 'closed';`. Copying `$label` does not repeat the decision.
 It stops when a loop body, initializer, update expression or earlier condition can change state before a test.
