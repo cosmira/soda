@@ -74,13 +74,16 @@ final class ConditionValueGrammar
      */
     private static function hasSimpleChildren(Node $node): bool
     {
-        $properties = get_object_vars($node);
-        foreach ($node->getSubNodeNames() as $name) {
-            $value = $properties[$name];
-            foreach (is_array($value) ? $value : [$value] as $child) {
-                if ($child instanceof Node && ! self::isSimple($child)) {
-                    return false;
-                }
+        $keys = array_flip($node->getSubNodeNames());
+        $fields = array_intersect_key(get_object_vars($node), $keys);
+        $groups = array_map(
+            static fn (mixed $value): array => array_filter(is_array($value) ? $value : [$value], static fn (mixed $child): bool => $child instanceof Node),
+            $fields,
+        );
+
+        foreach (array_merge(...array_values($groups)) as $child) {
+            if (! self::isSimple($child)) {
+                return false;
             }
         }
 
