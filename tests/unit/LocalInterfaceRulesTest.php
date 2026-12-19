@@ -11,6 +11,7 @@ use Cosmira\Soda\Analysis\ProjectFacts;
 use Cosmira\Soda\Contracts\Check;
 use Cosmira\Soda\Rules\Architecture\NoEmptyLocalInterfaces;
 use Cosmira\Soda\Rules\Architecture\NoRedundantLocalInterfaces;
+use PhpParser\Node\Name;
 use PhpParser\Node\Stmt\Interface_;
 use PhpParser\ParserFactory;
 use PHPUnit\Framework\Attributes\TestWith;
@@ -32,6 +33,17 @@ final class LocalInterfaceRulesTest extends TestCase
     {
         $source = ['<?php namespace Contracts; interface ParentContract { function run(); }', '<?php namespace App; use Contracts\\ParentContract as Base; interface Child extends Base {}'];
         self::assertSame([], $this->findings(new NoEmptyLocalInterfaces, $source));
+    }
+
+    public function testBrokenParentLinkStopsInterfaceCollection(): void
+    {
+        $parent = new Name('Contract');
+        $parent->setAttribute('parent', 'invalid');
+        $interface = new Interface_('Role', ['extends' => [$parent]]);
+
+        $this->expectException(ParserException::class);
+        $this->expectExceptionMessage('Invalid parent');
+        InterfaceFacts::collect([$interface]);
     }
 
     public function testMissingInterfaceNameStopsCollection(): void

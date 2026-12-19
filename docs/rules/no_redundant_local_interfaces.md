@@ -27,7 +27,9 @@ For example, after `use App\{Signer as Подпись};`, a function annotated w
 
 Function and
 constant imports do not supply class aliases; template variables shadow class names
-only in their lexical declaration scope.
+only in their lexical declaration scope. A nested named function keeps its own
+templates and namespace imports. It does not inherit templates or type aliases
+from the enclosing function or class.
 
 In `value-of<Subject::MAP>`, the type reference is `Subject`. The constant name `MAP` cannot refer to another interface.
 

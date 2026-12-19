@@ -30,11 +30,6 @@ final class InterfaceFacts
     private const NAME_CONTEXT = ['Stmt_Use', 'Stmt_GroupUse', 'Stmt_Namespace'];
 
     /**
-     * Parsed declarations retain their lexical parent before facts are flattened.
-     */
-    private const PARENT_ATTRIBUTE = 'parent';
-
-    /**
      * Both classes and callables may introduce bounded type variables.
      */
     private const TEMPLATES = ['template', 'template-covariant', 'template-contravariant'];
@@ -163,12 +158,13 @@ final class InterfaceFacts
         $typeTests = [];
         $dependencies = [];
         foreach ((new NodeFinder)->findInstanceOf($nodes, Node\Name::class) as $reference) {
-            if (! self::isTypeReference($reference)) {
+            $parent = self::parentOf($reference);
+            if (! self::isTypeReference($reference, $parent)) {
                 continue;
             }
 
             $target = ClassFactsExtractor::resolvedName($reference)->toLowerString();
-            if ($reference->getAttribute(self::PARENT_ATTRIBUTE)?->getType() === 'Expr_Instanceof') {
+            if ($parent?->getType() === 'Expr_Instanceof') {
                 $typeTests[$target] = true;
             }
 
@@ -227,12 +223,26 @@ final class InterfaceFacts
     }
 
     /**
+     * Only a missing or null parent ends the lexical scope chain.
+     *
+     * @throws ParserException
+     */
+    private static function parentOf(Node $node): ?Node
+    {
+        $attributes = $node->getAttributes();
+        if (($attributes['parent'] ?? null) !== null && ! $attributes['parent'] instanceof Node) {
+            throw new ParserException('Invalid parent for '.$node->getType().' at line '.$node->getStartLine());
+        }
+
+        return $attributes['parent'] ?? null;
+    }
+
+    /**
      * Imports, declarations of implementation, and function or constant names do not consume a type.
      */
-    private static function isTypeReference(Node\Name $reference): bool
+    private static function isTypeReference(Node\Name $reference, ?Node $parent): bool
     {
-        $parent = $reference->getAttribute(self::PARENT_ATTRIBUTE);
-        if (in_array($reference, $parent->implements ?? [], true)) {
+        if (($parent instanceof Stmt\Class_ || $parent instanceof Stmt\Enum_) && in_array($reference, $parent->implements, true)) {
             return false;
         }
 
@@ -254,7 +264,7 @@ final class InterfaceFacts
                 return strtolower(self::interfaceName($parent));
             }
 
-            $parent = $parent->getAttribute(self::PARENT_ATTRIBUTE);
+            $parent = self::parentOf($parent);
         }
 
         return null;
@@ -498,11 +508,11 @@ final class InterfaceFacts
                 $names += self::declaredBindings($owner);
             }
 
-            if ($owner instanceof Stmt\ClassLike) {
+            if ($owner instanceof Stmt\ClassLike || $owner->getType() === 'Stmt_Function') {
                 break;
             }
 
-            $owner = $owner->getAttribute(self::PARENT_ATTRIBUTE);
+            $owner = self::parentOf($owner);
         } while ($owner instanceof Node);
 
         return $names;

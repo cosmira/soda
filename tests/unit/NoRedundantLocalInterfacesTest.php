@@ -250,6 +250,12 @@ final class NoRedundantLocalInterfacesTest extends TestCase
         yield 'reopened namespace has fresh imports' => ['namespace App { use Contracts\\Subject as Entry; } namespace App { /** @return Entry */ function consume() {} }', 1];
         yield 'later import is not earlier declaration context' => ['namespace App; /** @return Entry */ function consume() {} use Contracts\\Subject as Entry;', 1];
         yield 'template name shadows class alias' => ['namespace App; use Contracts\\Subject as Entry; /** @template Entry */ class Registry { /** @return Entry */ function entry() {} }', 1];
+        yield 'nested named function has its own template scope' => ['namespace App; use Contracts\\Subject as Entry; /** @template Entry */ function outer() { /** @return Entry */ function inner() {} }', 0];
+        yield 'nested function cannot inherit class aliases' => ['namespace App; use Contracts\\Subject as Entry; /** @phpstan-type Entry string */ class Box { function boot() { /** @return Entry */ function inner() {} } }', 0];
+        yield 'nested function keeps its own template' => ['namespace App; use Contracts\\Subject as Entry; function outer() { /**
+            * @template Entry
+            * @return Entry
+            */ function inner() {} }', 1];
         yield 'function template does not shadow sibling' => ['namespace App; use Contracts\\Subject as Entry; /** @template Entry */ function generic() {} /** @return Entry */ function concrete() {}', 0];
         yield 'template prose does not shadow an alias' => ['namespace App; use Contracts\\Subject as Entry; /** Mentions @template Entry for readers. */ class Registry { /** @return Entry */ function entry() {} }', 0];
         yield 'case insensitive class alias' => ['namespace App; use Contracts\\Subject as ENTRY; /** @return entry */ function consume() {}', 0];
