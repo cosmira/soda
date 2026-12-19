@@ -194,8 +194,9 @@ final class TellDontAskReceiverFingerprint
             return var_export($value->value, true);
         }
 
-        if ($value instanceof Node\Scalar\Int_) {
-            return (string) $value->value;
+        $integer = $this->integerValue($value);
+        if ($integer !== null) {
+            return (string) $integer;
         }
 
         if ($value instanceof Expr\ClassConstFetch && $value->class instanceof Name
@@ -208,6 +209,30 @@ final class TellDontAskReceiverFingerprint
         }
 
         return null;
+    }
+
+    /**
+     * A unary sign on an integer token preserves a literal selector.
+     */
+    private function integerValue(Expr $value): ?int
+    {
+        if ($value instanceof Node\Scalar\Int_) {
+            return $value->value;
+        }
+
+        $kind = $value->getType();
+        if (! in_array($kind, ['Expr_UnaryPlus', 'Expr_UnaryMinus'], true)) {
+            return null;
+        }
+
+        $literals = array_filter(get_object_vars($value), static fn (mixed $part): bool => $part instanceof Node\Scalar\Int_);
+        $operand = $literals['expr'] ?? null;
+
+        if ($operand === null) {
+            return null;
+        }
+
+        return $kind === 'Expr_UnaryMinus' ? -$operand->value : $operand->value;
     }
 
     /**

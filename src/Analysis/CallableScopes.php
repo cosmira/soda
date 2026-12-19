@@ -106,7 +106,7 @@ trait CallableScopes
 
             $fields = get_object_vars($value);
             foreach ($value->getSubNodeNames() as $name) {
-                array_push($nodes, ...$this->bindingNodes([$fields[$name]], $value));
+                array_push($nodes, ...$this->bindingNodes([$fields[$name] ?? null], $value));
             }
         }
 
@@ -118,30 +118,39 @@ trait CallableScopes
      */
     private function receiverSlot(Node $node): ?string
     {
-        if ($node instanceof Node\Expr\Variable && is_string($node->name)) {
-            return $node->name;
-        }
-
-        if ($node instanceof Node\Expr\PropertyFetch) {
-            return $this->propertySlot($node);
-        }
-
         if (! $node instanceof Node\Expr\ArrayDimFetch) {
-            return null;
+            return $this->namedReceiverSlot($node);
         }
 
         $base = $this->receiverSlot($node->var);
         $key = $node->dim;
-        $literal = $key instanceof Node\Scalar\String_ || $key instanceof Node\Scalar\Int_;
+        $fields = $key instanceof Node ? get_object_vars($key) : [];
+        $literals = array_filter($fields, static fn (mixed $value): bool => $value instanceof Node\Scalar\Int_);
+        $operand = $literals['expr'] ?? null;
+        $values = array_map(static fn (mixed $value): ?string => is_int($value) || is_string($value) ? (string) $value : null, $fields);
+        $literal = match ($key?->getType()) {
+            'Scalar_String', 'Scalar_Int' => $values['value'] ?? null,
+            'Expr_UnaryPlus'              => $operand?->value,
+            'Expr_UnaryMinus'             => $operand === null ? null : -$operand->value,
+            default                       => null,
+        };
 
-        return $base === null ? null : $base.'['.($literal ? var_export((string) $key->value, true) : '').']';
+        return $base === null ? null : $base.'['.($literal === null ? '' : var_export((string) $literal, true)).']';
     }
 
     /**
-     * Quoting keeps a literal property like "a->b" distinct from two successive reads.
+     * Keep variable names and quoted property paths distinct from computed receivers.
      */
-    private function propertySlot(Node\Expr\PropertyFetch $node): ?string
+    private function namedReceiverSlot(Node $node): ?string
     {
+        if ($node instanceof Node\Expr\Variable) {
+            return is_string($node->name) ? $node->name : null;
+        }
+
+        if (! $node instanceof Node\Expr\PropertyFetch) {
+            return null;
+        }
+
         $name = match (true) {
             $node->name instanceof Node\Identifier     => $node->name->toString(),
             $node->name instanceof Node\Scalar\String_ => $node->name->value,
