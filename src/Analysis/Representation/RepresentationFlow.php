@@ -621,16 +621,13 @@ final class RepresentationFlow
                 return false;
             }
 
-            $correlated = false;
             foreach ($value['traces'] as $slot) {
                 if ($slot['origin'] === $trace['origin'] && $slot['field'] === $field && $slot['epoch'] === $this->epoch) {
-                    $correlated = true;
+                    continue 2;
                 }
             }
 
-            if (! $correlated) {
-                return false;
-            }
+            return false;
         }
 
         return true;

@@ -416,12 +416,19 @@ final class RepresentationFacts
      */
     private static function rejectDuplicateTypes(array &$callables, array $duplicates): void
     {
+        if ($duplicates === []) {
+            return;
+        }
+
         foreach ($callables as $id => $callable) {
-            if ($callable['class'] !== null && array_key_exists($callable['class'], $duplicates)) {
-                $callable['statements'] = [self::barrier(self::DUPLICATE_DECLARATION, $callable['line'])];
-                $callable['terminal'] = false;
-                $callables[$id] = $callable;
+            $class = $callable['class'];
+            if ($class === null || ! array_key_exists($class, $duplicates)) {
+                continue;
             }
+
+            $callable['statements'] = [self::barrier(self::DUPLICATE_DECLARATION, $callable['line'])];
+            $callable['terminal'] = false;
+            $callables[$id] = $callable;
         }
     }
 
