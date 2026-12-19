@@ -55,6 +55,8 @@ final class ExternalParameterContractsTest extends TestCase
     #[TestWith(['composer.json', '{"autoload":{"psr-4":{"App":"src"}}}', 'autoload.psr-4 prefix'])]
     #[TestWith(['composer.json', '{"autoload":{"psr-4":"broken"}}', 'autoload.psr-4'])]
     #[TestWith(['composer.json', '{"autoload-dev":{"psr-4":{"App\\\\":[false]}}}', 'autoload-dev.psr-4'])]
+    #[TestWith(['composer.json', '{"config":{"vendor-dir":null}}', 'config.vendor-dir'])]
+    #[TestWith(['vendor/composer/installed.json', '{"packages":[{"install-path":""}]}', 'packages[0].install-path'])]
     #[TestWith(['composer.json', '{"config":{"vendor-dir":42}}', 'config.vendor-dir'])]
     #[TestWith(['vendor/composer/installed.json', '{"packages":"incomplete"}', 'packages'])]
     #[TestWith(['vendor/composer/installed.json', '{"packages":[{"install-path":false}]}', 'packages[0].install-path'])]
@@ -107,6 +109,23 @@ final class ExternalParameterContractsTest extends TestCase
             $this->write($root, 'dependencies/vendor/api/src/Scope.php', '<?php namespace Vendor\Api; interface Scope { function apply($item); }');
             $path = $this->write($root, 'src/Job.php', '<?php class Job implements Vendor\Api\Scope { function apply($item, $extra = null) {} }');
             $findings = $this->findings([$path]);
+            self::assertCount(1, $findings);
+            self::assertStringContainsString('$extra', $findings[0]->message);
+        });
+    }
+
+    public function testAbsoluteInstallPathSuppliesTheInterfaceContract(): void
+    {
+        $this->withProject(function (string $root): void {
+            $this->write($root, 'vendor/composer/installed.json', json_encode(['packages' => [[
+                'install-path' => $root.'/packages/api',
+                'autoload'     => ['psr-4' => ['Vendor\\Api\\' => 'src/']],
+            ]]], JSON_THROW_ON_ERROR));
+            $this->write($root, 'packages/api/src/Scope.php', '<?php namespace Vendor\Api; interface Scope { function apply($item); }');
+            $path = $this->write($root, 'src/Job.php', '<?php class Job implements Vendor\Api\Scope { function apply($item, $extra = null) {} }');
+
+            $findings = $this->findings([$path]);
+
             self::assertCount(1, $findings);
             self::assertStringContainsString('$extra', $findings[0]->message);
         });

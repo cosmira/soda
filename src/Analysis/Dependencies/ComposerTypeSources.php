@@ -51,7 +51,7 @@ final class ComposerTypeSources
             }
 
             foreach (self::installedPackages($path) as $source => $package) {
-                $root = $directory.'/'.$package['install-path'];
+                $root = $package['root'];
                 $packages[$root] = true;
                 self::addPrefixes($prefixes, $root, $package['autoload'], $source.'.autoload');
             }
@@ -93,8 +93,8 @@ final class ComposerTypeSources
                 $owner ??= $name;
             }
 
-            $config = self::section($package, 'config', $project.': ');
-            $installed = self::vendorDirectory($directory, $config).'/composer/installed.json';
+            $config = self::section($package, 'config', $project.': ') + ['vendor-dir' => 'vendor'];
+            $installed = self::packageDirectory($directory, $config['vendor-dir'], $project.': config.vendor-dir').'/composer/installed.json';
             if (is_file($installed)) {
                 $paths[$installed] = null;
 
@@ -128,20 +128,17 @@ final class ComposerTypeSources
     }
 
     /**
-     * Composer resolves relative vendor directories against the manifest location.
-     *
-     * @param array<array-key, mixed> $config
+     * Relative directories belong to the manifest that declares them.
      *
      * @throws ConfigException
      */
-    private static function vendorDirectory(string $directory, array $config): string
+    private static function packageDirectory(string $base, mixed $path, string $source): string
     {
-        $vendor = array_key_exists('vendor-dir', $config) ? $config['vendor-dir'] : 'vendor';
-        if (! is_string($vendor) || $vendor === '' || str_contains($vendor, "\0")) {
-            throw self::invalid($directory.'/composer.json: config.vendor-dir must be a non-empty path.');
+        if (! is_string($path) || $path === '' || str_contains($path, "\0")) {
+            throw self::invalid($source.' must be a non-empty path.');
         }
 
-        return preg_match('~^(?:[a-z]:)?[/\\\\]~i', $vendor) === 1 ? $vendor : $directory.'/'.$vendor;
+        return preg_match('~^(?:[a-z]:)?[/\\\\]~i', $path) === 1 ? $path : $base.'/'.$path;
     }
 
     /**
@@ -149,7 +146,7 @@ final class ComposerTypeSources
      *
      * @throws ConfigException
      *
-     * @return iterable<string, array{install-path: string, autoload: array<array-key, mixed>}>
+     * @return iterable<string, array{root: string, autoload: array<array-key, mixed>}>
      */
     private static function installedPackages(string $path): iterable
     {
@@ -165,22 +162,18 @@ final class ComposerTypeSources
             }
 
             $fields = get_object_vars($package);
-            $location = $fields['install-path'] ?? null;
-            if ($location === null) {
+            if (($fields['install-path'] ?? null) === null) {
                 continue;
             }
 
-            if (! is_string($location) || $location === '' || str_contains($location, "\0")) {
-                throw self::invalid($source.'.install-path must be a non-empty path.');
-            }
-
+            $root = self::packageDirectory(dirname($path), $fields['install-path'], $source.'.install-path');
             $autoload = self::section($fields, 'autoload', $source.'.');
             // Composer serializes empty PSR-4 maps as [] in installed.json.
             if (($autoload['psr-4'] ?? null) === []) {
                 $autoload['psr-4'] = new stdClass;
             }
 
-            yield $source => ['install-path' => $location, 'autoload' => $autoload];
+            yield $source => ['root' => $root, 'autoload' => $autoload];
         }
     }
 
