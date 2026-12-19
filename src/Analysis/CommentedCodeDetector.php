@@ -34,32 +34,24 @@ final class CommentedCodeDetector
     {
         $line = trim(preg_replace('/`+[^`]*`+/', '', $commentLine) ?? throw new ParserException('Cannot scan comments: '.preg_last_error_msg()));
 
-        if (self::isClearlyNotCode($line)) {
+        if (strlen($line) < 3 || str_starts_with($line, '@')) {
             return false;
         }
 
-        return (self::isExplicitCodePatternMatch($line) || self::signalScore($line) >= 3)
+        return (self::hasPatternMatch($line, self::EXPLICIT_CODE_PATTERNS) || self::signalScore($line) >= 3)
             && self::isPhpSyntax(trim($commentLine));
     }
 
     /**
-     * Determine whether clearly not code applies to the supplied input.
-     */
-    private static function isClearlyNotCode(string $line): bool
-    {
-        return $line === ''
-            || strlen($line) < 3
-            || str_starts_with($line, '@');
-    }
-
-    /**
-     * Determine whether explicit code pattern match applies to the supplied input.
+     * Pattern order determines which regular-expression errors can occur before a match.
+     *
+     * @param list<string> $patterns
      *
      * @throws ParserException
      */
-    private static function isExplicitCodePatternMatch(string $line): bool
+    private static function hasPatternMatch(string $line, array $patterns): bool
     {
-        foreach (self::EXPLICIT_CODE_PATTERNS as $pattern) {
+        foreach ($patterns as $pattern) {
             if (self::isPatternMatch($pattern, $line)) {
                 return true;
             }
@@ -76,15 +68,19 @@ final class CommentedCodeDetector
     private static function signalScore(string $line): int
     {
         $score = 0;
+        foreach ([
+            '/\$\w+/'                                               => 2,
+            '/(?:->|::)\s*[A-Za-z_]/'                               => 2,
+            '/\b(?:if|elseif|foreach|for|while|switch|catch)\s*\(/' => 2,
+            '/\b(?:return|throw|yield)\b/'                          => 1,
+            '/=\s*[^=]/'                                            => 1,
+            '/[;{}]\s*$/'                                           => 1,
+            '/\b(?:null|true|false)\b/'                             => 1,
+        ] as $pattern => $weight) {
+            $score += self::isPatternMatch($pattern, $line) ? $weight : 0;
+        }
 
-        $score += self::isPatternMatch('/\$\w+/', $line) ? 2 : 0;
-        $score += self::isPatternMatch('/(?:->|::)\s*[A-Za-z_]/', $line) ? 2 : 0;
-        $score += self::isPatternMatch('/\b(?:if|elseif|foreach|for|while|switch|catch)\s*\(/', $line) ? 2 : 0;
-        $score += self::isPatternMatch('/\b(?:return|throw|yield)\b/', $line) ? 1 : 0;
-        $score += self::isPatternMatch('/=\s*[^=]/', $line) ? 1 : 0;
-        $score += self::isPatternMatch('/[;{}]\s*$/', $line) ? 1 : 0;
-
-        return $score + (self::isPatternMatch('/\b(?:null|true|false)\b/', $line) ? 1 : 0);
+        return $score;
     }
 
     /**
@@ -127,10 +123,12 @@ final class CommentedCodeDetector
             return false;
         }
 
-        return self::isPatternMatch('/^(?:class|interface|trait|enum)\s+[a-z]\w*$/', $line)
-            || self::isPatternMatch('/^[a-zA-Z_]\w*:\s+/', $line)
-            || self::isPatternMatch('/^\$\w+\s*=\s*(?:\[.*\]|".*"|\'.*\')$/', $line)
-            || self::isPatternMatch('/^(?:[\w.]+\.\s+)?\$\w+\s*[<>]=?\s*\$\w+/', $line);
+        return self::hasPatternMatch($line, [
+            '/^(?:class|interface|trait|enum)\s+[a-z]\w*$/',
+            '/^[a-zA-Z_]\w*:\s+/',
+            '/^\$\w+\s*=\s*(?:\[.*\]|".*"|\'.*\')$/',
+            '/^(?:[\w.]+\.\s+)?\$\w+\s*[<>]=?\s*\$\w+/',
+        ]);
     }
 
     /**
