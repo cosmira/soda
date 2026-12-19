@@ -50,7 +50,8 @@ final class NoDependencyCycles extends Check
         $dependencies = $this->dependencies($classes);
         foreach ((new StronglyConnectedComponents)->collect($dependencies['graph']) as $component) {
             if (count($component) >= 2) {
-                yield $this->cycleViolation($component, $dependencies);
+                $cycle = StronglyConnectedComponents::cyclePath($dependencies['graph'], $component);
+                yield $this->cycleViolation($component, $cycle, $dependencies['edges']);
             }
         }
 
@@ -88,7 +89,13 @@ final class NoDependencyCycles extends Check
                 continue;
             }
 
-            yield $this->constructorViolation($component, $dependencies);
+            if (count($component) > 1) {
+                // A self-loop alone cannot explain a mutual dependency.
+                $graph[$first] = array_values(array_diff($graph[$first] ?? [], [$first]));
+            }
+
+            $cycle = StronglyConnectedComponents::cyclePath($graph, $component);
+            yield $this->cycleViolation($component, $cycle, $dependencies['edges']);
         }
     }
 
@@ -104,7 +111,6 @@ final class NoDependencyCycles extends Check
         $graph = [];
         $edges = [];
         foreach ($types as $name => $type) {
-            $targets = [];
             $proofs = [];
             foreach ($type['construction'] as $dependency) {
                 $target = $dependency['target'];
@@ -113,46 +119,17 @@ final class NoDependencyCycles extends Check
                     continue;
                 }
 
-                $targets[] = $target;
                 $proofs[$target] ??= [
                     'source' => $type['name'], 'target' => $destination['name'],
                     'file'   => $type['file'], 'line' => $dependency['line'], 'parameter' => $dependency['parameter'],
                 ];
             }
 
-            $graph[$name] = array_values(array_unique($targets));
+            $graph[$name] = array_keys($proofs);
             $edges[$name] = $proofs;
         }
 
         return ['graph' => $graph, 'edges' => $edges];
-    }
-
-    /**
-     * Explain the parameter forcing each participant to be constructed before its predecessor.
-     *
-     * @param non-empty-list<string> $component
-     * @param ConstructorGraph       $dependencies
-     */
-    private function constructorViolation(array $component, array $dependencies): Violation
-    {
-        $graph = $dependencies['graph'];
-        if (count($component) > 1) {
-            // A self-loop alone cannot explain a mutual dependency.
-            $first = $component[0];
-            $graph[$first] = array_values(array_diff($graph[$first] ?? [], [$first]));
-        }
-
-        $cycle = StronglyConnectedComponents::cyclePath($graph, $component);
-        $proof = $this->cycleEvidence($cycle, $dependencies['edges']);
-
-        return new Violation(
-            rule: $this->id(), file: $proof['file'],
-            value: count($component), threshold: 0, line: $proof['line'],
-            message: 'Constructor dependency cycle: '.$proof['text']
-                .'. Each exact type requires an existing instance of the next; ordinary construction has no starting point.'
-                .' Review whether these collaborators should be one object or whether the reverse dependency is unnecessary.'
-                .' Do not add a service locator, nullable test seam or an interface solely to hide the cycle.',
-        );
     }
 
     /**
@@ -192,7 +169,6 @@ final class NoDependencyCycles extends Check
                 continue;
             }
 
-            $targets = $graph[$from] ?? [];
             $proofs = $edges[$from] ?? [];
             foreach ($class['depends_on'] ?? [] as $dependency) {
                 $targetClass = $classes[strtolower($dependency)] ?? [];
@@ -201,11 +177,10 @@ final class NoDependencyCycles extends Check
                     continue;
                 }
 
-                $targets[] = $to;
                 $proofs[$to] ??= ['file' => $class['file'], 'line' => $class['line'], 'source' => $class['name'], 'target' => $dependency];
             }
 
-            $graph[$from] = array_values(array_unique($targets));
+            $graph[$from] = array_keys($proofs);
             $edges[$from] = $proofs;
         }
 
@@ -213,34 +188,13 @@ final class NoDependencyCycles extends Check
     }
 
     /**
-     * Explain one real closed path while retaining the size of the complete component.
-     *
-     * @param non-empty-list<string> $component
-     * @param ModuleGraph            $dependencies
-     */
-    private function cycleViolation(array $component, array $dependencies): Violation
-    {
-        $cycle = StronglyConnectedComponents::cyclePath($dependencies['graph'], $component);
-        $proof = $this->cycleEvidence($cycle, $dependencies['edges']);
-
-        return new Violation(
-            rule: $this->id(), file: $proof['file'],
-            value: count($component), threshold: 0, line: $proof['line'],
-            message: 'Mutually dependent modules: '.implode(', ', $component)
-                .'. Cycle: '.implode(' -> ', $cycle).'. Edges: '.$proof['text']
-                .'. Remove the dependency cycle across module boundaries.',
-        );
-    }
-
-    /**
      * Each hop in a closed path must have a witness in the same graph.
      *
+     * @param non-empty-list<string>                                   $component
      * @param non-empty-list<string>                                   $cycle
      * @param array<string, array<string, ModuleEdge|ConstructorEdge>> $edges
-     *
-     * @return array{file: string, line: int, text: string}
      */
-    private function cycleEvidence(array $cycle, array $edges): array
+    private function cycleViolation(array $component, array $cycle, array $edges): Violation
     {
         $first = null;
         $source = $cycle[0];
@@ -256,7 +210,20 @@ final class NoDependencyCycles extends Check
 
         $location = $first ?? throw new \LogicException('A cycle must contain an edge.');
 
-        return ['file' => $location['file'], 'line' => $location['line'], 'text' => implode('; ', $evidence)];
+        $text = implode('; ', $evidence);
+        $message = array_key_exists('parameter', $location)
+            ? 'Constructor dependency cycle: '.$text
+                .'. Each exact type requires an existing instance of the next; ordinary construction has no starting point.'
+                .' Review whether these collaborators should be one object or whether the reverse dependency is unnecessary.'
+                .' Do not add a service locator, nullable test seam or an interface solely to hide the cycle.'
+            : 'Mutually dependent modules: '.implode(', ', $component)
+                .'. Cycle: '.implode(' -> ', $cycle).'. Edges: '.$text
+                .'. Remove the dependency cycle across module boundaries.';
+
+        return new Violation(
+            rule: $this->id(), file: $location['file'],
+            value: count($component), threshold: 0, line: $location['line'], message: $message,
+        );
     }
 
     /**

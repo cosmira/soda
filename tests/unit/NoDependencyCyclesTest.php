@@ -155,6 +155,21 @@ final class NoDependencyCyclesTest extends TestCase
         self::assertSame([['x']], $finder->collect(['x' => []]));
     }
 
+    public function testRepeatedConstructorDependencyUsesTheFirstParameter(): void
+    {
+        $sources = [
+            '<?php namespace App; final class Route { public function __construct(Stop $start, Stop $end) {} }',
+            '<?php namespace App; final class Stop { public function __construct(Route $route) {} }',
+        ];
+
+        $findings = $this->findings($sources);
+
+        self::assertCount(1, $findings);
+        self::assertSame(2, $findings[0]->value);
+        self::assertStringContainsString('Route::__construct($start)', $findings[0]->message);
+        self::assertStringNotContainsString('$end', $findings[0]->message);
+    }
+
     public function testRequiredConstructorCycleWithinOneNamespace(): void
     {
         $sources = [
