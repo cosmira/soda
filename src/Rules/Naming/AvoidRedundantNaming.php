@@ -86,7 +86,7 @@ final class AvoidRedundantNaming extends Check
             }
 
             $imports = $this->traitMethods($type, $types);
-            $this->recordDescendantMethods($type['inherits'], ($type['methodDeclarations'] ?? []) + $imports, $types, $descendants);
+            $this->recordConsumerContracts($type, $imports, $types, $descendants);
             $required = array_filter($imports, static fn (array $method): bool => $method['abstract']);
             $concrete = array_filter($inherited, static fn (array $method): bool => ! $method['abstract']);
             $contexts[$name] = [
@@ -257,6 +257,26 @@ final class AvoidRedundantNaming extends Check
     }
 
     /**
+     * Consumers fix inherited names and the source names referenced by trait adaptations.
+     *
+     * @param NamingType             $type
+     * @param Methods                $imports
+     * @param Types                  $types
+     * @param array<string, Methods> $descendants
+     */
+    private function recordConsumerContracts(array $type, array $imports, array $types, array &$descendants): void
+    {
+        $this->recordDescendantMethods($type['inherits'], ($type['methodDeclarations'] ?? []) + $imports, $types, $descendants);
+        foreach ($type['traitGroups'] ?? [] as $group) {
+            foreach ($group['adaptations'] as $adaptation) {
+                $sources = $adaptation['trait'] === null ? ($type['traits'] ?? []) : [$adaptation['trait']];
+                $methods = array_intersect_key($imports, [$adaptation['method'] => true]);
+                $this->recordDescendantMethods($sources, $methods, $types, $descendants);
+            }
+        }
+    }
+
+    /**
      * A descendant can depend on the current override or already own the proposed destination.
      *
      * @param list<string>           $parents
@@ -280,7 +300,8 @@ final class AvoidRedundantNaming extends Check
 
             $seen[$name] = true;
             $descendants[$name] = ($descendants[$name] ?? []) + $methods;
-            array_push($parents, ...$ancestor['inherits']);
+            $edges = $ancestor['kind'] === 'trait' ? ($ancestor['traits'] ?? []) : $ancestor['inherits'];
+            array_push($parents, ...$edges);
         }
     }
 

@@ -58,11 +58,14 @@ use PhpParser\NodeVisitor\ParentConnectingVisitor;
  *   hasUnresolvedNameContract?: bool, hasNativeNameContract?: bool, occupiedMethods?: list<string>
  * }
  * @phpstan-type NamingDeclaration array{name: string, start: int, private: bool, abstract: bool}
+ *
+ * @phpstan-import-type TraitGroup from \Cosmira\Soda\Analysis\Composition\BehaviorComposition
+ *
  * @phpstan-type NamingType array{
  *   name: string, kind: 'class'|'trait'|'interface', line: int,
  *   inherits: list<string>, methods: list<string>,
  *   methodDeclarations?: array<string, NamingDeclaration>,
- *   unconditional?: bool, ambiguous?: bool, traits?: list<string>, traitsResolved?: bool
+ *   unconditional?: bool, ambiguous?: bool, traits?: list<string>, traitsResolved?: bool, traitGroups?: list<TraitGroup>
  * }
  * @phpstan-type NamingFacts array{
  *   classes: list<array{class: string, line: int}>,

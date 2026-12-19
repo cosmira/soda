@@ -7,6 +7,7 @@ namespace Cosmira\Soda\Analysis\Naming;
 use function array_values;
 
 use Cosmira\Soda\Analysis\ClassFactsExtractor;
+use Cosmira\Soda\Analysis\Composition\TraitUseFacts;
 use Cosmira\Soda\Analysis\FactVisitor;
 use Cosmira\Soda\Analysis\FileFacts;
 
@@ -30,6 +31,8 @@ use PhpParser\Node\Stmt\Trait_;
  */
 final class NamingVisitor extends FactVisitor
 {
+    use TraitUseFacts;
+
     /**
      * Parent edges distinguish direct declarations from conditional control bodies.
      */
@@ -161,7 +164,7 @@ final class NamingVisitor extends FactVisitor
     private function leaveType(Class_|Trait_|Interface_ $node): void
     {
         $name = ($node->namespacedName ?? null)?->toString();
-        if ($name === null || ! isset($this->types[$name])) {
+        if ($name === null || ! array_key_exists($name, $this->types)) {
             return;
         }
 
@@ -178,6 +181,7 @@ final class NamingVisitor extends FactVisitor
         $type = $this->types[$name];
         $type['traits'] = $traits;
         $type['traitsResolved'] = $resolved;
+        $type['traitGroups'] = self::traitUses($node);
         $this->types[$name] = $type;
     }
 
