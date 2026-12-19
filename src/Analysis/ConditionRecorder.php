@@ -46,11 +46,12 @@ final class ConditionRecorder
     }
 
     /**
-     * Boolean chains sum their operands; negations and other expressions remain one operand.
+     * Negation preserves the number of operands in the decision it reverses.
      */
     private function operandCount(Expr $expression): int
     {
         return match (true) {
+            $expression instanceof Expr\BooleanNot => $this->operandCount($expression->expr),
             $expression instanceof Expr\BinaryOp\LogicalAnd,
             $expression instanceof Expr\BinaryOp\LogicalOr,
             $expression instanceof Expr\BinaryOp\LogicalXor,

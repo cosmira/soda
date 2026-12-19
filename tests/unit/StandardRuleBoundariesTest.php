@@ -241,6 +241,19 @@ final class StandardRuleBoundariesTest extends TestCase
         self::assertSame([6, 8], $this->lines($code, 'prefer_null_coalesce_assignment'));
     }
 
+    public function testNegationDoesNotHideTheOperandsOfACondition(): void
+    {
+        $code = <<<'PHP'
+            <?php
+            function run($a, $b, $c, $d, $e) {
+                if (!($a && $b && ($c || $d) && $e)) { return; }
+                if (!($a || $b) && !$c) { return; }
+            }
+            PHP;
+
+        self::assertSame([3], $this->lines($code, 'max_boolean_conditions'));
+    }
+
     public function testSeparateExitsDoNotRequireAnOversizedCondition(): void
     {
         $account = '$account->locked || $account->closed || $account->suspended';

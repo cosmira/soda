@@ -51,7 +51,7 @@ final class AccessControl
 
 ## Options
 
-- `limit` (default `4`): maximum number of boolean operands accepted in one condition. The metric measures the conditions of `if`, `elseif`, `while`, `for` and ternary expressions and counts the operands combined by `&&`, `||` and negations; `$a && $b && ($c || $d) && ! $e` counts as 5. A non-positive limit disables the check.
+- `limit` (default `4`): maximum number of boolean operands accepted in one condition. The metric measures the conditions of `if`, `elseif`, `while`, `for` and ternary expressions and counts the operands combined by `&&`, `||`, `and`, `or`, `xor`. Negation preserves the operand count of the expression it reverses. For example, `$a && $b && ($c || $d) && ! $e` counts as 5. A non-positive limit disables the check.
 
 ## Configuration
 

@@ -58,15 +58,17 @@ final class MaxBooleanConditions extends Check
         foreach ($file->metrics['methods'] as $key => $method) {
             $name = $method['name'] ?? $key;
             foreach ($method['boolean_conditions'] ?? [] as $condition) {
-                if ($condition['count'] > $this->limit) {
-                    $owner = strstr($name, '::', true);
-
-                    yield new Violation($this->id(), $file->path, $condition['count'], $this->limit,
-                        method: $name,
-                        class: $owner === false ? null : $owner,
-                        line: $condition['line'],
-                    );
+                if ($condition['count'] <= $this->limit) {
+                    continue;
                 }
+
+                $owner = strstr($name, '::', true);
+
+                yield new Violation($this->id(), $file->path, $condition['count'], $this->limit,
+                    method: $name,
+                    class: $owner === false ? null : $owner,
+                    line: $condition['line'],
+                );
             }
         }
     }
