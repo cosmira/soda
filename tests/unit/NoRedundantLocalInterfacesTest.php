@@ -237,6 +237,15 @@ final class NoRedundantLocalInterfacesTest extends TestCase
         yield 'aliased constant owner' => ['namespace App; use Contracts\Subject as Entry; /** @return array{id:Entry::ID} */ function consume() {}', 0];
         yield 'unfinished constant' => ['namespace Contracts; /** @return Subject:: */ function consume() {}', 1];
         yield 'constant name' => ['namespace Contracts; /** @return Other::Subject */ function consume() {}', 1];
+        yield 'open shape value' => ['namespace Contracts; /** @return array{item: Subject, ...} */ function consume() {}', 0];
+        yield 'nested open shape value' => ['namespace App; use Contracts\Subject as Entry; /** @return list<array{item?: Entry, ...}> */ function consume() {}', 0];
+        yield 'typed additional values' => ['namespace Contracts; /** @return array{id: int, ...<string, Subject>} */ function consume() {}', 0];
+        yield 'typed list remainder' => ['namespace Contracts; /** @return list{...<Subject>,} */ function consume() {}', 0];
+        yield 'list remainder has no key type' => ['namespace Contracts; /** @return list{...<int, Subject>} */ function consume() {}', 1];
+        yield 'incomplete remainder' => ['namespace Contracts; /** @return array{item: int, ...<Subject} */ function consume() {}', 1];
+        yield 'nested sealed shapes' => ['namespace Contracts; /** @return '.str_repeat('array{item:', 16).'Subject'.str_repeat('}', 16).' */ function consume() {}', 0];
+        yield 'open shape key is not a type' => ['namespace Contracts; /** @return array{Subject: int, ...} */ function consume() {}', 1];
+        yield 'shape cannot continue after ellipsis' => ['namespace Contracts; /** @return array{item: Subject, ..., next: int} */ function consume() {}', 1];
         yield 'shape value without space' => ['namespace Contracts; /** @return array{id:Subject} */ function consume() {}', 0];
         yield 'array shape key is not a type' => ['namespace App; use Contracts\\Subject as Entry; /** @return array{Entry: string} */ function consume() {}', 1];
         yield 'type after long literal' => ['namespace Contracts; /** @return array{"'.str_repeat('a', 20000).'", Subject} */ function consume() {}', 0];

@@ -35,7 +35,8 @@ In `value-of<Subject::MAP>`, the type reference is `Subject`. The constant name 
 
 Balanced [PHPDoc types](https://phpstan.org/writing-php-code/phpdoc-types), including
 multiline generics, array shapes and callable signatures, retain their type
-references. Both `callable(Entry=): void` and `callable(Entry ...): void` consume
+references. In `array{item: Entry, ...}` and `list{...<Entry>}`, the value type
+`Entry` counts as a reference. Both `callable(Entry=): void` and `callable(Entry ...): void` consume
 `Entry` even when the argument has no name. Shape keys, literal values, unfinished types and malformed `class-string`
 bounds do not declare a type consumer. Conditional types and external PHPDoc type
 aliases remain outside this bounded analysis.

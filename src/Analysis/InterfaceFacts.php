@@ -52,6 +52,7 @@ final class InterfaceFacts
             (?<generic> < \s* (?&type) (?: \s*,\s* (?&type) )* \s* > )
             (?<arguments> (?&type) (?: \s* & )? (?: \s* \.\.\. )? (?: \s* \$(?&identifier) )? (?: \s* = )? )
             (?<entry> (?: (?: (?&name) | (?&literal) ) \?? \s* : \s* )? (?&type) )
+            (?<shapeFields> \{ \s* (?: (?&entry) (?: \s*,\s* (?&entry) )* \s* (?: , \s* | (?= \} ) ) )? )
             (?<object>
                 (?! (?:int|integer|string|bool|boolean|float|double|number|numeric|scalar|resource|mixed|array|iterable|list|null|true|false|void|never)(?![\w\x80-\xff]) )
                 \\? (?&identifier) (?: \\ (?&identifier) )*
@@ -60,11 +61,15 @@ final class InterfaceFacts
             )
             (?<atom>
                 (?: (?:class-string|interface-string|trait-string|enum-string) < \s* (?&object) \s* >
+                    | (?:non-empty-)? (?:
+                        array (?&shapeFields) (?: \.\.\. \s* (?: < \s* (?&type) (?: \s*,\s* (?&type) )? \s* > )? \s*,? )?
+                        | list (?&shapeFields) (?: \.\.\. \s* (?: < \s* (?&type) \s* > )? \s*,? )?
+                    ) \s* \}
                     | int < \s* (?:min|-?[0-9]+) \s*,\s* (?:max|-?[0-9]+) \s* >
                     | \\? (?&identifier) (?: \\ (?&identifier) )* :: (?&identifier)
-                    | (?! (?:class-string|interface-string|trait-string|enum-string|int)\s* < ) (?&name)
+                    | (?! (?:non-empty-)? (?:array|list) \{ ) (?! (?:class-string|interface-string|trait-string|enum-string|int)\s* < ) (?&name)
                     (?&generic)?
-                    (?: \{ \s* (?: (?&entry) (?: \s*,\s* (?&entry) )* \s*,? )? \s* \} )?
+                    (?: (?&shapeFields) \} )?
                     (?: \( \s* (?: (?&arguments) (?: \s*,\s* (?&arguments) )* )? \s* \)
                         (?: \s* : \s* (?&type) )? )?
                     | (?&literal) | \( \s* (?&type) \s* \)
@@ -290,11 +295,11 @@ final class InterfaceFacts
             $type = self::typeExpression($tag, $payload, $node, $resolver);
             $type = preg_replace('/(?<![\w\x80-\xff])int<\s*(?:min|-?[0-9]+)\s*,\s*(?:max|-?[0-9]+)\s*>/i', '', $type) ?? self::failDocblock();
             $type = preg_replace('/\'(?:[^\'\\\\]++|\\\\.)*+\'|"(?:[^"\\\\]++|\\\\.)*+"/s', '', $type) ?? self::failDocblock();
-            if (preg_match_all('/(?<!::)(?<![\w\x80-\xff$\\\\-])\\\\?[A-Za-z_\x80-\xff][\w\x80-\xff-]*(?:\\\\'.self::IDENTIFIER.')*(?![\w\x80-\xff\\\\-]|\??\s*:(?!:))/', $type, $classes) === false) {
+            if (preg_match_all('/(?<!::)(?<![\w\x80-\xff$\\\\-])\\\\?[A-Za-z_\x80-\xff][\w\x80-\xff-]*(?:\\\\'.self::IDENTIFIER.')*(?![\w\x80-\xff\\\\-]|\??\s*:(?!:))/', $type, $classes, PREG_SET_ORDER) === false) {
                 self::failDocblock();
             }
 
-            foreach ($classes[0] as $class) {
+            foreach (array_column($classes, 0) as $class) {
                 $resolved = self::documentedName($class, $resolver, $bindings);
                 if ($resolved !== null) {
                     $references[$resolved] = true;
