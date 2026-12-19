@@ -4,12 +4,12 @@ declare(strict_types=1);
 
 namespace Cosmira\Soda\Rules\Architecture;
 
-use Cosmira\Soda\Analysis\CallableIdentity;
-use Cosmira\Soda\Analysis\ClassFactsExtractor;
 use Cosmira\Soda\Analysis\FileFacts;
+use Cosmira\Soda\Analysis\Usage\ParameterRead;
 use Cosmira\Soda\Contracts\Check;
 use Cosmira\Soda\Reporting\Rule;
 use Cosmira\Soda\Reporting\Violation;
+use Illuminate\Support\Arr;
 use PhpParser\Node;
 use PhpParser\Node\Expr;
 use PhpParser\Node\Name;
@@ -30,16 +30,14 @@ final class NoProcessConfigurationMutation extends Check
     public function checkFile(FileFacts $file): iterable
     {
         foreach ((new NodeFinder)->findInstanceOf($file->nodes, Expr\FuncCall::class) as $call) {
-            if (! CallableIdentity::isInvocation($call) || ! $call->name instanceof Name) {
-                continue;
-            }
-
-            $name = ClassFactsExtractor::resolvedName($call->name)->toLowerString();
-            if (! in_array($name, ['ini_set', 'chdir', 'setlocale', 'date_default_timezone_set'], true)) {
-                continue;
-            }
-
-            if ($name === 'setlocale' && $this->isLocaleQuery($call)) {
+            $function = ParameterRead::functionName($call);
+            $name = $function instanceof Name ? $function->toLowerString() : null;
+            $mutates = match ($name) {
+                'setlocale'                                     => ! $this->isLocaleQuery($call),
+                'ini_set', 'chdir', 'date_default_timezone_set' => true,
+                default                                         => false,
+            };
+            if (! $mutates) {
                 continue;
             }
 
@@ -60,22 +58,15 @@ final class NoProcessConfigurationMutation extends Check
     private function isLocaleQuery(Expr\FuncCall $call): bool
     {
         $arguments = array_values($call->getArgs());
-        $locale = ($arguments[0]->unpack ?? false) ? null : ($arguments[1]->value ?? null);
-        foreach ($arguments as $argument) {
-            if ($argument->name?->toString() !== 'locales') {
-                continue;
-            }
-
-            $locale = $argument->value;
-            break;
-        }
+        $named = Arr::first($arguments, static fn (Node\Arg $arg): bool => $arg->name?->toString() === 'locales');
+        $locale = $named->value ?? (($arguments[0]->unpack ?? false) ? null : ($arguments[1]->value ?? null));
 
         if ($locale instanceof Expr\Array_) {
             $locale = $this->firstLocale($locale);
         }
 
-        return ($locale instanceof Node\Scalar\String_ && $locale->value === '0')
-            || ($locale instanceof Node\Scalar\Int_ && $locale->value === 0);
+        return ($locale instanceof Node\Scalar\String_ || $locale instanceof Node\Scalar\Int_)
+            && (string) $locale->value === '0';
     }
 
     /**
@@ -83,10 +74,9 @@ final class NoProcessConfigurationMutation extends Check
      */
     private function firstLocale(Expr\Array_ $locales): ?Expr
     {
-        foreach ($locales->items as $item) {
-            if ($item->key !== null && count($locales->items) > 1) {
-                return null;
-            }
+        $keys = array_column($locales->items, 'key');
+        if (count($locales->items) > 1 && Arr::first($keys, static fn (?Expr $key): bool => $key instanceof Expr) !== null) {
+            return null;
         }
 
         $first = array_values($locales->items)[0] ?? null;
