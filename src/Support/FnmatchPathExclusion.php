@@ -21,6 +21,20 @@ final readonly class FnmatchPathExclusion
     private array $patterns;
 
     /**
+     * Canonical paths of existing files with literal backslashes in their names.
+     *
+     * @var list<string>
+     */
+    private array $literalFiles;
+
+    /**
+     * Normalized directory prefixes identifying exempted source boundaries.
+     *
+     * @var list<string>
+     */
+    private array $pathPrefixes;
+
+    /**
      * Configure normalized path prefixes and glob patterns excluded from analysis.
      *
      * @param list<string> $patterns     fnmatch patterns (full path and basename checked per pattern)
@@ -29,20 +43,25 @@ final readonly class FnmatchPathExclusion
      */
     public function __construct(
         array $patterns,
-        /**
-         * Normalized directory prefixes identifying exempted source boundaries.
-         */
-        private array $pathPrefixes,
+        array $pathPrefixes,
         /**
          * Pattern flags preserve segment boundaries unless the caller allows directory separators.
          */
         private int $flags = FNM_PATHNAME,
     ) {
+        $literal = [];
         foreach ([...$patterns, ...$pathPrefixes] as $pattern) {
             throw_unless(self::isValidOperand($pattern), InvalidArgumentException::class, 'Invalid exclusion pattern or prefix.');
+            $resolved = str_contains($pattern, '\\') ? realpath($pattern) : false;
+            if ($resolved !== false && is_file($resolved)) {
+                $literal[$pattern] = $resolved;
+            }
         }
 
-        $masks = str_replace('\\', '/', $patterns);
+        $paths = array_keys($literal);
+        $this->literalFiles = array_values($literal);
+        $this->pathPrefixes = array_values(array_diff($pathPrefixes, $paths));
+        $masks = str_replace('\\', '/', array_diff($patterns, $paths));
         $this->patterns = array_values(array_unique([...$masks, ...array_map($this->resolvedPattern(...), $masks)]));
     }
 
@@ -61,11 +80,15 @@ final readonly class FnmatchPathExclusion
      */
     public function isExcludedPath(string $file): bool
     {
-        if ($this->patterns === [] && $this->pathPrefixes === []) {
+        if ($this->patterns === [] && $this->pathPrefixes === [] && $this->literalFiles === []) {
             return false;
         }
 
         throw_unless(self::isValidOperand($file), InvalidArgumentException::class, 'Invalid path for exclusion matching.');
+        if ($this->literalFiles !== [] && in_array(realpath($file), $this->literalFiles, true)) {
+            return true;
+        }
+
         if ($this->pathPrefixes !== [] && $this->isUnderAnyPrefix($this->resolvedPath($file))) {
             return true;
         }

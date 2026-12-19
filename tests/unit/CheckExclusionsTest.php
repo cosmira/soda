@@ -58,6 +58,22 @@ final class CheckExclusionsTest extends TestCase
         self::assertCount(2, $result->violations->where('file', $this->files[3]));
     }
 
+    public function testExactBackslashFileExclusionKeepsTheNormalizedNeighbor(): void
+    {
+        if (DIRECTORY_SEPARATOR === '\\') {
+            self::markTestSkipped('Windows filenames cannot contain a literal backslash.');
+        }
+
+        $literal = $this->directory.'/Clients\\Example.php';
+        file_put_contents($literal, '<?php env("LITERAL");');
+        $this->files[] = $literal;
+
+        $rule = (new NoEnvironmentReads)->exclude([$literal]);
+        $result = (new Runner)->check([$this->files[0], $literal], [$rule]);
+
+        self::assertSame([$this->files[0]], $result->violations->pluck('file')->all());
+    }
+
     public function testProjectExclusionsPreserveOtherRulesAndInheritedChildSurface(): void
     {
         $rule = (new MaxPublicMethods(2))->exclude([$this->directory.'/Clients/*']);

@@ -201,7 +201,8 @@ return Soda::configure()
     ]);
 ```
 
-Repeated calls add exclusions. In per-rule masks, `*` can cross directory
+Repeated calls add exclusions. On Unix, an existing file with a literal backslash in its name
+is matched exactly. In per-rule masks, `*` can cross directory
 separators. For example, `*/Data/*` matches a `Data` directory at any depth and
 its descendants, but not a directory named `Metadata` or `DataExtra`.
 
