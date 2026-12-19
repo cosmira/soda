@@ -414,6 +414,10 @@ final class NoCatchAllExceptionsTest extends TestCase
         yield 'commented empty statement before local return' => ['function target() { '.$try.' /* fallback */ ; return $result; }', 0];
         yield 'commented empty statements at file scope' => [$try.' /* first */ ; /* second */ ; return $result;', 0, false];
         yield 'commented empty statement before work' => ['function target() { '.$try.' /* fallback */ ; record(); return $result; }', 1];
+        yield 'literal variable name carries local fallback' => ['function target() { '.$try.' return ${"result"}; }', 0];
+        yield 'literal variable name in a returned array carries fallback' => ['function target() { '.$try.' return [${"result"}]; }', 0];
+        yield 'literal variable name in a constructor carries fallback' => ['function target() { '.$try.' return new Outcome(${"result"}); }', 0];
+        yield 'dynamic variable name remains unknown' => ['function target($name) { '.$try.' return ${$name}; }', 1];
         yield 'direct local fallback' => ['function target() { '.$try.' return $result; }', 0];
         yield 'class caller carries fallback in explicit allocation' => ['class Consumer { public function target() { '.$try.' return new Outcome($result); } }', 0];
         yield 'lexical self carries fallback' => ['final class Result { public function __construct(public mixed $value) {} public static function target() { '.$try.' return new self(value: $result); } }', 0];

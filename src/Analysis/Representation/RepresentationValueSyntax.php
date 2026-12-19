@@ -276,14 +276,16 @@ trait RepresentationValueSyntax
     }
 
     /**
-     * Dynamic variable names cannot establish a stable scalar binding.
+     * A literal variable name identifies the same binding as a direct variable.
      *
      * @return Expression
      */
     private static function variable(Expr\Variable $node): array
     {
-        return is_string($node->name)
-            ? ['op' => 'variable', 'name' => $node->name, 'line' => $node->getStartLine()]
+        $name = $node->name instanceof Node\Scalar\String_ ? $node->name->value : $node->name;
+
+        return is_string($name)
+            ? ['op' => 'variable', 'name' => $name, 'line' => $node->getStartLine()]
             : self::unknown('dynamic variable', $node->getStartLine());
     }
 
