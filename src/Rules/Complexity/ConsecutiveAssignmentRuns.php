@@ -29,7 +29,7 @@ final class ConsecutiveAssignmentRuns
     public function collect(Node\FunctionLike $callable): array
     {
         $body = $callable instanceof Node\PropertyHook ? $callable->body : $callable->getStmts();
-        if (! is_array($body) || $body === []) {
+        if (! is_array($body)) {
             return [];
         }
 
@@ -39,26 +39,20 @@ final class ConsecutiveAssignmentRuns
         }
 
         $runs = [];
-        $run = [];
+        $run = 0;
         foreach (StatementLists::executable($body) as $statement) {
             $binding = $this->initialBinding($statement, $seen);
-            if ($binding !== null) {
-                $run[] = $binding;
-            }
-
-            if ($binding === null && $run !== []) {
-                $runs[] = $run;
-                $run = [];
-            }
-
             $seen += $this->localNames($statement);
+            if ($binding === null) {
+                $run++;
+
+                continue;
+            }
+
+            $runs[$run][] = $binding;
         }
 
-        if ($run !== []) {
-            $runs[] = $run;
-        }
-
-        return $runs;
+        return array_values($runs);
     }
 
     /**

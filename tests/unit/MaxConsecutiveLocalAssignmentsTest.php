@@ -42,7 +42,7 @@ final class MaxConsecutiveLocalAssignmentsTest extends TestCase
         self::assertStringContainsString('$value1', $finding->message);
         self::assertStringContainsString('$value9', $finding->message);
         self::assertStringContainsString('do not introduce wrappers solely to lower the count', $finding->message);
-        $source = '<?php function run() { $a=1; $b=2; $c=3; execute(); $d=4; $e=5; $f=6; }';
+        $source = '<?php function run() { prepare(); $a=1; $b=2; $c=3; execute(); refresh(); $d=4; $e=5; $f=6; finish(); }';
         $findings = FiveRuleFixture::findings(new MaxConsecutiveLocalAssignments(2), $source);
         self::assertCount(2, $findings);
         self::assertSame([3, 3], array_column($findings, 'value'));
