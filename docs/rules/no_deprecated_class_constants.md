@@ -34,7 +34,7 @@ It resolves aliases, `self` and `parent` in classes, and `static` in final class
 Soda resolves both `Legacy::OLD` and `Legacy::{"OLD"}`.
 Constant names are case-sensitive. The tag applies to all names in the same
 declaration. The leading `*` on a tag line is optional. A mention in the middle
-of a sentence does not count.
+of a sentence or a tag inside a fenced code example does not count.
 Soda recognizes LF, CRLF and CR line endings. A PHPDoc matching error reports
 `parse_error` for a project file and stops analysis for a dependency.
 

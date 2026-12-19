@@ -145,10 +145,22 @@ final readonly class FactCollector
      */
     private function deprecationNote(string $doc, string $file): ?string
     {
-        $found = preg_match('~(*ANYCRLF)^\h*(?:(?:/\*\*|\*)\h*)?@deprecated(?=\s|\*/)\h*(.*?)(?:\*/|$)~m', $doc, $match);
+        $pattern = <<<'REGEX'
+            #(*ANYCRLF)(*BSR_ANYCRLF)
+            ^\h*(?:(?:/\*\*|\*)\h*)?
+            (?:
+                (?<fence>(?<marker>[`~])\k<marker>{2,}+)[^\r\n]*(?:\R|\z)
+                (?s:.*?)(?:^\h*\*?\h*\k<fence>\k<marker>*\h*$|\z)
+                (*SKIP)(*F)
+            |
+                @deprecated(?=\s|\*/)\h*(?<note>.*?)(?:\*/|$)
+            )
+            #mx
+            REGEX;
+        $found = preg_match($pattern, $doc, $match);
 
         if ($found === 1) {
-            return trim($match[1]);
+            return trim($match['note'] ?? throw new ParserException('Matched deprecation tag has no note in '.$file));
         }
 
         return $found === false ? throw new ParserException('Cannot parse PHPDoc in '.$file.': '.preg_last_error_msg()) : null;

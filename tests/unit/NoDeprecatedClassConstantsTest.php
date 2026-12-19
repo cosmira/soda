@@ -75,6 +75,16 @@ PHP;
         self::assertSame([$message], array_column($issues, 'message'));
     }
 
+    #[TestWith(["/**\n * ```php\n * @deprecated Example tag.\n * ```\n */", []])]
+    #[TestWith(["/**\n * ~~~text\n * @deprecated Example tag.\n * ~~~~\n * @deprecated Use LIVE.\n */", ['A::OLD is deprecated. Use LIVE.']])]
+    #[TestWith(["/**\n * ```text\n * @deprecated Example tag.\n */", []])]
+    public function testOnlyTagsOutsideFencedExamplesMarkTheConstant(string $doc, array $messages): void
+    {
+        $issues = FiveRuleFixture::findings(new NoDeprecatedClassConstants, '<?php class A { '.$doc.' const OLD = 1; } echo A::OLD;');
+
+        self::assertSame($messages, array_column($issues, 'message'));
+    }
+
     public function testProjectResolutionDoesNotRequireAutoloading(): void
     {
         $path = tempnam(sys_get_temp_dir(), 'soda-decl');
