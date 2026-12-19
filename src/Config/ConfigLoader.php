@@ -58,7 +58,9 @@ final class ConfigLoader
      */
     private function firstConfigInAncestors(string $directory): ?string
     {
-        $current = $directory;
+        $resolved = realpath($directory);
+        $current = $resolved === false ? throw new ConfigException('Cannot list directory: '.$directory) : $resolved;
+
         for ($depth = 0; $depth < self::MAX_DEPTH; $depth++) {
             $path = $current.'/soda.php';
             if ($this->isExactFilename($current)) {

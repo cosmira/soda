@@ -128,6 +128,31 @@ PHP
         }
     }
 
+    public function testAnalyzerFindsAnEnclosingConfigFromARelativeFile(): void
+    {
+        $cwd = getcwd();
+        self::assertIsString($cwd);
+        $dir = sys_get_temp_dir().'/soda-relative-config-'.uniqid();
+        mkdir($dir.'/src', 0700, true);
+        file_put_contents($dir.'/soda.php', $this->minimalSodaConfig());
+        file_put_contents($dir.'/src/Job.php', '<?php function run($unused) {}');
+
+        try {
+            self::assertTrue(chdir($dir.'/src'));
+
+            $result = Analyzer::file('Job.php')->analyze();
+
+            self::assertSame([], $result->violations->all());
+            self::assertSame([], (new ConfigLoader)->resolve(['Job.php', $dir.'/src/Job.php'])->checks());
+        } finally {
+            chdir($cwd);
+            unlink($dir.'/src/Job.php');
+            unlink($dir.'/soda.php');
+            rmdir($dir.'/src');
+            rmdir($dir);
+        }
+    }
+
     public function testResolveFindsSodaPhpWhenInputIsDirectory(): void
     {
         $dir = sys_get_temp_dir().'/soda-resolve-dir-'.uniqid();
