@@ -6,7 +6,9 @@
 
 ## Why
 
-When two branches of a decision return exactly the same result, the decision itself is in question: either a condition is redundant, or the arms were meant to differ. The rule compares the printed syntax of full ternary branches and explicit match arms, ignoring formatting and comments, and reports each duplicated group at the second occurrence. Default match arms and shorthand ternaries (`?:`, `??`) stay outside the comparison. Consider consolidating identical results — while preserving condition evaluation, match selection and unmatched-value behavior.
+When two branches of a decision return exactly the same result, the decision itself is in question: either a condition is redundant, or the arms were meant to differ. Soda compares literals by value and type, so `TRUE` and `true` match. For other expressions it compares printed syntax, ignoring formatting and comments. Each duplicated group is reported at its second occurrence. Default match arms and shorthand ternaries (`?:`, `??`) stay outside the comparison. Consider consolidating identical results — while preserving condition evaluation, match selection and unmatched-value behavior.
+
+When a branch returns a named class constant, `State::Open` and `state::Open` refer to the same constant. The constant name itself is case-sensitive. The strings produced by `State::class` and `state::class` also differ.
 
 ## Examples
 

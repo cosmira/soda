@@ -142,9 +142,9 @@ final class LiteralDispatch
             $constant = ClassFactsExtractor::resolvedName($node->name);
             $name = $constant->toLowerString();
 
-            return in_array($name, ['true', 'false', 'null'], true)
+            return ! $constant->isRelative() && in_array($name, ['true', 'false', 'null'], true)
                 ? $name
-                : serialize(['constant', $constant->toString(), (string) $constant->getAttribute('namespacedName')]);
+                : serialize(['constant', $constant->toCodeString(), (string) $constant->getAttribute('namespacedName')]);
         }
 
         return null;
@@ -161,11 +161,11 @@ final class LiteralDispatch
 
         $class = ClassFactsExtractor::resolvedName($node->class);
         if ($node->name->toLowerString() === 'class') {
-            $name = $class->isSpecialClassName() ? $class->toLowerString() : $class->toString();
+            $name = $class->isSpecialClassName() ? $class->toLowerString() : $class->toCodeString();
 
             return $name.'::class';
         }
 
-        return $class->toLowerString().'::'.$node->name->toString();
+        return strtolower($class->toCodeString()).'::'.$node->name->toString();
     }
 }

@@ -29,6 +29,12 @@ final class NoIdenticalBranchesTest extends TestCase
             'formatting and comments'  => ['$ready ? send( $message ) : /* reason */ send($message)', 1],
             'different results'        => ['$ready ? "sent" : "draft"', 0],
             'different scalar types'   => ['$ready ? 1 : "1"', 0],
+            'boolean spelling'         => ['$ready ? true : TRUE', 1],
+            'same class constant'      => ['$ready ? State::Open : state::Open', 1],
+            'same class string'        => ['match ($id) { 1 => State::class, 2 => State::CLASS }', 1],
+            'distinct class strings'   => ['$ready ? State::class : state::class', 0],
+            'distinct constants'       => ['$ready ? State::Open : State::OPEN', 0],
+            'distinct receivers'       => ['$ready ? $state::Open : $State::Open', 0],
             'different arguments'      => ['$ready ? send($first) : send($second)', 0],
             'different argument order' => ['$ready ? send($a, $b) : send($b, $a)', 0],
             'shorthand fallback'       => ['$value ?: $value', 0],
@@ -44,6 +50,13 @@ final class NoIdenticalBranchesTest extends TestCase
             'arrow identity'           => ['$ready ? fn () => 1 : fn () => 1', 0],
             'anonymous class identity' => ['$ready ? new class {} : new class {}', 0],
         ];
+    }
+
+    public function testUnresolvedNamesKeepTheirNamespace(): void
+    {
+        self::assertSame([], $this->findings('<?php namespace App; $result = $ready ? namespace\true : true;'));
+        self::assertSame([], $this->findings('<?php namespace App; $result = $ready ? FLAG : \FLAG;'));
+        self::assertSame([], $this->findings('<?php namespace App; $result = $ready ? State::Open : \State::Open;'));
     }
 
     public function testGroupsLocationsAndKeepsDiagnosticEvidence(): void

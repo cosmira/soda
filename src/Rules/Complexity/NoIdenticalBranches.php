@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Cosmira\Soda\Rules\Complexity;
 
+use Cosmira\Soda\Analysis\Control\LiteralDispatch;
 use Cosmira\Soda\Analysis\FileFacts;
 use Cosmira\Soda\Contracts\Check;
 use Cosmira\Soda\Reporting\Rule;
@@ -38,7 +39,11 @@ final class NoIdenticalBranches extends Check
         $finder = new NodeFinder;
         $nodes = $finder->find($file->nodes, static fn (Node $node): bool => $node instanceof Expr\Ternary || $node instanceof Expr\Match_);
         foreach ($nodes as $node) {
-            foreach ($this->duplicates($node) as $lines) {
+            foreach ($this->groups($node) as $lines) {
+                if (! array_key_exists(1, $lines)) {
+                    continue;
+                }
+
                 yield new Violation(
                     rule: $this->id(), file: $file->path, value: count($lines) - 1, threshold: 0,
                     line: $lines[1],
@@ -49,24 +54,25 @@ final class NoIdenticalBranches extends Check
     }
 
     /**
-     * Group repeated expressions by printed syntax, ignoring formatting and comments.
+     * Compare literals by identity and other expressions by printed syntax.
      *
-     * @return list<list<int>>
+     * @return array<array-key, non-empty-list<int>>
      */
-    private function duplicates(Node $node): array
+    private function groups(Node $node): array
     {
         $groups = [];
         $printer = new Standard;
+        $literals = new LiteralDispatch;
         foreach ($this->branches($node) as $branch) {
             if (! $this->isComparable($branch)) {
                 continue;
             }
 
-            $key = $printer->prettyPrintExpr($branch);
+            $key = $literals->literal($branch) ?? $printer->prettyPrintExpr($branch);
             $groups[$key][] = $branch->getStartLine();
         }
 
-        return array_values(array_filter($groups, static fn (array $lines): bool => count($lines) > 1));
+        return $groups;
     }
 
     /**
