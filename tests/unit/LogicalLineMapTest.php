@@ -24,6 +24,14 @@ final class LogicalLineMapTest extends TestCase
         self::assertSame($expected, $map->countBetween($start, $end));
     }
 
+    public function testCountsTemplateOutputButIgnoresCompilerPayload(): void
+    {
+        $map = LogicalLineMap::fromSource("output\n<?php __halt_compiler();\nignored\n<?php ignored();");
+
+        self::assertSame(2, $map->count());
+        self::assertSame(0, $map->countBetween(3, 4));
+    }
+
     public function testFileWithoutCode(): void
     {
         $map = LogicalLineMap::fromSource("<?php\n// empty");

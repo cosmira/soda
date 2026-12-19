@@ -27,8 +27,14 @@ final readonly class LogicalLineMap
     public static function fromSource(string $source): self
     {
         $lines = [];
+        $halted = false;
 
         foreach (PhpToken::tokenize($source) as $lexeme) {
+            if ($halted && $lexeme->id === T_INLINE_HTML) {
+                break;
+            }
+
+            $halted = $halted || $lexeme->id === T_HALT_COMPILER;
             if ($lexeme->is([T_WHITESPACE, T_COMMENT, T_DOC_COMMENT, T_OPEN_TAG, T_CLOSE_TAG])) {
                 continue;
             }
