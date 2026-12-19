@@ -17,7 +17,8 @@ Soda accepts two simple ways to store a value directly.
 
 Soda treats `$this->{"enabled"}` and `$this->enabled` as the same property. Property names are case-sensitive. Computed names stay unresolved.
 
-A closure or arrow function can declare its own parameter with the same name. Only a capture of the constructor input counts as another use. Trailing comments do not change a fluent setter.
+A closure or arrow function can declare its own parameter with the same name. Only a capture of the constructor input counts as another use. Reading the input through `compact('enabled')`, `get_defined_vars()`, `func_get_args()` or the matching `func_get_arg()` position also counts as a use. A snapshot inside a nested function sees its own variables.
+Trailing comments do not change a fluent setter.
 
 ## Examples
 

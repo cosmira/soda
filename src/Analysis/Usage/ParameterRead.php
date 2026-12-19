@@ -27,11 +27,9 @@ final readonly class ParameterRead
      */
     public static function isScopeSnapshot(Expr $node, Node\Param $parameter): bool
     {
-        if (self::scope($node) !== self::scope($parameter)) {
-            return false;
-        }
+        $snapshot = $node instanceof Expr\Include_ || $node instanceof Expr\Eval_ || self::isCallSnapshot($node, $parameter);
 
-        return $node instanceof Expr\Include_ || $node instanceof Expr\Eval_ || self::isCallSnapshot($node, $parameter);
+        return $snapshot && self::scope($node) === self::scope($parameter);
     }
 
     /**

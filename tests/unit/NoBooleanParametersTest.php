@@ -73,6 +73,15 @@ PHP));
         self::assertSame([], $this->violations($source));
     }
 
+    #[TestWith(['consume(compact("enabled"));', 1])]
+    #[TestWith(['consume(compact("other"));', 0])]
+    #[TestWith(['consume(func_get_arg(0));', 1])]
+    #[TestWith(['consume(func_get_arg(1));', 0])]
+    #[TestWith(['consume(func_get_args());', 1])]
+    #[TestWith(['consume(get_defined_vars());', 1])]
+    #[TestWith(['$f = compact(...);', 0])]
+    #[TestWith(['$f = function () { return get_defined_vars(); };', 0])]
+    #[TestWith(['$f = fn () => fn () => $enabled;', 1])]
     #[TestWith(['$f = function ($enabled) { return $enabled; };', 0])]
     #[TestWith(['$f = fn ($enabled) => $enabled;', 0])]
     #[TestWith(['$f = fn () => $enabled;', 1])]
@@ -82,7 +91,7 @@ PHP));
     #[TestWith(['$f = fn () => fn ($enabled) => $enabled;', 0])]
     public function testOnlyReferencesToTheConstructorInputCount(string $body, int $expected): void
     {
-        $source = '<?php readonly class Panel { public function __construct(public bool $enabled) { '.$body.' } }';
+        $source = '<?php readonly class Panel { public function __construct(public bool $enabled, string $other) { '.$body.' } }';
         self::assertCount($expected, $this->violations($source));
     }
 

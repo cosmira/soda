@@ -4,14 +4,15 @@ declare(strict_types=1);
 
 namespace Cosmira\Soda\Rules\Architecture;
 
+use Cosmira\Soda\Analysis\Usage\LocalVariableScope;
+use Cosmira\Soda\Analysis\Usage\ParameterRead;
 use PhpParser\Node;
+use PhpParser\Node\Expr;
 use PhpParser\Node\Expr\ArrayDimFetch;
 use PhpParser\Node\Expr\Assign;
 use PhpParser\Node\Expr\PropertyFetch;
 use PhpParser\Node\Expr\Variable;
-use PhpParser\Node\Identifier;
 use PhpParser\Node\Stmt;
-use PhpParser\NodeFinder;
 
 /**
  * Recognizes direct state writes in constructors and fluent setters.
@@ -20,6 +21,8 @@ use PhpParser\NodeFinder;
  */
 trait BooleanParameterState
 {
+    use LocalVariableScope;
+
     /**
      * Defines the AST attribute key that links a node to its enclosing parent node.
      */
@@ -44,7 +47,7 @@ trait BooleanParameterState
             return false;
         }
 
-        return $this->isAssignedReadonlyState($input, $parameter, $method);
+        return $this->isAssignedReadonlyState($parameter, $method);
     }
 
     /**
@@ -104,11 +107,12 @@ trait BooleanParameterState
             return null;
         }
 
-        return match (true) {
-            $target->name instanceof Identifier           => $target->name->toString(),
-            $target->name instanceof Node\Scalar\String_  => $target->name->value,
-            default                                       => null,
-        };
+        $name = $target->name;
+        if ($name instanceof Node\Scalar\String_) {
+            return $name->value;
+        }
+
+        return $name instanceof Expr ? null : $name->toString();
     }
 
     /**
@@ -122,11 +126,16 @@ trait BooleanParameterState
     /**
      * Allow an explicit parameter only when every reference directly initializes readonly state.
      */
-    private function isAssignedReadonlyState(Variable $input, Node\Param $parameter, Stmt\ClassMethod $method): bool
+    private function isAssignedReadonlyState(Node\Param $parameter, Stmt\ClassMethod $method): bool
     {
         $assigned = $parameter->isPromoted();
-        foreach ((new NodeFinder)->findInstanceOf($method->stmts ?? [], Variable::class) as $reference) {
-            if ($reference->name !== $input->name || ! $this->isConstructorInput($reference, $method)) {
+        foreach (self::localNodes($method->stmts ?? []) as $node) {
+            if ($node instanceof Expr && ParameterRead::isScopeSnapshot($node, $parameter)) {
+                return false;
+            }
+
+            $reference = self::capturedVariable($node) ?? $node;
+            if (! ParameterRead::isVariable($reference, $parameter)) {
                 continue;
             }
 
@@ -138,43 +147,6 @@ trait BooleanParameterState
         }
 
         return $assigned;
-    }
-
-    /**
-     * Closures capture through use. Arrows inherit only names their parameters do not shadow.
-     */
-    private function isConstructorInput(Variable $reference, Stmt\ClassMethod $method): bool
-    {
-        $child = $reference;
-        $parent = $child->getAttribute(self::PARENT_ATTRIBUTE);
-        while ($parent instanceof Node && $parent !== $method) {
-            if ($parent instanceof Node\FunctionLike && ! $this->doesCaptureInput($parent, $child, $reference)) {
-                return false;
-            }
-
-            $child = $parent;
-            $parent = $child->getAttribute(self::PARENT_ATTRIBUTE);
-        }
-
-        return $parent === $method;
-    }
-
-    /**
-     * The capture list is evaluated outside the closure's own variable table.
-     */
-    private function doesCaptureInput(Node\FunctionLike $scope, Node $child, Variable $reference): bool
-    {
-        if ($scope->getType() !== 'Expr_ArrowFunction') {
-            return $child->getType() === 'ClosureUse';
-        }
-
-        foreach ($scope->getParams() as $parameter) {
-            if ($parameter->var instanceof Variable && $parameter->var->name === $reference->name) {
-                return false;
-            }
-        }
-
-        return true;
     }
 
     /**
