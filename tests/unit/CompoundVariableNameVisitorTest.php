@@ -25,6 +25,16 @@ final class CompoundVariableNameVisitorTest extends TestCase
         self::assertStringContainsString('$rawUTF8File', $issues[0]->message);
     }
 
+    public function testUnicodeCaseBoundariesAndLegacyBytes(): void
+    {
+        $source = '<?php function run($суммаЗаПериод, $HTTPКодОтвета, $legacy_'."\xff".'_value) {}';
+        $issues = FiveRuleFixture::findings(new MaxVariableNameWords(maxWords: 2), $source);
+
+        self::assertSame([3, 3, 3], array_column($issues, 'value'));
+        self::assertStringContainsString('сумма, за, период', $issues[0]->message);
+        self::assertStringContainsString('http, код, ответа', $issues[1]->message);
+    }
+
     public function testFailedWordScanCannotDiscardACompoundName(): void
     {
         $source = '<?php function run() { $file'.str_repeat('A', 2000).'1Name = 1; }';

@@ -246,7 +246,15 @@ final class CompoundVariableNameVisitor extends FactVisitor
      */
     private function words(string $name): array
     {
-        $boundary = '/_+|(?<=[a-z])(?=[A-Z])|(?<=[A-Z])(?=[A-Z][a-z])|(?<=\d)(?=[a-zA-Z])/';
+        $encoding = preg_match('/[^\x00-\x7f]/u', $name);
+        if ($encoding === false && preg_last_error() !== PREG_BAD_UTF8_ERROR) {
+            throw new ParserException('Cannot inspect identifier encoding: '.preg_last_error_msg());
+        }
+
+        $unicode = $encoding === 1;
+        $boundary = $unicode
+            ? '/_+|(?<=\p{Ll})(?=\p{Lu})|(?<=\p{Lu})(?=\p{Lu}\p{Ll})|(?<=\p{Nd})(?=\p{L})/u'
+            : '/_+|(?<=[a-z])(?=[A-Z])|(?<=[A-Z])(?=[A-Z][a-z])|(?<=\d)(?=[a-zA-Z])/';
         $parts = preg_split($boundary, $name);
         if ($parts === false) {
             throw new ParserException('Cannot split identifier: '.preg_last_error_msg());
@@ -258,7 +266,7 @@ final class CompoundVariableNameVisitor extends FactVisitor
                 continue;
             }
 
-            $words[] = strtolower($part);
+            $words[] = $unicode ? mb_strtolower($part, 'UTF-8') : strtolower($part);
         }
 
         return $words;

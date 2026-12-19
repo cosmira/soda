@@ -61,6 +61,7 @@ not check class names or object properties: implementation names, proper names,
 acronyms, and canonical state inside a focused type can be legitimate.
 Consecutive capitals such as `HTTP` count as one word. Digits stay with the
 preceding word, so `$HTTP2Client` has two words and `$rawUTF8File` has three.
+UTF-8 identifiers also split at case boundaries. Names with invalid UTF-8 use byte-based splitting.
 For a legitimate local
 proper name or implementation reference, use an exact exception:
 

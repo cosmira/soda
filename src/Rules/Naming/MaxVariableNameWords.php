@@ -75,9 +75,11 @@ final class MaxVariableNameWords extends Check
     public function checkFile(FileFacts $file): iterable
     {
         foreach ($file->metrics['compoundVariableNames'] ?? [] as $occurrence) {
-            if ($this->isViolation($occurrence)) {
-                yield $this->violation($file->path, $occurrence);
+            if (! $this->isViolation($occurrence)) {
+                continue;
             }
+
+            yield $this->violation($file->path, $occurrence);
         }
     }
 
