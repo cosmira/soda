@@ -25,7 +25,7 @@ final class RuleExpression
     /**
      * Reuses the immutable compiled grammar across rule instances.
      */
-    private static ParserInterface $parser;
+    private static ?ParserInterface $parser = null;
 
     /**
      * The field type determines which comparisons can be compiled.
@@ -68,7 +68,15 @@ final class RuleExpression
     {
         throw_if(strlen($source) > 8192, ConfigException::class, 'Rule expressions must not exceed 8192 bytes.');
 
-        self::$parser ??= require __DIR__.'/../../resources/rules.php';
+        if (! self::$parser instanceof ParserInterface) {
+            $path = __DIR__.'/../../resources/rules.php';
+            throw_if(! is_file($path) || ! is_readable($path), ConfigException::class, 'Cannot read the generated rule parser: '.$path);
+
+            $parser = require $path;
+            self::$parser = $parser instanceof ParserInterface
+                ? $parser
+                : throw new ConfigException('The generated rule parser is invalid: '.$path);
+        }
 
         try {
             /** @var stdClass&object{scope: 'file'|'class'|'method', expression: stdClass} $rule */
