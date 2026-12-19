@@ -30,6 +30,12 @@ final class PreferContinueTest extends TestCase
         yield 'empty switch has no default' => ['foreach ($items as $item) { if ($item) { switch ($item) {} } }', 1];
         yield 'switch may not select a case' => ['foreach ($items as $item) { if ($item) { switch ($item) { case 1: return 1; } } }', 1];
         yield 'nested break can leave the switch' => ['foreach ($items as $item) { if ($item) { switch ($item) { case 1: if (fresh()) { break; } default: return 1; } } }', 1];
+        yield 'break only leaves an inner loop' => ['foreach ($items as $item) { if ($item) { switch ($item) { default: foreach ($children as $child) { break; } return 1; } } }', 0];
+        yield 'break two leaves the inner loop and the switch' => ['foreach ($items as $item) { if ($item) { switch ($item) { default: foreach ($children as $child) { break 2; } return 1; } } }', 1];
+        yield 'switch break two exits the outer loop' => ['foreach ($items as $item) { if ($item) { switch ($item) { default: break 2; } } }', 0];
+        yield 'goto inside a closure cannot affect the switch' => ['foreach ($items as $item) { if ($item) { switch ($item) { default: $f = function () { goto done; done: return; }; return 1; } } }', 0];
+        yield 'continue two restarts the outer loop' => ['foreach ($items as $item) { if ($item) { switch ($item) { default: continue 2; } } }', 0];
+        yield 'continue one can leave the switch' => ['foreach ($items as $item) { if ($item) { switch ($item) { default: continue; } } }', 1];
         yield 'final switch case can fall through' => ['foreach ($items as $item) { if ($item) { switch ($item) { default: return 1; case 2: store(); } } }', 1];
         yield 'foreach wrapping the remainder' => ['function save(array $items): void { foreach ($items as $item) { mark($item); if ($item->active) { store($item); index($item); } } }', 0];
         yield 'for wrapping the remainder' => ['function save(array $items): void { for ($i = 0; $i < count($items); $i++) { mark($items[$i]); if ($items[$i]->active) { store($items[$i]); } } }', 0];

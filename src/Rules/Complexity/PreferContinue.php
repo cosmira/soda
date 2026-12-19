@@ -23,6 +23,8 @@ use PhpParser\NodeFinder;
 )]
 final class PreferContinue extends Check
 {
+    use ControlExits;
+
     /**
      * Return the stable rule identifier.
      */
@@ -55,7 +57,7 @@ final class PreferContinue extends Check
                 continue;
             }
 
-            if (StatementLists::doesEndWithExit($last->stmts) || $this->doesEndWithTerminalSwitch($last) || ! $this->hasNestedControlFlow($last)) {
+            if (StatementLists::doesEndWithExit($last->stmts) || ! $this->hasNestedControlFlow($last) || $this->doesEndWithTerminalSwitch($last)) {
                 continue;
             }
 
@@ -95,11 +97,11 @@ final class PreferContinue extends Check
             return false;
         }
 
-        $jump = (new NodeFinder)->findFirst($branch->stmts, static fn (Node $child): bool => in_array($child->getType(), [
-            'Stmt_Break', 'Stmt_Continue', 'Stmt_Goto', 'Stmt_Label',
-        ], true));
+        /** @var list<Stmt\Break_|Stmt\Continue_> $jumps */
+        $jumps = (new NodeFinder)->find($cases, self::isJump(...));
+        $targets = array_map(self::jumpTarget(...), $jumps);
 
-        return ! $jump instanceof Node;
+        return array_filter($targets, static fn (?Node $target): bool => in_array($target, [$switch, null], true)) === [];
     }
 
     /**
