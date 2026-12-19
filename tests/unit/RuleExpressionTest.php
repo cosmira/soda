@@ -50,6 +50,15 @@ final class RuleExpressionTest extends TestCase
 
     #[TestWith([''])]
     #[TestWith(['-'])]
+    public function testOverflowingDecimalIdentifiesTheLiteral(string $sign): void
+    {
+        $this->expectException(ConfigException::class);
+        $this->expectExceptionMessage('line 1, byte column 19: Decimal outside the PHP floating-point range.');
+        new RuleExpression('file where loc == '.$sign.str_repeat('9', 310).'.0');
+    }
+
+    #[TestWith([''])]
+    #[TestWith(['-'])]
     public function testNonzeroThresholdCannotSilentlyBecomeZero(string $sign): void
     {
         $prefix = 'file where loc == '.$sign.'0.'.str_repeat('0', 340);

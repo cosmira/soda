@@ -12,7 +12,7 @@ final class FactCatalog
     /**
      * Describe every supported expression field from the same schema used by the compiler.
      *
-     * @return array<string, array<string, Fact>>
+     * @return array{file: array<string, Fact>, class: array<string, Fact>, method: array<string, Fact>}
      */
     public static function all(): array
     {

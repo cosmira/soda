@@ -57,8 +57,8 @@ conditions using the existing `and`, `or`, `not` and parentheses syntax.
 
 Write numbers with ASCII digits and a period for the decimal point. Integer
 literals must fit the PHP integer range. Soda compares integer facts with integer
-thresholds exactly. Decimal literals use PHP floating-point precision. Soda rejects
-nonzero decimals that would round to zero.
+thresholds exactly. Decimal literals use PHP floating-point precision. Soda points
+to the literal when a decimal overflows or a nonzero decimal rounds to zero.
 Invalid Unicode escapes point to the opening quote of the string.
 
 Soda checks glob patterns when compiling the rule. The decoded pattern and

@@ -38,6 +38,8 @@ final class RuleExpression
 
     /**
      * Selects the file, class or method rows evaluated by this predicate.
+     *
+     * @var 'file'|'class'|'method'
      */
     public readonly string $scope;
 
@@ -69,7 +71,7 @@ final class RuleExpression
         self::$parser ??= require __DIR__.'/../../resources/rules.php';
 
         try {
-            /** @var stdClass&object{scope: string, expression: stdClass} $rule */
+            /** @var stdClass&object{scope: 'file'|'class'|'method', expression: stdClass} $rule */
             $rule = self::$parser->parse(new StringSource($source));
         } catch (ParserExceptionInterface $parserException) {
             if ($parserException instanceof ParserRuntimeException && $parserException->token instanceof Token) {
@@ -143,6 +145,10 @@ final class RuleExpression
 
         if (str_contains($text, '.')) {
             $decimal = (float) $text;
+            if (! is_finite($decimal)) {
+                throw $this->error('Decimal outside the PHP floating-point range.', $operand->offset);
+            }
+
             if ($decimal === 0.0 && trim($text, '-0.') !== '') {
                 throw $this->error('Nonzero decimal is too small to represent.', $operand->offset);
             }
@@ -182,7 +188,7 @@ final class RuleExpression
         }
 
         $numeric = $type === 'number';
-        $valid = $numeric ? ! is_string($value) && is_finite($value) : is_string($value);
+        $valid = $numeric ? ! is_string($value) : is_string($value);
         if (! $valid) {
             throw $this->error(sprintf("Field '%s' requires a %s.", $field, $numeric ? 'finite number' : 'string'), $node->offset);
         }
