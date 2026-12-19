@@ -50,13 +50,6 @@ final class CompoundVariableNameVisitor extends FactVisitor
     private array $seen = [];
 
     /**
-     * Promoted property identifiers tracked alongside ordinary variable occurrences.
-     *
-     * @var array<int, true>
-     */
-    private array $promotedProperties = [];
-
-    /**
      * Saved callable context restored after traversing nested scopes.
      *
      * @var list<Scope>
@@ -98,7 +91,6 @@ final class CompoundVariableNameVisitor extends FactVisitor
         match (true) {
             $node instanceof ClassLike                          => $this->enterClass($node),
             $this->isCallable($node)                            => $this->enterCallable($node),
-            $node instanceof Param && $node->isPromoted()       => $this->markPromotedProperty($node),
             $node instanceof Variable                           => $this->recordVariable($node),
             default                                             => null,
         };
@@ -196,40 +188,35 @@ final class CompoundVariableNameVisitor extends FactVisitor
     }
 
     /**
-     * Mark promoted property using the current analysis state.
-     */
-    private function markPromotedProperty(Param $parameter): void
-    {
-        if ($parameter->var instanceof Variable) {
-            $this->promotedProperties[spl_object_id($parameter->var)] = true;
-        }
-    }
-
-    /**
      * Record variable in the current analysis scope.
      *
      * @throws ParserException
      */
     private function recordVariable(Variable $variable): void
     {
-        $shouldSkip = ! is_string($variable->name) || $this->shouldIgnore($variable);
-        if ($shouldSkip) {
+        $name = $variable->name;
+        if (! is_string($name) || $name === 'this' || in_array($name, self::SUPERGLOBALS, true)) {
             return;
         }
 
-        $key = $this->scope['key'].'$'.$variable->name;
+        $attributes = $variable->getAttributes();
+        if (($attributes['parent'] ?? null) instanceof Param && $attributes['parent']->isPromoted() && $attributes['parent']->var === $variable) {
+            return;
+        }
+
+        $key = $this->scope['key'].'$'.$name;
         if (array_key_exists($key, $this->seen)) {
             return;
         }
 
-        $words = $this->words($variable->name);
+        $words = $this->words($name);
         if (count($words) < 2) {
             return;
         }
 
         $this->seen[$key] = true;
         $this->occurrences[] = new CompoundVariableNameOccurrence(
-            $variable->name,
+            $name,
             $words,
             $variable->getStartLine(),
             $this->scope['class'],
@@ -255,30 +242,16 @@ final class CompoundVariableNameVisitor extends FactVisitor
         $boundary = $unicode
             ? '/_+|(?<=\p{Ll})(?=\p{Lu})|(?<=\p{Lu})(?=\p{Lu}\p{Ll})|(?<=\p{Nd})(?=\p{L})/u'
             : '/_+|(?<=[a-z])(?=[A-Z])|(?<=[A-Z])(?=[A-Z][a-z])|(?<=\d)(?=[a-zA-Z])/';
-        $parts = preg_split($boundary, $name);
+        $parts = preg_split($boundary, $name, flags: PREG_SPLIT_NO_EMPTY);
         if ($parts === false) {
             throw new ParserException('Cannot split identifier: '.preg_last_error_msg());
         }
 
         $words = [];
         foreach ($parts as $part) {
-            if ($part === '') {
-                continue;
-            }
-
             $words[] = $unicode ? mb_strtolower($part, 'UTF-8') : strtolower($part);
         }
 
         return $words;
-    }
-
-    /**
-     * Decide whether to ignore under the current policy.
-     */
-    private function shouldIgnore(Variable $variable): bool
-    {
-        return $variable->name === 'this'
-            || in_array($variable->name, self::SUPERGLOBALS, true)
-            || array_key_exists(spl_object_id($variable), $this->promotedProperties);
     }
 }

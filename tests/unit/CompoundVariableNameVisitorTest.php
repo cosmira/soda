@@ -61,7 +61,7 @@ final class CompoundVariableNameVisitorTest extends TestCase
 <?php
 final class Thermometer
 {
-    public function __construct(public float $valueInCelsius, float $minimumTemperature { set => abs($value); }) {}
+    public function __construct(public float $valueInCelsius, float $minimumTemperature { set => abs($value); }, int $retryLimit) {}
 
     public function display(float $temperatureInFahrenheit): void
     {
@@ -78,12 +78,13 @@ PHP));
         $occurrences = $visitor->occurrences();
 
         $this->assertSame(
-            ['temperatureInFahrenheit', 'fileName', 'source_file_name'],
+            ['retryLimit', 'temperatureInFahrenheit', 'fileName', 'source_file_name'],
             array_map(static fn ($item): string => $item->name, $occurrences),
         );
-        $this->assertSame([3, 2, 3], array_map(static fn ($item): int => $item->wordCount(), $occurrences));
+        $this->assertSame([2, 3, 2, 3], array_map(static fn ($item): int => $item->wordCount(), $occurrences));
         $this->assertSame('Thermometer', $occurrences[0]->class);
-        $this->assertSame('display', $occurrences[0]->method);
+        $this->assertSame('__construct', $occurrences[0]->method);
+        $this->assertSame('display', $occurrences[1]->method);
     }
 
     public function testUsesSeparateLexicalScopesForSameVariableName(): void
