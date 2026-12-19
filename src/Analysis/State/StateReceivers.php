@@ -22,7 +22,7 @@ final class StateReceivers
      */
     public static function isReceiver(Expr $expression, string $owner, array $receivers): bool
     {
-        $value = self::assignmentValue($expression);
+        $value = self::receiverValue($expression);
         if ($value instanceof Expr\Variable && is_string($value->name)) {
             return $receivers[$value->name] ?? false;
         }
@@ -40,12 +40,12 @@ final class StateReceivers
     }
 
     /**
-     * A chain of simple local assignments yields its rightmost value.
+     * Cloning and simple local assignments preserve the class of their operand.
      */
-    private static function assignmentValue(Expr $expression): Expr
+    private static function receiverValue(Expr $expression): Expr
     {
         $value = $expression;
-        while ($value instanceof Expr\Assign && $value->var instanceof Expr\Variable && is_string($value->var->name)) {
+        while ($value instanceof Expr\Clone_ || ($value instanceof Expr\Assign && $value->var instanceof Expr\Variable && is_string($value->var->name))) {
             $value = $value->expr;
         }
 
@@ -92,9 +92,12 @@ final class StateReceivers
     {
         $scope = self::captures($callable, $outer);
         foreach ($callable->getParams() as $parameter) {
-            if ($parameter->var instanceof Expr\Variable && is_string($parameter->var->name)) {
-                $scope[$parameter->var->name] = $parameter->type instanceof Node && self::isOwnerType($parameter->type, $owner);
+            $variable = $parameter->var;
+            if (! $variable instanceof Expr\Variable || ! is_string($variable->name)) {
+                continue;
             }
+
+            $scope[$variable->name] = $parameter->type instanceof Node && self::isOwnerType($parameter->type, $owner);
         }
 
         return $scope;

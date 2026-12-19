@@ -190,6 +190,33 @@ final class NoUnusedPrivateStateTest extends TestCase
         }']));
     }
 
+    public function testCloningPreservesTheIdentityOfTheReceiver(): void
+    {
+        $findings = $this->findings([<<<'PHP'
+            <?php
+            class Foreign
+            {
+                public int $unused = 3;
+            }
+
+            class Owner
+            {
+                private int $stored = 1;
+                private int $direct = 2;
+                private int $unused = 3;
+
+                function read(Foreign $other): array
+                {
+                    $copy = clone $this;
+
+                    return [$copy->stored, (clone $this)->direct, (clone $other)->unused];
+                }
+            }
+            PHP]);
+
+        self::assertSame([11], array_column($findings, 'line'));
+    }
+
     public function testConditionalDeclarationsDoNotProveUnusedFields(): void
     {
         $first = '<?php if ($flag) { class Record { private int $id; function id() { return $this->id; } } }';
