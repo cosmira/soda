@@ -17,27 +17,6 @@ trait LocalVariableScope
     private const SUPERGLOBALS = ['GLOBALS', '_SERVER', '_GET', '_POST', '_FILES', '_COOKIE', '_SESSION', '_REQUEST', '_ENV'];
 
     /**
-     * A nested callable has its own local variables and method context.
-     */
-    private static function enclosingScope(Node $node): ?Node\FunctionLike
-    {
-        $current = $node;
-        while (true) {
-            $attributes = $current->getAttributes();
-            if (! (($attributes['parent'] ?? null) instanceof Node)) {
-                break;
-            }
-
-            $current = $attributes['parent'];
-            if ($current instanceof Node\FunctionLike) {
-                return $current;
-            }
-        }
-
-        return null;
-    }
-
-    /**
      * Nested callables expose only their captures to the enclosing scope.
      *
      * @param array<array-key, mixed> $nodes

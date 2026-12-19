@@ -304,7 +304,7 @@ final readonly class ParameterInputFacts
     {
         $site = $receiver;
         do {
-            $scope = self::enclosingScope($site);
+            $scope = CallableIdentity::enclosingScope($site);
             if (! $scope instanceof Node\FunctionLike) {
                 return false;
             }

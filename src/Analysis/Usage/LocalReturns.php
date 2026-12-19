@@ -73,7 +73,7 @@ trait LocalReturns
             return false;
         }
 
-        $scope = self::enclosingScope($call);
+        $scope = CallableIdentity::enclosingScope($call);
         $class = $scope instanceof Stmt\ClassMethod ? $scope->getAttribute(self::PARENT_ATTRIBUTE) : null;
         if (! $class instanceof Stmt\Class_) {
             return false;

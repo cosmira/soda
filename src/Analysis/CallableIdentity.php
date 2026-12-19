@@ -120,10 +120,7 @@ final class CallableIdentity
      */
     public static function enclosingMethod(Node $node): ?string
     {
-        $owner = $node->getAttribute(self::PARENT_ATTRIBUTE);
-        while ($owner instanceof Node && ! $owner instanceof Node\FunctionLike) {
-            $owner = $owner->getAttribute(self::PARENT_ATTRIBUTE);
-        }
+        $owner = self::enclosingScope($node);
 
         return $owner instanceof Stmt\ClassMethod && ! AnonymousClassBoundary::isDirectMember($owner)
             ? self::name($owner) : null;
@@ -146,5 +143,26 @@ final class CallableIdentity
     {
         return ($node->namespacedName ?? $node->name)?->toString()
             ?? sprintf('{anonymous}@%d:%d', $node->getStartLine(), $node->getStartFilePos());
+    }
+
+    /**
+     * Nested callables have independent local variable tables.
+     *
+     * @internal
+     */
+    public static function enclosingScope(Node $node): ?Node\FunctionLike
+    {
+        $current = $node;
+        while (true) {
+            $attributes = $current->getAttributes();
+            if (! ($attributes[self::PARENT_ATTRIBUTE] ?? null) instanceof Node) {
+                return null;
+            }
+
+            $current = $attributes[self::PARENT_ATTRIBUTE];
+            if ($current instanceof Node\FunctionLike) {
+                return $current;
+            }
+        }
     }
 }

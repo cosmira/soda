@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Cosmira\Soda\Rules\Complexity;
 
+use Cosmira\Soda\Analysis\CallableIdentity;
 use Cosmira\Soda\Analysis\Complexity\StatementLists;
 use Cosmira\Soda\Analysis\FileFacts;
 use Cosmira\Soda\Analysis\Usage\LocalReturns;
@@ -193,7 +194,7 @@ final class NoListRebuildInLoop extends Check
      */
     private function hasAlias(FileFacts $file, Node $initial, string $name): bool
     {
-        $scope = self::enclosingScope($initial);
+        $scope = CallableIdentity::enclosingScope($initial);
         $nodes = $scope instanceof Node ? get_object_vars($scope) : $file->nodes;
         foreach (self::localNodes($nodes) as $node) {
             if ($node->getStartFilePos() >= $initial->getStartFilePos()) {

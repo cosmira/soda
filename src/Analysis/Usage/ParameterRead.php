@@ -30,7 +30,7 @@ final readonly class ParameterRead
     {
         $snapshot = $node instanceof Expr\Include_ || $node instanceof Expr\Eval_ || self::isCallSnapshot($node, $parameter);
 
-        return $snapshot && self::scope($node) === self::scope($parameter);
+        return $snapshot && CallableIdentity::enclosingScope($node) === CallableIdentity::enclosingScope($parameter);
     }
 
     /**
@@ -72,7 +72,7 @@ final readonly class ParameterRead
     private static function doesReadArgument(Expr\FuncCall $call, Node\Param $parameter): bool
     {
         $position = array_values($call->getArgs())[0]->value ?? null;
-        $scope = self::scope($parameter);
+        $scope = CallableIdentity::enclosingScope($parameter);
         if (! $position instanceof Node\Scalar\Int_ || ! $scope instanceof Node\FunctionLike) {
             return true;
         }
@@ -117,18 +117,5 @@ final readonly class ParameterRead
         }
 
         return true;
-    }
-
-    /**
-     * Nested callables have independent local variable tables.
-     */
-    private static function scope(Node $node): ?Node
-    {
-        $current = $node;
-        do {
-            $current = $current->getAttribute('parent');
-        } while ($current instanceof Node && ! $current instanceof Node\FunctionLike);
-
-        return $current instanceof Node ? $current : null;
     }
 }

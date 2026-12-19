@@ -145,7 +145,7 @@ trait MemberReferences
      */
     private function localTarget(Expr\ArrowFunction $arrow, Expr\MethodCall|Expr\StaticCall $call, string $name): ?Stmt\ClassMethod
     {
-        $scope = self::enclosingScope($arrow);
+        $scope = CallableIdentity::enclosingScope($arrow);
         if (! $scope instanceof Stmt\ClassMethod) {
             return null;
         }
