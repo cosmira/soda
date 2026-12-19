@@ -81,6 +81,35 @@ final class ExternalParameterContractsTest extends TestCase
         });
     }
 
+    #[TestWith(['composer.json'])]
+    #[TestWith(['vendor/composer/installed.json'])]
+    public function testUnreadableMetadataRaisesAConfigurationError(string $file): void
+    {
+        $this->withProject(function (string $root) use ($file): void {
+            $metadata = $this->write($root, $file, '{}');
+            $path = $this->write($root, 'src/Job.php', '<?php class Job implements Local\Scope { function apply($item) {} }');
+            self::assertTrue(chmod($metadata, 0000));
+
+            try {
+                if (is_readable($metadata)) {
+                    self::markTestSkipped('Current account can read files regardless of their mode.');
+                }
+
+                $this->expectException(ConfigException::class);
+                $this->expectExceptionMessage($file.': cannot read Composer metadata.');
+                set_error_handler(static fn (int $severity, string $message) => throw new \ErrorException($message, 0, $severity));
+
+                try {
+                    $this->findings([$path]);
+                } finally {
+                    restore_error_handler();
+                }
+            } finally {
+                chmod($metadata, 0600);
+            }
+        });
+    }
+
     #[TestWith(['[]'])]
     #[TestWith(['{"packages":[]}'])]
     #[TestWith(['{"packages":[{"install-path":"../vendor/api","autoload":{"psr-4":[]}}]}'])]

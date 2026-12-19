@@ -259,7 +259,7 @@ final class ComposerTypeSources
      */
     private static function metadata(string $path): array
     {
-        $content = file_get_contents($path);
+        $content = is_readable($path) ? file_get_contents($path) : false;
         if ($content === false) {
             throw self::invalid($path.': cannot read Composer metadata.');
         }
