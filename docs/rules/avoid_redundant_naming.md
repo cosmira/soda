@@ -21,6 +21,7 @@ A method named in a trait alias, visibility change, or precedence clause keeps
 its name when Soda can trace it to the declaring trait.
 A class that uses the trait, or a descendant of that class, can also fix the
 original name by overriding it or reserve the proposed name by declaring it.
+A method or alias from another trait in the same class can also reserve the proposed name.
 
 Soda skips competing suggestions. When `addPost(Post $post)` and `addUser(User $user)`
 belong to one class, both need distinct names. Two classes in the same namespace

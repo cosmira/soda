@@ -18,7 +18,10 @@ use Cosmira\Soda\Reporting\Violation;
  * @phpstan-type Methods array<string, NamingDeclaration>
  * @phpstan-type Types array<string, NamingType>
  * @phpstan-type Edges array<string, list<string>>
- * @phpstan-type Context array{declarations: Methods, contracts: Methods, occupied: list<string>, resolved: bool}
+ * @phpstan-type Names array<string, true>
+ * @phpstan-type TraitNames array{methods: Methods, aliases: Names}
+ * @phpstan-type ConsumerNames array{contracts: array<string, Names>, destinations: array<string, Names>}
+ * @phpstan-type Context array{declarations: Methods, contracts: Names, occupied: list<string>, resolved: bool}
  */
 #[Rule(
     label: 'Redundant naming:',
@@ -79,7 +82,7 @@ final class AvoidRedundantNaming extends Check
         $types = $this->typeIndex($project);
         $contexts = [];
         $resolved = [];
-        $descendants = [];
+        $consumerNames = ['contracts' => [], 'destinations' => []];
         $inheritance = array_map(static fn (array $type): array => $type['inherits'], $types);
         $consumption = array_map(static fn (array $type): array => [...$type['inherits'], ...($type['traits'] ?? [])], $types);
         foreach ($types as $name => $type) {
@@ -88,35 +91,38 @@ final class AvoidRedundantNaming extends Check
                 $inherited += $this->inheritedMethods(strtolower($parent), $types);
             }
 
-            $imports = $this->traitMethods($type, $types);
-            $this->recordConsumerContracts($type, $imports, $inheritance, $consumption, $descendants);
+            $traitNames = $this->traitNames($type, $types);
+            $this->recordConsumerNames($type, $traitNames, $inheritance, $consumption, $consumerNames);
+            $imports = $traitNames['methods'];
             $required = array_filter($imports, static fn (array $method): bool => $method['abstract']);
             $concrete = array_filter($inherited, static fn (array $method): bool => ! $method['abstract']);
             $contexts[$name] = [
                 'declarations' => $type['methodDeclarations'] ?? [],
-                'contracts'    => $inherited + $required,
+                'contracts'    => array_fill_keys(array_keys($inherited + $required), true),
                 'occupied'     => array_keys(($type['methodDeclarations'] ?? []) + $imports + $concrete),
                 'resolved'     => $this->hasCompleteAncestry($name, $types, $resolved),
             ];
         }
 
-        yield from $this->uniqueSuggestions($project, $this->includeDescendantContracts($contexts, $descendants));
+        yield from $this->uniqueSuggestions($project, $this->includeConsumerNames($contexts, $consumerNames));
     }
 
     /**
-     * Preserve override names and reserve occupied destinations down the inheritance chain.
+     * Preserve override names and reserve the method names bound by known consumers.
      *
      * @param array<string, Context> $contexts
-     * @param array<string, Methods> $descendants
+     * @param ConsumerNames          $consumerNames
      *
      * @return array<string, Context>
      */
-    private function includeDescendantContracts(array $contexts, array $descendants): array
+    private function includeConsumerNames(array $contexts, array $consumerNames): array
     {
-        foreach ($descendants as $name => $methods) {
-            $context = $contexts[$name] ?? throw new \LogicException('Missing naming context for '.$name);
-            $context['contracts'] += $methods;
-            array_push($context['occupied'], ...array_keys($methods));
+        $contracts = $consumerNames['contracts'];
+        $destinations = $consumerNames['destinations'];
+        foreach ($contexts as $name => $context) {
+            $fixed = $contracts[$name] ?? [];
+            $context['contracts'] += $fixed;
+            array_push($context['occupied'], ...array_keys($fixed + ($destinations[$name] ?? [])));
             $contexts[$name] = $context;
         }
 
@@ -254,43 +260,48 @@ final class AvoidRedundantNaming extends Check
             $methods += $this->inheritedMethods(strtolower($parent), $types, $seen);
         }
 
-        $owned = ($type['methodDeclarations'] ?? []) + $this->traitMethods($type, $types);
+        $traits = $this->traitNames($type, $types);
+        $owned = ($type['methodDeclarations'] ?? []) + $traits['methods'];
 
         return array_replace($methods, array_filter($owned, static fn (array $declaration): bool => ! $declaration['private']));
     }
 
     /**
-     * Consumers fix inherited names and the source names referenced by trait adaptations.
+     * Imported methods and aliases occupy names independently of source naming contracts.
      *
-     * @param NamingType             $type
-     * @param Methods                $imports
-     * @param Edges                  $inheritance
-     * @param Edges                  $consumption
-     * @param array<string, Methods> $descendants
+     * @param NamingType    $type
+     * @param TraitNames    $traitNames
+     * @param Edges         $inheritance
+     * @param Edges         $consumption
+     * @param ConsumerNames $names
      */
-    private function recordConsumerContracts(array $type, array $imports, array $inheritance, array $consumption, array &$descendants): void
+    private function recordConsumerNames(array $type, array $traitNames, array $inheritance, array $consumption, array &$names): void
     {
-        $this->recordDescendantMethods($type['inherits'], $imports, $inheritance, $descendants);
-        $edges = [...$type['inherits'], ...($type['traits'] ?? [])];
-        $this->recordDescendantMethods($edges, $type['methodDeclarations'] ?? [], $consumption, $descendants);
+        $traits = $type['traits'] ?? [];
+        $imports = array_fill_keys(array_keys($traitNames['methods']), true);
+        $declarations = array_fill_keys(array_keys($type['methodDeclarations'] ?? []), true);
+        $this->recordConsumerEdges($type['inherits'], $imports, $inheritance, $names['contracts']);
+        $this->recordConsumerEdges([...$type['inherits'], ...$traits], $declarations, $consumption, $names['contracts']);
+
         foreach ($type['traitGroups'] ?? [] as $group) {
             foreach ($group['adaptations'] as $adaptation) {
-                $sources = $adaptation['trait'] === null ? ($type['traits'] ?? []) : [$adaptation['trait']];
-                $methods = array_intersect_key($imports, [$adaptation['method'] => true]);
-                $this->recordDescendantMethods($sources, $methods, $consumption, $descendants);
+                $sources = $adaptation['trait'] === null ? $traits : [$adaptation['trait']];
+                $this->recordConsumerEdges($sources, [$adaptation['method'] => true], $consumption, $names['contracts']);
             }
         }
+
+        $this->recordConsumerEdges($traits, $imports + $traitNames['aliases'], $consumption, $names['destinations']);
     }
 
     /**
      * A descendant can depend on the current override or already own the proposed destination.
      *
-     * @param list<string>           $parents
-     * @param Methods                $methods
-     * @param Edges                  $edges
-     * @param array<string, Methods> $descendants
+     * @param list<string>         $parents
+     * @param Names                $methods
+     * @param Edges                $edges
+     * @param array<string, Names> $descendants
      */
-    private function recordDescendantMethods(array $parents, array $methods, array $edges, array &$descendants): void
+    private function recordConsumerEdges(array $parents, array $methods, array $edges, array &$descendants): void
     {
         if ($methods === []) {
             return;
@@ -317,12 +328,14 @@ final class AvoidRedundantNaming extends Check
      * @param Types               $types
      * @param array<string, true> $seen
      *
-     * @return Methods
+     * @return TraitNames
      */
-    private function traitMethods(array $type, array $types, array &$seen = []): array
+    private function traitNames(array $type, array $types, array &$seen = []): array
     {
         $seen[strtolower($type['name'])] = true;
         $imports = [];
+        $adaptations = array_merge(...array_column($type['traitGroups'] ?? [], 'adaptations'));
+        $aliases = array_fill_keys(array_filter(array_column($adaptations, 'alias'), is_string(...)), true);
         foreach ($type['traits'] ?? [] as $trait) {
             $trait = strtolower($trait);
             $source = $types[$trait] ?? null;
@@ -330,10 +343,12 @@ final class AvoidRedundantNaming extends Check
                 continue;
             }
 
-            $imports += ($source['methodDeclarations'] ?? []) + $this->traitMethods($source, $types, $seen);
+            $nested = $this->traitNames($source, $types, $seen);
+            $imports += ($source['methodDeclarations'] ?? []) + $nested['methods'];
+            $aliases += $nested['aliases'];
         }
 
-        return $imports;
+        return ['methods' => $imports, 'aliases' => $aliases];
     }
 
     /**
