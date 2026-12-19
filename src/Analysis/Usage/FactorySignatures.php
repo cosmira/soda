@@ -23,14 +23,11 @@ trait FactorySignatures
     use TraitUseFacts;
 
     /**
-     * Exclude computed names from positional forwarding.
+     * Forwarding preserves every parameter in order without references or unpacking.
+     *
+     * @param array<Node> $arguments
      */
-    abstract private static function variableName(Node $value): ?string;
-
-    /**
-     * Only direct positional variables can forward a constructor input.
-     */
-    abstract private static function argument(Node $argument): ?string;
+    abstract private static function doesForwardParameters(Stmt\ClassMethod $method, array $arguments): bool;
 
     /**
      * Preserve property case until the caller knows it has a method.
@@ -177,18 +174,8 @@ trait FactorySignatures
         }
 
         $call = self::parentCall($method);
-        if (! $call instanceof Expr\StaticCall) {
-            return false;
-        }
 
-        $parameters = [];
-        foreach ($method->params as $parameter) {
-            $parameters[] = $parameter->variadic || $parameter->byRef ? null : self::variableName($parameter->var);
-        }
-
-        $arguments = array_map(self::argument(...), array_values($call->args));
-
-        return ! in_array(null, $parameters, true) && $parameters === $arguments;
+        return $call instanceof Expr\StaticCall && self::doesForwardParameters($method, $call->args);
     }
 
     /**

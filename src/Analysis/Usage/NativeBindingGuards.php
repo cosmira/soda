@@ -273,6 +273,23 @@ trait NativeBindingGuards
     }
 
     /**
+     * Forwarding preserves every parameter in order without references or unpacking.
+     *
+     * @param array<Node> $arguments
+     */
+    private static function doesForwardParameters(Stmt\ClassMethod $method, array $arguments): bool
+    {
+        $parameters = [];
+        foreach ($method->params as $parameter) {
+            $parameters[] = $parameter->variadic || $parameter->byRef ? null : self::variableName($parameter->var);
+        }
+
+        $values = array_map(self::argument(...), array_values($arguments));
+
+        return ! in_array(null, $parameters, true) && $parameters === $values;
+    }
+
+    /**
      * A reference or spread changes how a positional value reaches the target.
      */
     private static function isPositionalValue(Node\Arg $argument): bool

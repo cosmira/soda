@@ -103,15 +103,13 @@ final class ParameterControlAnalysis
     }
 
     /**
-     * Only direct aliases retain an input identity; computed discriminators are separate values.
-     *
-     * @param Origins $origins
-     *
-     * @return array<int, string>
+     * A callback receives its arguments from a caller that can require a fixed signature.
      */
-    private function origins(Expr $expression, array $origins): array
+    private function isBooleanInput(Node\FunctionLike $callable, ?Node $type): bool
     {
-        return $expression instanceof Expr\Variable && is_string($expression->name) ? ($origins[$expression->name] ?? []) : [];
+        return in_array($callable->getType(), ['Stmt_ClassMethod', 'Stmt_Function'], true)
+            && $type instanceof Node\Identifier
+            && $type->toLowerString() === 'bool';
     }
 
     /**

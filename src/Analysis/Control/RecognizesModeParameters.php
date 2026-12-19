@@ -21,16 +21,6 @@ use PhpParser\Node\Stmt;
 trait RecognizesModeParameters
 {
     /**
-     * A callback receives its arguments from a caller that can require a fixed signature.
-     */
-    private function isBooleanInput(Node\FunctionLike $callable, ?Node $type): bool
-    {
-        return in_array($callable->getType(), ['Stmt_ClassMethod', 'Stmt_Function'], true)
-            && $type instanceof Node\Identifier
-            && $type->toLowerString() === 'bool';
-    }
-
-    /**
      * PHPUnit supplies the scenario values. A helper called by the test still has its own API.
      */
     private function isParameterizedTest(Node\FunctionLike $callable): bool
@@ -57,13 +47,16 @@ trait RecognizesModeParameters
     }
 
     /**
-     * Resolve the selector against the bindings reaching this branch.
+     * Only direct aliases retain an input identity; computed discriminators are separate values.
      *
      * @param Origins $origins
      *
      * @return array<int, string>
      */
-    abstract private function origins(Expr $expression, array $origins): array;
+    private function origins(Expr $expression, array $origins): array
+    {
+        return $expression instanceof Expr\Variable && is_string($expression->name) ? ($origins[$expression->name] ?? []) : [];
+    }
 
     /**
      * Negation preserves the choice for a declared flag but collapses other inputs to truthiness.
