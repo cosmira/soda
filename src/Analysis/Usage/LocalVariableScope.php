@@ -17,6 +17,22 @@ trait LocalVariableScope
     private const SUPERGLOBALS = ['GLOBALS', '_SERVER', '_GET', '_POST', '_FILES', '_COOKIE', '_SESSION', '_REQUEST', '_ENV'];
 
     /**
+     * A nested callable has its own local variables and method context.
+     */
+    private static function enclosingScope(Node $node): ?Node\FunctionLike
+    {
+        $parent = $node;
+        while ($parent instanceof Node) {
+            $parent = $parent->getAttribute('parent');
+            if ($parent instanceof Node\FunctionLike) {
+                return $parent;
+            }
+        }
+
+        return null;
+    }
+
+    /**
      * Nested callables expose only their captures to the enclosing scope.
      *
      * @param array<array-key, mixed> $nodes
@@ -39,10 +55,9 @@ trait LocalVariableScope
 
             $local[] = $node;
             $children = match (true) {
-                $node instanceof Expr\ArrowFunction                                      => self::arrowCaptures($node),
-                $node instanceof Expr\Closure                                            => $node->uses,
-                $node instanceof Node\FunctionLike, $node instanceof Stmt\ClassLike      => [],
-                default                                                                  => self::localNodes(get_object_vars($node)),
+                $node instanceof Node\FunctionLike => self::captures($node),
+                $node instanceof Stmt\ClassLike    => [],
+                default                            => self::localNodes(get_object_vars($node)),
             };
             array_push($local, ...$children);
         }
@@ -78,25 +93,33 @@ trait LocalVariableScope
     }
 
     /**
-     * Arrow parameters shadow outer names even inside nested captures.
+     * Arrow functions capture outer locals except shadowed names and superglobals.
      *
-     * @return list<Node\ClosureUse>
+     * @return Node\ClosureUse[]
      */
-    private static function arrowCaptures(Expr\ArrowFunction $arrow): array
+    private static function captures(Node\FunctionLike $scope): array
     {
-        $parameters = [];
-        foreach ($arrow->params as $param) {
+        if ($scope instanceof Expr\Closure) {
+            return $scope->uses;
+        }
+
+        if (! $scope instanceof Expr\ArrowFunction) {
+            return [];
+        }
+
+        $excluded = self::SUPERGLOBALS;
+        foreach ($scope->params as $param) {
             if (! $param->var instanceof Expr\Variable) {
                 continue;
             }
 
-            $parameters[] = $param->var->name;
+            $excluded[] = $param->var->name;
         }
 
         $captures = [];
-        foreach (self::localNodes([$arrow->expr]) as $node) {
+        foreach (self::localNodes([$scope->expr]) as $node) {
             $variable = self::capturedVariable($node) ?? $node;
-            if ($variable instanceof Expr\Variable && ! in_array($variable->name, $parameters, true)) {
+            if ($variable instanceof Expr\Variable && ! in_array($variable->name, $excluded, true)) {
                 $captures[] = new Node\ClosureUse($variable);
             }
         }
@@ -189,22 +212,5 @@ trait LocalVariableScope
         }
 
         return false;
-    }
-
-    /**
-     * Only direct local variables and ordinary arguments preserve a single binding.
-     */
-    private static function localName(Expr|Node\Arg $node): ?string
-    {
-        if ($node instanceof Node\Arg && ($node->unpack || $node->byRef)) {
-            return null;
-        }
-
-        $variable = $node instanceof Node\Arg ? $node->value : $node;
-        if (! $variable instanceof Expr\Variable || ! is_string($variable->name)) {
-            return null;
-        }
-
-        return $variable->name === 'this' || in_array($variable->name, self::SUPERGLOBALS, true) ? null : $variable->name;
     }
 }

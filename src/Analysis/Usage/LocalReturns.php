@@ -20,6 +20,23 @@ trait LocalReturns
     private const PARENT_ATTRIBUTE = 'parent';
 
     /**
+     * Only direct local variables and ordinary arguments preserve a single binding.
+     */
+    private static function localName(Expr|Node\Arg $node): ?string
+    {
+        if ($node instanceof Node\Arg && ($node->unpack || $node->byRef)) {
+            return null;
+        }
+
+        $variable = $node instanceof Node\Arg ? $node->value : $node;
+        if (! $variable instanceof Expr\Variable || ! is_string($variable->name)) {
+            return null;
+        }
+
+        return $variable->name === 'this' || in_array($variable->name, self::SUPERGLOBALS, true) ? null : $variable->name;
+    }
+
+    /**
      * Resolve calls whose receiver and method are known within the declaring class.
      */
     private static function calledMethodOnThis(Node $expression): ?string
@@ -32,22 +49,6 @@ trait LocalReturns
         $receiver = $expression->var;
 
         return $receiver instanceof Expr\Variable && $receiver->name === 'this' ? $expression->name->toString() : null;
-    }
-
-    /**
-     * A nested callable has its own local variables and method context.
-     */
-    private static function enclosingScope(Node $node): ?Node\FunctionLike
-    {
-        $parent = $node;
-        while ($parent instanceof Node) {
-            $parent = $parent->getAttribute(self::PARENT_ATTRIBUTE);
-            if ($parent instanceof Node\FunctionLike) {
-                return $parent;
-            }
-        }
-
-        return null;
     }
 
     /**

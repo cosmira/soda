@@ -190,6 +190,25 @@ final class NoUnusedParametersTest extends TestCase
         self::assertStringContainsString('$explicit', $findings[0]->message);
     }
 
+    #[TestWith(['fn () => $bus->listen(fn (Received $event) => flush())', 0])]
+    #[TestWith(['function () use ($bus) { $bus->listen(fn (Received $event) => flush()); }', 0])]
+    #[TestWith(['fn () => fn () => $bus->listen(fn (Received $event) => flush())', 0])]
+    #[TestWith(['fn () => ($bus = otherBus()) && $bus->listen(fn (Received $event) => flush())', 1])]
+    #[TestWith(['fn () => function () use (&$bus) { $bus->listen(fn (Received $event) => flush()); }', 1])]
+    #[TestWith(['fn ($bus) => $bus->listen(fn (Received $event) => flush())', 1])]
+    #[TestWith(['function () use (&$bus) { $bus->listen(fn (Received $event) => flush()); }', 1])]
+    #[TestWith(['function () use ($bus) { $bus = otherBus(); $bus->listen(fn (Received $event) => flush()); }', 1])]
+    #[TestWith(['fn () => $bus->listen(fn (Received $event) => flush())', 1, '$bus = otherBus();'])]
+    public function testListenerUsesTheDispatcherBindingAtCapture(string $callback, int $expected, string $before = ''): void
+    {
+        $findings = $this->findings('<?php
+            use Illuminate\Contracts\Events\Dispatcher;
+            function boot(Dispatcher $bus) { '.$before.' return '.$callback.'; }
+        ');
+
+        self::assertCount($expected, array_filter($findings, static fn ($finding) => str_contains($finding->message, '$event')));
+    }
+
     public function testOnlyLaravelDispatchersInferEventsFromTheirListeners(): void
     {
         $findings = $this->findings('<?php

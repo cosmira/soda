@@ -12,7 +12,7 @@ In `send($channel, $message)`, removing an unused `$channel` makes the first pos
 
 Laravel infers the event from the first class type in `Event::listen(fn (Received $event) => flush())`. Soda preserves the first non-variadic parameter of a single listener closure when its type names an event class. This includes `?Received` and `Received|Sent`. Soda also recognizes a dispatcher parameter and the `$app['events']` binding on a Laravel application parameter. Nullable types such as `?Dispatcher` and `Dispatcher|null` work with both `->listen()` and `?->listen()`. A literal method name such as `$bus->{"listen"}(fn (Received $event) => flush())` follows the same contract. The single closure can be positional or named `events:`.
 
-Writing to a local copy of the dispatcher inside a closure leaves the outer registration intact. Capturing it by reference can change which dispatcher receives the listener. When the event is passed separately, registration does not depend on the closure signature.
+Soda follows a dispatcher captured by value through closures and arrow functions. A parameter with the same name or an assignment before capture starts a new binding. Writing to a local copy of the dispatcher inside a closure leaves the outer registration intact. Capturing it by reference can change which dispatcher receives the listener. When the event is passed separately, registration does not depend on the closure signature.
 
 Soda also preserves positions required by a local override and empty overridable instance hooks on abstract classes. For hooks used only by external subclasses of a concrete class, list the method in `contracts`.
 

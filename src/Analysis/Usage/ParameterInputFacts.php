@@ -265,34 +265,47 @@ final readonly class ParameterInputFacts
             $types = ['illuminate\\foundation\\application', 'illuminate\\contracts\\foundation\\application'];
         }
 
-        if (! $receiver instanceof Expr\Variable) {
-            return false;
-        }
-
-        $scope = $receiver->getAttribute(self::PARENT);
-        while ($scope instanceof Node && ! $scope instanceof Node\FunctionLike) {
-            $scope = $scope->getAttribute(self::PARENT);
-        }
-
-        return $scope instanceof Node\FunctionLike && self::isOriginalReceiver($scope, $receiver, $types);
+        return $receiver instanceof Expr\Variable && is_string($receiver->name)
+            && self::isOriginalReceiver($receiver, $receiver->name, $types);
     }
 
     /**
-     * A local reassignment invalidates the parameter type for later registrations.
+     * Check each binding up to the point where it was used or captured.
      *
      * @param list<string> $types
      */
-    private static function isOriginalReceiver(Node\FunctionLike $scope, Expr\Variable $receiver, array $types): bool
+    private static function isOriginalReceiver(Node $receiver, string $name, array $types): bool
     {
-        $name = $receiver->name;
-        if (! is_string($name)) {
-            return false;
+        $site = $receiver;
+        do {
+            $scope = self::enclosingScope($site);
+            if (! $scope instanceof Node\FunctionLike || self::hasLocalWrite($scope->getStmts() ?? [], [$name], $site->getStartFilePos())) {
+                return false;
+            }
+
+            $bindings = self::parameters($scope->getParams());
+            if (array_key_exists($name, $bindings)) {
+                return in_array($bindings[$name], $types, true);
+            }
+
+            $site = $scope;
+        } while (self::doesCaptureByValue($scope, $name));
+
+        return false;
+    }
+
+    /**
+     * A reference can point to another dispatcher by the time the listener runs.
+     */
+    private static function doesCaptureByValue(Node\FunctionLike $scope, string $name): bool
+    {
+        foreach (self::captures($scope) as $capture) {
+            if ($capture->var->name === $name) {
+                return ! $capture->byRef;
+            }
         }
 
-        $bindings = self::parameters($scope->getParams());
-
-        return in_array($bindings[$name] ?? null, $types, true)
-            && ! self::hasLocalWrite($scope->getStmts() ?? [], [$name], $receiver->getStartFilePos());
+        return false;
     }
 
     /**
