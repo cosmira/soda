@@ -152,9 +152,10 @@ trait FactoryParameterDispatch
 
             foreach ($property->props as $item) {
                 $default = $item->default;
+                $tasks = $default === null ? [] : self::literalTasks($default);
                 $name = $item->name->toString();
-                if ($default !== null && self::isStableTaskList($name, $class)) {
-                    $lists[$name] = self::literalTasks($default);
+                if ($tasks !== [] && self::isStableTaskList($name, $class)) {
+                    $lists[$name] = $tasks;
                 }
             }
         }

@@ -378,6 +378,11 @@ final class NoUnusedParametersTest extends TestCase
         yield 'default read alone cannot justify supplied slots' => [$optional.'protected function install($username, $name, $suffix = "") { return $suffix; } }', ['install::name', 'install::username']];
         yield 'trailing slot remains owned' => ['class Tasks { public function run($username, $name) { foreach (["identify", "tail"] as $task) { '.$call.' } } '.$methods.' protected function tail($username, $unused) { return $username; } }', ['install::trailing', 'install::username', 'tail::unused', 'write::username']];
         yield 'direct fixed calls' => ['class Tasks { public function run($username, $name) { $this->install($username, $name); $this->write($username, $name); } '.$methods.' }', $owned];
+        yield 'overridden parent writer is callable through parent' => [
+            'class Tasks { '.$property.' public function run($username, $name) { '.$loop.' } protected function rewrite() { $this->tasks = ["identify"]; } '.$methods.' }
+            class Child extends Tasks { protected function rewrite() {} public function reset() { parent::rewrite(); } }',
+            $owned,
+        ];
         yield 'mutated property list' => ['class Tasks { '.$property.' public function run($username, $name) { $this->tasks = ["identify"]; '.$loop.' } '.$methods.' }', $owned];
         yield 'escaped property list' => ['class Tasks { '.$property.' public function run($username, $name) { change($this->tasks); '.$loop.' } '.$methods.' }', $owned];
         yield 'reference iteration' => ['class Tasks { public function run($username, $name) { foreach ('.$list.' as &$task) { '.$call.' } } '.$methods.' }', $owned];
