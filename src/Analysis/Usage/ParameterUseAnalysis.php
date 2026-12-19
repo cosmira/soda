@@ -47,19 +47,19 @@ final readonly class ParameterUseAnalysis
      *
      * @return State
      */
-    private function node(Node $node, array $state): array
+    private function node(Node $node, string $kind, array $state): array
     {
-        if (in_array($node->getType(), ['Stmt_Class', 'Stmt_Interface', 'Stmt_Trait', 'Stmt_Enum', 'Stmt_Function'], true)) {
+        if (in_array($kind, ['Stmt_Class', 'Stmt_Interface', 'Stmt_Trait', 'Stmt_Enum', 'Stmt_Function'], true)) {
             return $state;
         }
 
-        if (in_array($node->getType(), ['Stmt_Break', 'Stmt_Continue'], true)) {
+        if (in_array($kind, ['Stmt_Break', 'Stmt_Continue'], true)) {
             $level = get_object_vars($node)['num']->value ?? 1;
             if (! is_int($level)) {
                 return $state;
             }
 
-            $target = $node->getType() === 'Stmt_Continue' ? -$level : $level;
+            $target = $kind === 'Stmt_Continue' ? -$level : $level;
 
             return ['alive' => false, 'used' => false, 'continues' => false, 'jumps' => [$target => $state['alive']]];
         }
@@ -646,15 +646,16 @@ final readonly class ParameterUseAnalysis
         if ($pending !== []) {
             $state['jumps'] = [];
         }
-        $loop = in_array($node->getType(), ['Stmt_While', 'Stmt_For', 'Stmt_Do'], true);
+        $kind = $node->getType();
+        $loop = in_array($kind, ['Stmt_While', 'Stmt_For', 'Stmt_Do'], true);
         $result = $loop
             ? $this->loop($node, $state)
-            : $this->node($node, $state);
-        if (in_array($node->getType(), ['Stmt_Return', 'Expr_Throw', 'Expr_Exit'], true)) {
+            : $this->node($node, $kind, $state);
+        if (in_array($kind, ['Stmt_Return', 'Expr_Throw', 'Expr_Exit'], true)) {
             $result['continues'] = false;
         }
 
-        if ($loop || in_array($node->getType(), ['Stmt_Switch', 'Stmt_Foreach'], true)) {
+        if ($loop || in_array($kind, ['Stmt_Switch', 'Stmt_Foreach'], true)) {
             // Positive levels break, negative levels continue. Both count loops and switches.
             $result = $this->resume($result, -1, 1);
             $outer = [];
