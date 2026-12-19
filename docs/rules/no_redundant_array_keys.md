@@ -1,6 +1,6 @@
 # no_redundant_array_keys
 
-Reports explicit integer keys in array literals whose keys already follow the implicit
+Reports explicit keys in array literals whose keys already follow the implicit
 `0, 1, 2, ...` sequence. Enabled in the standard bundle.
 
 ## Why
@@ -22,9 +22,9 @@ Mixed implicit and explicit keys, such as `['public', 1 => 'protected']`, are al
 reported when every explicit key equals its zero-based position in source order. Each array produces
 one finding, including nested arrays. Both `[]` and `array()` syntax are supported.
 
-Arrays with gaps, reordered or duplicate keys, string keys, computed keys, or unpacking
-are accepted. The rule only recognizes literal integer keys; it does not evaluate
-expressions or coerce other key types. Destructuring is outside its scope.
+PHP converts decimal strings such as `'0'` and `'1'` to integer keys, so the same rule applies to them.
+Arrays with gaps, reordered or duplicate keys, keys that remain strings (such as `'00'` or `'+0'`),
+computed keys, floats, or unpacking are accepted. Destructuring is outside its scope.
 
 ## Configuration
 

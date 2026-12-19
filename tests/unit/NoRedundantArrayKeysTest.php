@@ -70,7 +70,11 @@ final class NoRedundantArrayKeysTest extends TestCase
         yield 'associative' => ["return [0 => 10, 'name' => 20];", 0];
         yield 'dynamic key' => ['return [0 => 10, $key => 20];', 0];
         yield 'computed key' => ['return [0 => 10, (1 + 0) => 20];', 0];
-        yield 'numeric string' => ["return ['0' => 10, '1' => 20];", 0];
+        yield 'numeric string' => ["return ['0' => 10, '1' => 20];", 1];
+        yield 'mixed implicit and numeric string' => ["return [10, '1' => 20];", 1];
+        yield 'zero-prefixed string' => ["return ['00' => 10, 1 => 20];", 0];
+        yield 'plus-prefixed string' => ["return ['+0' => 10, 1 => 20];", 0];
+        yield 'numeric string collides with an integer' => ["return [0 => 10, '0' => 20];", 0];
         yield 'float key' => ['return [0.0 => 10, 1.0 => 20];', 0];
         yield 'unpack before' => ['return [...$values, 1 => 20];', 0];
         yield 'unpack after' => ['return [0 => 10, ...$values];', 0];

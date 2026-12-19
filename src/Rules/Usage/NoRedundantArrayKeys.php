@@ -10,11 +10,12 @@ use Cosmira\Soda\Reporting\Rule;
 use Cosmira\Soda\Reporting\Violation;
 use PhpParser\Node\Expr\Array_;
 use PhpParser\Node\Scalar\Int_;
+use PhpParser\Node\Scalar\String_;
 use PhpParser\NodeFinder;
 
 #[Rule(
     label: 'Redundant array keys:',
-    advice: 'Remove explicit integer keys when the array already follows the implicit 0, 1, 2 sequence.',
+    advice: 'Remove explicit keys when PHP already assigns the same 0, 1, 2 sequence.',
 )]
 final class NoRedundantArrayKeys extends Check
 {
@@ -36,13 +37,15 @@ final class NoRedundantArrayKeys extends Check
     public function checkFile(FileFacts $file): iterable
     {
         foreach ((new NodeFinder)->findInstanceOf($file->nodes, Array_::class) as $array) {
-            if ($this->hasRedundantKeys($array)) {
-                yield new Violation(
-                    rule: $this->id(), file: $file->path, value: 1, threshold: 0,
-                    line: $array->getStartLine(),
-                    message: 'Remove explicit sequential array keys; PHP assigns the same 0, 1, 2 sequence implicitly.',
-                );
+            if (! $this->hasRedundantKeys($array)) {
+                continue;
             }
+
+            yield new Violation(
+                rule: $this->id(), file: $file->path, value: 1, threshold: 0,
+                line: $array->getStartLine(),
+                message: 'Remove explicit sequential array keys; PHP assigns the same 0, 1, 2 sequence implicitly.',
+            );
         }
     }
 
@@ -61,7 +64,13 @@ final class NoRedundantArrayKeys extends Check
                 continue;
             }
 
-            if (! $item->key instanceof Int_ || $item->key->value !== $index) {
+            $key = $item->key;
+            $matchesIndex = match (true) {
+                $key instanceof Int_    => $key->value === $index,
+                $key instanceof String_ => $key->value === (string) $index,
+                default                 => false,
+            };
+            if (! $matchesIndex) {
                 return false;
             }
 
