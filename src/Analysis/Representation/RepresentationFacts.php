@@ -519,12 +519,38 @@ final class RepresentationFacts
     private static function isTerminal(?Node $last, ?string $returnType, array $statements): bool
     {
         if ($last instanceof Stmt\Expression && StatementLists::isExit($last)) {
-            $yield = (new NodeFinder)->findFirst($last, static fn (Node $node): bool => in_array($node->getType(), ['Expr_Yield', 'Expr_YieldFrom'], true));
-
-            return ! $yield instanceof Node && ! self::hasOutcomeGap(array_slice($statements, 0, -1));
+            return ! self::hasLocalYield($last) && ! self::hasOutcomeGap(array_slice($statements, 0, -1));
         }
 
         return $returnType === 'never' && ! self::hasOutcomeGap($statements);
+    }
+
+    /**
+     * A nested callable can be a generator without deferring the enclosing call.
+     */
+    private static function hasLocalYield(Node $node): bool
+    {
+        $kind = $node->getType();
+        if (in_array($kind, ['Expr_Yield', 'Expr_YieldFrom'], true)) {
+            return true;
+        }
+
+        if ($node instanceof Stmt\ClassLike || in_array($kind, ['Expr_Closure', 'Expr_ArrowFunction'], true)) {
+            return false;
+        }
+
+        $fields = array_intersect_key(get_object_vars($node), array_flip($node->getSubNodeNames()));
+        $groups = array_map(
+            static fn (mixed $value): array => array_values(array_filter(is_array($value) ? $value : [$value], static fn (mixed $child): bool => $child instanceof Node)),
+            $fields,
+        );
+        foreach (array_merge(...array_values($groups)) as $child) {
+            if (self::hasLocalYield($child)) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     /**
@@ -539,8 +565,8 @@ final class RepresentationFacts
             return true;
         }
 
-        if ($failure !== null && $op === self::VALUE_VARIABLE && $values['name'] === $failure) {
-            return true;
+        if ($failure !== null && $op === self::VALUE_VARIABLE) {
+            return ! array_key_exists('name', $values) || $values['name'] === $failure;
         }
 
         foreach ($values as $value) {

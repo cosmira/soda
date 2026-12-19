@@ -264,6 +264,9 @@ final class NoCatchAllExceptionsTest extends TestCase
         yield 'named exit in static method' => ['class Terminator { public static function stop($error) { exit(status: 1); } }', 'Terminator::stop($error);', 0];
         yield 'terminal match in static method' => ['class Terminator { public static function stop($error) { match (code()) { 1 => exit, default => throw $error }; } }', 'Terminator::stop($error);', 0];
         yield 'terminal ternary in static method' => ['class Terminator { public static function stop($error) { fatal() ? exit : throw $error; } }', 'Terminator::stop($error);', 0];
+        yield 'yield inside a closure does not defer the enclosing throw' => ['class Terminator { public static function stop($error) { throw failure(fn () => yield $error); } }', 'Terminator::stop($error);', 0];
+        yield 'yield inside an anonymous method does not defer the enclosing throw' => ['class Terminator { public static function stop($error) { throw failure(new class { function errors() { yield 1; } }); } }', 'Terminator::stop($error);', 0];
+        yield 'yield in anonymous constructor arguments defers the enclosing throw' => ['class Terminator { public static function stop($error) { throw failure(new class(yield 1) { function __construct($detail) {} }); } }', 'Terminator::stop($error);', 1];
         yield 'yield in terminal subject defers execution' => ['class Terminator { public static function stop($error) { match (yield 1) { default => throw $error }; } }', 'Terminator::stop($error);', 1];
         yield 'yield from in terminal operand defers execution' => ['class Terminator { public static function stop($error) { exit(yield from errors()); } }', 'Terminator::stop($error);', 1];
         yield 'terminal at the fact limit with trailing comment' => ['class Terminator { public static function stop() { '.str_repeat('report();', 255).'exit; /* unreachable */ } }', 'Terminator::stop();', 0];
