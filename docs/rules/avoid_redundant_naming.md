@@ -15,7 +15,8 @@ Methods marked with `#[\Override]` remain accepted. Methods implementing a paren
 Method suggestions also preserve unresolved ancestor contracts: an unavailable
 declaration does not establish that a public method name is free to change. A
 suggested name must not collide with another owned method, a concrete visible
-inherited method, or an existing type in the same namespace.
+inherited method, a method in a known descendant, or an existing type in the same namespace.
+A known descendant override also keeps the original method name.
 
 Soda skips competing suggestions. When `addPost(Post $post)` and `addUser(User $user)`
 belong to one class, both need distinct names. Two classes in the same namespace

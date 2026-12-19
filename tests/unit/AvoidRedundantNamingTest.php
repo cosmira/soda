@@ -88,6 +88,9 @@ final class AvoidRedundantNamingTest extends TestCase
         yield 'reversing object alternatives keeps the role' => ['', 'class Feed { function addPost(Post|User $entry) {} }', 0];
         yield 'a function has no method context' => ['', 'function addPost(Post $post) {}', 0];
         yield 'implemented interface fixes the name' => ['interface Required { public function clearPost(); }', 'class PostCollection implements Required { public function clearPost() {} }', 0];
+        yield 'descendant override fixes the parent method name' => ['class Custom extends PostCollection { public function clearPost() {} }', 'class PostCollection { public function clearPost() {} }', 0];
+        yield 'descendant uses the proposed name' => ['class Intermediate extends PostCollection {} class Custom extends Intermediate { public function clear() {} }', 'class PostCollection { public function clearPost() {} }', 0];
+        yield 'unrelated descendant method leaves the parent suggestion available' => ['class Custom extends PostCollection { public function save() {} }', 'class PostCollection { public function clearPost() {} }', 1, ['clearPost']];
         yield 'source parent fixes override name' => ['class Base { public function clearPost() {} }', 'class PostCollection extends Base { public function clearPost() {} }', 0];
         yield 'abstract trait requirement fixes implementing name' => ['trait Required { abstract public function clearPost(); }', 'class PostCollection { use Required; public function clearPost() {} }', 0];
         yield 'trait destination is occupied' => ['trait Clears { public function clear() {} }', 'class PostCollection { use Clears; public function clearPost() {} }', 0];

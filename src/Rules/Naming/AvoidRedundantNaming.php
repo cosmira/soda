@@ -78,6 +78,7 @@ final class AvoidRedundantNaming extends Check
         $types = $this->typeIndex($project);
         $contexts = [];
         $resolved = [];
+        $descendants = [];
         foreach ($types as $name => $type) {
             $inherited = [];
             foreach ($type['inherits'] as $parent) {
@@ -85,6 +86,7 @@ final class AvoidRedundantNaming extends Check
             }
 
             $imports = $this->traitMethods($type, $types);
+            $this->recordDescendantMethods($type['inherits'], ($type['methodDeclarations'] ?? []) + $imports, $types, $descendants);
             $required = array_filter($imports, static fn (array $method): bool => $method['abstract']);
             $concrete = array_filter($inherited, static fn (array $method): bool => ! $method['abstract']);
             $contexts[$name] = [
@@ -95,7 +97,27 @@ final class AvoidRedundantNaming extends Check
             ];
         }
 
-        yield from $this->uniqueSuggestions($project, $contexts);
+        yield from $this->uniqueSuggestions($project, $this->includeDescendantContracts($contexts, $descendants));
+    }
+
+    /**
+     * Preserve override names and reserve occupied destinations down the inheritance chain.
+     *
+     * @param array<string, Context> $contexts
+     * @param array<string, Methods> $descendants
+     *
+     * @return array<string, Context>
+     */
+    private function includeDescendantContracts(array $contexts, array $descendants): array
+    {
+        foreach ($descendants as $name => $methods) {
+            $context = $contexts[$name] ?? throw new \LogicException('Missing naming context for '.$name);
+            $context['contracts'] += $methods;
+            array_push($context['occupied'], ...array_keys($methods));
+            $contexts[$name] = $context;
+        }
+
+        return $contexts;
     }
 
     /**
@@ -230,13 +252,36 @@ final class AvoidRedundantNaming extends Check
         }
 
         $owned = ($type['methodDeclarations'] ?? []) + $this->traitMethods($type, $types);
-        foreach ($owned as $method => $declaration) {
-            if (! $declaration['private']) {
-                $methods[$method] = $declaration;
-            }
+
+        return array_replace($methods, array_filter($owned, static fn (array $declaration): bool => ! $declaration['private']));
+    }
+
+    /**
+     * A descendant can depend on the current override or already own the proposed destination.
+     *
+     * @param list<string>           $parents
+     * @param Methods                $methods
+     * @param Types                  $types
+     * @param array<string, Methods> $descendants
+     */
+    private function recordDescendantMethods(array $parents, array $methods, array $types, array &$descendants): void
+    {
+        if ($methods === []) {
+            return;
         }
 
-        return $methods;
+        $seen = [];
+        while ($parents !== []) {
+            $name = strtolower(array_pop($parents));
+            $ancestor = $types[$name] ?? null;
+            if ($ancestor === null || array_key_exists($name, $seen)) {
+                continue;
+            }
+
+            $seen[$name] = true;
+            $descendants[$name] = ($descendants[$name] ?? []) + $methods;
+            array_push($parents, ...$ancestor['inherits']);
+        }
     }
 
     /**
