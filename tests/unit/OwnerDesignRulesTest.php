@@ -24,6 +24,8 @@ use OwnerOpportunities\Publisher;
 use OwnerOpportunities\Unpublisher;
 use PhpParser\Node\Expr\MethodCall;
 use PhpParser\NodeFinder;
+use PhpParser\NodeTraverser;
+use PhpParser\NodeVisitor\NameResolver;
 use PhpParser\ParserFactory;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\TestWith;
@@ -66,6 +68,25 @@ final class OwnerDesignRulesTest extends TestCase
         self::assertSame(['refresh'], $method['calls']);
         self::assertTrue($method['foreignWrites']);
         self::assertSame([['property', 'status'], ['method', 'save'], ['method', 'save']], $method['foreign']['other']);
+    }
+
+    public function testDesignFactsResolveParameterAliasesWithoutReplacingNodes(): void
+    {
+        $source = '<?php namespace App;
+            use Domain\Wallet as Purse;
+            use Domain\Post as Article;
+            function run(Purse $wallet, int $amount, Checker $checker, Article $post) {
+                $wallet->setBalance($wallet->balance() - $amount);
+                $checker->check($post);
+            }';
+        $parser = (new ParserFactory)->createForNewestSupportedVersion();
+        foreach ([true, false] as $replace) {
+            $resolver = new NameResolver(null, ['replaceNodes' => $replace]);
+            $nodes = (new NodeTraverser($resolver))->traverse($parser->parse($source));
+            $facts = DesignEvidence::collect($nodes);
+
+            self::assertSame(['domain\\post'], array_column($facts['invocations'], 'owner'));
+        }
     }
 
     public function testArgumentOrderSurvivesSparseParserKeys(): void

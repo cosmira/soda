@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Cosmira\Soda\Analysis\Design;
 
+use Cosmira\Soda\Analysis\ClassFactsExtractor;
 use Cosmira\Soda\Analysis\Usage\ParameterWriteTargets;
 use PhpParser\Node;
 use PhpParser\Node\Expr;
@@ -60,19 +61,24 @@ trait DesignSyntax
      */
     private function children(Node $node): array
     {
-        $children = [];
-        $properties = get_object_vars($node);
-        foreach ($node->getSubNodeNames() as $key) {
-            $value = $properties[$key];
-            $values = is_array($value) ? $value : [$value];
-            foreach ($values as $child) {
-                if ($child instanceof Node) {
-                    $children[] = $child;
-                }
-            }
-        }
+        $groups = array_map(
+            static fn (mixed $value): array => array_filter(is_array($value) ? $value : [$value], static fn (mixed $child): bool => $child instanceof Node),
+            $this->syntaxFields($node),
+        );
 
-        return $children;
+        return array_values(array_merge(...array_values($groups)));
+    }
+
+    /**
+     * The parser defines the field order independently of PHP property declaration order.
+     *
+     * @return array<array-key, mixed>
+     */
+    private function syntaxFields(Node $node): array
+    {
+        $keys = array_fill_keys($node->getSubNodeNames(), null);
+
+        return array_replace($keys, array_intersect_key(get_object_vars($node), $keys));
     }
 
     /**
@@ -95,13 +101,14 @@ trait DesignSyntax
                 return [$slot];
             }
 
-            $parts = [$value->getType()];
-            $properties = get_object_vars($value);
-            foreach ($value->getSubNodeNames() as $key) {
-                $parts[$key] = $this->syntax($properties[$key], $variables, $slots);
-            }
+            $fields = array_map(
+                function (mixed $part) use (&$variables, $slots): mixed {
+                    return $this->syntax($part, $variables, $slots);
+                },
+                $this->syntaxFields($value),
+            );
 
-            return $parts;
+            return [$value->getType()] + $fields;
         }
 
         if (is_array($value)) {
@@ -134,7 +141,7 @@ trait DesignSyntax
             }
 
             if ($parameter->type instanceof Node\Name && $parameter->var instanceof Expr\Variable && is_string($parameter->var->name)) {
-                $types[$parameter->var->name] = strtolower($parameter->type->toString());
+                $types[$parameter->var->name] = ClassFactsExtractor::resolvedName($parameter->type)->toLowerString();
             }
         }
 
@@ -147,7 +154,7 @@ trait DesignSyntax
     private function ownField(Expr $expression): ?string
     {
         $isOwn = $expression instanceof Expr\PropertyFetch && $expression->var instanceof Expr\Variable;
-        if (! $isOwn || $expression->var->name !== 'this' || ! $expression->name instanceof Node\Identifier) {
+        if (! $isOwn || $expression->var->name !== 'this' || $expression->name instanceof Expr) {
             return null;
         }
 
