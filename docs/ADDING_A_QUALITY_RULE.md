@@ -14,7 +14,7 @@
    PHP fixture or construct `FileFacts`/`ProjectFacts` for an isolated check.
 
 Internal array shapes are declared once in `Analysis\FileFacts`. Consult those
-annotations for collected data and `resources/facts.php` for expression fields,
+annotations for collected data and `FactCatalog` for expression fields,
 units, semantics and collectors.
 
 The executor does not change when adding an ordinary rule. Discovery reads class

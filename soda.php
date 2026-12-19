@@ -40,7 +40,6 @@ $checks['no_direct_filesystem_mutation']->exclude([__DIR__.'/src/Commands/Qualit
 $checks['no_environment_reads']->exclude([__DIR__.'/src/Application.php']);
 $checks['no_runtime_includes']->exclude([
     __DIR__.'/src/Config/ConfigLoader.php',
-    __DIR__.'/src/Support/FactCatalog.php',
     __DIR__.'/src/Support/RuleExpression.php',
 ]);
 

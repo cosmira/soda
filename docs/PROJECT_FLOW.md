@@ -44,7 +44,7 @@ metrics. Dedicated checks can walk that AST but never parse the file again.
 Optional fields describe collection stages and requested analyses; they are not
 a second runtime representation. `ExpressionRow` describes the permitted value
 types of the row adapter; the field names, scope and expression types are checked
-against `resources/facts.php` by the compiler.
+against `FactCatalog` by the compiler.
 
 `ProjectFacts` stores the scalar and array data needed after file processing.
 Each `classes[$name]` row contains the class or trait's measurements and declared
@@ -71,7 +71,7 @@ The executor releases the current `FileFacts` before advancing and project check
 receive no source or AST. Parse errors become `parse_error` violations and remaining
 files are still analyzed. Do not retain AST nodes in a custom check.
 
-`resources/facts.php` documents expression fields and collector requirements.
+`FactCatalog` documents expression fields and collector requirements.
 `RuleCatalog` discovers concrete checks under `src/Rules` and reads report metadata
 from their `Reporting\Rule` attributes. `resources/standard.php` contains the
 explicit standard instances and is copied by `soda init`. The attribute's `default`

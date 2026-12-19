@@ -76,7 +76,7 @@ php soda list:metrics
 php soda list:metrics method
 ```
 
-`resources/facts.php` is the compiler's schema and the command's source of
+`FactCatalog` is the compiler's schema and the command's source of
 truth. It also identifies required analyses. Unknown scopes, fields and invalid
 operand types produce configuration errors. Diagnostic positions count lines and
 byte columns from one. LF, CRLF and CR each start a new line.

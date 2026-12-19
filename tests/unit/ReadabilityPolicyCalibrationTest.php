@@ -16,10 +16,14 @@ final class ReadabilityPolicyCalibrationTest extends TestCase
 {
     public function testActualLazyCachesRemainReadableUnderTheStandardPolicy(): void
     {
-        foreach (['Support/FactCatalog.php', 'Rules/ExpressionCheck.php'] as $path) {
-            self::assertSame([], $this->findings($this->standard('no_assignment_in_return'), $path));
-            self::assertCount(1, $this->findings(new NoAssignmentInReturn(allowLazyInitialization: false), $path));
-        }
+        $path = 'Rules/ExpressionCheck.php';
+        self::assertSame([], $this->findings($this->standard('no_assignment_in_return'), $path));
+        self::assertCount(1, $this->findings(new NoAssignmentInReturn(allowLazyInitialization: false), $path));
+    }
+
+    public function testFactCatalogPassesTheStandardIncludePolicy(): void
+    {
+        self::assertSame([], $this->findings($this->standard('no_runtime_includes'), 'Support/FactCatalog.php'));
     }
 
     public function testActualIdentityNormalizationNeedsNoExtraLocals(): void
