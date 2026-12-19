@@ -242,15 +242,19 @@ final class UnusedMethodAnalyzer
         $receiver = $this->surfaces[$target] ?? [];
         $name = $call['method'];
         $selected = $this->select($receiver['methods'] ?? [], $name);
-        if (($call['instance'] ?? false) && $this->isAncestor($target, $scope)) {
+        if (($call['instance'] ?? false) && array_key_exists($scope, $this->ancestors($target))) {
             $private = $this->select($type['methods'], $name);
             $selected = array_filter($private, static fn (array $method): bool => $method['visibility'] === 'private') + $selected;
         }
 
-        foreach ($selected as $method) {
-            if ($this->isVisible($method, $scope)) {
-                $this->used[$method['origin']] = true;
+        foreach ($selected as $methodName => $method) {
+            $access = $this->accessOrigin($methodName, $method, $scope);
+            if ($access === null) {
+                continue;
             }
+
+            $this->used[$method['origin']] = true;
+            $this->used[$access] = true;
         }
     }
 
@@ -273,45 +277,60 @@ final class UnusedMethodAnalyzer
     }
 
     /**
-     * Foreign calls cannot reach private methods; protected access requires related types.
+     * Resolve the declaration that grants access, including a sibling's protected prototype.
      *
-     * @param array{visibility: string, scope: ?string, ...} $method
+     * @param array{visibility: string, scope: ?string, origin: string, ...} $method
      */
-    private function isVisible(array $method, string $scope): bool
+    private function accessOrigin(string $name, array $method, string $scope): ?string
     {
         if ($method['visibility'] === 'public' || $method['scope'] === $scope) {
-            return true;
+            return $method['origin'];
         }
 
         if ($method['visibility'] === 'private' || $method['scope'] === null) {
-            return false;
+            return null;
         }
 
-        return $this->isAncestor($scope, $method['scope']) || $this->isAncestor($method['scope'], $scope);
+        $callerParents = $this->ancestors($scope);
+        $methodParents = $this->ancestors($method['scope']);
+        if (array_key_exists($method['scope'], $callerParents) || array_key_exists($scope, $methodParents)) {
+            return $method['origin'];
+        }
+
+        foreach (array_intersect_key($methodParents, $callerParents) as $parent => $_) {
+            $surface = $this->surfaces[$parent] ?? null;
+            $methods = $surface['methods'] ?? [];
+            $candidate = $methods[$name] ?? null;
+            if ($candidate !== null && $candidate['visibility'] === 'protected') {
+                return $candidate['origin'];
+            }
+        }
+
+        return null;
     }
 
     /**
-     * Bound ancestry to configured declarations and terminate cycles.
+     * Follow configured parent edges once and retain the nearest ancestor first.
+     *
+     * @return array<string, true>
      */
-    private function isAncestor(string $child, string $ancestor): bool
+    private function ancestors(string $child): array
     {
-        $seen = [];
+        $seen = [$child => true];
         $current = $child;
-        while ($current !== $ancestor && array_key_exists($current, $this->types) && ! array_key_exists($current, $seen)) {
-            $seen[$current] = true;
+        while (array_key_exists($current, $this->types)) {
             $type = $this->types[$current];
             $parent = $type['parent'];
-            if ($parent === $ancestor) {
-                return true;
+            if ($parent === null || array_key_exists($parent, $seen)) {
+                break;
             }
 
-            if ($parent === null) {
-                return false;
-            }
-
+            $seen[$parent] = true;
             $current = $parent;
         }
 
-        return false;
+        unset($seen[$child]);
+
+        return $seen;
     }
 }

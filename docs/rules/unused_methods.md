@@ -16,6 +16,8 @@ A clone keeps the class of its source object. Calls and callback arrays using th
 
 Inside `Base`, an object call such as `$child->save()` uses the private `Base::save()` even when `Child` declares its own method with that name. An explicit `Child::save()` selects the child method.
 
+A call from a sibling class can reach a protected override when an ancestor they share declares the method as protected. Soda keeps both the override and the declaration that grants access.
+
 Calls inside PHP 8.4 property hooks count, including hooks on promoted properties and traits. For example, `get => $this->load();` keeps `load()` in use.
 
 For literal callback arrays, PHP reads the receiver at key `0` and the method at key `1`. Both `[$this, "load"]` and `[1 => "load", 0 => $this]` reference `load()`. An associative array such as `["owner" => $this, "method" => "load"]` does not.

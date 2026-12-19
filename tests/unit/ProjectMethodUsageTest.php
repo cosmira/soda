@@ -125,6 +125,17 @@ final class ProjectMethodUsageTest extends TestCase
         yield 'qualified trait import' => [
             ['namespace One; trait Concern { private function save() {} }', 'namespace Two; trait Concern { private function save() {} }', 'namespace App; use One\Concern as First; class Owner { use First; public function run() { $this->save(); } }', 'namespace Two; class Owner { use Concern; }'], ['Two\Concern::save'],
         ];
+        yield 'sibling call keeps protected implementation and access declaration' => [[
+            'class Base { protected function save() {} }',
+            'class Caller extends Base { public function run(Target $target) { $target->save(); } }',
+            'class Middle extends Base {}',
+            'class Target extends Middle { protected function save() {} protected function extra() {} }',
+        ], ['Target::extra']];
+        yield 'siblings cannot access a new protected method' => [[
+            'class Base { private function save() {} }',
+            'class Caller extends Base { public function run(Target $target) { $target->save(); } }',
+            'class Target extends Base { protected function save() {} }',
+        ], ['Base::save', 'Target::save']];
         yield 'inherited protected invocation' => [
             ['namespace App; class Base { protected function save() {} }', 'namespace App; class Middle extends Base {}', 'namespace App; class Child extends Middle { public function run() { $this->SAVE(); } }'], [],
         ];
