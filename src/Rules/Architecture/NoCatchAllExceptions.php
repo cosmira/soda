@@ -277,10 +277,7 @@ final class NoCatchAllExceptions extends Check
     {
         $first = StatementLists::executable($node->stmts)[0] ?? null;
         if ($first instanceof Stmt\For_) {
-            $entry = $first->init === [] ? $first->cond : $first->init;
-            $initial = reset($entry);
-
-            return $initial !== false && in_array($initial->getType(), ['Expr_Exit', 'Expr_FuncCall'], true) && StatementLists::isExit($initial);
+            return $this->doesExitInForHeader($first);
         }
 
         if ($first === null || ! in_array($first->getType(), ['Stmt_Expression', 'Stmt_Return', 'Stmt_Foreach', 'Stmt_If', 'Stmt_While', 'Stmt_Switch'], true)) {
@@ -291,6 +288,23 @@ final class NoCatchAllExceptions extends Check
             if (in_array($operand->getType(), ['Expr_Exit', 'Expr_FuncCall'], true) && StatementLists::isExit($operand)) {
                 return true;
             }
+        }
+
+        return false;
+    }
+
+    /**
+     * Initializers and conditions run in order; an unknown expression can throw before exit.
+     */
+    private function doesExitInForHeader(Stmt\For_ $loop): bool
+    {
+        foreach ([...$loop->init, ...$loop->cond] as $expression) {
+            $kind = $expression->getType();
+            if (in_array($kind, ['Scalar_Int', 'Scalar_Float', 'Scalar_String'], true)) {
+                continue;
+            }
+
+            return in_array($kind, ['Expr_Exit', 'Expr_FuncCall'], true) && StatementLists::isExit($expression);
         }
 
         return false;

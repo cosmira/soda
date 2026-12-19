@@ -17,6 +17,9 @@ Creating a closure that might exit later does not terminate the catch. Unreachab
 statements after an unconditional outcome do not replace that outcome.
 This also applies inside a branch or loop. Soda still checks sibling branches
 and any following `finally` block.
+An exit in a `for` initializer or condition bypasses `finally` when every preceding
+expression in the header is an inert number or string literal. An earlier call
+can throw before the exit runs.
 
 A nested `try` also qualifies when its normal path and every catch return a value,
 throw, or terminate the process. An unconditional throw in its `finally`

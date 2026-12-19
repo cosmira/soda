@@ -94,6 +94,9 @@ final class NoCatchAllExceptionsTest extends TestCase
         yield 'bare return in finally replaces throw' => ['try { throw $error; } finally { return; }', 1];
         yield 'exit in first for initializer skips finally' => ['try { for (exit(1); ready(); step()) {} } finally { return; }', 0];
         yield 'exit in first for condition skips finally' => ['try { for (; exit(1), ready(); step()) {} } finally { return; }', 0];
+        yield 'exit after literal initializer skips finally' => ['try { for (0, exit(1); ready(); step()) {} } finally { return; }', 0];
+        yield 'exit after literal condition skips finally' => ['try { for (0; 1, exit(1);) {} } finally { return; }', 0];
+        yield 'first condition can throw before later exit' => ['try { for (; prepare(), exit(1);) {} } finally { return; }', 1];
         yield 'initialization can throw before for condition exits' => ['try { for (prepare(); exit(1);) {} } finally { return; }', 1];
         yield 'exit in for update can be skipped' => ['try { for (; ready(); exit(1)) {} } finally { return; }', 1];
         yield 'exit in condition skips finally' => ['try { if (exit(1)) {} } finally { return; }', 0];
