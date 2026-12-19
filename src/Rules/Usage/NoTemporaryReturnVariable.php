@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Cosmira\Soda\Rules\Usage;
 
+use Cosmira\Soda\Analysis\Complexity\StatementLists;
 use Cosmira\Soda\Analysis\FileFacts;
 use Cosmira\Soda\Analysis\ParserException;
 use Cosmira\Soda\Analysis\Usage\LocalReturns;
@@ -68,11 +69,11 @@ final class NoTemporaryReturnVariable extends Check
     private function checkScope(FunctionLike $scope, FileFacts $facts): iterable
     {
         $locals = null;
-        foreach ($this->statementLists($scope) as $body) {
-            $statements = array_values(array_filter($body, static fn (Node $item): bool => ! $item instanceof Node\Stmt\Nop));
+        foreach ([self::localStatements($scope), ...(new StatementLists)->within($scope)] as $block) {
+            $statements = StatementLists::executable($block);
             foreach ($statements as $index => $statement) {
                 $variable = $this->returnedVariable($statement, $statements[$index + 1] ?? null);
-                if ($variable === null || $this->hasTypeAnnotation($statement, $variable)) {
+                if ($variable === null || $this->hasFinalizer($statement) || $this->hasTypeAnnotation($statement, $variable)) {
                     continue;
                 }
 
@@ -172,27 +173,23 @@ final class NoTemporaryReturnVariable extends Check
     }
 
     /**
-     * Collect statement lists within the current callable.
-     *
-     * @return iterable<list<Node>>
+     * A finalizer can observe local bindings even without a direct variable read.
      */
-    private function statementLists(Node $node): iterable
+    private function hasFinalizer(Node $statement): bool
     {
-        if ($node instanceof TryCatch && isset($node->finally)) {
-            return;
-        }
-
-        foreach (get_object_vars($node) as $name => $value) {
-            if ($name === 'stmts' && is_array($value)) {
-                /** @var Node[] $value */
-                yield array_values($value);
+        $node = $statement;
+        while (! $node instanceof FunctionLike) {
+            $attributes = $node->getAttributes();
+            if (! (($attributes['parent'] ?? null) instanceof Node)) {
+                return false;
             }
 
-            foreach (is_array($value) ? $value : [$value] as $child) {
-                if ($child instanceof Node && ! $child instanceof FunctionLike) {
-                    yield from $this->statementLists($child);
-                }
+            $node = $attributes['parent'];
+            if ($node instanceof TryCatch && $node->finally instanceof Node) {
+                return true;
             }
         }
+
+        return false;
     }
 }

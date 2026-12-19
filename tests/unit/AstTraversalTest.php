@@ -50,6 +50,7 @@ use Cosmira\Soda\Rules\Complexity\NoUselessReturn;
 use Cosmira\Soda\Rules\Complexity\PreferCombinedGuards;
 use Cosmira\Soda\Rules\Complexity\PreferNullCoalesceAssignment;
 use Cosmira\Soda\Rules\Usage\NoNullableCollections;
+use Cosmira\Soda\Rules\Usage\NoNumericArrayIndex;
 use Cosmira\Soda\Rules\Usage\NoReassignedParameters;
 use Cosmira\Soda\Rules\Usage\NoTemporaryReturnVariable;
 use Cosmira\Soda\Rules\Usage\NoUnusedParameters;
@@ -88,6 +89,17 @@ final class AstTraversalTest extends TestCase
             self::assertCount($unused, [...(new NoUnusedParameters)->checkFile($file)]);
             self::assertCount($modes, [...(new NoModeParameters)->checkFile($file)]);
         }
+    }
+
+    public function testTupleSetterNeedsNoPropertyName(): void
+    {
+        $source = 'class Point { public array $pair { /** @param array{int, int} $pair */ set(array $pair) => [$pair[1], $pair[0]]; } }';
+        $hook = (new NodeFinder)->findFirstInstanceOf($this->parseSnippet($source), Node\PropertyHook::class);
+        $hook->setAttributes(array_diff_key($hook->getAttributes(), ['propertyName' => true]));
+        $file = new FileFacts('example.php', '<?php '.$source, [$hook], []);
+
+        self::assertCount(0, [...(new NoNumericArrayIndex)->checkFile($file)]);
+        self::assertCount(0, [...(new NoTemporaryReturnVariable)->checkFile($file)]);
     }
 
     #[TestWith(['get'])]

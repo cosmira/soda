@@ -20,6 +20,18 @@ trait LocalReturns
     private const PARENT_ATTRIBUTE = 'parent';
 
     /**
+     * An expression hook has no statement list. Synthesizing a setter would require its owning property.
+     *
+     * @return Stmt[]
+     */
+    private static function localStatements(Node\FunctionLike $scope): array
+    {
+        $body = $scope instanceof Node\PropertyHook ? $scope->body : $scope->getStmts();
+
+        return is_array($body) ? $body : [];
+    }
+
+    /**
      * Only direct local variables and ordinary arguments preserve a single binding.
      */
     private static function localName(Expr|Node\Arg $node): ?string

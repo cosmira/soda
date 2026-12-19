@@ -83,7 +83,7 @@ final class NoNumericArrayIndex extends Check
         foreach ($callables as $callable) {
             foreach ($this->tuples($callable) as $name => $positions) {
                 $reads = [];
-                $known = $this->checkReads($callable->getStmts() ?? [], $name, $positions, $reads);
+                $known = $this->checkReads(self::localStatements($callable), $name, $positions, $reads);
                 if (! $known || count($reads) < 2) {
                     continue;
                 }
@@ -130,7 +130,7 @@ final class NoNumericArrayIndex extends Check
      */
     private function checkLocalTuple(string $path, Class_ $class, FunctionLike $method): iterable
     {
-        $statements = StatementLists::executable($method->getStmts() ?? []);
+        $statements = StatementLists::executable(self::localStatements($method));
         $first = $statements[0] ?? null;
         if ($first?->getType() !== self::EXPRESSION_STATEMENT) {
             return;
