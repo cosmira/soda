@@ -87,9 +87,11 @@ trait TellDontAskScopes
     private function markVariables(array $nodes, array $names): void
     {
         foreach ($nodes as $node) {
-            if ($node instanceof Expr\Variable && is_string($node->name) && isset($names[$node->name])) {
-                $node->setAttribute('sodaInternalReceiver', true);
+            if (! $node instanceof Expr\Variable || ! is_string($node->name) || ! array_key_exists($node->name, $names)) {
+                continue;
             }
+
+            $node->setAttribute('sodaInternalReceiver', true);
         }
     }
 
@@ -103,6 +105,10 @@ trait TellDontAskScopes
     {
         $previous = null;
         foreach ($statements as $statement) {
+            if ($statement->getType() === 'Stmt_Nop') {
+                continue;
+            }
+
             $assignment = $previous instanceof Stmt\Expression ? $previous->expr : null;
             $previous = $statement;
             if (! $statement instanceof Stmt\Foreach_ || ! $statement->valueVar instanceof Expr\Variable) {

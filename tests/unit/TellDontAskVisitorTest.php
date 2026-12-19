@@ -108,7 +108,9 @@ final class TellDontAskVisitorTest extends TestCase
         self::assertCount($count, $hits);
     }
 
-    public function testInternalReceiversDoNotOwnApplicationPolicy(): void
+    #[TestWith([''])]
+    #[TestWith(['/* prepare metadata */;'])]
+    public function testInternalReceiversDoNotOwnApplicationPolicy(string $separator): void
     {
         $hits = $this->parseAndCollect('<?php
             function run(\ReflectionProperty $native, Field $field) {
@@ -116,6 +118,7 @@ final class TellDontAskVisitorTest extends TestCase
                     if ($native->getAttributes()) { $native->setValue(null, 1); }
                 };
                 $properties = (new \ReflectionClass($field))->getProperties();
+                '.$separator.'
                 foreach ($properties as $property) {
                     if ($property->getAttributes()) { $property->setValue(null, 1); }
                 }
