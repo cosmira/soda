@@ -22,7 +22,7 @@ use Cosmira\Soda\Analysis\ProjectFacts;
  * @phpstan-type Point array{file: string, line: int, callable: string, operation: string}
  * @phpstan-type Trace array{
  *   origin: string, representation: string, field: string, fields: array<string, string>,
- *   extraction: Point, path: list<Point>, processed: bool, concept: string, epoch: int
+ *   extraction: Point, path: list<Point>, effect: 'processed'|'changed'|null, epoch: int
  * }
  * @phpstan-type Value array{type: string, descriptor: string, traces: list<Trace>, history: list<Point>, class?: string, exact?: bool, origin?: string, ...}
  * @phpstan-type Argument array{name: ?string, value: Value, unpack: bool, byRef: bool}
@@ -515,14 +515,14 @@ final class RepresentationFlow
         $traces = $this->reconstructionTraces($object);
         foreach ($traces as $trace) {
             $point = $this->point($frame, $site, 'reconstruct '.$object['class']);
-            if ($trace['concept'] === 'changed') {
+            if ($trace['effect'] === 'changed') {
                 $key = $point['file'].':'.$point['line'].':'.$trace['origin'];
                 $this->evidence->exclude($key, [...$trace['path'], $point]);
 
                 continue;
             }
 
-            if (! $trace['processed']) {
+            if ($trace['effect'] === null) {
                 continue;
             }
 
@@ -556,7 +556,7 @@ final class RepresentationFlow
 
                 $origin = $trace['origin'];
                 $previous = $traces[$origin] ?? null;
-                if ($previous === null || $trace['concept'] === 'changed' || (! $previous['processed'] && $trace['processed'])) {
+                if ($previous === null || $trace['effect'] === 'changed' || ($previous['effect'] === null && $trace['effect'] !== null)) {
                     $traces[$origin] = $trace;
                 }
             }

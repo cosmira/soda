@@ -26,6 +26,11 @@ namespace Cosmira\Soda\Analysis\Representation;
 trait RepresentationExpressions
 {
     /**
+     * Processing alone does not establish a change of concept.
+     */
+    private const PROCESSED = 'processed';
+
+    /**
      * Native type name of an unresolved value contract.
      */
     private const TYPE_UNKNOWN = 'unknown';
@@ -330,7 +335,7 @@ trait RepresentationExpressions
 
         $trace = ['origin' => $receiver['origin'], 'representation' => $receiver['class'], 'field' => $node['name'],
             'fields'       => $fields, 'extraction' => $point, 'path' => [...$receiver['history'], $point],
-            'processed'    => false, 'concept' => self::TYPE_UNKNOWN, 'epoch' => $this->epoch];
+            'effect'       => null, 'epoch' => $this->epoch];
         $value['traces'][] = $trace;
 
         return $this->visit($value, $point);
@@ -609,7 +614,7 @@ trait RepresentationExpressions
             $value['descriptor'] = preg_replace('/^array;keys=[^;]+/', 'array;keys=int', $value['descriptor']) ?? self::TYPE_UNKNOWN;
         }
 
-        return $this->processed($value, $point, $changed);
+        return $this->visit($value, $point, $changed ? 'changed' : self::PROCESSED);
     }
 
     /**
@@ -662,7 +667,7 @@ trait RepresentationExpressions
 
         $value['traces'] = [...$left['traces'], ...$right['traces']];
 
-        return $this->processed($value, $this->point($frame, $node, 'binary '.$node['operator']));
+        return $this->visit($value, $this->point($frame, $node, 'binary '.$node['operator']), self::PROCESSED);
     }
 
     /**
@@ -702,7 +707,7 @@ trait RepresentationExpressions
         $value['type'] = $node['type'];
         $value['descriptor'] = $node['type'];
 
-        return $this->processed($value, $this->point($frame, $node, 'cast '.$node['type']));
+        return $this->visit($value, $this->point($frame, $node, 'cast '.$node['type']), self::PROCESSED);
     }
 
     /**
@@ -739,40 +744,25 @@ trait RepresentationExpressions
     }
 
     /**
-     * Mark actual processing and known changes of concept without guessing domain semantics.
-     *
-     * @param Value $value
-     * @param Point $point
-     *
-     * @return Value
-     */
-    private function processed(array $value, array $point, bool $changed = false): array
-    {
-        foreach ($value['traces'] as &$trace) {
-            $trace['processed'] = true;
-            if ($changed) {
-                $trace['concept'] = 'changed';
-            }
-        }
-
-        return $this->visit($value, $point);
-    }
-
-    /**
      * Append bounded locations through calls, processing and object construction.
      *
-     * @param Value $value
-     * @param Point $point
+     * @param Value                      $value
+     * @param Point                      $point
+     * @param 'processed'|'changed'|null $effect
      *
      * @return Value
      */
-    private function visit(array $value, array $point): array
+    private function visit(array $value, array $point, ?string $effect = null): array
     {
         if (count($value['history']) < $this->maxSteps) {
             $value['history'][] = $point;
         }
 
         foreach ($value['traces'] as &$trace) {
+            if ($effect !== null && $trace['effect'] !== 'changed') {
+                $trace['effect'] = $effect;
+            }
+
             if (count($trace['path']) >= $this->maxSteps) {
                 $this->gap(self::STATUS_TRUNCATED, 'Witness path budget exhausted.', $point, self::LIMIT_STEPS);
 

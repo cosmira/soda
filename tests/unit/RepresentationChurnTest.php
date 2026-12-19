@@ -219,6 +219,14 @@ final class RepresentationChurnTest extends TestCase
         yield 'generic element guarantees unknown' => ['/** @template T */ final readonly class Bag { /** @param array<T> $items */ public function __construct(private array $items) {} /** @return array<T> */ public function all(): array { return $this->items; } } function run(Bag $input): Bag { return new Bag(array_reverse($input->all())); }'];
     }
 
+    public function testFormattingADigestCannotRestoreTheOriginalConcept(): void
+    {
+        $report = $this->sourceReport('function run(Str $input): Str { return new Str(trim(md5($input->value()))); }');
+
+        self::assertSame([], $report['candidates']);
+        self::assertNotEmpty($report['excluded']);
+    }
+
     #[DataProvider('changedConcepts')]
     public function testKnownConceptChangesAreNotReportedAsPreservedText(string $operation): void
     {
