@@ -108,7 +108,6 @@ final class StructureVisitor extends FactVisitor
     protected function doEnterNode(Node $node): void
     {
         match (true) {
-            $node instanceof Interface_                      => $this->handleInterface($node),
             $node instanceof ClassMethod                     => $this->handleClassMethod($node),
             $node instanceof Function_                       => $this->handleFunction($node),
             default                                          => null,
@@ -131,6 +130,12 @@ final class StructureVisitor extends FactVisitor
         }
 
         $this->typeDeclarations[] = strtolower($name);
+        if ($node instanceof Interface_) {
+            $this->interfaceParents[$name] = ClassFactsExtractor::extendedInterfaceNames($node);
+
+            return;
+        }
+
         if (! $node instanceof Class_ && ! $node instanceof Trait_) {
             return;
         }
@@ -197,19 +202,6 @@ final class StructureVisitor extends FactVisitor
         }
 
         return $row;
-    }
-
-    /**
-     * Handle interface using the current analysis state.
-     */
-    private function handleInterface(Interface_ $node): void
-    {
-        $name = ($node->namespacedName ?? null)?->toString();
-        if ($name === null) {
-            return;
-        }
-
-        $this->interfaceParents[$name] = ClassFactsExtractor::extendedInterfaceNames($node);
     }
 
     /**

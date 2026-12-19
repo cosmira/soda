@@ -230,6 +230,20 @@ PHP;
         $this->assertGreaterThanOrEqual(5, $result['methods']['App\Support\normalize']['loc']);
     }
 
+    public function testInterfaceParentsKeepResolvedNamesWithoutAddingClassRows(): void
+    {
+        $facts = $this->parseAndCollect(<<<'PHP'
+            <?php
+            namespace App;
+            use Vendor\Readable as Input;
+            interface Local {}
+            interface Stream extends Input, Local {}
+            PHP);
+
+        self::assertSame(['App\Local' => [], 'App\Stream' => ['Vendor\Readable', 'App\Local']], $facts['interfaceParents']);
+        self::assertSame([], $facts['classes']);
+    }
+
     public function testSkipsInterfaceMethodsFromMethodMetrics(): void
     {
         $code = <<<'PHP'
