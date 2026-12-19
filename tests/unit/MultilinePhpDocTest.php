@@ -146,6 +146,18 @@ final class MultilinePhpDocTest extends TestCase
         }
     }
 
+    #[TestWith(["```php\n * \$this->render();\n * ```", true])]
+    #[TestWith(["```php\n * @return string\n * ```\n * Render the current record.", false])]
+    #[TestWith(["~~~php\n * @return string\n * ~~~~\n * Render the current record.", false])]
+    #[TestWith(["```php\n * ```~\n * Render the current record.", true])]
+    public function testAProseDescriptionMustBeOutsideTheCodeExample(string $body, bool $reported): void
+    {
+        $source = "<?php class Task {\n/**\n * {$body}\n */\npublic function run() {} }";
+        $issues = FiveRuleFixture::findings(new MultilineMethodPhpDoc, $source);
+
+        self::assertSame($reported ? ['multiline_method_phpdoc'] : [], array_column($issues, 'rule'));
+    }
+
     public function testPublicMethodRequiresMultilinePhpDocByDefault(): void
     {
         $file = $this->writeFixture(<<<'PHP'

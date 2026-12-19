@@ -39,16 +39,12 @@ final class MultilinePhpDocComment
             throw new ParserException('Cannot parse PHPDoc: '.preg_last_error_msg());
         }
 
-        if (count($lines) < 3) {
-            return false;
-        }
+        $closing = count($lines) - 1;
 
-        $openingLine = array_shift($lines);
-        $closingLine = array_pop($lines);
-
-        return trim($openingLine) === '/**'
-            && trim($closingLine) === '*/'
-            && $this->hasDescription($lines);
+        return $closing >= 2
+            && trim($lines[0]) === '/**'
+            && trim($lines[$closing] ?? '') === '*/'
+            && $this->hasDescription(array_slice($lines, 1, -1));
     }
 
     /**
@@ -60,8 +56,24 @@ final class MultilinePhpDocComment
      */
     private function hasDescription(array $lines): bool
     {
+        $fence = null;
         foreach ($lines as $line) {
             $content = trim(ltrim(trim($line), '*'));
+            $marker = $this->fence($content);
+            if ($fence !== null) {
+                if ($content === $marker && str_starts_with($marker, $fence)) {
+                    $fence = null;
+                }
+
+                continue;
+            }
+
+            if ($marker !== null) {
+                $fence = $marker;
+
+                continue;
+            }
+
             if (str_starts_with($content, '@')) {
                 return false;
             }
@@ -77,5 +89,15 @@ final class MultilinePhpDocComment
         }
 
         return false;
+    }
+
+    /**
+     * A code fence begins with at least three backticks or tildes.
+     */
+    private function fence(string $line): ?string
+    {
+        $length = max(strspn($line, '`'), strspn($line, '~'));
+
+        return $length >= 3 ? substr($line, 0, $length) : null;
     }
 }
