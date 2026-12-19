@@ -21,30 +21,39 @@ use InvalidArgumentException;
 final class ForbiddenDependencies extends Check
 {
     /**
+     * Directed namespace restrictions indexed by their normalized source prefix.
+     *
+     * @var array<string, list<string>>
+     */
+    private readonly array $forbidden;
+
+    /**
      * Configure source namespace prefixes and the target prefixes they cannot depend on.
      *
      * @param array<string, list<string>> $forbidden Empty mappings impose no boundaries.
      */
-    public function __construct(
-        /**
-         * Directed namespace restrictions, matched case-insensitively at namespace boundaries.
-         */
-        private readonly array $forbidden = [],
-    ) {
+    public function __construct(array $forbidden = [])
+    {
+        $prefixes = [];
         foreach ($forbidden as $source => $targets) {
-            $this->assertPrefix($source);
-            foreach ($targets as $target) {
-                $this->assertPrefix($target);
-            }
+            $prefix = $this->prefix($source);
+            $prefixes[$prefix] = [...($prefixes[$prefix] ?? []), ...array_map($this->prefix(...), $targets)];
         }
+
+        $this->forbidden = $prefixes;
     }
 
     /**
-     * Reject empty namespace prefixes rather than silently applying a global restriction.
+     * Include the namespace separator so similarly named siblings do not match.
      */
-    private function assertPrefix(string $prefix): void
+    private function prefix(mixed $prefix): string
     {
-        throw_if(trim($prefix, '\\') === '', InvalidArgumentException::class, 'Dependency namespace prefixes must not be empty.');
+        $trimmed = is_string($prefix)
+            ? trim($prefix, '\\')
+            : throw new \TypeError('Dependency namespace prefixes must be strings.');
+        throw_if($trimmed === '', InvalidArgumentException::class, 'Dependency namespace prefixes must not be empty.');
+
+        return strtolower($trimmed).'\\';
     }
 
     /**
@@ -90,29 +99,20 @@ final class ForbiddenDependencies extends Check
      */
     private function isForbidden(string $source, string $target): bool
     {
+        $sourceName = strtolower(ltrim($source, '\\')).'\\';
+        $targetName = strtolower(ltrim($target, '\\')).'\\';
         foreach ($this->forbidden as $prefix => $targets) {
-            if (! $this->isInNamespace($source, $prefix)) {
+            if (! str_starts_with($sourceName, $prefix)) {
                 continue;
             }
 
             foreach ($targets as $targetPrefix) {
-                if ($this->isInNamespace($target, $targetPrefix)) {
+                if (str_starts_with($targetName, $targetPrefix)) {
                     return true;
                 }
             }
         }
 
         return false;
-    }
-
-    /**
-     * Match exact types and namespace descendants, excluding similarly named siblings.
-     */
-    private function isInNamespace(string $type, string $prefix): bool
-    {
-        $type = strtolower(ltrim($type, '\\'));
-        $prefix = strtolower(trim($prefix, '\\'));
-
-        return $type === $prefix || str_starts_with($type, $prefix.'\\');
     }
 }

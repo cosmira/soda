@@ -106,6 +106,17 @@ PHP;
         self::assertCount(2, $this->findings($rule, $source));
     }
 
+    public function testEquivalentSourcePrefixesKeepTheirSeparateRestrictions(): void
+    {
+        $rule = new ForbiddenDependencies([
+            'App\Analysis'      => ['App\Commands'],
+            '\\APP\\ANALYSIS\\' => ['App\Runtime'],
+        ]);
+        $source = '<?php namespace App\Analysis; class Worker { function run(\App\Commands\Job $job, \App\Runtime\Clock $clock) {} }';
+
+        self::assertCount(2, $this->findings($rule, $source));
+    }
+
     #[DataProvider('statementBodies')]
     public function testStatementCounting(string $body, int $expected): void
     {
