@@ -141,8 +141,9 @@ final class MethodBehaviorFacts
         $properties = [];
         $owners = [];
         foreach (self::operands($condition) as $node) {
-            if ($node instanceof Expr\PropertyFetch && ! $node->name instanceof Expr) {
-                $properties[$node->name->toString()] = true;
+            $property = self::directProperty($node);
+            if ($property !== null) {
+                $properties[$property] = true;
             }
 
             if (! $node instanceof Expr\ClassConstFetch || $node->class instanceof Expr) {
@@ -179,9 +180,11 @@ final class MethodBehaviorFacts
 
             $fields = get_object_vars($node);
             foreach (array_reverse($node->getSubNodeNames()) as $name) {
-                if ($fields[$name] instanceof Expr) {
-                    $pending[] = $fields[$name];
+                if (! $fields[$name] instanceof Expr) {
+                    continue;
                 }
+
+                $pending[] = $fields[$name];
             }
         }
     }

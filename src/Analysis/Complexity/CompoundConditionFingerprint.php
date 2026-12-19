@@ -60,13 +60,18 @@ final class CompoundConditionFingerprint
     private function property(Expr\PropertyFetch $expression, array $properties): ?string
     {
         $isOwner = $expression->var instanceof Expr\Variable && $expression->var->name === 'this';
-        if (! $isOwner || ! $expression->name instanceof Node\Identifier) {
+        if (! $isOwner) {
             return null;
         }
 
-        $name = $expression->name->toString();
+        $member = $expression->name;
+        $name = match (true) {
+            $member instanceof Node\Identifier     => $member->toString(),
+            $member instanceof Node\Scalar\String_ => $member->value,
+            default                                => null,
+        };
 
-        return array_key_exists($name, $properties) ? serialize(['property', $name]) : null;
+        return $name !== null && array_key_exists($name, $properties) ? serialize(['property', $name]) : null;
     }
 
     /**

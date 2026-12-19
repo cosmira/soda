@@ -221,6 +221,27 @@ final class ExplicitBehaviorCandidatesTest extends TestCase
         self::assertSame([], $this->findings(new NoRepeatedCompoundConditions, $source));
     }
 
+    public function testLiteralPropertyReadsShareOneDecisionAcrossInheritance(): void
+    {
+        $source = <<<'PHP'
+            class BaseSubscription {
+                protected bool $active, $paused;
+                function first() { if ($this->active && !$this->{'paused'}) {} }
+            }
+
+            class Subscription extends BaseSubscription {
+                function second() { if ($this->{'active'} && !$this->paused) {} }
+                function third() { if ($this->active && !$this->paused) {} }
+            }
+            PHP;
+
+        $findings = $this->findings(new NoRepeatedCompoundConditions, $source);
+
+        self::assertCount(1, $findings);
+        self::assertSame('Subscription', $findings[0]->class);
+        self::assertSame(3, $findings[0]->value);
+    }
+
     public function testRejectsInvalidThreshold(): void
     {
         $this->expectException(InvalidArgumentException::class);
@@ -240,7 +261,7 @@ final class ExplicitBehaviorCandidatesTest extends TestCase
             '$this->active && check()', '$this->active && $this->check()',
             '$this->active && $this->child->active', '$this->active && $this->values[0]',
             '$this->active && ($this->suspended = false)', '$this->active == true && $this->suspended',
-            '$this->active && $this->{"suspended"}', '$this->active && ++$this->suspended',
+            '$this->active && $this->{$field}', '$this->active && $this->{"Suspended"}', '$this->active && ++$this->suspended',
         ] as $condition) {
             yield $condition => [$condition];
         }

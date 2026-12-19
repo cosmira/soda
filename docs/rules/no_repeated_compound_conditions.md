@@ -10,7 +10,8 @@ When three or more methods of a class test the same compound condition over its 
 
 Soda treats `&&` and `and`, and `||` and `or`, as equivalent when PHP parses
 them with the same grouping. Different operator precedence can produce different
-conditions.
+conditions. `$this->paused` and `$this->{'paused'}` also refer to the same
+property when that name resolves to a declared field.
 
 Inside a namespace, `FLAG` can refer to a local constant while `\FLAG` always refers to the global one. Soda keeps these lookups separate without evaluating either constant.
 
