@@ -21,11 +21,16 @@ trait LocalVariableScope
      */
     private static function enclosingScope(Node $node): ?Node\FunctionLike
     {
-        $parent = $node;
-        while ($parent instanceof Node) {
-            $parent = $parent->getAttribute('parent');
-            if ($parent instanceof Node\FunctionLike) {
-                return $parent;
+        $current = $node;
+        while (true) {
+            $attributes = $current->getAttributes();
+            if (! (($attributes['parent'] ?? null) instanceof Node)) {
+                break;
+            }
+
+            $current = $attributes['parent'];
+            if ($current instanceof Node\FunctionLike) {
+                return $current;
             }
         }
 
@@ -42,7 +47,8 @@ trait LocalVariableScope
     private static function localNodes(array $nodes): array
     {
         $local = [];
-        foreach ($nodes as $node) {
+        $entries = array_map(static fn (mixed $value): Node|array|null => $value instanceof Node || is_array($value) ? $value : null, $nodes);
+        foreach ($entries as $node) {
             if (is_array($node)) {
                 array_push($local, ...self::localNodes($node));
 
@@ -57,7 +63,7 @@ trait LocalVariableScope
             $children = match (true) {
                 $node instanceof Node\FunctionLike => self::captures($node),
                 $node instanceof Stmt\ClassLike    => [],
-                default                            => self::localNodes(get_object_vars($node)),
+                default                            => self::localNodes(array_intersect_key(get_object_vars($node), array_flip($node->getSubNodeNames()))),
             };
             array_push($local, ...$children);
         }

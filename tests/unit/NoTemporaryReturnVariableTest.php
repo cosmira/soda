@@ -7,11 +7,30 @@ namespace Cosmira\Soda\Tests;
 use Cosmira\Soda\Analysis\FileFacts;
 use Cosmira\Soda\Reporting\Violation;
 use Cosmira\Soda\Rules\Usage\NoTemporaryReturnVariable;
+use PhpParser\Node;
 use PHPUnit\Framework\TestCase;
 
 final class NoTemporaryReturnVariableTest extends TestCase
 {
     use ParsesPhpSnippets;
+
+    public function testMetadataVariableIsNotALocalRead(): void
+    {
+        $nodes = $this->parseSnippet('function run() { prepare(); $result = load(); return $result; }');
+        $nodes[0]->stmts[0] = new class($nodes[0]->stmts[0]->expr) extends Node\Stmt\Expression
+        {
+            public readonly Node\Expr\Variable $metadata;
+
+            public function __construct(Node\Expr $expression)
+            {
+                parent::__construct($expression);
+                $this->metadata = new Node\Expr\Variable('result');
+            }
+        };
+        $file = new FileFacts('example.php', '', $nodes, []);
+
+        self::assertCount(1, [...(new NoTemporaryReturnVariable)->checkFile($file)]);
+    }
 
     public function testReportsUntypedImmediateReturnsAndNestedBodies(): void
     {

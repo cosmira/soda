@@ -77,7 +77,7 @@ final class NoTemporaryReturnVariable extends Check
                     continue;
                 }
 
-                $locals ??= self::localNodes(get_object_vars($scope));
+                $locals ??= self::localNodes(array_intersect_key(get_object_vars($scope), array_flip($scope->getSubNodeNames())));
                 $uses = array_filter($locals, static function (Node $node) use ($variable, $statement): bool {
                     if ($node->getStartFilePos() <= $statement->getEndFilePos() && self::canImportReferences($node)) {
                         return true;
