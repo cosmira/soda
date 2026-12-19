@@ -399,7 +399,7 @@ final class NoUnusedParameters extends Check
                 return [];
             }
 
-            [$owner, $original] = explode('::', $method['origin'], 2);
+            [$owner, $original] = $this->originParts($method['origin']);
             $type = $types[$owner] ?? [];
             $signature = ($type['methods'] ?? [])[$original] ?? [];
             if (($type['ambiguous'] ?? false) || ! ($signature['positional'] ?? false) || ($signature['abstract'] ?? false)) {
@@ -660,10 +660,25 @@ final class NoUnusedParameters extends Check
      */
     private function methodFlow(array $method, array $types): array
     {
-        [$owner, $name] = explode('::', $method['origin'], 2);
+        [$owner, $name] = $this->originParts($method['origin']);
         $flows = ($types[$owner] ?? [])['fieldFlows'] ?? [];
 
         return $flows[$name] ?? [];
+    }
+
+    /**
+     * Trait aliases keep the original declaration identity in composed facts.
+     *
+     * @return array{string, string}
+     */
+    private function originParts(string $origin): array
+    {
+        $parts = explode('::', $origin, 3);
+        if (array_key_exists(1, $parts) && ! array_key_exists(2, $parts) && ! in_array('', $parts, true)) {
+            return [$parts[0], $parts[1]];
+        }
+
+        throw new \InvalidArgumentException("Invalid method origin '{$origin}'.");
     }
 
     /**

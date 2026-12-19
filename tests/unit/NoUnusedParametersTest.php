@@ -4,7 +4,9 @@ declare(strict_types=1);
 
 namespace Cosmira\Soda;
 
+use Cosmira\Soda\Analysis\FactCollector;
 use Cosmira\Soda\Analysis\FileFacts;
+use Cosmira\Soda\Analysis\ProjectFacts;
 use Cosmira\Soda\Analysis\Runner;
 use Cosmira\Soda\Analysis\Usage\ParameterInputFacts;
 use Cosmira\Soda\Config\RuleCatalog;
@@ -289,6 +291,28 @@ final class NoUnusedParametersTest extends TestCase
 
         self::assertCount(1, $findings);
         self::assertStringContainsString('$optional', $findings[0]->message);
+    }
+
+    public function testIncompleteTaskOriginFailsExplicitly(): void
+    {
+        $path = tempnam(sys_get_temp_dir(), 'soda-origin-');
+        file_put_contents($path, '<?php class Tasks {
+            public function run($input) { foreach (["first", "second"] as $task) { $this->$task($input); } }
+            protected function first($input) { return trim($input); }
+            protected function second($input) { return strlen($input); }
+        }');
+        $rule = new NoUnusedParameters;
+        $project = new ProjectFacts;
+
+        try {
+            $project->add((new FactCollector)->collect($path, $rule->requiredAnalyses()));
+            $project->files[$path]['classBehavior']['tasks']['methods']['first']['origin'] = 'broken';
+            $this->expectException(\InvalidArgumentException::class);
+            $this->expectExceptionMessage('broken');
+            iterator_to_array($rule->checkProject($project));
+        } finally {
+            unlink($path);
+        }
     }
 
     #[DataProvider('sharedTaskCases')]
