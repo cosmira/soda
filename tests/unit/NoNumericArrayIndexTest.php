@@ -49,6 +49,10 @@ final class NoNumericArrayIndexTest extends TestCase
         yield 'conflicting list' => ['/** @param array{string, int} $row @param list<int> $row */ function render(array $row) { return $row[0].$row[1]; }', 0];
         yield 'Psalm parameter' => ['/** @psalm-param array{string, int} $row */ function render(array $row) { return $row[0].$row[1]; }', 1];
         yield 'conflicting PHPStan type' => ['/** @param array{string, int} $row @phpstan-param list<int> $row */ function render(array $row) { return $row[0].$row[1]; }', 0];
+        yield 'at sign in conflicting literal' => ['/** @param array{string, int} $row @phpstan-param array{\'@\', int} $row */ function render(array $row) { return $row[0].$row[1]; }', 0];
+        yield 'dollar in conflicting literal' => ['/** @param array{string, int} $row @psalm-param array{"$key", int} $row */ function render(array $row) { return $row[0].$row[1]; }', 0];
+        yield 'long literal conflict' => ['/** @param array{string, int} $row @phpstan-param array{\''.str_repeat('a', 20000).'\', int} $row */ function render(array $row) { return $row[0].$row[1]; }', 0];
+        yield 'escaped quote in conflicting literal' => ['/** @param array{string, int} $row @phpstan-param array{"a\"@b", int} $row */ function render(array $row) { return $row[0].$row[1]; }', 0];
         yield 'explicit tuple' => ['/** @param array{0: string, 1: int} $row */ function render(array $row) { return $row[1].$row[0]; }', 1];
         yield 'method' => ['class View { '.$doc.'public function render(array $row) { return $row[0].$row[1]; } }', 1];
         yield 'list' => ['/** @param list<string> $row */ function render(array $row) { return $row[0].$row[1]; }', 0];

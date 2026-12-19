@@ -356,18 +356,24 @@ final class NoNumericArrayIndex extends Check
     {
         $doc = $this->tupleDoc($callable);
         $matches = [];
-        // \G accepts adjacent declarations, never a tag quoted later in the description.
-        if (preg_match_all('/(?:^|\G)\h*@(?:phpstan-|psalm-)?param\s+([^@$]+?)\s+\$([a-zA-Z_\x80-\xff][\w\x80-\xff]*)(?=\s|\*\/|$)/m', $doc, $matches, PREG_SET_ORDER) === false) {
+        // \G accepts adjacent tags. Quoted type literals can contain both @ and $.
+        $pattern = <<<'REGEX'
+            ~(?:^|\G)\h*@(?:phpstan-|psalm-)?param\s+
+            (?<type>(?:[^@$'"]*+(?:'(?:\\.|[^'\\]++)*+'|"(?:\\.|[^"\\]++)*+"))*+[^@$'"]*?)
+            \s+\$(?<name>[a-zA-Z_\x80-\xff][\w\x80-\xff]*)(?=\s|\*/|$)~mx
+            REGEX;
+        if (preg_match_all($pattern, $doc, $matches, PREG_SET_ORDER) === false) {
             $this->failDocblock();
         }
 
-        $types = [];
-        foreach ($matches as [, $type, $name]) {
-            $types[$name] = array_key_exists($name, $types) ? '' : $type;
-        }
-
+        $types = array_column($matches, 'type', 'name');
+        $counts = array_count_values(array_column($matches, 'name'));
         $result = [];
         foreach ($this->tupleParameters($callable) as $name) {
+            if (($counts[$name] ?? 0) !== 1) {
+                continue;
+            }
+
             $type = $types[$name] ?? '';
             if (! str_starts_with($type, 'array{') || ! str_ends_with($type, '}')) {
                 continue;
