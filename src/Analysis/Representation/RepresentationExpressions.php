@@ -702,9 +702,9 @@ trait RepresentationExpressions
     /**
      * Preserve native dependencies across supported casts without invoking object conversion.
      *
-     * @param array{line: int, type: string, value: Operand, ...} $node
-     * @param Frame                                               $frame
-     * @param array<string, Value>                                $env
+     * @param array{op: 'cast', line: int, type: string, value: Operand} $node
+     * @param Frame                                                      $frame
+     * @param array<string, Value>                                       $env
      *
      * @return Value
      */
@@ -715,10 +715,11 @@ trait RepresentationExpressions
             return $this->unknown('Cast contract or object conversion is unresolved.', $this->point($frame, $node));
         }
 
+        $effect = $value['type'] === $node['type'] ? null : self::PROCESSED;
         $value['type'] = $node['type'];
         $value['descriptor'] = $node['type'];
 
-        return $this->visit($value, $this->point($frame, $node, 'cast '.$node['type']), self::PROCESSED);
+        return $this->visit($value, $this->point($frame, $node, 'cast '.$node['type']), $effect);
     }
 
     /**

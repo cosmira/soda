@@ -60,6 +60,23 @@ final class RepresentationFlowSafetyTest extends TestCase
         $this->assertNotEmpty($report['candidates']);
     }
 
+    #[TestWith(['(string) $input->value()', 0])]
+    #[TestWith(['(string) (int) $input->value()', 1])]
+    #[TestWith(['(string) trim($input->value())', 1])]
+    public function testOnlyARepresentationChangingCastProcessesAnExtractedValue(string $expression, int $count): void
+    {
+        $report = $this->report([
+            'final readonly class Text {
+                public function __construct(private string $text) {}
+                public function value(): string { return $this->text; }
+            }
+            function run(Text $input): Text { return new Text('.$expression.'); }',
+        ]);
+
+        self::assertCount($count, $report['candidates']);
+        self::assertSame([], $report['partial']);
+    }
+
     public function testStrictNativeParameterMismatchStopsAnImpossibleCall(): void
     {
         $report = $this->report([
