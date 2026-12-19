@@ -35,6 +35,7 @@ final class TellDontAskVisitorTest extends TestCase
     #[TestWith(['if ($user->isReady()) { $GLOBALS["user"] = $other; $user->save(); }', []])]
     #[TestWith(['if ($user->isReady()) { $GLOBALS[$key] = $other; $user->save(); }', []])]
     #[TestWith(['if ($user->isReady()) { $GLOBALS["logger"] = $other; $user->save(); }', ['isReady']])]
+    #[TestWith(['if ($THIS->isReady()) { $THIS->save(); }', ['isReady']])]
     public function testFileScopeReceiverBindings(string $body, array $expected): void
     {
         $hits = $this->parseAndCollect('<?php '.$body);
@@ -566,6 +567,26 @@ PHP;
         ] as $body) {
             self::assertSame([], $this->parseAndCollect('<?php class File { function log() { '.$body.' } }'));
         }
+    }
+
+    #[TestWith(['parent'])]
+    #[TestWith(['PARENT'])]
+    #[TestWith(['SeLf'])]
+    #[TestWith(['STATIC'])]
+    public function testRelativeClassCallsCanManageTheCurrentInstance(string $receiver): void
+    {
+        $hits = $this->parseAndCollect('<?php
+            class BaseFile {
+                protected function isStale(): bool { return true; }
+                protected function destroy(): void {}
+            }
+            class File extends BaseFile {
+                public function log(): void {
+                    if ('.$receiver.'::isStale()) { '.$receiver.'::destroy(); }
+                }
+            }');
+
+        self::assertSame([], $hits);
     }
 
     #[TestWith(['$user->isActive() || $user->activate();'])]

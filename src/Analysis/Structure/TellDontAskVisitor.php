@@ -248,7 +248,8 @@ final class TellDontAskVisitor extends FactVisitor
      */
     private function firstMatch(array $questions, array $command): ?array
     {
-        if (in_array($command['receiver'], ['$this', 'self', 'static'], true)) {
+        $receiver = $command['receiver'];
+        if ($receiver === '$this' || in_array(strtolower($receiver), ['self', 'static', 'parent'], true)) {
             return null;
         }
 
@@ -261,7 +262,7 @@ final class TellDontAskVisitor extends FactVisitor
                 continue;
             }
 
-            if (isset($question['result']) && in_array($question['result'], $command['arguments'], true)) {
+            if (in_array($question['result'] ?? null, $command['arguments'], true)) {
                 continue;
             }
 
