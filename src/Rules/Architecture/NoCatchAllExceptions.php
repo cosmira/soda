@@ -85,13 +85,23 @@ final class NoCatchAllExceptions extends Check
      */
     private function hasEnclosingFinally(Node $node): bool
     {
-        $parent = $node->getAttribute('parent');
-        while ($parent instanceof Node && ! $parent instanceof Node\FunctionLike) {
-            if ($parent instanceof Stmt\TryCatch && $parent->finally instanceof Node) {
+        $child = $node;
+        while (true) {
+            $attributes = $child->getAttributes();
+            if (! (($attributes['parent'] ?? null) instanceof Node)) {
+                break;
+            }
+
+            $parent = $attributes['parent'];
+            if ($parent instanceof Node\FunctionLike) {
+                break;
+            }
+
+            if ($parent instanceof Stmt\TryCatch && $parent->finally instanceof Node && $parent->finally !== $child) {
                 return true;
             }
 
-            $parent = $parent->getAttribute('parent');
+            $child = $parent;
         }
 
         return false;

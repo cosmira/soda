@@ -374,6 +374,7 @@ final class NoCatchAllExceptionsTest extends TestCase
         yield 'named argument can rebind fallback' => ['function target() { '.$try.' return new Outcome(code: rebind($result), value: $result); }', 1];
         yield 'unpacked argument remains unknown' => ['function target() { '.$try.' return new Outcome(...$result); }', 1];
         yield 'native array value carries fallback' => ['function target() { '.$try.' return ["error" => $result, "other" => null]; }', 0];
+        yield 'currently running finally cannot override its own return' => ['function target() { try { work(); } finally { '.$try.' return $result; } }', 0];
         yield 'nested callable separates enclosing finally' => ['function target() { try { return function () { '.$try.' return $result; }; } finally { return; } }', 0];
         yield 'discarded fallback' => ['function target() { try { work(); } catch (\\Throwable $error) { $discarded = fallback($error); } return new Outcome("success"); }', 1];
         yield 'overwritten fallback' => ['function target() { '.$try.' $result = "success"; return $result; }', 1];
