@@ -81,7 +81,7 @@ trait ControlExits
     private static function isFalsyLiteral(Expr $condition): bool
     {
         return match (true) {
-            $condition instanceof Expr\ConstFetch                                     => in_array($condition->name->toLowerString(), ['false', 'null'], true),
+            $condition instanceof Expr\ConstFetch                                     => ! $condition->name->isRelative() && in_array($condition->name->toLowerString(), ['false', 'null'], true),
             $condition instanceof Expr\Array_                                         => $condition->items === [],
             $condition instanceof Node\Scalar && property_exists($condition, 'value') => in_array($condition->value, [0, 0.0, '', '0'], true),
             default                                                                   => false,
@@ -154,13 +154,17 @@ trait ControlExits
     private static function jumpTarget(Stmt\Continue_|Stmt\Break_ $jump): ?Node
     {
         $levels = self::jumpLevel($jump);
-        $parent = $jump->getAttribute('parent');
-        while ($parent instanceof Node) {
-            if (in_array($parent->getType(), ['Stmt_For', 'Stmt_Foreach', 'Stmt_While', 'Stmt_Do', 'Stmt_Switch'], true) && --$levels === 0) {
-                return $parent;
+        $node = $jump;
+        while (true) {
+            $attributes = $node->getAttributes();
+            if (! (($attributes['parent'] ?? null) instanceof Node)) {
+                break;
             }
 
-            $parent = $parent->getAttribute('parent');
+            $node = $attributes['parent'];
+            if (in_array($node->getType(), ['Stmt_For', 'Stmt_Foreach', 'Stmt_While', 'Stmt_Do', 'Stmt_Switch'], true) && --$levels === 0) {
+                return $node;
+            }
         }
 
         return null;

@@ -14,6 +14,14 @@ final class NoListRebuildInLoopTest extends TestCase
 {
     use ParsesPhpSnippets;
 
+    #[TestWith(['namespace Demo; $items = []; do { $items = [...$items, 1]; } while (namespace\false);', 1])]
+    public function testRelativeConstantsWithOriginalParserNodes(string $body, int $count): void
+    {
+        $file = new FileFacts('loop.php', '<?php '.$body, $this->parseSnippet($body), []);
+
+        self::assertCount($count, [...(new NoListRebuildInLoop)->checkFile($file)]);
+    }
+
     #[TestWith(['namespace Batch { if (ready()) { %s } }'])]
     #[TestWith(['switch ($mode) { case 1: %s break; }'])]
     #[TestWith(['$collect = function () { try { %s } finally { audit(); } };'])]
@@ -101,6 +109,7 @@ final class NoListRebuildInLoopTest extends TestCase
     #[TestWith(['$items = []; while ([...$rows]) { $items = [...$items, 1]; }', 1])]
     #[TestWith(['$items = []; for (;;) { $items = [...$items, 1]; }', 1])]
     #[TestWith(['$items = []; for (; ready(), 0;) { $items = [...$items, 1]; }', 0])]
+    #[TestWith(['$items = []; do { $items = [...$items, 1]; } while (\false);', 0])]
     #[TestWith(['$items = []; do { $items = [...$items, 1]; } while (false);', 0])]
     #[TestWith(['$items = []; foreach ($rows as $row) { $items = [...$items, 1]; break; }', 0])]
     #[TestWith(['$items = []; while (ready()) { extract($row); $items = [...$items, 1]; }', 0])]
