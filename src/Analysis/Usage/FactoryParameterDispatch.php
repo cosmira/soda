@@ -337,11 +337,16 @@ trait FactoryParameterDispatch
     }
 
     /**
-     * An earlier sibling assignment dominates calls in the same statement list or its later branches.
+     * A for initializer runs before the body, while a sibling assignment precedes later statements.
      */
     private static function doesAssignmentDominate(Assign $assignment, Node $call): bool
     {
         $statement = self::parentOf($assignment);
+        if ($statement?->getType() === 'Stmt_For') {
+            /** @var Stmt\For_ $statement */
+            return in_array($assignment, $statement->init, true) && self::isInsideCondition($call, $statement);
+        }
+
         $block = $statement instanceof Stmt\Expression ? self::parentOf($statement) : null;
 
         // A sole assignment in a do loop runs before both the test and the next statement.

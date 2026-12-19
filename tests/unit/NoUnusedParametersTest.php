@@ -1572,6 +1572,8 @@ PHP);
         yield 'closed choice through binding' => ["\$kind = \$other ? 'Other' : 'Also'; return \$this->{'render'.\$kind}(\$input);", 2];
         yield 'closed native suffix binding' => ["\$kind = 'Al'.'so'; return \$this->{'render'.\$kind}(\$input);", 2];
         yield 'closed inline assignment' => ["return \$this->{'render'.(\$kind = 'Other')}(\$input);", 2];
+        yield 'for initializer selects the method before the body' => ['for ($other = "render{$kind}"; $kind;) { return $this->$other($input); }', 1];
+        yield 'for update does not select the method before the first iteration' => ['for (; $kind; $other = "render{$kind}") { return $this->$other($input); }', 2];
         yield 'same-block assignment' => ['if (condition()) { '.$binding.$call.' }', 1];
         yield 'assignment dominates nested later statement' => ['if (condition()) { '.$binding.' if (other()) { '.$call.' } }', 1];
         yield 'sibling branches do not dominate' => ['if (condition()) { '.$binding.' } else { '.$call.' }', 2];
