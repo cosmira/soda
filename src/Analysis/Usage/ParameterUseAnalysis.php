@@ -492,10 +492,18 @@ final readonly class ParameterUseAnalysis
         while ($pending !== []) {
             $operand = array_pop($pending);
             $fields = get_object_vars($operand);
-            $parts = match ($operand->getType()) {
+            $kind = $operand->getType();
+            if ($kind === 'Expr_StaticPropertyFetch') {
+                // Class lookup runs before the right side, even for a simple variable.
+                array_push($computed, ...$this->operands($fields['class'] ?? null));
+                array_push($pending, ...$this->operands($fields['name'] ?? null));
+
+                continue;
+            }
+
+            $parts = match ($kind) {
                 'Expr_ArrayDimFetch'        => [$fields['dim'] ?? null, $fields['var'] ?? null],
                 'Expr_PropertyFetch'        => [$fields['name'] ?? null, $fields['var'] ?? null],
-                'Expr_StaticPropertyFetch'  => [$fields['name'] ?? null, $fields['class'] ?? null],
                 default                     => null,
             };
             if ($parts !== null) {

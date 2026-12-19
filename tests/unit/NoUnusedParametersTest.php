@@ -500,6 +500,10 @@ final class NoUnusedParametersTest extends TestCase
         yield 'computed property name reads input before the value replaces it' => ['$object->{strval($input)} = ($input = "new");', 0];
         yield 'simple property name reads input after the value replaces it' => ['$object->{$input} = ($input = "new");', 1];
         yield 'destructuring computes the value before the index' => ['[$items[$input = 1]] = [$input];', 0];
+        yield 'static property owner is read before the value replaces the input' => ['$input::$field = ($input = Other::class);', 0];
+        yield 'compound static property update reads its original owner' => ['$input::$field += (($input = Other::class) ? 5 : 0);', 0];
+        yield 'indexed static property reads its original owner' => ['$input::$field[0] = ($input = Other::class);', 0];
+        yield 'simple static property selector still reads the replacement' => ['Owner::${$input} = ($input = "next");', 1];
         yield 'computed reference target can replace input before the value is read' => ['$items[$input = 1] =& $input;', 1];
         yield 'destructuring overwrites input' => ['[, [$input]] = row(); return $input;', 1];
         yield 'list assignment reads right side first' => ['list($input) = transform($input); return $input;', 0];

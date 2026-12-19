@@ -40,6 +40,7 @@ If Soda locates a dependency source through Composer but cannot read or parse it
 analysis stops with the file path and the reason. Missing or conflicting dependency declarations remain unresolved. Soda checks every candidate file for the qualified name before relying on its signature.
 
 Loop bindings, caught exceptions and destructuring can overwrite a parameter before its first read. Writing through a reference counts as output. After unset or rebinding to another reference, writes no longer reach the caller.
+A static property assignment reads a variable class name before evaluating the assigned value.
 
 A `for` loop runs its initializer and first condition before it can skip the body.
 The body reads the input before the update expression runs. A `continue`
