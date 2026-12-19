@@ -353,10 +353,10 @@ final class RepresentationFlow
         }
 
         $initializing = str_ends_with($frame['id'], self::CONSTRUCTOR_SUFFIX);
-        $receiver = $target['receiver'] ?? [];
-        $ownField = $target['op'] === 'property' && $receiver['op'] === 'variable' && $receiver['name'] === 'this';
-        $object = $env['this'] ?? [];
-        if (! $initializing || ! $ownField || ! isset($object['fields'])) {
+        $receiver = $target['receiver'] ?? null;
+        $ownField = $target['op'] === 'property' && ($receiver['op'] ?? null) === 'variable' && ($receiver['name'] ?? null) === 'this';
+        $object = $env['this'] ?? null;
+        if (! $initializing || ! $ownField || $object === null || ! $this->isExactInstance($object)) {
             return false;
         }
 
