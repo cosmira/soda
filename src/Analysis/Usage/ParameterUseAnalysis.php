@@ -323,7 +323,8 @@ final readonly class ParameterUseAnalysis
             $node instanceof Node\FunctionLike                                                                                               => $this->capture($node, $state),
             $node instanceof Expr\Ternary                                                                                                    => $this->ternary($node, $state),
             $node instanceof Expr\Match_                                                                                                     => $this->matchPaths($node, $state),
-            in_array($node->getType(), ['Expr_Assign', 'Expr_AssignRef'], true)                                                              => $this->assignment($node, $state),
+            $node->getType() === 'Expr_AssignOp_Coalesce'                                                                                    => $this->children($node, $state),
+            str_starts_with($node->getType(), 'Expr_Assign')                                                                                 => $this->assignment($node, $state),
             ParameterRead::isScopeSnapshot($node, $this->parameter)                                                                          => $this->snapshot($node, $state),
             $node instanceof Expr\FuncCall                                                                                                   => $this->call($node, $state),
             ParameterRead::isVariable($node, $this->parameter)                                                                               => array_replace($state, ['used' => $state['alive']]),
@@ -447,8 +448,8 @@ final readonly class ParameterUseAnalysis
     /**
      * Computed locations run before the right-hand value; simple locations are fetched at the write.
      *
-     * @param Expr\Assign|Expr\AssignRef $node
-     * @param State                      $state
+     * @param Expr\Assign|Expr\AssignRef|Expr\AssignOp $node
+     * @param State                                    $state
      *
      * @return State
      */
@@ -471,7 +472,11 @@ final readonly class ParameterUseAnalysis
 
         $current = $this->scan([$node->expr], $state);
 
-        return $node->getType() === 'Expr_AssignRef' ? $this->unbind([$node->var], $current) : $this->write($node->var, $current);
+        return match ($node->getType()) {
+            'Expr_AssignRef' => $this->unbind([$node->var], $current),
+            'Expr_Assign'    => $this->write($node->var, $current),
+            default          => $this->scan([$node->var], $current),
+        };
     }
 
     /**
@@ -721,14 +726,16 @@ final readonly class ParameterUseAnalysis
     }
 
     /**
-     * A short-circuit binary expression always evaluates its left operand.
+     * Short-circuit operators and coalescing assignments may skip their right operand.
      */
     private function canSkip(Node $node, string $field): bool
     {
-        return $field === 'right' && in_array($node->getType(), [
+        return $field === match ($node->getType()) {
             'Expr_BinaryOp_BooleanAnd', 'Expr_BinaryOp_BooleanOr',
-            'Expr_BinaryOp_LogicalAnd', 'Expr_BinaryOp_LogicalOr', 'Expr_BinaryOp_Coalesce',
-        ], true);
+            'Expr_BinaryOp_LogicalAnd', 'Expr_BinaryOp_LogicalOr', 'Expr_BinaryOp_Coalesce' => 'right',
+            'Expr_AssignOp_Coalesce'                                                        => 'expr',
+            default                                                                         => null,
+        };
     }
 
     /**

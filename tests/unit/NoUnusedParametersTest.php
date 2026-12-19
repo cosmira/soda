@@ -487,6 +487,12 @@ final class NoUnusedParametersTest extends TestCase
         yield 'variable target name is read after the right side replaces it' => ['${$input} = ($input = "new");', 1];
         yield 'literal local index reads input after the value replaces it' => ['$items[${"input"}] = ($input = 1);', 1];
         yield 'literal inner variable name is read after the right side replaces it' => ['${${"input"}} = ($input = "new");', 1];
+        yield 'compound update reads its target after the value replaces the input' => ['$input += ($input = 1); return $input;', 1];
+        yield 'compound update can read the original input' => ['$input += 1; return $input;', 0];
+        yield 'compound update computes the index before the value replaces the input' => ['$items[+$input] += ($input = 1);', 0];
+        yield 'compound update fetches a simple index after the value replaces the input' => ['$items[$input] += ($input = 1);', 1];
+        yield 'coalescing update can skip an overwrite in the fallback' => ['$cache = lookup(); $cache ??= ($input = 1); return $input;', 0];
+        yield 'coalescing update reads the original target' => ['$input ??= 1; return $input;', 0];
         yield 'computed index can replace input before the value is read' => ['$items[$input = 1] = $input;', 1];
         yield 'computed index can read input before the value replaces it' => ['$items[+$input] = ($input = 1);', 0];
         yield 'simple index reads input after the value replaces it' => ['$items[$input] = ($input = 1);', 1];
