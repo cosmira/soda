@@ -248,9 +248,15 @@ final class NoCatchAllExceptions extends Check
         }
 
         if (in_array($kind, ['Stmt_Break', 'Stmt_Continue'], true)) {
-            $level = get_object_vars($node)['num']->value ?? null;
+            $fields = get_object_vars($node);
+            if (($fields['num'] ?? null) instanceof Node) {
+                $values = get_object_vars($fields['num']);
+                if (is_int($values['value'] ?? null)) {
+                    return $values['value'] > $depth;
+                }
+            }
 
-            return (is_int($level) ? $level : 1) > $depth;
+            return $depth === 0;
         }
 
         $local = in_array($kind, ['Stmt_For', 'Stmt_Foreach', 'Stmt_While', 'Stmt_Do', 'Stmt_Switch'], true);
@@ -270,7 +276,8 @@ final class NoCatchAllExceptions extends Check
     {
         $first = StatementLists::executable($node->stmts)[0] ?? null;
         if ($first instanceof Stmt\For_) {
-            $initial = reset($first->init);
+            $entry = $first->init === [] ? $first->cond : $first->init;
+            $initial = reset($entry);
 
             return $initial !== false && in_array($initial->getType(), ['Expr_Exit', 'Expr_FuncCall'], true) && StatementLists::isExit($initial);
         }
