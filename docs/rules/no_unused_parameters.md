@@ -148,7 +148,8 @@ declaration order. Only receivers accepted by at least one of those setters
 share argument positions, even when the field accepts a broader type.
 
 A comment in an otherwise empty constructor does not change how Soda
-tracks a promoted dependency through a getter.
+tracks a promoted dependency through a getter. Empty statements and comments
+before a constructor or setter assignment also preserve the wiring proof.
 
 Soda resolves `self` and `parent` field types in the declaring class, including
 fields imported from traits. This determines which implementations can receive the call.

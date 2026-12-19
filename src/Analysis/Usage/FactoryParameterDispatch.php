@@ -599,9 +599,9 @@ trait FactoryParameterDispatch
      */
     private static function fieldStore(Assign $assignment, ClassMethod $method): array
     {
-        $prefix = self::fieldPrefix($assignment, $method);
-        $source = $prefix === null ? null : self::fieldSource($assignment->expr, $method);
         $body = self::executable($method->stmts ?? []);
+        $prefix = self::fieldPrefix($assignment, $method, $body);
+        $source = $prefix === null ? null : self::fieldSource($assignment->expr, $method);
         $last = count($body) === 2 ? end($body) : null;
         $returnsThis = $last instanceof Stmt\Return_ && $last->expr instanceof Expr\Variable && $last->expr->name === self::THIS_VARIABLE;
         $pure = ($body[0] ?? null) === self::parentOf($assignment) && (count($body) === 1 || $returnsThis);
@@ -612,16 +612,18 @@ trait FactoryParameterDispatch
     /**
      * Prior wiring must be a plain parameter store; effects cannot establish the input's original state.
      *
+     * @param list<Stmt> $body
+     *
      * @return array<string, string>|null
      */
-    private static function fieldPrefix(Assign $assignment, ClassMethod $method): ?array
+    private static function fieldPrefix(Assign $assignment, ClassMethod $method, array $body): ?array
     {
         if ($method->isStatic() || $method->byRef) {
             return null;
         }
 
         $prefix = [];
-        foreach ($method->stmts ?? [] as $statement) {
+        foreach ($body as $statement) {
             $expression = $statement instanceof Stmt\Expression ? $statement->expr : null;
             if ($expression === $assignment) {
                 return $prefix;
@@ -633,7 +635,7 @@ trait FactoryParameterDispatch
 
             $field = self::ownProperty($expression->var);
             $source = self::prefixSource($expression, $method);
-            if ($field === null || $source === null || isset($prefix[$field])) {
+            if ($field === null || $source === null || array_key_exists($field, $prefix)) {
                 return null;
             }
 
