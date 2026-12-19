@@ -23,28 +23,48 @@ use PhpParser\NodeFinder;
 final class ModuleBoundaries extends Check
 {
     /**
+     * Normalized root namespace including the trailing separator.
+     */
+    private readonly string $namespace;
+
+    /**
+     * Exported namespaces relative to a module, including a trailing separator.
+     *
+     * @var list<string>
+     */
+    private readonly array $exports;
+
+    /**
+     * Module names that permit unrestricted sibling access.
+     *
+     * @var list<string>
+     */
+    private readonly array $except;
+
+    /**
      * Modules are the immediate children of the configured root namespace.
      *
      * @param list<string> $exports Public namespace prefixes relative to each module.
      * @param list<string> $except  Module names whose internals remain accessible.
      */
-    public function __construct(
-        /**
-         * Root namespace whose immediate children form independent modules.
-         */
-        private readonly string $namespace,
-        /**
-         * Namespace prefixes exposed by every module, relative to its root.
-         */
-        private readonly array $exports,
-        /**
-         * Target modules temporarily open to unrestricted sibling access.
-         */
-        private readonly array $except = [],
-    ) {
-        foreach ([$namespace, ...$exports, ...$except] as $prefix) {
-            throw_if(trim($prefix, '\\') === '', InvalidArgumentException::class, 'Module boundary prefixes must not be empty.');
-        }
+    public function __construct(string $namespace, array $exports, array $except = [])
+    {
+        $this->namespace = self::normalizedName($namespace).'\\';
+        $this->exports = array_map(static fn (mixed $export): string => self::normalizedName($export).'\\', $exports);
+        $this->except = array_map(self::normalizedName(...), $except);
+    }
+
+    /**
+     * Each configured name must survive removal of optional namespace separators.
+     */
+    private static function normalizedName(mixed $name): string
+    {
+        $normalized = is_string($name)
+            ? strtolower(trim($name, '\\'))
+            : throw new \TypeError('Module boundary prefixes must be strings.');
+        throw_if($normalized === '', InvalidArgumentException::class, 'Module boundary prefixes must not be empty.');
+
+        return $normalized;
     }
 
     /**
@@ -108,18 +128,12 @@ final class ModuleBoundaries extends Check
         }
 
         [$targetModule, $type] = $target;
-        if ($sourceModule === $targetModule) {
+        if ($sourceModule === $targetModule || in_array($targetModule, $this->except, true)) {
             return false;
         }
 
-        foreach ($this->except as $module) {
-            if ($targetModule === strtolower(trim($module, '\\'))) {
-                return false;
-            }
-        }
-
         foreach ($this->exports as $export) {
-            if (str_starts_with($type, strtolower(trim($export, '\\')).'\\')) {
+            if (str_starts_with($type, $export)) {
                 return false;
             }
         }
@@ -134,13 +148,12 @@ final class ModuleBoundaries extends Check
      */
     private function relativeType(string $type): ?array
     {
-        $prefix = strtolower(trim($this->namespace, '\\')).'\\';
         $normalized = strtolower(ltrim($type, '\\'));
-        if (! str_starts_with($normalized, $prefix)) {
+        if (! str_starts_with($normalized, $this->namespace)) {
             return null;
         }
 
-        $relative = substr($normalized, strlen($prefix));
+        $relative = substr($normalized, strlen($this->namespace));
         $separator = strpos($relative, '\\');
 
         return $separator === false ? null : [substr($relative, 0, $separator), substr($relative, $separator + 1)];

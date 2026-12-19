@@ -12,7 +12,9 @@ use Cosmira\Soda\Rules\Architecture\ModuleBoundaries;
 use Cosmira\Soda\Rules\Architecture\NoEnvironmentReads;
 use InvalidArgumentException;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
+use TypeError;
 
 final class ModuleBoundariesTest extends TestCase
 {
@@ -236,6 +238,14 @@ PHP;
         yield [['namespace' => '\\']];
         yield [['exports' => ['']]];
         yield [['except' => ['\\']]];
+    }
+
+    #[TestWith(['exports'])]
+    #[TestWith(['except'])]
+    public function testRejectsNonStringPrefixesWithoutCoercion(string $option): void
+    {
+        $this->expectException(TypeError::class);
+        new ModuleBoundaries(...['namespace' => 'App\\Modules', 'exports' => self::EXPORTS, $option => [123]]);
     }
 
     public function testCatalogKeepsRuleOptIn(): void
