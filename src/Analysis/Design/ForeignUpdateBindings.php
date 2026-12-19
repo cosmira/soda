@@ -15,7 +15,7 @@ use PhpParser\Node\Stmt;
  * @phpstan-type Bindings array<string, array{type: string, identity: string}>
  * @phpstan-type Context array{
  *     bindings: Bindings, numeric: array<string, string>,
- *     name: string, receiver?: string
+ *     name: string
  * }
  *
  * @internal

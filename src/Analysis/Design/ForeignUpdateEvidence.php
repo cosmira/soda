@@ -11,8 +11,10 @@ use PhpParser\PrettyPrinter\Standard;
 /**
  * Records repeated arithmetic passed back to the same foreign receiver.
  *
+ * @phpstan-import-type Bindings from ForeignUpdateBindings
  * @phpstan-import-type Context from ForeignUpdateBindings
  *
+ * @phpstan-type UpdateContext array{bindings: Bindings, numeric: array<string, string>, receiver: string}
  * @phpstan-type Update array{
  *     name: string, line: int, type: string, setter: string, argument: ?string,
  *     getters: list<string>, key: string, expression: string
@@ -50,8 +52,8 @@ trait ForeignUpdateEvidence
         }
 
         $evidence = ['getters' => [], 'inputs' => [], 'calculation' => false];
-        $context['receiver'] = $binding['identity'];
-        $key = $this->updateExpression($argument->value, $context, $evidence);
+        $update = ['bindings' => $bindings, 'numeric' => $context['numeric'], 'receiver' => $binding['identity']];
+        $key = $this->updateExpression($argument->value, $update, $evidence);
         $substantive = $evidence['calculation'] && $evidence['getters'] !== [];
         if ($key === null || ! $substantive) {
             return null;
@@ -68,8 +70,8 @@ trait ForeignUpdateEvidence
     /**
      * Encode numeric operations, preserving order, input sharing, contracts, and literals.
      *
-     * @param Context     $context
-     * @param Calculation $evidence
+     * @param UpdateContext $context
+     * @param Calculation   $evidence
      *
      * @return list<mixed>|null
      */
@@ -115,8 +117,8 @@ trait ForeignUpdateEvidence
     /**
      * Preserve operator and operand order without algebraic simplification.
      *
-     * @param Context     $context
-     * @param Calculation $evidence
+     * @param UpdateContext $context
+     * @param Calculation   $evidence
      *
      * @return list<mixed>|null
      */
@@ -147,8 +149,8 @@ trait ForeignUpdateEvidence
     /**
      * Require a zero-argument getter on the same proven receiver or direct alias.
      *
-     * @param Context     $context
-     * @param Calculation $evidence
+     * @param UpdateContext $context
+     * @param Calculation   $evidence
      *
      * @return list<mixed>|null
      */
