@@ -50,7 +50,7 @@ final class CompoundVariableNameVisitor extends FactVisitor
     private array $seen = [];
 
     /**
-     * Saved callable context restored after traversing nested scopes.
+     * Only active callables contribute entries; an empty stack means file scope.
      *
      * @var list<Scope>
      */
@@ -62,18 +62,6 @@ final class CompoundVariableNameVisitor extends FactVisitor
      * @var list<string|null>
      */
     private array $classStack = [];
-
-    /**
-     * Callable context currently being traversed.
-     *
-     * @var Scope
-     */
-    private array $scope = ['key' => 'file', 'class' => null, 'method' => null];
-
-    /**
-     * Class owning the declarations currently being traversed.
-     */
-    private ?string $class = null;
 
     /**
      * Monotonic counter giving every visited scope a stable occurrence key.
@@ -103,11 +91,11 @@ final class CompoundVariableNameVisitor extends FactVisitor
     protected function doLeaveNode(Node $node): void
     {
         if ($this->isCallable($node)) {
-            $this->leaveCallable();
+            array_pop($this->scopeStack);
         }
 
         if ($node instanceof ClassLike) {
-            $this->leaveClass();
+            array_pop($this->classStack);
         }
     }
 
@@ -126,29 +114,7 @@ final class CompoundVariableNameVisitor extends FactVisitor
      */
     private function enterClass(ClassLike $class): void
     {
-        $this->classStack[] = $this->class;
-        $this->class = ($class->namespacedName ?? $class->name)?->toString();
-    }
-
-    /**
-     * Leave callable using the current analysis state.
-     */
-    private function leaveCallable(): void
-    {
-        $previous = array_pop($this->scopeStack);
-
-        if ($previous !== null) {
-            $this->scope = $previous;
-        }
-    }
-
-    /**
-     * Leave class using the current analysis state.
-     */
-    private function leaveClass(): void
-    {
-        $previous = array_pop($this->classStack);
-        $this->class = is_string($previous) ? $previous : null;
+        $this->classStack[] = ($class->namespacedName ?? $class->name)?->toString();
     }
 
     /**
@@ -167,11 +133,11 @@ final class CompoundVariableNameVisitor extends FactVisitor
      */
     private function enterCallable(Node $node): void
     {
-        $this->scopeStack[] = $this->scope;
+        $class = end($this->classStack);
         $this->scopeSequence++;
-        $this->scope = [
+        $this->scopeStack[] = [
             'key'    => 'callable@'.$node->getStartLine().'#'.$this->scopeSequence,
-            'class'  => $this->class,
+            'class'  => $class === false ? null : $class,
             'method' => $this->methodName($node),
         ];
     }
@@ -204,7 +170,9 @@ final class CompoundVariableNameVisitor extends FactVisitor
             return;
         }
 
-        $key = $this->scope['key'].'$'.$name;
+        $active = end($this->scopeStack);
+        $scope = $active === false ? ['key' => 'file', 'class' => null, 'method' => null] : $active;
+        $key = $scope['key'].'$'.$name;
         if (array_key_exists($key, $this->seen)) {
             return;
         }
@@ -219,8 +187,8 @@ final class CompoundVariableNameVisitor extends FactVisitor
             $name,
             $words,
             $variable->getStartLine(),
-            $this->scope['class'],
-            $this->scope['method'],
+            $scope['class'],
+            $scope['method'],
         );
     }
 

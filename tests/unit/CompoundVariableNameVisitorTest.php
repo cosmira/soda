@@ -102,4 +102,34 @@ PHP));
             $visitor->occurrences(),
         ));
     }
+
+    public function testRestoresMethodAndFileContextsAfterNestedDeclarations(): void
+    {
+        $visitor = new CompoundVariableNameVisitor;
+        (new NodeTraverser(new ParentConnectingVisitor, $visitor))->traverse($this->parsePhpFile(<<<'PHP'
+<?php
+$fileName = 'file';
+
+class Report
+{
+    function render(): void
+    {
+        $fileName = 'outer';
+        new class {
+            function render(): void { $fileName = 'anonymous'; }
+        };
+        $outputName = 'outer';
+    }
+
+    function export(): void { $fileName = 'next method'; }
+}
+
+$outputName = 'file';
+PHP));
+
+        $occurrences = $visitor->occurrences();
+        self::assertSame(['fileName', 'fileName', 'fileName', 'outputName', 'fileName', 'outputName'], array_column($occurrences, 'name'));
+        self::assertSame([null, 'Report', null, 'Report', 'Report', null], array_column($occurrences, 'class'));
+        self::assertSame([null, 'render', 'render', 'render', 'export', null], array_column($occurrences, 'method'));
+    }
 }
