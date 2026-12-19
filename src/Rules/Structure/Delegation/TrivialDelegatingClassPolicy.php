@@ -6,11 +6,13 @@ namespace Cosmira\Soda\Rules\Structure\Delegation;
 
 use Cosmira\Soda\Analysis\Complexity\StatementLists;
 use Cosmira\Soda\Analysis\Usage\ParameterRead;
+use Illuminate\Support\Arr;
 use PhpParser\Node\Expr\Assign;
 use PhpParser\Node\Expr\PropertyFetch;
 use PhpParser\Node\Expr\Variable;
 use PhpParser\Node\Identifier;
 use PhpParser\Node\Name;
+use PhpParser\Node\Param;
 use PhpParser\Node\Scalar\String_;
 use PhpParser\Node\Stmt\Class_;
 use PhpParser\Node\Stmt\Expression;
@@ -84,13 +86,10 @@ final class TrivialDelegatingClassPolicy
             return false;
         }
 
-        foreach ($constructor->params ?? [] as $parameter) {
-            if (ParameterRead::isVariable($assignment->expr, $parameter)) {
-                return true;
-            }
-        }
-
-        return false;
+        return Arr::first(
+            $constructor->params ?? [],
+            static fn (Param $parameter): bool => ParameterRead::isVariable($assignment->expr, $parameter),
+        ) !== null;
     }
 
     /**
