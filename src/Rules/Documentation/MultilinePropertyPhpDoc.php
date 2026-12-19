@@ -110,12 +110,24 @@ final class MultilinePropertyPhpDoc extends Check
         $comment = $constructor->getDocComment()?->getText() ?? '';
         $comment = preg_replace('/^\h*\*\h?/m', '', str_replace(["\r\n", "\r"], "\n", $comment)) ?? $this->failDocblock();
 
-        if (preg_match_all('/^\h*@(?:phpstan-|psalm-)?param(?=[\h\n])\h*(.+?)(?=^\h*@[a-zA-Z]|\z)/ms', $comment, $tags, PREG_SET_ORDER) === false) {
+        $pattern = <<<'REGEX'
+            #^\h*
+            (?:
+                (?<fence>(?<marker>[`~])\k<marker>{2,}+)[^\n]*(?:\n|\z)
+                .*?(?:^\h*\k<fence>\k<marker>*\h*$|\z)
+                (*SKIP)(*F)
+            |
+                @(?:phpstan-|psalm-)?param(?=[\h\n])\h*
+                (?<annotation>.+?)(?=^\h*(?:@[a-zA-Z]|`{3,}|~{3,})|\z)
+            )
+            #msx
+            REGEX;
+        if (preg_match_all($pattern, $comment, $tags, PREG_SET_ORDER) === false) {
             $this->failDocblock();
         }
 
         $names = [];
-        foreach (array_column($tags, 1) as $tag) {
+        foreach (array_column($tags, 'annotation') as $tag) {
             $hasType = preg_match('/^(?:\??[a-zA-Z_\x80-\xff\\\\]|-?[0-9]|[\'"(]|\$this\b)/', ltrim($tag));
             if ($hasType === false) {
                 $this->failDocblock();

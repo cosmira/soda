@@ -158,6 +158,17 @@ final class MultilinePhpDocTest extends TestCase
         self::assertSame($reported ? ['multiline_method_phpdoc'] : [], array_column($issues, 'rule'));
     }
 
+    #[TestWith(["```php\n * @param int \$item\n * ```", true])]
+    #[TestWith(["~~~php\n * @param int \$other\n * ~~~~\n * @param int \$item Item identifier.", false])]
+    #[TestWith(["@param int\n * ```php\n * \$item = load();\n * ```", true])]
+    public function testPromotedPropertiesRequireParamTagsOutsideExamples(string $body, bool $reported): void
+    {
+        $source = "<?php class Task {\n/**\n * Initialize the task.\n * {$body}\n */\npublic function __construct(public int \$item) {} }";
+        $issues = FiveRuleFixture::findings(new MultilinePropertyPhpDoc, $source);
+
+        self::assertSame($reported ? ['multiline_property_phpdoc'] : [], array_column($issues, 'rule'));
+    }
+
     public function testPublicMethodRequiresMultilinePhpDocByDefault(): void
     {
         $file = $this->writeFixture(<<<'PHP'
