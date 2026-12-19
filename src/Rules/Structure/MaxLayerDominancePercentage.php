@@ -9,6 +9,7 @@ use Cosmira\Soda\Analysis\ProjectFacts;
 use Cosmira\Soda\Contracts\Check;
 use Cosmira\Soda\Reporting\Rule;
 use Cosmira\Soda\Reporting\Violation;
+use Illuminate\Support\Arr;
 
 /**
  * @phpstan-import-type FileMetrics from FileFacts
@@ -127,13 +128,7 @@ final class MaxLayerDominancePercentage extends Check
      */
     private function role(string $class): ?string
     {
-        foreach (self::ROLES as $role) {
-            if (str_ends_with($class, $role)) {
-                return $role;
-            }
-        }
-
-        return null;
+        return Arr::first(self::ROLES, static fn (string $role): bool => str_ends_with($class, $role));
     }
 
     /**
