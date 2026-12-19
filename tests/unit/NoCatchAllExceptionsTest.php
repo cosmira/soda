@@ -9,6 +9,7 @@ use Cosmira\Soda\Analysis\Runner;
 use Cosmira\Soda\Config\RuleCatalog;
 use Cosmira\Soda\Rules\Architecture\NoCatchAllExceptions;
 use Cosmira\Soda\Rules\Structure\NoEmptyCatchBlocks;
+use PhpParser\Node;
 use PhpParser\NodeTraverser;
 use PhpParser\NodeVisitor\NameResolver;
 use PhpParser\NodeVisitor\ParentConnectingVisitor;
@@ -18,6 +19,25 @@ use PHPUnit\Framework\TestCase;
 final class NoCatchAllExceptionsTest extends TestCase
 {
     use ParsesPhpSnippets;
+
+    public function testAuxiliaryParserFieldsDoNotChangeCatchOutcomes(): void
+    {
+        $body = $this->parseSnippet('try { work(); } catch (\Throwable $error) { observe($error); return false; }');
+        $catch = $body[0]->catches[0];
+        $catch->stmts[0] = new class($catch->stmts[0]->expr) extends Node\Stmt\Expression
+        {
+            public Node\Stmt\Return_ $metadata;
+
+            public function __construct(Node\Expr $expression)
+            {
+                parent::__construct($expression);
+                $this->metadata = new Node\Stmt\Return_;
+            }
+        };
+        $file = new FileFacts('/handler.php', '', $body, []);
+
+        self::assertSame([], [...(new NoCatchAllExceptions)->checkFile($file)]);
+    }
 
     #[DataProvider('catchBodies')]
     public function testReportsOnlyBroadCatchesWithoutAnExplicitOutcome(string $body, int $expected): void

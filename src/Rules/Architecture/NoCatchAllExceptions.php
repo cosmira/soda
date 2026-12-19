@@ -308,12 +308,15 @@ final class NoCatchAllExceptions extends Check
             return;
         }
 
-        foreach (get_object_vars($node) as $key => $value) {
-            foreach (is_array($value) ? $value : [$value] as $child) {
-                if (! $child instanceof Node) {
-                    continue;
-                }
+        $keys = array_fill_keys($node->getSubNodeNames(), null);
+        $fields = array_replace($keys, array_intersect_key(get_object_vars($node), $keys));
+        $groups = array_map(
+            static fn (mixed $value): array => array_filter(is_array($value) ? $value : [$value], static fn (mixed $child): bool => $child instanceof Node),
+            $fields,
+        );
 
+        foreach ($groups as $key => $children) {
+            foreach ($children as $child) {
                 yield $child;
 
                 if ($key === 'stmts' && StatementLists::isExit($child)) {
