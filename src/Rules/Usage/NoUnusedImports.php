@@ -146,7 +146,10 @@ final class NoUnusedImports extends Check
         $doc = preg_replace([
             '/(?<![\w.+-])[\w.+-]+@[\w.-]+/',
             <<<'REGEX'
-            ~(?: @(?:phpstan-|psalm-)?(?:return|param|var|property(?:-read|-write)?)\s+ | \G(?!\A) )
+            ~(?: @(?:
+                    (?:phpstan-|psalm-)?(?:return|param|var|method|property(?:-read|-write)?)
+                  | (?:phpstan|psalm)-(?:type|assert(?:-if-(?:true|false))?)
+                )\s+ | \G(?!\A) )
              [^@'"]*+ (?<![\w\x80-\xff]) \K (?: "(?:[^"\\\r\n]++|\\.)*+" | '(?:[^'\\\r\n]++|\\.)*+' )
             ~x
             REGEX,
