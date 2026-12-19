@@ -155,18 +155,28 @@ trait RepresentationValueSyntax
 
         $value = $key['value'];
         $offset = match (true) {
-            is_bool($value), is_float($value) => (int) $value,
-            is_string($value)                 => array_key_first([$value => true]),
-            is_int($value)                    => $value,
-            default                           => '',
+            is_int($value), is_bool($value) => (int) $value,
+            is_float($value)                => self::floatOffset($value),
+            is_string($value)               => array_key_first([$value => true]),
+            default                         => '',
         };
-        if (array_key_exists($offset, $keys)) {
+        if ($offset === null || array_key_exists($offset, $keys)) {
             return null;
         }
 
         $keys[$offset] = true;
 
         return $offset;
+    }
+
+    /**
+     * A lossy implicit conversion of a float key can emit PHP diagnostics.
+     */
+    private static function floatOffset(float $value): ?int
+    {
+        $fits = $value >= PHP_INT_MIN && $value < -(float) PHP_INT_MIN && floor($value) === $value;
+
+        return $fits ? (int) $value : null;
     }
 
     /**
