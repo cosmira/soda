@@ -16,7 +16,6 @@ use PhpParser\Node\Identifier;
 use PhpParser\Node\Name;
 use PhpParser\Node\Param;
 use PhpParser\Node\Stmt\Class_;
-use PhpParser\Node\Stmt\ClassMethod;
 use PhpParser\Node\Stmt\Interface_;
 use PhpParser\Node\Stmt\Trait_;
 
@@ -55,7 +54,7 @@ final class ClassFactsExtractor
             'public_methods'      => count($methods),
             'public_method_names' => $methods,
             'dependencies'        => count($constructor->params ?? []),
-            'construction'        => self::construction($node, $constructor),
+            'construction'        => $constructor?->isPublic() ? self::construction($node, $constructor->params) : null,
             'efferent_coupling'   => 0,
             'traits'              => count($traits),
             'trait_names'         => $traits,
@@ -96,6 +95,33 @@ final class ClassFactsExtractor
         $name = $type instanceof Node\NullableType ? $type->type : $type;
 
         return $name instanceof Name ? self::resolvedName($name)->toLowerString() : null;
+    }
+
+    /**
+     * An object satisfies the owner contract only when every non-null alternative requires it.
+     *
+     * @internal
+     */
+    public static function isOwnerType(Node $type, string $owner): bool
+    {
+        return match (true) {
+            $type instanceof Node\UnionType        => self::isOwnerUnion($type, $owner),
+            $type instanceof Node\IntersectionType => array_filter($type->types, static fn (Node $member): bool => self::isOwnerType($member, $owner)) !== [],
+            default                                => in_array(self::namedType($type), ['self', 'static', strtolower($owner)], true),
+        };
+    }
+
+    /**
+     * A nullable alternative does not introduce another possible object type.
+     */
+    private static function isOwnerUnion(Node\UnionType $type, string $owner): bool
+    {
+        $members = array_filter(
+            $type->types,
+            static fn (Node $member): bool => ! $member instanceof Identifier || $member->toLowerString() !== 'null',
+        );
+
+        return $members !== [] && array_filter($members, static fn (Node $member): bool => ! self::isOwnerType($member, $owner)) === [];
     }
 
     /**
@@ -190,21 +216,23 @@ final class ClassFactsExtractor
     /**
      * Only a final standalone class with a public constructor forces direct construction.
      *
+     * @param Param[] $parameters
+     *
      * @return list<ConstructorInput>|null
      */
-    private static function construction(Class_|Trait_ $node, ?ClassMethod $constructor): ?array
+    private static function construction(Class_|Trait_ $node, array $parameters): ?array
     {
         if (! $node instanceof Class_ || ! $node->isFinal() || $node->extends instanceof Name || $node->getTraitUses() !== []) {
             return null;
         }
 
-        if (! $node->name instanceof Identifier || ! $constructor instanceof ClassMethod || ! $constructor->isPublic()) {
+        if (! $node->name instanceof Identifier) {
             return null;
         }
 
         $owner = CallableIdentity::type($node);
         $dependencies = [];
-        foreach ($constructor->params as $parameter) {
+        foreach ($parameters as $parameter) {
             $dependency = self::constructionParameter($parameter, $owner);
             if ($dependency !== null) {
                 $dependencies[] = $dependency;

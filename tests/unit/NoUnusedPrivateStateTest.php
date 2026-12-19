@@ -190,6 +190,37 @@ final class NoUnusedPrivateStateTest extends TestCase
         }']));
     }
 
+    #[TestWith(['Owner&Tagged', '$other->id'])]
+    #[TestWith(['(Owner&Tagged)|null', '$other?->id'])]
+    #[TestWith(['(Owner&Tagged)|(Owner&Audited)', '$other->id'])]
+    public function testIntersectionsCanProveTheOwnersPrivateStateIsRead(string $type, string $read): void
+    {
+        self::assertSame([], $this->findings(['<?php
+            interface Tagged {}
+            interface Audited {}
+            class Owner implements Tagged, Audited {
+                private int $id = 1;
+                function read('.$type.' $other) { return '.$read.'; }
+            }
+        ']));
+    }
+
+    public function testAnUnrelatedUnionAlternativeDoesNotProveAPrivateRead(): void
+    {
+        $findings = $this->findings(['<?php
+            interface Tagged {}
+            class Other { public int $id = 2; }
+            class Owner implements Tagged {
+                private int $id = 1;
+                function read((Owner&Tagged)|Other $other) {
+                    return $other instanceof Other ? $other->id : 0;
+                }
+            }
+        ']);
+
+        self::assertSame(['Owner'], array_column($findings, 'class'));
+    }
+
     public function testCloningPreservesTheIdentityOfTheReceiver(): void
     {
         $findings = $this->findings([<<<'PHP'

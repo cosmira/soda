@@ -23,20 +23,16 @@ final class StateReceivers
     public static function isReceiver(Expr $expression, string $owner, array $receivers): bool
     {
         $value = self::receiverValue($expression);
-        if ($value instanceof Expr\Variable && is_string($value->name)) {
-            return $receivers[$value->name] ?? false;
+        if ($value instanceof Expr\StaticCall || $value instanceof Expr\New_) {
+            $class = $value->class;
+            $matches = $class instanceof Expr
+                ? self::isReceiver($class, $owner, $receivers)
+                : self::isOwnerType($class, $owner);
+
+            return $matches && ($value instanceof Expr\New_ || self::isOwnerFactory($value, $owner));
         }
 
-        if (! $value instanceof Expr\StaticCall && ! $value instanceof Expr\New_) {
-            return false;
-        }
-
-        $class = $value->class;
-        $matches = $class instanceof Expr
-            ? self::isReceiver($class, $owner, $receivers)
-            : self::isOwnerType($class, $owner);
-
-        return $matches && ($value instanceof Expr\New_ || self::isOwnerFactory($value, $owner));
+        return $value instanceof Expr\Variable && is_string($value->name) && ($receivers[$value->name] ?? false);
     }
 
     /**
@@ -78,7 +74,7 @@ final class StateReceivers
      */
     public static function isOwnerType(Node $type, string $owner): bool
     {
-        return in_array(ClassFactsExtractor::namedType($type), ['self', 'static', strtolower($owner)], true);
+        return ClassFactsExtractor::isOwnerType($type, $owner);
     }
 
     /**
@@ -113,17 +109,15 @@ final class StateReceivers
     private static function captures(Node\FunctionLike $callable, array $outer): array
     {
         $static = $callable instanceof Stmt\ClassMethod ? $callable->isStatic() : (($callable instanceof Expr\Closure || $callable instanceof Expr\ArrowFunction) && $callable->static);
-        $scope = ['this' => ! $static];
-        if ($callable instanceof Expr\ArrowFunction) {
-            $scope += $outer;
-        }
-
-        if ($callable instanceof Expr\Closure) {
-            foreach ($callable->uses as $use) {
-                if (is_string($use->var->name)) {
-                    $scope[$use->var->name] = $outer[$use->var->name] ?? false;
-                }
+        $scope = ['this' => ! $static] + ($callable instanceof Expr\ArrowFunction ? $outer : []);
+        $captures = $callable instanceof Expr\Closure ? $callable->uses : [];
+        foreach ($captures as $use) {
+            $name = $use->var->name;
+            if (! is_string($name)) {
+                continue;
             }
+
+            $scope[$name] = $outer[$name] ?? false;
         }
 
         return $scope;

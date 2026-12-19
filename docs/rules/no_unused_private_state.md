@@ -14,6 +14,9 @@ A literal such as `$this->{"id"}` counts as a read of `id` alone. A variable nam
 
 PHP also accepts an object before `::`. Soda counts reads such as `$this::TOKEN` and `$peer::$shared` when it can identify the object as an instance of the declaring class.
 
+An intersection identifies the declaring class when it requires that class. In a union,
+every non-null alternative must identify the declaring class.
+
 Cloning a known instance preserves its class for subsequent private member reads.
 
 Casting a known instance of the declaring class to an array reads its instance properties. Static properties and constants are outside the resulting array.
