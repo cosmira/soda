@@ -240,7 +240,7 @@ final class ProjectFacts
     }
 
     /**
-     * Resolve property identities across inheritance and trait composition.
+     * Bind private trait properties to each class that imports them.
      *
      * @param array<string, ClassFacts> $types
      * @param array<string, true>       $seen
@@ -251,25 +251,30 @@ final class ProjectFacts
         string $type,
         array $types,
         array &$seen = [],
+        ?string $owner = null,
     ): array {
         $type = strtolower($type);
-        if (array_key_exists($type, $seen)) {
+        $storageOwner = $owner ?? $type;
+        $visit = $storageOwner.'::'.$type;
+        if (array_key_exists($visit, $seen)) {
             return [];
         }
 
-        $seen[$type] = true;
+        $seen[$visit] = true;
         $declaration = $types[$type] ?? [];
-        $keys = $declaration['property_keys'] ?? [];
+        $keys = [];
+        foreach ($declaration['property_keys'] ?? [] as $key) {
+            $separator = strpos($key, '::$');
+            $keys[] = $separator === false ? $key : $storageOwner.substr($key, $separator);
+        }
+
         $parent = $declaration['parent'] ?? null;
+        if ($parent !== null) {
+            array_push($keys, ...$this->effectivePropertyKeys($parent, $types, $seen));
+        }
 
-        $ancestors = [...($parent === null ? [] : [$parent]), ...($declaration['trait_names'] ?? [])];
-
-        foreach ($ancestors as $ancestor) {
-            array_push($keys, ...$this->effectivePropertyKeys(
-                $ancestor,
-                $types,
-                $seen,
-            ));
+        foreach ($declaration['trait_names'] ?? [] as $trait) {
+            array_push($keys, ...$this->effectivePropertyKeys($trait, $types, $seen, $storageOwner));
         }
 
         return array_values(array_unique($keys));

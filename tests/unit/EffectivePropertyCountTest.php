@@ -8,6 +8,7 @@ use Cosmira\Soda\Analysis\Runner;
 use Cosmira\Soda\Config\Soda;
 use Cosmira\Soda\Reporting\Violation;
 use Cosmira\Soda\Rules\Structure\MaxPropertiesPerClass;
+use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
 
 final class EffectivePropertyCountTest extends TestCase
@@ -87,6 +88,29 @@ PHP,
 
         self::assertCount(1, $violations);
         self::assertSame(6, ['value' => $violations[0]->value, 'threshold' => $violations[0]->threshold]['value']);
+    }
+
+    public function testPrivateTraitStateUsedByParentAndChildOccupiesSeparateSlots(): void
+    {
+        $violations = $this->analyseSources(['<?php namespace App;
+            trait InnerSlot { private int $id; }
+            trait Slot { use InnerSlot; }
+            class Base { use Slot; public int $a, $b, $c, $d; }
+            class Child extends Base { use Slot; }
+        ']);
+
+        self::assertSame(['App\\Child'], array_column($violations, 'class'));
+        self::assertSame([6], array_column($violations, 'value'));
+    }
+
+    #[TestWith(['private int $id;'])]
+    #[TestWith(['function __construct(private int $id) {}'])]
+    public function testCompatiblePrivateTraitAndClassDeclarationsShareASlot(string $declaration): void
+    {
+        self::assertSame([], $this->analyseSources(['<?php namespace App;
+            trait Slot { private int $id; }
+            class Data { use Slot; '.$declaration.' public int $a, $b, $c, $d; }
+        ']));
     }
 
     public function testAllowsInheritedStateAtConfiguredLimit(): void

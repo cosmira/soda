@@ -1,12 +1,14 @@
 # max_properties_per_class
 
-📝 Limits the number of properties declared in a single class.
+📝 Limits the effective property count of a class.
 
 💼🚫 This rule is **not** enabled by default. Add it to your `soda.php` config to enable it.
 
 ## Why
 
-A class with many properties carries many pieces of state. Each property widens the set of combinations the class must keep consistent. The rule reports classes whose declared property count exceeds the limit. Keep state with its behavior and group values when they share meaning or invariants. A property count alone does not justify another object.
+A class with many properties carries many pieces of state. Each property widens the set of combinations the class must keep consistent. The rule reports classes whose property count exceeds the limit, including state from known parents and traits. Keep state with its behavior and group values when they share meaning or invariants. A property count alone does not justify another object.
+
+Private properties from traits belong to the classes that import them. If a parent and its child both import a trait with a private property, the property counts once for each class. Compatible declarations of the same private property within one class share a slot.
 
 A constructor parameter with a property hook declares a field even when it omits visibility. Ordinary parameters do not count.
 
