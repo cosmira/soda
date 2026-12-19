@@ -676,6 +676,46 @@ final readonly class ParameterUseAnalysis
     }
 
     /**
+     * The receiver is evaluated before the rest of each access in a PHP dereference chain.
+     */
+    private function receiverField(Node $node): ?string
+    {
+        return match ($node->getType()) {
+            'Expr_ArrayDimFetch', 'Expr_PropertyFetch', 'Expr_MethodCall', 'Expr_NullsafePropertyFetch', 'Expr_NullsafeMethodCall' => 'var',
+            'Expr_StaticPropertyFetch', 'Expr_StaticCall', 'Expr_ClassConstFetch'                                                  => 'class',
+            default                                                                                                                => null,
+        };
+    }
+
+    /**
+     * Keep each null path out of later accesses until the entire chain has been evaluated.
+     *
+     * @param State      $state
+     * @param State|null $skipped
+     *
+     * @return State
+     */
+    private function access(Node $node, string $receiver, array $state, ?array &$skipped): array
+    {
+        $fields = get_object_vars($node);
+        $target = $this->operands($fields[$receiver] ?? null)[0] ?? null;
+        $field = $target === null ? null : $this->receiverField($target);
+        $result = $target !== null && $field !== null
+            ? $this->access($target, $field, $state, $skipped)
+            : $this->scan([$target], $state);
+
+        if (in_array($node->getType(), ['Expr_NullsafePropertyFetch', 'Expr_NullsafeMethodCall'], true)) {
+            $skipped = $skipped === null ? $result : $this->join([$skipped, $result]);
+        }
+
+        foreach (array_diff($node->getSubNodeNames(), [$receiver]) as $field) {
+            $result = $this->scan($this->operands($fields[$field] ?? null), $result);
+        }
+
+        return $result;
+    }
+
+    /**
      * A bare variable statement has no consumer.
      *
      * @param State $state
@@ -684,10 +724,16 @@ final readonly class ParameterUseAnalysis
      */
     private function children(Node $node, array $state): array
     {
+        $receiver = $this->receiverField($node);
+        if ($receiver !== null) {
+            $skipped = null;
+            $result = $this->access($node, $receiver, $state, $skipped);
+
+            return $skipped === null ? $result : $this->join([$skipped, $result]);
+        }
+
         $result = $state;
-        $skipped = null;
         $type = $node->getType();
-        $nullsafe = in_array($type, ['Expr_NullsafeMethodCall', 'Expr_NullsafePropertyFetch'], true);
         $fields = get_object_vars($node);
         foreach ($node->getSubNodeNames() as $field) {
             $children = $this->operands($fields[$field] ?? null);
@@ -698,13 +744,9 @@ final readonly class ParameterUseAnalysis
             $next = in_array($type, ['Stmt_Unset', 'Stmt_Global'], true)
                 ? $this->unbind($children, $result)
                 : $this->scan($children, $result);
-            if ($nullsafe && $field === 'var') {
-                $skipped = $next;
-            }
-
             $result = $this->canSkip($node, $field) ? $this->join([$result, $next]) : $next;
         }
 
-        return $skipped === null ? $result : $this->join([$skipped, $result]);
+        return $result;
     }
 }

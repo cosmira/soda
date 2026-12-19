@@ -487,6 +487,13 @@ final class NoUnusedParametersTest extends TestCase
         yield 'nullsafe call can skip argument assignment' => ['receiver()?->write($input = 1); return $input;', 0];
         yield 'nullsafe property can skip name assignment' => ['receiver()?->{$input = "name"}; return $input;', 0];
         yield 'nullsafe call evaluates name and argument on the same path' => ['receiver()?->{$input = "write"}($input);', 1];
+        yield 'nullsafe chain skips subsequent method arguments' => ['receiver()?->next()->write($input = 1); return $input;', 0];
+        yield 'nullsafe chain skips subsequent array index' => ['receiver()?->items[$input = 1]; return $input;', 0];
+        yield 'nullsafe chain skips subsequent static method arguments' => ['receiver()?->next()::write($input = 1); return $input;', 0];
+        yield 'nullsafe chain skips a subsequent dynamic property name' => ['receiver()?->next()->{$input = "name"}; return $input;', 0];
+        yield 'coalesce ends the nullsafe chain' => ['(receiver()?->next() ?? fallback())->write($input = 1); return $input;', 1];
+        yield 'an inner nullsafe argument does not skip outer call arguments' => ['receiver()->write(other()?->next(), $input = 1); return $input;', 1];
+        yield 'nullsafe chain only reads later arguments when earlier arguments run' => ['receiver()?->next($input = 1)?->write($input);', 1];
         yield 'nullsafe call always evaluates its receiver' => ['($input = receiver())?->write(1); return $input;', 1];
         yield 'ordinary call always evaluates arguments on a continuing path' => ['receiver()->write($input = 1); return $input;', 1];
         yield 'unset drops the binding' => ['unset($input);', 1];
