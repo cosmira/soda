@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace Cosmira\Soda\Analysis;
 
 use PhpParser\Modifiers;
-use PhpParser\Node\Identifier;
 use PhpParser\Node\Stmt\Class_;
 use PhpParser\Node\Stmt\Trait_;
 use PhpParser\Node\Stmt\TraitUseAdaptation\Alias;
@@ -26,12 +25,12 @@ final class TraitAdaptations
     public static function methodAliases(Class_|Trait_ $node): array
     {
         $aliases = [];
-        foreach ($node->getTraitUses() as $use) {
-            foreach ($use->adaptations as $adaptation) {
-                if ($adaptation instanceof Alias && $adaptation->newName instanceof Identifier) {
-                    $aliases[$adaptation->newName->toLowerString()] = $adaptation->method->toLowerString();
-                }
+        foreach (self::aliases($node) as $alias) {
+            if ($alias->newName === null) {
+                continue;
             }
+
+            $aliases[$alias->newName->toLowerString()] = $alias->method->toLowerString();
         }
 
         return $aliases;
@@ -44,27 +43,16 @@ final class TraitAdaptations
      */
     public static function publicTraitAliasNames(Class_|Trait_ $node): array
     {
-        $aliases = [];
-        foreach ($node->getTraitUses() as $traitUse) {
-            foreach ($traitUse->adaptations as $adaptation) {
-                $isAlias = $adaptation instanceof Alias;
-                if (! $isAlias) {
-                    continue;
-                }
-
-                if ($adaptation->newName === null) {
-                    continue;
-                }
-
-                if (in_array($adaptation->newModifier, [Modifiers::PRIVATE, Modifiers::PROTECTED], true)) {
-                    continue;
-                }
-
-                $aliases[] = $adaptation->newName->toString();
+        $names = [];
+        foreach (self::aliases($node) as $alias) {
+            if ($alias->newName === null || self::hasNonPublicModifier($alias)) {
+                continue;
             }
+
+            $names[] = $alias->newName->toString();
         }
 
-        return $aliases;
+        return $names;
     }
 
     /**
@@ -74,25 +62,40 @@ final class TraitAdaptations
      */
     public static function nonPublicTraitMethodNames(Class_|Trait_ $node): array
     {
-        $hidden = [];
-        foreach ($node->getTraitUses() as $traitUse) {
-            foreach ($traitUse->adaptations as $adaptation) {
-                $isAlias = $adaptation instanceof Alias;
-                if (! $isAlias) {
-                    continue;
-                }
+        $names = [];
+        foreach (self::aliases($node) as $alias) {
+            if ($alias->newName !== null || ! self::hasNonPublicModifier($alias)) {
+                continue;
+            }
 
-                if ($adaptation->newName !== null) {
-                    continue;
-                }
+            $names[] = $alias->method->toString();
+        }
 
-                if (in_array($adaptation->newModifier, [Modifiers::PRIVATE, Modifiers::PROTECTED], true)) {
-                    $hidden[] = $adaptation->method->toString();
+        return $names;
+    }
+
+    /**
+     * Precedence clauses select an implementation and never create aliases.
+     *
+     * @return iterable<Alias>
+     */
+    private static function aliases(Class_|Trait_ $node): iterable
+    {
+        foreach ($node->getTraitUses() as $use) {
+            foreach ($use->adaptations as $adaptation) {
+                if ($adaptation instanceof Alias) {
+                    yield $adaptation;
                 }
             }
         }
+    }
 
-        return $hidden;
+    /**
+     * An alias can preserve visibility or change it to a non-public level.
+     */
+    private static function hasNonPublicModifier(Alias $alias): bool
+    {
+        return in_array($alias->newModifier, [Modifiers::PRIVATE, Modifiers::PROTECTED], true);
     }
 
     /**
