@@ -11,7 +11,6 @@ use Cosmira\Soda\Contracts\Check;
 use Cosmira\Soda\Reporting\Rule;
 use Cosmira\Soda\Reporting\Violation;
 use PhpParser\Node;
-use PhpParser\Node\Expr;
 use PhpParser\Node\Stmt;
 use PhpParser\NodeFinder;
 
@@ -29,18 +28,18 @@ final class NoRedundantBooleanReturns extends Check
     #[\Override]
     public function checkFile(FileFacts $file): iterable
     {
+        $literals = new LiteralDispatch;
         foreach ((new NodeFinder)->findInstanceOf($file->nodes, Stmt\If_::class) as $branch) {
             if ($branch->elseifs !== []) {
                 continue;
             }
 
-            $positive = $this->tryBooleanReturn($this->singleReturn($branch->stmts));
+            $positive = $this->tryBooleanReturn($this->singleStatement($branch->stmts), $literals);
             if ($positive === null) {
                 continue;
             }
 
-            $negative = $this->tryBooleanReturn($this->fallback($branch, $file));
-            if ($negative === null || $positive === $negative) {
+            if ($this->tryFallbackValue($branch, $file, $literals) !== ! $positive) {
                 continue;
             }
 
@@ -64,14 +63,9 @@ final class NoRedundantBooleanReturns extends Check
     /**
      * PHP boolean literals are case insensitive; qualified application constants are distinct.
      */
-    private function tryBooleanReturn(?Stmt\Return_ $return): ?bool
+    private function tryBooleanReturn(mixed $statement, LiteralDispatch $literals): ?bool
     {
-        $expression = $return?->expr;
-        if (! $expression instanceof Expr\ConstFetch) {
-            return null;
-        }
-
-        return match ((new LiteralDispatch)->literal($expression)) {
+        return match ($statement instanceof Stmt\Return_ ? $literals->literal($statement->expr) : null) {
             'true'  => true,
             'false' => false,
             default => null,
@@ -83,20 +77,20 @@ final class NoRedundantBooleanReturns extends Check
      *
      * @param Stmt[] $statements
      */
-    private function singleReturn(array $statements): ?Stmt\Return_
+    private function singleStatement(array $statements): ?Stmt
     {
         $body = StatementLists::executable($statements);
 
-        return count($body) === 1 && $body[0] instanceof Stmt\Return_ ? $body[0] : null;
+        return count($body) === 1 ? $body[0] : null;
     }
 
     /**
      * An adjacent return must belong to the same statement list, never an enclosing scope.
      */
-    private function fallback(Stmt\If_ $branch, FileFacts $file): ?Stmt\Return_
+    private function tryFallbackValue(Stmt\If_ $branch, FileFacts $file, LiteralDispatch $literals): ?bool
     {
         if ($branch->else instanceof Stmt\Else_) {
-            return $this->singleReturn($branch->else->stmts);
+            return $this->tryBooleanReturn($this->singleStatement($branch->else->stmts), $literals);
         }
 
         $attributes = $branch->getAttributes();
@@ -113,7 +107,7 @@ final class NoRedundantBooleanReturns extends Check
                 $next++;
             }
 
-            return ($statements[$next] ?? null) instanceof Stmt\Return_ ? $statements[$next] : null;
+            return $this->tryBooleanReturn($statements[$next] ?? null, $literals);
         }
 
         return null;
