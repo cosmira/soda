@@ -32,6 +32,19 @@ PHP;
         $this->assertSame(2, count(array_unique(array_column($hits, 'line'))));
     }
 
+    public function testLookupUsedAsAKeyAddsOneLevel(): void
+    {
+        self::assertCount(1, $this->hits('$groups[$groupOf[$name]] = $method;'));
+        self::assertSame([], $this->hits('$groups[$groupOf[$name]] = $method;', 2));
+        self::assertCount(1, $this->hits('$groups[$groupOf[$name]][] = $method;', 2));
+        self::assertCount(1, $this->hits('$groups[$groupOf[$name]][] = $method;'));
+    }
+
+    public function testIndependentLookupsDoNotAddTheirDepths(): void
+    {
+        self::assertSame([], $this->hits('$rows[$i][$columns[$name]];', 2));
+    }
+
     public function testReportsThreeLevels(): void
     {
         $code = <<<'PHP'

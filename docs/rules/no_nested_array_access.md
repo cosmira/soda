@@ -18,7 +18,7 @@ $value = $customer->name;
 
 ## Options
 
-`maxDepth` defaults to `1`. Each chained array lookup adds one level.
+`maxDepth` defaults to `1`. A lookup adds one level whether it supplies the array or its key. Both `$rows[$i]['title']` and `$groups[$groupOf[$name]]` have depth two. The rule follows the deeper branch when both contain lookups. Each chain produces at most one finding.
 
 ## Configuration
 

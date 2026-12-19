@@ -42,7 +42,11 @@ final class NoNestedArrayAccess extends Check
     public function checkFile(FileFacts $file): iterable
     {
         foreach ((new NodeFinder)->findInstanceOf($file->nodes, ArrayDimFetch::class) as $fetch) {
-            $shouldReport = $this->chainDepth($fetch) > $this->maxDepth && $fetch->getStartLine() > 0;
+            if ($fetch->getAttribute('parent') instanceof ArrayDimFetch) {
+                continue;
+            }
+
+            $shouldReport = $this->isTooDeep($fetch, $this->maxDepth) && $fetch->getStartLine() > 0;
             if ($shouldReport) {
                 yield new Violation(rule: $this->id(), file: $file->path, value: 1, threshold: 0, line: $fetch->getStartLine(), message: self::MESSAGE);
             }
@@ -50,19 +54,13 @@ final class NoNestedArrayAccess extends Check
     }
 
     /**
-     * Count the array accesses in a nested lookup chain.
+     * A lookup can supply either the array or its key. Stop at the first excess level.
      */
-    private function chainDepth(ArrayDimFetch $node): int
+    private function isTooDeep(ArrayDimFetch $node, int $remaining): bool
     {
-        $depth = 1;
-        $current = $node->var;
-
-        while ($current instanceof ArrayDimFetch) {
-            $depth++;
-            $current = $current->var;
-        }
-
-        return $depth;
+        return $remaining <= 0
+            || ($node->var instanceof ArrayDimFetch && $this->isTooDeep($node->var, $remaining - 1))
+            || ($node->dim instanceof ArrayDimFetch && $this->isTooDeep($node->dim, $remaining - 1));
     }
 
     /**
