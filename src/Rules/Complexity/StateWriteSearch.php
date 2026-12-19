@@ -8,8 +8,9 @@ use Cosmira\Soda\Analysis\Usage\AssignmentSyntax;
 use PhpParser\Node;
 use PhpParser\Node\Expr;
 use PhpParser\Node\FunctionLike;
-use PhpParser\Node\Identifier;
 use PhpParser\Node\Stmt\Class_;
+use PhpParser\Node\Stmt\ClassMethod;
+use PhpParser\NodeFinder;
 
 /**
  * Detects observable writes and reevaluation inside an expression subtree.
@@ -28,7 +29,7 @@ final readonly class StateWriteSearch
      */
     public static function hasStateWrite(Node $node): bool
     {
-        return self::hasMatch($node, AssignmentSyntax::isAssignment(...));
+        return (new NodeFinder)->findFirst($node, AssignmentSyntax::isAssignment(...)) instanceof Node;
     }
 
     /**
@@ -40,8 +41,8 @@ final readonly class StateWriteSearch
             $node instanceof Expr\Variable            => ! is_string($node->name),
             $node instanceof Expr\PropertyFetch       => ! self::isPlainProperty($node),
             $node instanceof Expr\ArrayDimFetch       => ! self::isInertArrayTarget($node),
-            $node instanceof Expr\StaticPropertyFetch => ! $node->name instanceof Identifier
-                || (! $node->class instanceof Node\Name && (! $node->class instanceof Expr\Variable || ! is_string($node->class->name))),
+            $node instanceof Expr\StaticPropertyFetch => $node->name instanceof Expr
+                || ($node->class instanceof Expr && (! $node->class instanceof Expr\Variable || ! is_string($node->class->name))),
             default => true,
         };
     }
@@ -83,7 +84,7 @@ final readonly class StateWriteSearch
         }
 
         if ($value instanceof Expr\ConstFetch) {
-            return in_array($value->name->toLowerString(), ['true', 'false', 'null'], true);
+            return ! $value->name->isRelative() && in_array($value->name->toLowerString(), ['true', 'false', 'null'], true);
         }
 
         if (! $value instanceof Expr\Array_) {
@@ -117,7 +118,7 @@ final readonly class StateWriteSearch
     private static function isPlainProperty(Expr\PropertyFetch $target): bool
     {
         $name = $target->name;
-        if (! $name instanceof Identifier) {
+        if ($name instanceof Expr) {
             return false;
         }
 
@@ -126,15 +127,22 @@ final readonly class StateWriteSearch
             return false;
         }
 
-        foreach ($class->getProperties() as $property) {
-            if ($property->isStatic() || $property->isReadonly() || ($property->hooks ?? []) !== []) {
-                continue;
-            }
+        $property = $class->getProperty($name->toString());
+        if ($property instanceof Node) {
+            return ! $property->isStatic() && ! $property->isReadonly() && ($property->hooks ?? []) === [];
+        }
 
-            foreach ($property->props as $item) {
-                if ($item->name->toString() === $name->toString()) {
-                    return true;
-                }
+        return self::isMutablePromotion($class, $name->toString());
+    }
+
+    /**
+     * Constructor promotion declares a field without a separate property statement.
+     */
+    private static function isMutablePromotion(Class_ $class, string $name): bool
+    {
+        foreach ($class->getMethod('__construct')->params ?? [] as $parameter) {
+            if ($parameter->var instanceof Expr\Variable && $parameter->var->name === $name) {
+                return $parameter->isPromoted() && ! $parameter->isReadonly() && ($parameter->hooks ?? []) === [];
             }
         }
 
@@ -155,18 +163,13 @@ final readonly class StateWriteSearch
             $scope = $scope->getAttribute(self::PARENT);
         }
 
-        $class = $scope instanceof Node ? $scope->getAttribute(self::PARENT) : null;
-        if (! $class instanceof Class_) {
+        if (! $scope instanceof ClassMethod || $scope->isStatic()) {
             return null;
         }
 
-        foreach ($class->getMethods() as $method) {
-            if ($method === $scope) {
-                return $method->isStatic() ? null : $class;
-            }
-        }
+        $class = $scope->getAttribute(self::PARENT);
 
-        return null;
+        return $class instanceof Class_ ? $class : null;
     }
 
     /**
@@ -185,27 +188,5 @@ final readonly class StateWriteSearch
         }
 
         return true;
-    }
-
-    /**
-     * Keep the original subtree search, including nested callable syntax.
-     */
-    private static function hasMatch(Node $node, callable $predicate): bool
-    {
-        if ($predicate($node)) {
-            return true;
-        }
-
-        $properties = get_object_vars($node);
-        foreach ($node->getSubNodeNames() as $name) {
-            $value = $properties[$name];
-            foreach (is_array($value) ? $value : [$value] as $child) {
-                if ($child instanceof Node && self::hasMatch($child, $predicate)) {
-                    return true;
-                }
-            }
-        }
-
-        return false;
     }
 }

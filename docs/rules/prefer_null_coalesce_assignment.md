@@ -17,7 +17,8 @@ For static properties, the rule accepts `Record::$key` and `$class::$key`. A com
 An array offset qualifies only in the first statement of a callable, on a by-value native `array` parameter with a literal string or integer key. Its fallback must be a named local, a string or integer literal, `true`, `false`, `null`, or a literal array of these values without references or unpacking. Unknown containers, nested offsets and earlier setup stay outside this bounded proof: `ArrayAccess::offsetSet()` observes the write that `??=` can skip.
 
 A property qualifies only when it is an ordinary declared mutable field on `$this`
-inside a method of a final class with no parent, traits or magic accessors. Hooked,
+inside a method of a final class with no parent, traits or magic accessors.
+This includes mutable properties promoted in the constructor. Hooked,
 readonly and unknown properties stay outside the recommendation: `??=` can skip
 an observable write when the current value is non-null. Rebound closures do not
 inherit their enclosing method's property proof.

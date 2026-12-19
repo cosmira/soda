@@ -42,6 +42,12 @@ final class PreferNullCoalesceAssignmentTest extends TestCase
         yield 'fixed static property' => ['Record::$key = Record::$key ?? 2;', 1];
         yield 'nested property target stays outside' => ['final class Context { private string $scope = "value"; function initialize() { ${$this->scope} = ${$this->scope} ?? 1; } }', 0];
         yield 'declared property fetch' => ['final class Context { private ?string $scope = null; function initialize() { $this->scope = $this->scope ?? "web"; } }', 1];
+        yield 'promoted property' => ['final class Context { function __construct(private ?string $scope) {} function init() { $this->scope = $this->scope ?? "web"; } }', 1];
+        yield 'ordinary constructor input' => ['final class Context { function __construct(?string $scope) {} function init() { $this->scope = $this->scope ?? "web"; } }', 0];
+        yield 'readonly promotion' => ['final class Context { function __construct(private readonly ?string $scope) {} function init() { $this->scope = $this->scope ?? "web"; } }', 0];
+        yield 'hooked promotion' => ['final class Context { function __construct(public ?string $scope { set { logWrite($value); $this->scope = $value; } }) {} function init() { $this->scope = $this->scope ?? "web"; } }', 0];
+        yield 'static method' => ['final class Context { private ?string $scope; static function init() { $this->scope = $this->scope ?? "web"; } }', 0];
+        yield 'relative fallback' => ['namespace App; function fill(array $data) { $data[0] = $data[0] ?? namespace\true; }', 0];
         yield 'chained fallback' => ['$value = $value ?? $fallback ?? "draft";', 1];
         yield 'different target' => ['$value = $other ?? "draft";', 0];
         yield 'different key' => ['$cache["key"] = $cache["other"] ?? [];', 0];

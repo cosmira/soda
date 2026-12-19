@@ -60,6 +60,7 @@ final class PreferCombinedGuardsTest extends TestCase
         yield 'else keeps the branch open' => ['function check(bool $first, bool $second): void { if ($first) { return; } else { work(); } if ($second) { return; } work(); }', 0];
         yield 'bodies with more than one statement' => ['function check(bool $first, bool $second): void { if ($first) { work(); return; } if ($second) { work(); return; } finish(); }', 0];
         yield 'non-adjacent guards' => ['function check(bool $first, bool $second): void { if ($first) { return; } work(); if ($second) { return; } finish(); }', 0];
+        yield 'nested compound assignment' => ['function check($a, $b) { if ($a) { return save([$n += 1]); } if ($b) { return save([$n += 1]); } }', 0];
         yield 'exits assigning values stay outside' => ['function check(bool $first, bool $second): int { if ($first) { return $count = next(); } if ($second) { return $count = next(); } return 1; }', 0];
     }
 
