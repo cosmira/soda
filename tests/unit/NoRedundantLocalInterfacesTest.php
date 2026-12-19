@@ -275,6 +275,12 @@ final class NoRedundantLocalInterfacesTest extends TestCase
             public $entry;
         }', 0];
         yield 'local type alias does not resolve as class import' => ['namespace App; use Contracts\\Subject as Entry; /** @phpstan-type Entry string */ class Registry { /** @return Entry */ function entry() {} }', 1];
+        yield 'qualified alias does not hide a prefix' => ['namespace App; use Contracts\\Subject as Entry; /** @phpstan-import-type Text from External as Entry\\Other */ class Registry { /** @return Entry */ function entry() {} }', 0];
+        yield 'renaming an imported type frees its original name' => ['namespace App; use Contracts\\Subject as Entry; /** @phpstan-import-type Entry from External as Text */ class Registry { /** @return Entry */ function entry() {} }', 0];
+        yield 'broken rename does not bind the original name' => ['namespace App; use Contracts\\Subject as Entry; /** @psalm-import-type Entry from External as Bad-Name */ class Registry { /** @return Entry */ function entry() {} }', 0];
+        yield 'unrenamed import binds its own name' => ['namespace App; use Contracts\\Subject as Entry; /** @psalm-import-type Entry from External */ class Registry { /** @return Entry */ function entry() {} }', 1];
+        yield 'malformed template cannot hide a prefix' => ['namespace App; use Contracts\\Subject as Entry; /** @template Entry-Type */ class Registry { /** @return Entry */ function entry() {} }', 0];
+        yield 'adjacent alias assignment binds its name' => ['namespace App; use Contracts\\Subject as Entry; /** @psalm-type Entry=string */ class Registry { /** @return Entry */ function entry() {} }', 1];
         yield 'imported type alias remains a different binding' => ['namespace App; use Contracts\\Subject as Entry; /** @phpstan-import-type Text from External as Entry */ class Registry { /** @return Entry */ function entry() {} }', 1];
         yield 'method reference parameter preserves its type' => ['namespace App; use Contracts\\Subject as Entry; /** @method static void consume(Entry &$entry) */ class Registry {}', 0];
         yield 'method variadic reference preserves its type' => ['namespace App; use Contracts\\Subject as Entry; /** @method static void consume(Entry &...$entries) */ class Registry {}', 0];

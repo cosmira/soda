@@ -527,26 +527,42 @@ final class InterfaceFacts
      */
     private static function declaredBindings(Node $owner): array
     {
-        $tags = $owner instanceof Stmt\ClassLike ? 'template(?:-covariant|-contravariant)?|(?:phpstan|psalm)-type' : 'template(?:-covariant|-contravariant)?';
-        $comment = self::annotationText($owner->getDocComment()?->getText() ?? '');
-        if (preg_match_all('/^[ \t]*@(?:'.$tags.')\s+('.self::IDENTIFIER.')/m', $comment, $bindings, PREG_SET_ORDER) === false) {
-            self::failDocblock();
-        }
-
-        $names = array_fill_keys(array_column($bindings, 1), true);
-        if (! $owner instanceof Stmt\ClassLike) {
-            return $names;
-        }
-
-        if (preg_match_all('/^[ \t]*@(?:phpstan|psalm)-import-type\s+('.self::IDENTIFIER.')\s+from\s+\\\\?[A-Za-z_\x80-\xff][\w\x80-\xff\\\\]*(?:\s+as\s+('.self::IDENTIFIER.'))?/m', $comment, $imports, PREG_SET_ORDER) === false) {
-            self::failDocblock();
-        }
-
-        foreach ($imports as $import) {
-            $names[$import[2] ?? $import[1]] = true;
+        $names = [];
+        $class = $owner instanceof Stmt\ClassLike;
+        foreach (self::annotations($owner->getDocComment()?->getText() ?? '') as $tag => $payload) {
+            $name = match (true) {
+                in_array($tag, self::TEMPLATES, true),
+                $class && in_array($tag, ['phpstan-type', 'psalm-type'], true)               => self::prefix('/^'.self::IDENTIFIER.'(?=\s|=|$)/', trim($payload)),
+                $class && in_array($tag, ['phpstan-import-type', 'psalm-import-type'], true) => self::importedName(trim($payload)),
+                default                                                                      => '',
+            };
+            if ($name !== '') {
+                $names[$name] = true;
+            }
         }
 
         return $names;
+    }
+
+    /**
+     * A rename replaces the imported name. An incomplete rename binds neither name.
+     *
+     * @throws ParserException
+     */
+    private static function importedName(string $payload): string
+    {
+        $source = '\\\\?'.self::IDENTIFIER.'(?:\\\\'.self::IDENTIFIER.')*';
+        $import = self::prefix('/^'.self::IDENTIFIER.'\s+from\s+'.$source.'(?=\s|$)/', $payload);
+        if ($import === '') {
+            return '';
+        }
+
+        $tail = trim(substr($payload, strlen($import)));
+        if (self::prefix('/^as\b/', $tail) !== '') {
+            return self::prefix('/^as\s+\K'.self::IDENTIFIER.'(?=\s|$)/', $tail);
+        }
+
+        return self::prefix('/^'.self::IDENTIFIER.'/', $import);
     }
 
     /**
