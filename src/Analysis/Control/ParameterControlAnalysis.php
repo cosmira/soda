@@ -62,7 +62,10 @@ final class ParameterControlAnalysis
             }
         }
 
-        $this->scan($callable->getStmts() ?? [], $origins);
+        $body = $callable->getType() === 'PropertyHook'
+            ? $this->operands(get_object_vars($callable), 'body')
+            : ($callable->getStmts() ?? []);
+        $this->scan($body, $origins);
 
         return ['modes' => $this->findings, 'flags' => $this->booleanInputs];
     }

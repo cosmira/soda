@@ -27,7 +27,10 @@ final readonly class ParameterUseAnalysis
      */
     public function isUsed(Node\FunctionLike $callable): bool
     {
-        $state = $this->scan($callable->getStmts() ?? [], ['alive' => true, 'used' => false, 'continues' => true]);
+        $body = $callable->getType() === 'PropertyHook'
+            ? $this->operands(get_object_vars($callable), 'body')
+            : ($callable->getStmts() ?? []);
+        $state = $this->scan($body, ['alive' => true, 'used' => false, 'continues' => true]);
 
         return $state['used'];
     }

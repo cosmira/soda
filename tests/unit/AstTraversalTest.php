@@ -32,6 +32,7 @@ use Cosmira\Soda\Rules\Architecture\NoClosureRebinding;
 use Cosmira\Soda\Rules\Architecture\NoDynamicInvocation;
 use Cosmira\Soda\Rules\Architecture\NoDynamicProperties;
 use Cosmira\Soda\Rules\Architecture\NoEnvironmentReads;
+use Cosmira\Soda\Rules\Architecture\NoModeParameters;
 use Cosmira\Soda\Rules\Architecture\NoProcessConfigurationMutation;
 use Cosmira\Soda\Rules\Architecture\NoReflection;
 use Cosmira\Soda\Rules\Architecture\NoRuntimeContractProbes;
@@ -49,6 +50,7 @@ use Cosmira\Soda\Rules\Complexity\PreferNullCoalesceAssignment;
 use Cosmira\Soda\Rules\Usage\NoNullableCollections;
 use Cosmira\Soda\Rules\Usage\NoReassignedParameters;
 use Cosmira\Soda\Rules\Usage\NoTemporaryReturnVariable;
+use Cosmira\Soda\Rules\Usage\NoUnusedParameters;
 use Cosmira\Soda\Rules\Usage\PreferIncludes;
 use Cosmira\Soda\Rules\Usage\PreferStringStartsEndsWith;
 use Cosmira\Soda\Rules\Usage\UselessVariableAnalyzer;
@@ -64,6 +66,27 @@ use PHPUnit\Framework\TestCase;
 final class AstTraversalTest extends TestCase
 {
     use ParsesPhpSnippets;
+
+    #[TestWith(['set => $value;', 0, 0])]
+    #[TestWith(['set(string $text) => $text;', 0, 0])]
+    #[TestWith(['set(string $text) => "fixed";', 1, 0])]
+    #[TestWith(['set(string $mode) => match ($mode) { "a" => send(), "b" => queue(), "c" => cancel(), default => fail() };', 0, 1])]
+    public function testSetterParameterAnalysisNeedsNoPropertyName(string $body, int $unused, int $modes): void
+    {
+        $source = 'class Book { public string $title { '.$body.' } }';
+        $hook = (new NodeFinder)->findFirstInstanceOf($this->parseSnippet($source), Node\PropertyHook::class);
+        self::assertInstanceOf(Node\PropertyHook::class, $hook);
+
+        foreach ([true, false] as $named) {
+            if (! $named) {
+                $hook->setAttributes(array_diff_key($hook->getAttributes(), ['propertyName' => true]));
+            }
+
+            $file = new FileFacts('example.php', '<?php '.$source, [$hook], []);
+            self::assertCount($unused, [...(new NoUnusedParameters)->checkFile($file)]);
+            self::assertCount($modes, [...(new NoModeParameters)->checkFile($file)]);
+        }
+    }
 
     #[TestWith(['get'])]
     #[TestWith(['set'])]

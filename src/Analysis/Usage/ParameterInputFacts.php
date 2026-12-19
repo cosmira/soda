@@ -92,12 +92,7 @@ final readonly class ParameterInputFacts
     public static function unused(array $nodes, array $streams): array
     {
         $candidates = [];
-        $callables = (new NodeFinder)->findInstanceOf($nodes, Node\FunctionLike::class);
-        foreach ($callables as $callable) {
-            if ($callable->getStmts() === null) {
-                continue;
-            }
-
+        foreach (self::callables($nodes) as $callable) {
             [$class, $method, $identity, $contractClass] = self::identity($callable);
             $stream = $contractClass !== null && $method !== null ? $streams[strtolower($contractClass.'::'.$method)] ?? 0 : 0;
             $arity = max(self::MAGIC[strtolower($method ?? '')] ?? 0, $stream);
@@ -135,7 +130,7 @@ final readonly class ParameterInputFacts
     public static function modeSelections(array $nodes): array
     {
         $rows = [];
-        foreach ((new NodeFinder)->findInstanceOf($nodes, Node\FunctionLike::class) as $callable) {
+        foreach (self::callables($nodes) as $callable) {
             $analysis = (new ParameterControlAnalysis)->analyze($callable);
             $modes = $analysis['modes'];
             if ($modes === []) {
@@ -149,7 +144,7 @@ final readonly class ParameterInputFacts
             }
 
             foreach ($parameters as $position => $parameter) {
-                $name = $parameter->var instanceof Expr\Variable ? $parameter->var->name : null;
+                $name = self::aliasName($parameter->var);
                 if (is_string($name) && array_key_exists($name, $modes)) {
                     $rows[] = [
                         'class'   => $class, 'method' => $method, 'position' => $position,
@@ -161,6 +156,36 @@ final readonly class ParameterInputFacts
         }
 
         return $rows;
+    }
+
+    /**
+     * Only declared parameters with an executable body can be unused or select a mode.
+     *
+     * @param Node[] $nodes
+     *
+     * @return iterable<Node\FunctionLike>
+     */
+    private static function callables(array $nodes): iterable
+    {
+        foreach ((new NodeFinder)->findInstanceOf($nodes, Node\FunctionLike::class) as $callable) {
+            if ($callable->getParams() === [] || self::body($callable) === null) {
+                continue;
+            }
+
+            yield $callable;
+        }
+    }
+
+    /**
+     * A detached setter lacks the property name PHP-Parser needs to synthesize an assignment.
+     *
+     * @return Node[]|null
+     */
+    private static function body(Node\FunctionLike $callable): ?array
+    {
+        $body = $callable instanceof Node\PropertyHook ? $callable->body : $callable->getStmts();
+
+        return $body instanceof Expr ? [$body] : $body;
     }
 
     /**
@@ -265,8 +290,9 @@ final readonly class ParameterInputFacts
             $types = ['illuminate\\foundation\\application', 'illuminate\\contracts\\foundation\\application'];
         }
 
-        return $receiver instanceof Expr\Variable && is_string($receiver->name)
-            && self::isOriginalReceiver($receiver, $receiver->name, $types);
+        $name = self::aliasName($receiver);
+
+        return $name !== null && self::isOriginalReceiver($receiver, $name, $types);
     }
 
     /**
@@ -279,7 +305,11 @@ final readonly class ParameterInputFacts
         $site = $receiver;
         do {
             $scope = self::enclosingScope($site);
-            if (! $scope instanceof Node\FunctionLike || self::hasLocalWrite($scope->getStmts() ?? [], [$name], $site->getStartFilePos())) {
+            if (! $scope instanceof Node\FunctionLike) {
+                return false;
+            }
+
+            if (self::hasLocalWrite(self::body($scope) ?? [], [$name], $site->getStartFilePos())) {
                 return false;
             }
 
@@ -339,7 +369,7 @@ final readonly class ParameterInputFacts
         $event = $args['event'] ?? $args[0] ?? null;
         $handler = $args['callback'] ?? $args[1] ?? null;
 
-        return count($args) === 2 && $handler === $callable && $receiver instanceof Expr\Variable && $receiver->name === 'this'
+        return count($args) === 2 && $handler === $callable && self::aliasName($receiver) === 'this'
             && $event instanceof Node\Scalar\String_ && $event->value === 'key'
             && str_starts_with(CallableIdentity::enclosingMethod($receiver) ?? '', 'Laravel\\Prompts\\');
     }
@@ -382,7 +412,7 @@ final readonly class ParameterInputFacts
                 continue;
             }
 
-            $name = $parameter->var instanceof Expr\Variable ? $parameter->var->name : null;
+            $name = self::aliasName($parameter->var);
             if ($parameter->isPromoted() || ! is_string($name)) {
                 continue;
             }
