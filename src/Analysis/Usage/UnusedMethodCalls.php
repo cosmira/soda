@@ -172,9 +172,9 @@ final class UnusedMethodCalls
     private static function callbackOffset(Expr $key): ?int
     {
         $value = match (true) {
-            $key instanceof Node\Scalar\Int_, $key instanceof Node\Scalar\String_ => $key->value,
-            $key instanceof Node\Scalar\Float_                                    => (int) $key->value,
-            $key instanceof Expr\ConstFetch                                       => match ($key->name->toLowerString()) {
+            $key instanceof Node\Scalar\Int_, $key instanceof Node\Scalar\String_                               => $key->value,
+            $key instanceof Node\Scalar\Float_                                                                  => (int) $key->value,
+            $key instanceof Expr\ConstFetch && ! $key->name->isRelative()                                       => match ($key->name->toLowerString()) {
                 'true'  => 1,
                 'false' => 0,
                 default => null,
@@ -191,7 +191,7 @@ final class UnusedMethodCalls
     private static function isNonStringLiteral(Expr $method): bool
     {
         return $method instanceof Node\Scalar\Int_ || $method instanceof Node\Scalar\Float_ || $method instanceof Expr\Array_
-            || ($method instanceof Expr\ConstFetch && in_array($method->name->toLowerString(), ['true', 'false', 'null'], true));
+            || ($method instanceof Expr\ConstFetch && ! $method->name->isRelative() && in_array($method->name->toLowerString(), ['true', 'false', 'null'], true));
     }
 
     /**
@@ -295,14 +295,15 @@ final class UnusedMethodCalls
     private static function children(Node $node, array &$methods): array
     {
         $children = [];
-        $properties = get_object_vars($node);
-        foreach ($node->getSubNodeNames() as $name) {
-            $value = $properties[$name];
-            foreach (is_array($value) ? $value : [$value] as $child) {
-                if (! $child instanceof Node) {
-                    continue;
-                }
+        $keys = array_fill_keys($node->getSubNodeNames(), null);
+        $fields = array_replace($keys, array_intersect_key(get_object_vars($node), $keys));
+        $groups = array_map(
+            static fn (mixed $value): array => array_filter(is_array($value) ? $value : [$value], static fn (mixed $child): bool => $child instanceof Node),
+            $fields,
+        );
 
+        foreach ($groups as $name => $group) {
+            foreach ($group as $child) {
                 $children[] = $child;
                 $alias = self::aliasName($child);
                 if ($alias !== null && ($name !== 'var' || ! AssignmentSyntax::isAssignment($node))) {

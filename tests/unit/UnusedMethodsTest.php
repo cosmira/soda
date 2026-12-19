@@ -8,6 +8,7 @@ use Cosmira\Soda\Analysis\AstFacts;
 use Cosmira\Soda\Analysis\FileFacts;
 use Cosmira\Soda\Analysis\LogicalLineMap;
 use Cosmira\Soda\Analysis\ProjectFacts;
+use Cosmira\Soda\Analysis\Usage\UnusedMethodCalls;
 use Cosmira\Soda\Rules\Usage\UnusedMethodAnalyzer;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
@@ -21,6 +22,13 @@ final class UnusedMethodsTest extends TestCase
     protected function setUp(): void
     {
         $this->analyzer = new UnusedMethodAnalyzer;
+    }
+
+    public function testRelativeCallbackConstantMayNameAMethod(): void
+    {
+        $nodes = $this->parseSnippet('namespace App; $callback = [$this, namespace\false];');
+
+        self::assertContains(['receiver' => 'this', 'method' => null, 'instance' => true], UnusedMethodCalls::collect($nodes));
     }
 
     private function analyze(array $nodes): array
