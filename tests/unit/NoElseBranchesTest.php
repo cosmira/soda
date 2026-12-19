@@ -202,6 +202,18 @@ PHP);
             'if ($x) { match ($x) { 1 => exit, default => work() }; } else { skip(); }',
             'if ($x) { match ($x) { 1 => exit, default => throw new Failure }; } else { skip(); }',
         ];
+        yield 'match subject runs before any arm' => [
+            'if ($x) { match ($x) { default => work() }; } else { skip(); }',
+            'if ($x) { match (throw new Failure) { default => work() }; } else { skip(); }',
+        ];
+        yield 'ternary condition runs before either branch' => [
+            'if ($x) { $x ? work() : skip(); } else { report(); }',
+            'if ($x) { (throw new Failure) ? work() : skip(); } else { report(); }',
+        ];
+        yield 'short ternary still evaluates its condition' => [
+            'if ($x) { $x ?: throw new Failure; } else { skip(); }',
+            'if ($x) { (throw new Failure) ?: work(); } else { skip(); }',
+        ];
         yield 'comments do not change whether a branch exits' => [
             'function label($x) { if ($x) { mark(); /* recorded */ } else { skip(); } }',
             'function label($x) { if ($x) { return true; /* found */ } else { return false; } }',

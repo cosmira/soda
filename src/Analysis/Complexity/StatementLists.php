@@ -155,14 +155,13 @@ final class StatementLists
     }
 
     /**
-     * An unmatched subject throws UnhandledMatchError, even with no arms.
+     * A selection expression evaluates its input before entering a branch.
      */
     private static function doesExpressionExit(Expr $expression): bool
     {
         if ($expression instanceof Expr\Ternary) {
-            return $expression->if instanceof Expr
-                && self::doesExpressionExit($expression->if)
-                && self::doesExpressionExit($expression->else);
+            return self::doesExpressionExit($expression->cond)
+                || ($expression->if instanceof Expr && self::doesExpressionExit($expression->if) && self::doesExpressionExit($expression->else));
         }
 
         if ($expression instanceof Expr\FuncCall) {
@@ -171,8 +170,18 @@ final class StatementLists
             return ! $name instanceof Expr && in_array($name?->toLowerString(), ['exit', 'die'], true);
         }
 
-        if (! $expression instanceof Expr\Match_) {
-            return in_array($expression->getType(), ['Expr_Throw', 'Expr_Exit'], true);
+        return $expression instanceof Expr\Match_
+            ? self::doesMatchExit($expression)
+            : in_array($expression->getType(), ['Expr_Throw', 'Expr_Exit'], true);
+    }
+
+    /**
+     * An unmatched subject throws UnhandledMatchError, even with no arms.
+     */
+    private static function doesMatchExit(Expr\Match_ $expression): bool
+    {
+        if (self::doesExpressionExit($expression->cond)) {
+            return true;
         }
 
         foreach ($expression->arms as $arm) {
