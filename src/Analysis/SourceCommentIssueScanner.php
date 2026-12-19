@@ -76,7 +76,7 @@ final class SourceCommentIssueScanner
         $pattern = <<<'REGEX'
             ~(?:
                 (?<![`\\])(?:\\\\)*+(?:\\`)?(`++).*?(?<!`)\1(?!`)
-                | (?:->|::)\h*\w+
+                | (?:->|::)\h*(?:\w|[^\x00-\x7f])++
             )(*SKIP)(*F)
             | (?<![$\\])\b(?:TODO|FIXME)\b(?!\h*::|\\)
             ~ix

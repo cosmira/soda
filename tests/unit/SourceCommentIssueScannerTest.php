@@ -103,6 +103,8 @@ PHP;
     #[TestWith(['// «TODO» — проверить статус', ['TODO']])]
     #[TestWith(['// FIXME—проверить статус', ['FIXME']])]
     #[TestWith(['// Status::TODO is not a new task.', []])]
+    #[TestWith(['// Status::🎯TODO(); FIXME handle retries', ['FIXME']])]
+    #[TestWith(["// Status::\xffTODO(); FIXME handle retries", ['FIXME']])]
     #[TestWith(['// TO`example`DO', []])]
     #[TestWith(['// $queue->todo(); FIXME update this call', ['FIXME']])]
     #[TestWith(['// TODO(#123) remove the fallback', ['TODO']])]
