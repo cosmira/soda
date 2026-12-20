@@ -149,16 +149,17 @@ trait CallableScopes
             return is_string($node->name) ? $node->name : null;
         }
 
-        if (! $node instanceof Node\Expr\PropertyFetch) {
+        if (! in_array($node->getType(), ['Expr_PropertyFetch', 'Expr_NullsafePropertyFetch'], true)) {
             return null;
         }
 
+        $fields = get_object_vars($node);
         $name = match (true) {
-            $node->name instanceof Node\Identifier     => $node->name->toString(),
-            $node->name instanceof Node\Scalar\String_ => $node->name->value,
-            default                                    => null,
+            ($fields['name'] ?? null) instanceof Node\Identifier     => $fields['name']->toString(),
+            ($fields['name'] ?? null) instanceof Node\Scalar\String_ => $fields['name']->value,
+            default                                                  => null,
         };
-        $base = $this->receiverSlot($node->var);
+        $base = ($fields['var'] ?? null) instanceof Node ? $this->receiverSlot($fields['var']) : null;
 
         return $base === null || $name === null ? null : $base.'->'.var_export($name, true);
     }

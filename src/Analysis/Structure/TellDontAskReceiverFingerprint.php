@@ -14,11 +14,11 @@ use PhpParser\Node\Expr;
 use PhpParser\Node\Expr\ArrayDimFetch;
 use PhpParser\Node\Expr\MethodCall;
 use PhpParser\Node\Expr\NullsafeMethodCall;
+use PhpParser\Node\Expr\NullsafePropertyFetch;
 use PhpParser\Node\Expr\PropertyFetch;
 use PhpParser\Node\Expr\StaticCall;
 use PhpParser\Node\Expr\StaticPropertyFetch;
 use PhpParser\Node\Expr\Variable;
-use PhpParser\Node\Name;
 
 /**
  * @internal
@@ -36,48 +36,29 @@ final class TellDontAskReceiverFingerprint
     private const RECEIVER_VERSION = 'sodaReceiverVersion';
 
     /**
-     * Describe a call receiver in a form that can be compared with later expressions.
+     * Identify equivalent receivers across the condition and its commands.
      */
-    private function callExprFingerprint(Expr $expr): ?string
+    public function fromExpr(Expr $expr): ?string
     {
         return match (true) {
             $expr instanceof MethodCall || $expr instanceof NullsafeMethodCall => $this->methodReceiverFingerprint($expr),
             $expr instanceof StaticCall                                        => $this->staticReceiverFingerprint($expr),
-            default                                                            => null,
+            $expr instanceof ArrayDimFetch                                     => $this->arrayReceiverFingerprint($expr),
+            default                                                            => $this->valueExprFingerprint($expr),
         };
     }
 
     /**
-     * Describe a value expression so equivalent receivers can be recognized.
+     * Identify named storage used as a receiver or as a lookup selector.
      */
     private function valueExprFingerprint(Expr $expr): ?string
     {
         return match (true) {
-            $expr instanceof Variable && is_string($expr->name)  => '$'.$expr->name,
-            $expr instanceof PropertyFetch                       => $this->propertyFingerprint($expr),
-            $expr instanceof StaticPropertyFetch                 => $this->staticPropertyFingerprint($expr),
-            default                                              => null,
+            $expr instanceof Variable && is_string($expr->name)                      => '$'.$expr->name,
+            $expr instanceof PropertyFetch || $expr instanceof NullsafePropertyFetch => $this->propertyFingerprint($expr),
+            $expr instanceof StaticPropertyFetch                                     => $this->staticPropertyFingerprint($expr),
+            default                                                                  => null,
         };
-    }
-
-    /**
-     * Build the result from expr.
-     */
-    public function fromExpr(Expr $expr): ?string
-    {
-        $callFingerprint = $this->callExprFingerprint($expr);
-
-        if ($callFingerprint !== null) {
-            return $callFingerprint;
-        }
-
-        $valueFingerprint = $this->valueExprFingerprint($expr);
-
-        if ($valueFingerprint !== null) {
-            return $valueFingerprint;
-        }
-
-        return $expr instanceof ArrayDimFetch ? $this->arrayReceiverFingerprint($expr) : null;
     }
 
     /**
@@ -86,7 +67,7 @@ final class TellDontAskReceiverFingerprint
     public function forCall(MethodCall|NullsafeMethodCall|StaticCall $expr): ?string
     {
         if ($expr instanceof StaticCall) {
-            return $expr->class instanceof Name ? ClassFactsExtractor::resolvedName($expr->class)->toString() : null;
+            return $expr->class instanceof Expr ? null : ClassFactsExtractor::resolvedName($expr->class)->toString();
         }
 
         if ($expr->var->getAttribute('sodaInternalReceiver') === true) {
@@ -148,7 +129,7 @@ final class TellDontAskReceiverFingerprint
     /**
      * Return property fingerprint for the supplied analysis context.
      */
-    private function propertyFingerprint(PropertyFetch $expr): ?string
+    private function propertyFingerprint(PropertyFetch|NullsafePropertyFetch $expr): ?string
     {
         $name = $this->memberName($expr->name);
         if ($name === null) {
@@ -166,7 +147,7 @@ final class TellDontAskReceiverFingerprint
     private function staticPropertyFingerprint(StaticPropertyFetch $expr): ?string
     {
         $name = $this->memberName($expr->name);
-        $isDynamicCall = ! $expr->class instanceof Name || $name === null;
+        $isDynamicCall = $expr->class instanceof Expr || $name === null;
         if ($isDynamicCall) {
             return null;
         }
@@ -199,7 +180,7 @@ final class TellDontAskReceiverFingerprint
             return (string) $integer;
         }
 
-        if ($value instanceof Expr\ClassConstFetch && $value->class instanceof Name
+        if ($value instanceof Expr\ClassConstFetch && ! $value->class instanceof Expr
             && $value->name instanceof Node\Identifier && strtolower($value->name->toString()) === 'class') {
             return ClassFactsExtractor::resolvedName($value->class)->toString().'::class';
         }
@@ -242,7 +223,7 @@ final class TellDontAskReceiverFingerprint
     {
         $method = $this->callName($call);
         $arguments = $this->receiverArguments($call);
-        if (! $call->class instanceof Name || $method === null || $arguments === null) {
+        if ($call->class instanceof Expr || $method === null || $arguments === null) {
             return null;
         }
 
@@ -285,7 +266,7 @@ final class TellDontAskReceiverFingerprint
             return is_string($binding) ? [$binding] : null;
         }
 
-        if ($expr instanceof ArrayDimFetch || $expr instanceof PropertyFetch) {
+        if ($expr instanceof ArrayDimFetch || $expr instanceof PropertyFetch || $expr instanceof NullsafePropertyFetch) {
             return $this->lookupBindings($expr, $attribute);
         }
 
@@ -301,7 +282,7 @@ final class TellDontAskReceiverFingerprint
      *
      * @return list<string>|null
      */
-    private function lookupBindings(ArrayDimFetch|PropertyFetch $expr, string $attribute): ?array
+    private function lookupBindings(ArrayDimFetch|PropertyFetch|NullsafePropertyFetch $expr, string $attribute): ?array
     {
         $base = $this->receiverBindings($expr->var, $expr instanceof ArrayDimFetch ? self::RECEIVER_BINDING : $attribute);
         if ($base === null) {
