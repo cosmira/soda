@@ -10,7 +10,6 @@ use Cosmira\Soda\Analysis\FileFacts;
 use PhpParser\Node;
 use PhpParser\Node\Expr;
 use PhpParser\Node\Stmt;
-use PhpParser\NodeFinder;
 
 final readonly class MethodOrderNodeScanner
 {
@@ -22,8 +21,12 @@ final readonly class MethodOrderNodeScanner
     public function scan(FileFacts $file): array
     {
         $out = [];
-        foreach ((new NodeFinder)->findInstanceOf($file->nodes, Stmt\ClassLike::class) as $class) {
-            $out[] = $this->analyseClass($class);
+        foreach ($this->nodes($file->nodes) as $node) {
+            if (! $node instanceof Stmt\ClassLike) {
+                continue;
+            }
+
+            $out[] = $this->analyseClass($node);
         }
 
         return $out;
@@ -101,13 +104,43 @@ final readonly class MethodOrderNodeScanner
      */
     private function possibleCalls(array $bodies): iterable
     {
-        foreach ((new NodeFinder)->findInstanceOf($bodies, Expr::class) as $call) {
+        $separateScope = static fn (Node $node): bool => $node instanceof Stmt\ClassLike || $node->getType() === 'Stmt_Function';
+        foreach ($this->nodes($bodies, $separateScope) as $call) {
             if (! $call instanceof Expr\Array_ && ! $call instanceof Expr\MethodCall
                 && ! $call instanceof Expr\NullsafeMethodCall && ! $call instanceof Expr\StaticCall) {
                 continue;
             }
 
             yield $call;
+        }
+    }
+
+    /**
+     * Traverse parser children in source order without following attached parent links.
+     *
+     * @param array<Node>                 $nodes
+     * @param (callable(Node): bool)|null $prune
+     *
+     * @return iterable<Node>
+     */
+    private function nodes(array $nodes, ?callable $prune = null): iterable
+    {
+        foreach ($nodes as $node) {
+            yield $node;
+            if ($prune !== null && $prune($node)) {
+                continue;
+            }
+
+            $keys = array_fill_keys($node->getSubNodeNames(), null);
+            $fields = array_replace($keys, array_intersect_key(get_object_vars($node), $keys));
+            $groups = array_map(
+                static fn (mixed $value): array => array_filter(is_array($value) ? $value : [$value], static fn (mixed $child): bool => $child instanceof Node),
+                $fields,
+            );
+
+            foreach ($groups as $children) {
+                yield from $this->nodes($children, $prune);
+            }
         }
     }
 
