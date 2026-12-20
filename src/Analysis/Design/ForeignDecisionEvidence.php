@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Cosmira\Soda\Analysis\Design;
 
+use Cosmira\Soda\Analysis\ClassFactsExtractor;
 use Cosmira\Soda\Analysis\ConditionExtractor;
 use PhpParser\Node;
 use PhpParser\Node\Expr;
@@ -119,7 +120,7 @@ trait ForeignDecisionEvidence
             return null;
         }
 
-        $owner = $expression->class->toString();
+        $owner = ClassFactsExtractor::resolvedName($expression->class)->toString();
 
         return $expression->name->toLowerString() === 'class'
             ? ['constant', $owner, 'class']

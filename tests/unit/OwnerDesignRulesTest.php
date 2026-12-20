@@ -89,6 +89,27 @@ final class OwnerDesignRulesTest extends TestCase
         }
     }
 
+    #[TestWith(['Article::OPEN'])]
+    #[TestWith(['Article::class'])]
+    public function testForeignDecisionConstantAliasesAreIndependentOfNodeReplacement(string $constant): void
+    {
+        $source = '<?php namespace App;
+            use Domain\Post as Article;
+            function review(Article $post): bool {
+                return $post->published && $post->status === '.$constant.';
+            }';
+        $parser = (new ParserFactory)->createForNewestSupportedVersion();
+        $decisions = [];
+        foreach ([true, false] as $replace) {
+            $resolver = new NameResolver(null, ['replaceNodes' => $replace]);
+            $nodes = (new NodeTraverser($resolver))->traverse($parser->parse($source));
+            $decisions[] = DesignEvidence::collect($nodes)['decisions'];
+        }
+
+        self::assertCount(1, $decisions[0]);
+        self::assertSame($decisions[0], $decisions[1]);
+    }
+
     public function testArgumentOrderSurvivesSparseParserKeys(): void
     {
         $nodes = (new ParserFactory)->createForNewestSupportedVersion()->parse('<?php
