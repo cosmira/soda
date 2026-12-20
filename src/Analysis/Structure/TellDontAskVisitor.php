@@ -149,7 +149,7 @@ final class TellDontAskVisitor extends FactVisitor
         $aliases = $index === null ? [] : $this->scopes[$index];
         $captures = null;
         if ($node instanceof Expr\Closure) {
-            $captures = [];
+            $captures = $node->static ? [] : ['$this' => true];
             foreach ($node->uses as $use) {
                 if ($use->byRef || ! is_string($use->var->name)) {
                     continue;

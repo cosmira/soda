@@ -775,6 +775,20 @@ PHP;
         self::assertCount($expected, $this->parseAndCollect($source));
     }
 
+    #[TestWith(['', 1])]
+    #[TestWith(['$this->service = $other;', 0])]
+    #[TestWith(['$this->cache = $other;', 1])]
+    public function testClosureRetainsTheOwnerPropertyVersionAtCreation(string $write, int $expected): void
+    {
+        $source = '<?php class Target { function run($other) {
+            $ready = $this->service->isReady(); '.$write.'
+            $run = function () use ($ready) { if ($ready) { $this->service->notify(); } };
+            $run();
+        } }';
+
+        self::assertCount($expected, $this->parseAndCollect($source));
+    }
+
     #[DataProvider('receiverIdentities')]
     public function testReceiverIdentity(string $question, string $command, int $expected): void
     {
