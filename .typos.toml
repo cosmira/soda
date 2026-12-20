@@ -2,6 +2,10 @@
 # Imported audit reports contain hashes and verbatim third-party source snippets.
 extend-exclude = ["docs/research/**/findings.json", "docs/research/**/resolved.json", "docs/research/**/*.jsonl"]
 
+[default]
+# PCRE's decimal-digit Unicode property.
+extend-ignore-re = ['\\p\{Nd\}']
+
 [default.extend-words]
 # PHP uses this spelling for objects implementing __invoke.
 invokable = "invokable"

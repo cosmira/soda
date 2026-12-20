@@ -16,6 +16,7 @@ Method suggestions also preserve unresolved ancestor contracts: an unavailable
 declaration does not establish that a public method name is free to change. A
 suggested name must not collide with another owned method, a concrete visible
 inherited method, a method in a known descendant, or an existing type in the same namespace.
+
 A known descendant override also keeps the original method name.
 A method named in a trait alias, visibility change, or precedence clause keeps
 its name when Soda can trace it to the declaring trait.

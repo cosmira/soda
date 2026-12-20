@@ -126,10 +126,10 @@ same class; arbitrary collaborator factories are not inferred.
 
 A computed call on `$this` can establish the same positional protocol for selected
 public or protected methods. Native concatenation and interpolation must contain
-literal text and an open segment. The name can be computed directly at the call,
-selected by an earlier assignment in the same statement list or a `for`
-initializer before a call in the loop body, or selected in the successful body
-of an unshadowed native `method_exists` guard. The guard must supply both
+literal text and an open segment. The name can be computed directly at the call. It can also come from an earlier
+assignment in the same statement list or a `for` initializer before a call in
+the loop body. The successful body of an unshadowed native `method_exists`
+guard can also establish the name. The guard must supply both
 `object_or_class` and `method` exactly once, by position or by name.
 
 Literal bounds do not require assumptions about embedded formatter APIs. Selected caller and callee trait

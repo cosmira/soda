@@ -84,7 +84,7 @@ final class QualityConfigTest extends TestCase
 
         try {
             $this->expectException(ConfigException::class);
-            $this->expectExceptionMessage($path);
+            $this->expectExceptionMessage('Config file not readable: '.realpath($dir.'/src').'/soda.php');
             (new ConfigLoader)->resolve([$dir.'/src']);
         } finally {
             unlink($path);
@@ -192,9 +192,9 @@ PHP
 
         try {
             $this->expectException(ConfigException::class);
-            $this->expectExceptionMessage('Multiple soda.php configs found');
-            $this->expectExceptionMessage($leftConfig);
-            $this->expectExceptionMessage($rightConfig);
+            $this->expectExceptionMessage(
+                'Multiple soda.php configs found. Use --config to choose one: '.realpath($left).'/soda.php, '.realpath($right).'/soda.php',
+            );
 
             (new ConfigLoader)->resolve([$left, $right]);
         } finally {

@@ -6,7 +6,9 @@
 
 ## Why
 
-A parameter is the documented name for the caller's input. Assigning to it (`$input = normalize($input)`, `$input ??= fallback()`, or incrementing it) makes the same name refer to two different values over time, which hides the original input and invites bugs when the function is edited. The rule keeps input bindings stable: return the result directly when the transformation is the last step. Give the result its own name when another step needs it. A narrow leading normalization of the same input is accepted by default. Comments and empty statements do not interrupt consecutive entry normalizations. This includes a leading `$column ??= defaultColumn()` when the caller can omit the parameter and it defaults to `null`. Set `allowInputNormalization: false` to report that assignment too. By-reference parameters and object/array mutation (`$input->value = 1`, `$input[0] = 1`) are not rebinding and are not reported.
+A parameter is the documented name for the caller's input. Assigning to it (`$input = normalize($input)`, `$input ??= fallback()`, or incrementing it) makes the same name refer to two different values over time, which hides the original input and invites bugs when the function is edited.
+
+The rule keeps input bindings stable: return the result directly when the transformation is the last step. Give the result its own name when another step needs it. A narrow leading normalization of the same input is accepted by default. Comments and empty statements do not interrupt consecutive entry normalizations. This includes a leading `$column ??= defaultColumn()` when the caller can omit the parameter and it defaults to `null`. Set `allowInputNormalization: false` to report that assignment too. By-reference parameters and object/array mutation (`$input->value = 1`, `$input[0] = 1`) are not rebinding and are not reported.
 
 In a property setter, PHP supplies `$value` when the setter omits its parameter. The same rules apply to that input and to an explicitly named parameter.
 

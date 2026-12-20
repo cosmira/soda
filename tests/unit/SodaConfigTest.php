@@ -180,7 +180,7 @@ PHP);
     #[TestWith(['rule("MissingRule")', InvalidArgumentException::class])]
     #[TestWith(['rule(\Cosmira\Soda\Rules\Structure\MaxArguments::class)', ConfigException::class])]
     #[TestWith(['withPaths([""])', InvalidArgumentException::class])]
-    #[TestWith(['with(\Cosmira\Soda\Config\RuleCatalog::checks("complexitiy"))', ConfigException::class])]
+    #[TestWith(['with(\Cosmira\Soda\Config\RuleCatalog::checks("physical_complexity"))', ConfigException::class])]
     public function testInvalidConfigIdentifiesTheFileAndPreservesTheCause(string $call, string $cause): void
     {
         $path = sys_get_temp_dir().'/soda-invalid-'.uniqid().'.php';
