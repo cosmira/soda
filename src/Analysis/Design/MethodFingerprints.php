@@ -125,7 +125,7 @@ final class MethodFingerprints
 
             $attributes = $node->getAttributes();
             if ($kind === 'Scalar_String' && ($attributes['parent'] ?? null) instanceof Node
-                && in_array($attributes['parent']->getType(), ['Expr_PropertyFetch', 'Expr_NullsafePropertyFetch'], true)) {
+                && in_array($attributes['parent']->getType(), self::INSTANCE_MEMBER_TYPES, true)) {
                 $kind = 'Identifier';
             }
 

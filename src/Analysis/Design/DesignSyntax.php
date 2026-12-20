@@ -18,6 +18,13 @@ use PhpParser\Node\Stmt;
 trait DesignSyntax
 {
     /**
+     * These operators share name syntax while retaining distinct receiver semantics.
+     */
+    private const INSTANCE_MEMBER_TYPES = [
+        'Expr_PropertyFetch', 'Expr_MethodCall', 'Expr_NullsafePropertyFetch', 'Expr_NullsafeMethodCall',
+    ];
+
+    /**
      * Walk only the current lexical body, leaving nested scopes independent.
      *
      * @param Node[] $nodes
@@ -80,7 +87,7 @@ trait DesignSyntax
     {
         $keys = array_fill_keys($node->getSubNodeNames(), null);
         $fields = array_replace($keys, array_intersect_key(get_object_vars($node), $keys));
-        $member = in_array($node->getType(), ['Expr_PropertyFetch', 'Expr_MethodCall', 'Expr_NullsafePropertyFetch', 'Expr_NullsafeMethodCall'], true);
+        $member = in_array($node->getType(), self::INSTANCE_MEMBER_TYPES, true);
         if ($slots !== null && $member && ($fields['name'] ?? null) instanceof Node && ! array_key_exists(spl_object_id($fields['name']), $slots)) {
             $name = $fields['name'];
             $fields['name'] = $this->memberName($name) ?? $name;

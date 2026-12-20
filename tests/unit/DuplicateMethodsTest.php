@@ -277,7 +277,10 @@ final class DuplicateMethodsTest extends TestCase
         self::assertCount(1, (new Runner)->check($files, [new DuplicateMethods])->violations);
     }
 
-    public function testAdaptsRelationsUsedAsReceivers(): void
+    #[TestWith(['->articles', '->books'])]
+    #[TestWith(['->articles', '->{"books"}'])]
+    #[TestWith(['?->articles', '?->{"books"}'])]
+    public function testAdaptsRelationsUsedAsReceivers(string $first, string $second): void
     {
         $source = <<<'PHP'
             function detach($owner) {
@@ -289,7 +292,10 @@ final class DuplicateMethodsTest extends TestCase
                 }
             }
             PHP;
-        $files = $this->files(['Articles' => $source, 'Books' => str_replace('articles', 'books', $source)]);
+        $files = $this->files([
+            'Articles' => str_replace('->articles', $first, $source),
+            'Books'    => str_replace('->articles', $second, $source),
+        ]);
         self::assertCount(1, (new Runner)->check($files, [new DuplicateMethods])->violations);
         self::assertTrue((new Runner)->check($files, [new DuplicateMethods(similarity: 100)])->isPassing());
     }

@@ -59,10 +59,7 @@ trait MethodVariants
             }
 
             $names += $this->fieldNames($node);
-            $source = $this->receiverSource($node, $sources);
-            if ($source instanceof Node\Identifier) {
-                $names[spl_object_id($source)] = $source->toString();
-            }
+            $names += $this->relationName($node, $sources);
         }
 
         return $names;
@@ -104,23 +101,33 @@ trait MethodVariants
      * that expression still read the previous value of the receiver.
      *
      * @param array<string, list<Expr>> $sources
+     *
+     * @return array<int, string>
      */
-    private function receiverSource(Expr\MethodCall|Expr\NullsafeMethodCall $call, array $sources): ?Node\Identifier
+    private function relationName(Expr\MethodCall|Expr\NullsafeMethodCall $call, array $sources): array
     {
         $name = $this->localName($call->var);
         if ($name === null) {
-            return null;
+            return [];
         }
 
         $values = $sources[$name] ?? [];
         for ($index = count($values) - 1; array_key_exists($index, $values); $index--) {
             $source = $values[$index];
-            if ($source->getEndFilePos() < $call->getStartFilePos()) {
-                return $this->isInstanceCall($source) && $source->name instanceof Node\Identifier ? $source->name : null;
+            if ($source->getEndFilePos() >= $call->getStartFilePos()) {
+                continue;
             }
+
+            if (! $this->isInstanceCall($source)) {
+                return [];
+            }
+
+            $relation = $this->memberName($source->name);
+
+            return $relation === null ? [] : [spl_object_id($source->name) => $relation];
         }
 
-        return null;
+        return [];
     }
 
     /**
