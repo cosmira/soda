@@ -17,6 +17,11 @@ use PhpParser\Node\Stmt;
 trait MethodVariants
 {
     /**
+     * Only literal member names can identify adaptable fields.
+     */
+    abstract private function memberName(Node $name): ?string;
+
+    /**
      * Both operators expose a receiver. The syntax key keeps them distinct.
      *
      * @phpstan-assert-if-true Expr\MethodCall|Expr\NullsafeMethodCall $node
@@ -129,11 +134,15 @@ trait MethodVariants
         $arguments = array_values($call->args);
         foreach ($arguments as $index => $argument) {
             $value = $argument instanceof Node\Arg ? $argument->value : null;
-            if ((! $value instanceof Expr\PropertyFetch && ! $value instanceof Expr\NullsafePropertyFetch) || ! $value->name instanceof Node\Identifier) {
+            if (! $value instanceof Expr\PropertyFetch && ! $value instanceof Expr\NullsafePropertyFetch) {
                 continue;
             }
 
-            $property = $value->name->toString();
+            $property = $this->memberName($value->name);
+            if ($property === null) {
+                continue;
+            }
+
             $names[spl_object_id($value->name)] = $property;
             $previous = $arguments[$index - 1] ?? null;
             $key = $previous instanceof Node\Arg ? $previous->value : null;

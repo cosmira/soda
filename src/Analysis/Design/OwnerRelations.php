@@ -71,7 +71,7 @@ trait OwnerRelations
         }
 
         $receiver = $node->var instanceof Expr\Variable ? $node->var->name : null;
-        $name = $this->memberName($node);
+        $name = $this->memberName($node->name);
         if (! is_string($receiver) || $name === null) {
             $relations['unknown'] = true;
 

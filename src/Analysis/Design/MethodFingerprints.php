@@ -123,6 +123,12 @@ final class MethodFingerprints
                 $kind = 'NullableType';
             }
 
+            $attributes = $node->getAttributes();
+            if ($kind === 'Scalar_String' && ($attributes['parent'] ?? null) instanceof Node
+                && in_array($attributes['parent']->getType(), ['Expr_PropertyFetch', 'Expr_NullsafePropertyFetch'], true)) {
+                $kind = 'Identifier';
+            }
+
             $slots[$id] = $kind;
         }
 

@@ -80,8 +80,10 @@ trait DesignSyntax
     {
         $keys = array_fill_keys($node->getSubNodeNames(), null);
         $fields = array_replace($keys, array_intersect_key(get_object_vars($node), $keys));
-        if ($slots !== null && $this->isMemberAccess($node) && ! array_key_exists(spl_object_id($node->name), $slots)) {
-            $fields['name'] = $this->memberName($node) ?? $node->name;
+        $member = in_array($node->getType(), ['Expr_PropertyFetch', 'Expr_MethodCall', 'Expr_NullsafePropertyFetch', 'Expr_NullsafeMethodCall'], true);
+        if ($slots !== null && $member && ($fields['name'] ?? null) instanceof Node && ! array_key_exists(spl_object_id($fields['name']), $slots)) {
+            $name = $fields['name'];
+            $fields['name'] = $this->memberName($name) ?? $name;
         }
 
         return $fields;
@@ -165,20 +167,21 @@ trait DesignSyntax
             return null;
         }
 
-        return $this->memberName($expression);
+        return $this->memberName($expression->name);
     }
 
     /**
      * Only a literal PHP identifier can refer to a declared field or method.
      */
-    private function memberName(Expr\PropertyFetch|Expr\MethodCall $member): ?string
+    private function memberName(Node $name): ?string
     {
-        $name = $member->name;
         if ($name instanceof Node\Scalar\String_ && preg_match('/^[a-zA-Z_\x80-\xff][a-zA-Z0-9_\x80-\xff]*$/D', $name->value)) {
             return $name->value;
         }
 
-        return $name instanceof Expr ? null : $name->toString();
+        $fields = get_object_vars($name);
+
+        return $name->getType() === 'Identifier' && is_string($fields['name'] ?? null) ? $fields['name'] : null;
     }
 
     /**

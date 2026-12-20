@@ -225,12 +225,28 @@ final class DuplicateMethodsTest extends TestCase
         self::assertTrue((new Runner)->check($files, [new DuplicateMethods(similarity: 1)])->isPassing());
     }
 
-    public function testNullsafeFieldsRemainAdaptableWithoutChangingTheOperator(): void
+    public function testBracedNullsafeNamesMatchOrdinaryIdentifiers(): void
     {
         $source = str_replace(['$item->where', '$this->user_id'], ['$item?->where', '$item?->user_id'], self::LOOKUP);
         $files = $this->files([
             'Users'    => $source,
-            'Teams'    => str_replace('user_id', 'team_id', $source),
+            'Braced'   => str_replace(['?->where', '?->user_id'], ['?->{"where"}', '?->{"user_id"}'], $source),
+            'Required' => str_replace('?->', '->', $source),
+        ]);
+
+        $findings = (new Runner)->check($files, [new DuplicateMethods(similarity: 100)])->violations;
+
+        self::assertSame(['Braced'], $findings->pluck('class')->all());
+    }
+
+    #[TestWith(['?->team_id'])]
+    #[TestWith(['?->{"team_id"}'])]
+    public function testNullsafeFieldsRemainAdaptableWithoutChangingTheOperator(string $field): void
+    {
+        $source = str_replace(['$item->where', '$this->user_id'], ['$item?->where', '$item?->user_id'], self::LOOKUP);
+        $files = $this->files([
+            'Users'    => $source,
+            'Teams'    => str_replace(['?->user_id', "'user_id'"], [$field, "'team_id'"], $source),
             'Required' => str_replace('?->', '->', $source),
         ]);
 
