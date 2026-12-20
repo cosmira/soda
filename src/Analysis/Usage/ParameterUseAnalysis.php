@@ -819,7 +819,7 @@ final readonly class ParameterUseAnalysis
     }
 
     /**
-     * A bare variable statement has no consumer.
+     * Discarding a variable value still evaluates a computed name.
      *
      * @param State $state
      *
@@ -840,7 +840,7 @@ final readonly class ParameterUseAnalysis
         $fields = get_object_vars($node);
         foreach ($node->getSubNodeNames() as $field) {
             $children = $this->operands($fields[$field] ?? null);
-            if ($type === 'Stmt_Expression' && ($children[0] ?? null)?->getType() === self::VARIABLE) {
+            if ($type === 'Stmt_Expression' && $children !== [] && $this->hasFixedName($children[0])) {
                 continue;
             }
 

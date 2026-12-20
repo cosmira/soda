@@ -485,6 +485,10 @@ final class NoUnusedParametersTest extends TestCase
         yield 'empty loop retains original input' => ['foreach (rows() as $input) {} return $input;', 0];
         yield 'iterable assignment runs even for empty loop' => ['foreach (($input = rows()) as $row) {} return $input;', 1];
         yield 'nested foreach destructuring' => ['foreach (rows() as [[$input]]) { echo $input; }', 1];
+        yield 'bare variable does not use its value' => ['$input;', 1];
+        yield 'bare literal variable does not use its value' => ['${"input"};', 1];
+        yield 'discarded variable lookup still evaluates its name' => ['$$input;', 0];
+        yield 'discarded variable lookup can read the replaced name' => ['$input = "other"; $$input;', 1];
         yield 'literal variable name reads the parameter' => ['return ${"input"};', 0];
         yield 'literal variable name overwrites the parameter' => ['${"input"} = 1; return $input;', 1];
         yield 'literal variable name unsets the parameter' => ['unset(${"input"}); return isset($input);', 1];
