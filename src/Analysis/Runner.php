@@ -14,35 +14,11 @@ use PhpParser\Error;
 class Runner
 {
     /**
-     * Paths where class metrics use only the class body.
-     *
-     * @var list<non-empty-string>
-     */
-    private array $classBodyPaths = [];
-
-    /**
      * Supply the PHP fact collector used for this analysis run.
      *
      * @param FactCollector $collector Collects file and project facts requested by the selected checks.
      */
     public function __construct(private readonly FactCollector $collector = new FactCollector()) {}
-
-    /**
-     * Scope class metric settings to one run without changing an injected runner.
-     *
-     * @param list<non-empty-string> $paths Paths and filename masks.
-     */
-    public function withClassBodyPaths(array $paths): static
-    {
-        if ($paths === $this->classBodyPaths) {
-            return $this;
-        }
-
-        $runner = clone $this;
-        $runner->classBodyPaths = $paths;
-
-        return $runner;
-    }
 
     /**
      * Execute configured rules over each parsed file, then the scalar project facts.
@@ -144,7 +120,7 @@ class Runner
      */
     private function analyseProject(array $checks, ProjectFacts $project): array
     {
-        $project->resolveClasses($this->classBodyPaths);
+        $project->resolveClasses();
         $violations = [];
         $research = [];
         foreach ($checks as $check) {

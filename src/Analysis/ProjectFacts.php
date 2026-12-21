@@ -8,7 +8,6 @@ use Cosmira\Soda\Analysis\Architecture\Cohesion;
 use Cosmira\Soda\Analysis\Composition\BehaviorComposition;
 use Cosmira\Soda\Analysis\Dependencies\ExternalParameterContracts;
 use Cosmira\Soda\Support\ConfigException;
-use Cosmira\Soda\Support\FnmatchPathExclusion;
 
 /**
  * @phpstan-import-type SignatureType from Cohesion
@@ -24,19 +23,6 @@ final class ProjectFacts
      * @var array<string, FileMetrics>
      */
     public array $files = [];
-
-    /**
-     * Paths where class size limits apply only to declarations in the source file.
-     */
-    private ?FnmatchPathExclusion $classBodies = null;
-
-    /**
-     * Determine whether a class contributes only its own declarations to size checks.
-     */
-    public function shouldMeasureBodyOnly(string $file): bool
-    {
-        return $this->classBodies?->isExcludedPath($file) ?? false;
-    }
 
     /**
      * Retain only scalar/array facts; do not keep the file source or AST.
@@ -123,13 +109,10 @@ final class ProjectFacts
     /**
      * Resolve inherited and trait-composed surfaces after all files are known.
      *
-     * @param list<non-empty-string> $classBodyPaths
-     *
      * @throws ConfigException
      */
-    public function resolveClasses(array $classBodyPaths = []): void
+    public function resolveClasses(): void
     {
-        $this->classBodies = new FnmatchPathExclusion($classBodyPaths, $classBodyPaths);
         $this->resolveModeSelections();
         $types = [];
         $interfaceParents = [];
@@ -144,7 +127,7 @@ final class ProjectFacts
 
         $publicMethods = $this->publicMethodCounts($types);
         foreach ($this->files as $file => $data) {
-            $data['classes'] = $this->resolveFileClasses($file, $data['classes'], $types, $interfaceParents, $publicMethods);
+            $data['classes'] = $this->resolveFileClasses($data['classes'], $types, $interfaceParents, $publicMethods);
             $this->files[$file] = $data;
         }
 
@@ -161,14 +144,12 @@ final class ProjectFacts
      *
      * @return array<string, ClassFacts>
      */
-    private function resolveFileClasses(string $file, array $classes, array $types, array $interfaceParents, array $publicMethods): array
+    private function resolveFileClasses(array $classes, array $types, array $interfaceParents, array $publicMethods): array
     {
         foreach ($classes as $class => $row) {
             $key = strtolower($class);
             $declaration = $types[$key] ?? [];
-            if ($this->shouldMeasureBodyOnly($file) && $row['kind'] === 'class' && isset($row['public_method_names'])) {
-                $row['public_methods'] = count($row['public_method_names']);
-            } elseif (array_key_exists($key, $publicMethods)) {
+            if (array_key_exists($key, $publicMethods)) {
                 $row['public_methods'] = $publicMethods[$key];
             }
 

@@ -41,9 +41,7 @@ final class MaxEffectiveClassLength extends Check
                 yield new Violation(
                     rule: $this->id(), file: $class['file'],
                     value: $class['loc'], threshold: $this->limit, class: $class['name'], line: $class['line'],
-                    message: $project->shouldMeasureBodyOnly($class['file'])
-                        ? $class['loc'].' source lines in the class body.'
-                        : 'Class source lines including traits: '.$class['loc'].'. Keep the whole owning class within its limit.',
+                    message: 'Class source lines including traits: '.$class['loc'].'. Keep the whole owning class within its limit.',
                 );
             }
         }

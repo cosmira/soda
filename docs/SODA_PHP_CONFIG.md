@@ -5,7 +5,6 @@
 - [Paths](#paths)
 - [Rules](#rules)
 - [Exclusions](#exclusions)
-- [Class bodies](#class-bodies)
 - [Per-rule exclusions](#per-rule-exclusions)
 - [Custom rules](#custom-rules)
 
@@ -170,7 +169,7 @@ Empty `--exclude` entries are ignored. Paths, glob masks and candidate names
 must contain no null bytes and use fewer than `PHP_MAXPATHLEN` bytes, including
 any directory added when resolving a relative mask.
 
-Each call to `withPaths()`, `exclude()`, `measureClassBodiesIn()` or `with()` validates the whole batch
+Each call to `withPaths()`, `exclude()` or `with()` validates the whole batch
 before adding entries. A rejected batch leaves earlier calls intact.
 
 Relative exclusions expand against each source root. Absolute exclusions apply
@@ -184,33 +183,6 @@ similar names. Repeated `exclude()` calls add exclusions.
 
 If exclusions remove every source file, Soda reports `No files found to scan`
 and exits with status `1`.
-
-## Class bodies
-
-By default, Soda counts trait code in each class that uses it. The public
-method count also includes methods inherited from parents in the scan.
-
-To limit models by the code you write in each class, use one path mask:
-
-```php
-<?php
-
-use Cosmira\Soda\Config\RuleCatalog;
-use Cosmira\Soda\Config\Soda;
-
-return Soda::configure()
-    ->withPaths([__DIR__.'/app'])
-    ->measureClassBodiesIn([__DIR__.'/app/Models/*.php'])
-    ->with(RuleCatalog::standard());
-```
-
-For matching classes, `MaxEffectiveClassLength` counts lines in the class body,
-`MaxEffectiveMethodsPerClass` counts its concrete methods and `MaxPublicMethods`
-counts its declared public methods. Overrides count. Imported methods, including
-trait aliases, and inherited methods add nothing to these totals.
-
-The same limits still apply. Classes outside the mask keep their full counts,
-even when they extend a matching class. Other rules keep their usual behavior.
 
 ## Per-rule exclusions
 

@@ -81,6 +81,7 @@ final class RuleCatalogTest extends TestCase
             'multiline_property_phpdoc',
             'multiline_constant_phpdoc',
             'prefer_enum_for_public_constants',
+            'max_declared_public_methods',
             'max_properties_per_class',
             'max_arguments',
             'no_boolean_parameters',

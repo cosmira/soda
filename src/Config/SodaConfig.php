@@ -49,13 +49,6 @@ final class SodaConfig
     private array $excludedPaths = [];
 
     /**
-     * Source paths where size limits apply to the class body alone.
-     *
-     * @var list<non-empty-string>
-     */
-    private array $classBodyPaths = [];
-
-    /**
      * Register a single rule checker by class name.
      *
      * Prefer {@see with()} with an instance when the rule needs constructor args.
@@ -181,28 +174,6 @@ final class SodaConfig
     public function paths(): array
     {
         return $this->paths;
-    }
-
-    /**
-     * Measure only declarations inside matching classes, including overrides.
-     *
-     * @param list<non-empty-string> $paths
-     */
-    public function measureClassBodiesIn(array $paths): self
-    {
-        array_push($this->classBodyPaths, ...$this->validatedPaths($paths));
-
-        return $this;
-    }
-
-    /**
-     * Return the paths where class metrics use declarations alone.
-     *
-     * @return list<non-empty-string>
-     */
-    public function classBodyPaths(): array
-    {
-        return $this->classBodyPaths;
     }
 
     /**

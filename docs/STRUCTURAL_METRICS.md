@@ -170,6 +170,10 @@ Limits the number of properties declared in a single class. Read [examples, opti
 
 Reports classes declaring more than two public constants and recommends an enum. Read [examples and analysis boundaries](rules/prefer_enum_for_public_constants.md).
 
+### max_declared_public_methods
+
+Limits public methods declared in each class or trait, including overrides and abstract declarations. Read [examples and configuration](rules/max_declared_public_methods.md).
+
 ### max_public_methods
 
 Limits the number of public methods a class exposes, including inherited and trait-composed ones. Read [examples, options, and analysis boundaries](rules/max_public_methods.md).

@@ -13,7 +13,6 @@ declare(strict_types=1);
 namespace Cosmira\Soda\Commands;
 
 use Cosmira\Soda\Analysis\Runner;
-use Cosmira\Soda\Analyzer;
 use Cosmira\Soda\Application;
 use Cosmira\Soda\Reporting\QualityResult;
 use Illuminate\Console\Application as ConsoleApplication;
@@ -661,43 +660,6 @@ PHP);
             if (is_file($counter)) {
                 unlink($counter);
             }
-            $this->cleanupMinimalConfiguredProject($project);
-        }
-    }
-
-    public function testClassBodyPathsApplyToTheCommandAndTheAnalyzer(): void
-    {
-        $project = $this->minimalConfiguredProject('soda-class-bodies');
-        file_put_contents($project['php'], <<<'PHP'
-<?php
-namespace App;
-trait Shared { function read() {} function write() {} }
-class Base { function find() {} }
-class Record extends Base { use Shared; function save() {} }
-PHP);
-        file_put_contents($project['soda'], <<<'PHP'
-<?php
-use Cosmira\Soda\Config\Soda;
-use Cosmira\Soda\Rules\Structure\{MaxEffectiveClassLength, MaxEffectiveMethodsPerClass, MaxPublicMethods};
-
-return Soda::configure()
-    ->measureClassBodiesIn([__DIR__.'/*.php'])
-    ->with([new MaxEffectiveClassLength(2), new MaxEffectiveMethodsPerClass(2), new MaxPublicMethods(2)]);
-PHP);
-
-        try {
-            $result = Analyzer::file($project['php'])->config($project['soda'])->analyze();
-            self::assertTrue($result->isPassing());
-
-            $container = new Application;
-            $artisan = new ConsoleApplication($container, new Dispatcher($container), '8.0');
-            $artisan->setAutoExit(false);
-            $artisan->add($container->make(QualityCommand::class));
-            $input = new ArrayInput(['command' => 'quality', 'path' => [$project['dir']], '--config' => $project['soda']]);
-            $output = new BufferedOutput;
-            $exit = $artisan->run($input, new OutputStyle($input, $output));
-            self::assertSame(0, $exit, $output->fetch());
-        } finally {
             $this->cleanupMinimalConfiguredProject($project);
         }
     }

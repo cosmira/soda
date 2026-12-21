@@ -44,9 +44,7 @@ final class MaxEffectiveMethodsPerClass extends Check
             yield new Violation(
                 rule: $this->id(), file: $class['file'],
                 value: $class['methods'], threshold: $this->limit, class: $class['name'], line: $class['line'],
-                message: $project->shouldMeasureBodyOnly($class['file'])
-                    ? $class['methods'].' methods declared in the class body.'
-                    : 'Effective methods including traits: '.$class['methods'].'. Keep the whole owning class within its limit.',
+                message: 'Effective methods including traits: '.$class['methods'].'. Keep the whole owning class within its limit.',
             );
         }
     }

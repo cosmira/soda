@@ -166,6 +166,7 @@ for `RuleCatalog::checks()`. Its sections are `structural`, `complexity`, and
 | [max_classes_per_namespace](max_classes_per_namespace.md) | Classes per namespace | yes | yes |
 | [max_classes_per_project](max_classes_per_project.md) | Classes per project | yes | yes |
 | [max_commented_out_code_lines](max_commented_out_code_lines.md) | Commented-out code lines | yes | yes |
+| [max_declared_public_methods](max_declared_public_methods.md) | Declared public methods | no | yes |
 | [max_delegation_depth](max_delegation_depth.md) | Delegation depth | yes | yes |
 | [max_dependencies](max_dependencies.md) | Dependencies | yes | yes |
 | [max_effective_class_length](max_effective_class_length.md) | Source lines including traits | yes | yes |

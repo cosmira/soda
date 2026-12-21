@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+## 3.0.148 - 2026-12-21
+
+- Add the optional `MaxDeclaredPublicMethods` rule. It counts public methods declared in each class or trait, including overrides.
+- **Breaking change**. Remove `measureClassBodiesIn()` from 3.0.147. Use `MaxClassLength`, `MaxMethodsPerClass` and `MaxDeclaredPublicMethods` for declaration limits. Apply path exclusions to the corresponding effective rules where needed.
+
 ## 3.0.147 - 2026-12-21
 
 - Add `measureClassBodiesIn()` to apply class size limits to declared code for selected paths.

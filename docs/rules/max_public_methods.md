@@ -55,8 +55,6 @@ final class InvoiceService
 
 ## Configuration
 
-Use [`measureClassBodiesIn()`](../SODA_PHP_CONFIG.md#class-bodies) to count only code declared in matching classes.
-
 ```php
 use Cosmira\Soda\Config\Soda;
 use Cosmira\Soda\Rules\Structure\MaxPublicMethods;
@@ -70,6 +68,7 @@ return Soda::configure()
 
 ## Related rules
 
+- [max_declared_public_methods](max_declared_public_methods.md) counts public methods declared directly in the class or trait.
 - [max_methods_per_class](max_methods_per_class.md) — bounds the whole declared surface, public and private.
 - [max_effective_methods_per_class](max_effective_methods_per_class.md) — counts the composed surface including trait methods.
 - [unused_methods](unused_methods.md) — flags public methods that no caller actually uses.

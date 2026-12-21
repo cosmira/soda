@@ -96,18 +96,6 @@ final class SodaConfigTest extends TestCase
         $this->assertSame(['src/', 'tests/'], $soda->paths());
     }
 
-    public function testClassBodyPathsAccumulateWithoutKeepingInvalidBatches(): void
-    {
-        $config = Soda::configure()->measureClassBodiesIn(['Models/*.php'])->measureClassBodiesIn(['Actions/*.php']);
-
-        try {
-            $config->measureClassBodiesIn(['Jobs/*.php', '']);
-            self::fail('An empty path must be rejected.');
-        } catch (InvalidArgumentException) {
-            self::assertSame(['Models/*.php', 'Actions/*.php'], $config->classBodyPaths());
-        }
-    }
-
     public function testExcludeAccumulatesPathsAndIsChainable(): void
     {
         $config = Soda::configure();

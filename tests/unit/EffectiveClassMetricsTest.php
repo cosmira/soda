@@ -9,37 +9,11 @@ use Cosmira\Soda\Analysis\FactCollector;
 use Cosmira\Soda\Analysis\ProjectFacts;
 use Cosmira\Soda\Rules\Structure\MaxEffectiveClassLength;
 use Cosmira\Soda\Rules\Structure\MaxEffectiveMethodsPerClass;
-use Cosmira\Soda\Rules\Structure\MaxPublicMethods;
 use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
 
 final class EffectiveClassMetricsTest extends TestCase
 {
-    public function testClassBodiesCountOverridesAndLeaveOtherClassesComposed(): void
-    {
-        $project = $this->project([
-            '<?php trait Logs { function read() {} function write() {} }',
-            '<?php class Base { function find() {} }',
-            '<?php class Record extends Base {
-                use Logs { write as log; }
-                function read() {}
-                function save() {}
-            }',
-            '<?php class Child extends Record { use Logs; function search() {} }',
-        ]);
-        $record = array_keys($project->files)[2];
-        $project->resolveClasses([$record]);
-
-        $public = collect([...(new MaxPublicMethods(1))->checkProject($project)])->pluck('value', 'class');
-        self::assertSame(['Logs' => 2, 'Record' => 2, 'Child' => 6], $public->all());
-        $methods = collect([...(new MaxEffectiveMethodsPerClass(1))->checkProject($project)])->keyBy('class');
-        self::assertSame(['Record' => 2, 'Child' => 3], $methods->pluck('value', 'class')->all());
-        self::assertStringContainsString('class body', $methods['Record']->message);
-        $lines = collect([...(new MaxEffectiveClassLength(1))->checkProject($project)])->keyBy('class');
-        self::assertSame(['Record' => 5, 'Child' => 2], $lines->pluck('value', 'class')->all());
-        self::assertStringContainsString('class body', $lines['Record']->message);
-    }
-
     public function testBothBranchesCanAliasTheSameTraitMethod(): void
     {
         $project = $this->project([

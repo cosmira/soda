@@ -17,6 +17,7 @@ use Cosmira\Soda\Config\RuleCatalog;
 use Cosmira\Soda\Reporting\QualityResult;
 use Cosmira\Soda\Rules\Complexity\MaxCognitiveComplexity;
 use Cosmira\Soda\Rules\Complexity\MaxReturnStatements;
+use Cosmira\Soda\Rules\Structure\MaxDeclaredPublicMethods;
 use Cosmira\Soda\Rules\Structure\MaxMethodsPerClass;
 use Cosmira\Soda\Tests\CheckFixture;
 use Cosmira\Soda\Tests\FiveRuleFixture;
@@ -26,6 +27,29 @@ use PHPUnit\Framework\TestCase;
 
 final class NamedMetricRulesTest extends TestCase
 {
+    #[TestWith([1, ['Invoice' => 2]])]
+    #[TestWith([2, []])]
+    #[TestWith([0, []])]
+    public function testDeclaredPublicMethodsCountOverridesButSkipInheritedAndImportedMethods(int $limit, array $expected): void
+    {
+        $issues = FiveRuleFixture::findings(new MaxDeclaredPublicMethods($limit), <<<'PHP'
+            <?php
+            trait Logs { public function log() {} }
+            class Record { public function save() {} }
+            abstract class Invoice extends Record
+            {
+                use Logs { log as audit; }
+                public function save() {}
+                abstract public function total();
+                protected function validate() {}
+                private function format() {}
+            }
+            class Receipt extends Record { use Logs; }
+            PHP);
+
+        self::assertSame($expected, array_column($issues, 'value', 'class'));
+    }
+
     #[TestWith(['trait'])]
     #[TestWith(['abstract class'])]
     public function testDeclaredMethodsIncludeAbstractRequirements(string $kind): void
@@ -47,6 +71,7 @@ final class NamedMetricRulesTest extends TestCase
     #[TestWith(['max_class_length', 3])]
     #[TestWith(['max_properties_per_class', 3])]
     #[TestWith(['max_methods_per_class', 3])]
+    #[TestWith(['max_declared_public_methods', 3])]
     #[TestWith(['max_public_methods', 3])]
     #[TestWith(['max_interfaces_per_class', 3])]
     #[TestWith(['max_traits_per_class', 3])]

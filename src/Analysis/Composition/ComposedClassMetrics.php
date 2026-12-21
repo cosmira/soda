@@ -42,15 +42,6 @@ final class ComposedClassMetrics
                 continue;
             }
 
-            if ($project->shouldMeasureBodyOnly($file)) {
-                $result[] = [
-                    'name'    => $class, 'file' => $file, 'line' => $type['line'],
-                    'methods' => $type['methods'], 'loc' => $type['loc'],
-                ];
-
-                continue;
-            }
-
             $surface = $this->surface($name, $types, $cache);
             $result[] = [
                 'name'    => $class, 'file' => $file, 'line' => $type['line'],

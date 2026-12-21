@@ -45,8 +45,6 @@ final class ReportExporter
 
 ## Configuration
 
-Use [`measureClassBodiesIn()`](../SODA_PHP_CONFIG.md#class-bodies) to count only code declared in matching classes.
-
 ```php
 use Cosmira\Soda\Config\Soda;
 use Cosmira\Soda\Rules\Structure\MaxEffectiveClassLength;
