@@ -52,6 +52,6 @@ final class QualityAnalysisBuilder
     {
         $config = (new ConfigLoader)->resolve($this->paths, $this->configPath);
 
-        return (new Runner)->withSharedTraits($config->sharedTraits())->check($this->paths, $config->checks());
+        return (new Runner)->withClassBodyPaths($config->classBodyPaths())->check($this->paths, $config->checks());
     }
 }

@@ -665,15 +665,15 @@ PHP);
         }
     }
 
-    public function testSharedTraitsCountAtTheirDeclarationInBothEntryPoints(): void
+    public function testClassBodyPathsApplyToTheCommandAndTheAnalyzer(): void
     {
-        $project = $this->minimalConfiguredProject('soda-shared-traits');
+        $project = $this->minimalConfiguredProject('soda-class-bodies');
         file_put_contents($project['php'], <<<'PHP'
 <?php
 namespace App;
 trait Shared { function read() {} function write() {} }
-trait Local { use Shared; function find() {} }
-class Record { use Local; function save() {} }
+class Base { function find() {} }
+class Record extends Base { use Shared; function save() {} }
 PHP);
         file_put_contents($project['soda'], <<<'PHP'
 <?php
@@ -681,7 +681,7 @@ use Cosmira\Soda\Config\Soda;
 use Cosmira\Soda\Rules\Structure\{MaxEffectiveClassLength, MaxEffectiveMethodsPerClass, MaxPublicMethods};
 
 return Soda::configure()
-    ->withSharedTraits([App\Shared::class])
+    ->measureClassBodiesIn([__DIR__.'/*.php'])
     ->with([new MaxEffectiveClassLength(2), new MaxEffectiveMethodsPerClass(2), new MaxPublicMethods(2)]);
 PHP);
 

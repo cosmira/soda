@@ -49,11 +49,11 @@ final class SodaConfig
     private array $excludedPaths = [];
 
     /**
-     * Traits measured at their declaration instead of in every consumer.
+     * Source paths where size limits apply to the class body alone.
      *
      * @var list<non-empty-string>
      */
-    private array $sharedTraits = [];
+    private array $classBodyPaths = [];
 
     /**
      * Register a single rule checker by class name.
@@ -184,33 +184,25 @@ final class SodaConfig
     }
 
     /**
-     * Count shared behavior once without excluding its consumers from class metrics.
+     * Measure only declarations inside matching classes, including overrides.
      *
-     * @param array<non-empty-string> $traits Fully qualified trait names.
+     * @param list<non-empty-string> $paths
      */
-    public function withSharedTraits(array $traits): self
+    public function measureClassBodiesIn(array $paths): self
     {
-        foreach ($traits as $trait) {
-            throw_if(
-                ! is_string($trait) || trim(ltrim($trait, '\\')) === '',
-                \InvalidArgumentException::class,
-                'Each shared trait must have a non-empty name.',
-            );
-        }
-
-        array_push($this->sharedTraits, ...array_values($traits));
+        array_push($this->classBodyPaths, ...$this->validatedPaths($paths));
 
         return $this;
     }
 
     /**
-     * Return the trait names supplied across all configuration calls.
+     * Return the paths where class metrics use declarations alone.
      *
      * @return list<non-empty-string>
      */
-    public function sharedTraits(): array
+    public function classBodyPaths(): array
     {
-        return $this->sharedTraits;
+        return $this->classBodyPaths;
     }
 
     /**

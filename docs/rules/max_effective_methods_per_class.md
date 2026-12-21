@@ -85,7 +85,7 @@ final class InvoiceService
 
 ## Configuration
 
-Use [`withSharedTraits()`](../SODA_PHP_CONFIG.md#shared-traits) to omit specific traits from this count.
+Use [`measureClassBodiesIn()`](../SODA_PHP_CONFIG.md#class-bodies) to count only code declared in matching classes.
 
 ```php
 use Cosmira\Soda\Config\Soda;

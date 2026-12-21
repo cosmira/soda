@@ -15,28 +15,29 @@ use PHPUnit\Framework\TestCase;
 
 final class EffectiveClassMetricsTest extends TestCase
 {
-    public function testSharedTraitsKeepTheirOwnLimitsAndClassOverridesStillCount(): void
+    public function testClassBodiesCountOverridesAndLeaveOtherClassesComposed(): void
     {
         $project = $this->project([
-            '<?php namespace Core; trait Logs { function read() {} function write() {} function clear() {} }',
-            '<?php trait Local { function write() {} }',
-            '<?php class Base { use Core\Logs; function find() {} }',
-            '<?php use Core\Logs as Audit; class Record extends Base {
-                use Local, Audit { Local::write insteadof Audit; Audit::write as log; }
+            '<?php trait Logs { function read() {} function write() {} }',
+            '<?php class Base { function find() {} }',
+            '<?php class Record extends Base {
+                use Logs { write as log; }
                 function read() {}
+                function save() {}
             }',
+            '<?php class Child extends Record { use Logs; function search() {} }',
         ]);
-        $project->resolveClasses(['\CORE\logs', 'Base', 'Missing']);
+        $record = array_keys($project->files)[2];
+        $project->resolveClasses([$record]);
 
         $public = collect([...(new MaxPublicMethods(1))->checkProject($project)])->pluck('value', 'class');
-        self::assertSame(['Core\Logs' => 3, 'Record' => 3], $public->all());
-        $methods = [...(new MaxEffectiveMethodsPerClass(1))->checkProject($project)];
-        self::assertCount(1, $methods);
-        self::assertSame('Record', $methods[0]->class);
-        self::assertSame(2, $methods[0]->value);
-        $length = [...(new MaxEffectiveClassLength(1))->checkProject($project)];
-        self::assertCount(1, $length);
-        self::assertSame(5, $length[0]->value);
+        self::assertSame(['Logs' => 2, 'Record' => 2, 'Child' => 6], $public->all());
+        $methods = collect([...(new MaxEffectiveMethodsPerClass(1))->checkProject($project)])->keyBy('class');
+        self::assertSame(['Record' => 2, 'Child' => 3], $methods->pluck('value', 'class')->all());
+        self::assertStringContainsString('class body', $methods['Record']->message);
+        $lines = collect([...(new MaxEffectiveClassLength(1))->checkProject($project)])->keyBy('class');
+        self::assertSame(['Record' => 5, 'Child' => 2], $lines->pluck('value', 'class')->all());
+        self::assertStringContainsString('class body', $lines['Record']->message);
     }
 
     public function testBothBranchesCanAliasTheSameTraitMethod(): void

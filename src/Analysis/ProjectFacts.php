@@ -8,11 +8,11 @@ use Cosmira\Soda\Analysis\Architecture\Cohesion;
 use Cosmira\Soda\Analysis\Composition\BehaviorComposition;
 use Cosmira\Soda\Analysis\Dependencies\ExternalParameterContracts;
 use Cosmira\Soda\Support\ConfigException;
+use Cosmira\Soda\Support\FnmatchPathExclusion;
 
 /**
  * @phpstan-import-type SignatureType from Cohesion
  * @phpstan-import-type BehaviorTypes from BehaviorComposition
- * @phpstan-import-type Methods from BehaviorComposition
  * @phpstan-import-type ClassFacts from FileFacts
  * @phpstan-import-type FileMetrics from FileFacts
  */
@@ -26,11 +26,17 @@ final class ProjectFacts
     public array $files = [];
 
     /**
-     * Normalized names of shared traits found in the analyzed source.
-     *
-     * @var array<string, true>
+     * Paths where class size limits apply only to declarations in the source file.
      */
-    private array $sharedTraits = [];
+    private ?FnmatchPathExclusion $classBodies = null;
+
+    /**
+     * Determine whether a class contributes only its own declarations to size checks.
+     */
+    public function shouldMeasureBodyOnly(string $file): bool
+    {
+        return $this->classBodies?->isExcludedPath($file) ?? false;
+    }
 
     /**
      * Retain only scalar/array facts; do not keep the file source or AST.
@@ -117,12 +123,13 @@ final class ProjectFacts
     /**
      * Resolve inherited and trait-composed surfaces after all files are known.
      *
-     * @param list<non-empty-string> $sharedTraits Fully qualified trait names.
+     * @param list<non-empty-string> $classBodyPaths
      *
      * @throws ConfigException
      */
-    public function resolveClasses(array $sharedTraits = []): void
+    public function resolveClasses(array $classBodyPaths = []): void
     {
+        $this->classBodies = new FnmatchPathExclusion($classBodyPaths, $classBodyPaths);
         $this->resolveModeSelections();
         $types = [];
         $interfaceParents = [];
@@ -135,58 +142,13 @@ final class ProjectFacts
             $interfaceParents += array_change_key_case($data['interfaceParents']);
         }
 
-        $this->sharedTraits = [];
-        foreach ($sharedTraits as $trait) {
-            $key = strtolower(ltrim($trait, '\\'));
-            $type = $types[$key] ?? null;
-            if (($type['kind'] ?? null) === 'trait') {
-                $this->sharedTraits[$key] = true;
-            }
-        }
-
         $publicMethods = $this->publicMethodCounts($types);
         foreach ($this->files as $file => $data) {
-            $data['classes'] = $this->resolveFileClasses($data['classes'], $types, $interfaceParents, $publicMethods);
+            $data['classes'] = $this->resolveFileClasses($file, $data['classes'], $types, $interfaceParents, $publicMethods);
             $this->files[$file] = $data;
         }
 
         $this->files = (new Cohesion)->resolve($this->files);
-    }
-
-    /**
-     * Sum class and trait lines once per source, omitting shared traits.
-     *
-     * @param array<string, int> $sources Logical lines by normalized type name.
-     */
-    public function classLength(array $sources): int
-    {
-        return array_sum(array_diff_key($sources, $this->sharedTraits));
-    }
-
-    /**
-     * Select aliases and overrides before filtering shared implementations from class metrics.
-     *
-     * @param BehaviorTypes $declarations
-     *
-     * @return array<string, Methods>
-     */
-    public function measuredMethods(array $declarations): array
-    {
-        $methods = [];
-        foreach ((new BehaviorComposition)->resolve($declarations) as $name => $type) {
-            $methods[$name] = $type['methods'];
-            if ($this->sharedTraits === []) {
-                continue;
-            }
-
-            $methods[$name] = array_filter($type['methods'], function (array $method) use ($name): bool {
-                [$owner] = explode('::', $method['origin'], 2);
-
-                return $owner === $name || ! isset($this->sharedTraits[$owner]);
-            });
-        }
-
-        return $methods;
     }
 
     /**
@@ -199,12 +161,14 @@ final class ProjectFacts
      *
      * @return array<string, ClassFacts>
      */
-    private function resolveFileClasses(array $classes, array $types, array $interfaceParents, array $publicMethods): array
+    private function resolveFileClasses(string $file, array $classes, array $types, array $interfaceParents, array $publicMethods): array
     {
         foreach ($classes as $class => $row) {
             $key = strtolower($class);
             $declaration = $types[$key] ?? [];
-            if (array_key_exists($key, $publicMethods)) {
+            if ($this->shouldMeasureBodyOnly($file) && $row['kind'] === 'class' && isset($row['public_method_names'])) {
+                $row['public_methods'] = count($row['public_method_names']);
+            } elseif (array_key_exists($key, $publicMethods)) {
                 $row['public_methods'] = $publicMethods[$key];
             }
 
@@ -289,8 +253,8 @@ final class ProjectFacts
         }
 
         return array_map(
-            static fn (array $methods): int => count(array_filter($methods, static fn (array $method): bool => $method['visibility'] === 'public')),
-            $this->measuredMethods($declarations),
+            static fn (array $surface): int => count(array_filter($surface['methods'], static fn (array $method): bool => $method['visibility'] === 'public')),
+            (new BehaviorComposition)->resolve($declarations),
         );
     }
 

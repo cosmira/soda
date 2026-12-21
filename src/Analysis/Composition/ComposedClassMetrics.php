@@ -32,19 +32,30 @@ final class ComposedClassMetrics
         }
 
         $cache = [];
-        $methods = $project->measuredMethods($this->declarations($types, $cache));
+        $methodCounts = array_map(
+            static fn (array $type): int => count(array_filter($type['methods'], static fn (array $method): bool => ! $method['abstract'])),
+            (new BehaviorComposition)->resolve($this->declarations($types, $cache)),
+        );
         $result = [];
         foreach ($types as $name => ['name' => $class, 'file' => $file, 'facts' => $type]) {
             if ($type['kind'] !== 'class') {
                 continue;
             }
 
+            if ($project->shouldMeasureBodyOnly($file)) {
+                $result[] = [
+                    'name'    => $class, 'file' => $file, 'line' => $type['line'],
+                    'methods' => $type['methods'], 'loc' => $type['loc'],
+                ];
+
+                continue;
+            }
+
             $surface = $this->surface($name, $types, $cache);
-            $selected = $methods[$name] ?? throw new \LogicException('Missing composed declaration '.$class);
             $result[] = [
                 'name'    => $class, 'file' => $file, 'line' => $type['line'],
-                'methods' => count(array_filter($selected, static fn (array $method): bool => ! $method['abstract'])),
-                'loc'     => $project->classLength($surface['sources']),
+                'methods' => $methodCounts[$name] ?? throw new \LogicException('Missing composed declaration '.$class),
+                'loc'     => array_sum($surface['sources']),
             ];
         }
 

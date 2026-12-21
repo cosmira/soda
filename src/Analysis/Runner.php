@@ -14,11 +14,11 @@ use PhpParser\Error;
 class Runner
 {
     /**
-     * Shared traits for this analysis only.
+     * Paths where class metrics use only the class body.
      *
      * @var list<non-empty-string>
      */
-    private array $sharedTraits = [];
+    private array $classBodyPaths = [];
 
     /**
      * Supply the PHP fact collector used for this analysis run.
@@ -30,16 +30,16 @@ class Runner
     /**
      * Scope class metric settings to one run without changing an injected runner.
      *
-     * @param list<non-empty-string> $traits Fully qualified trait names.
+     * @param list<non-empty-string> $paths Paths and filename masks.
      */
-    public function withSharedTraits(array $traits): static
+    public function withClassBodyPaths(array $paths): static
     {
-        if ($traits === $this->sharedTraits) {
+        if ($paths === $this->classBodyPaths) {
             return $this;
         }
 
         $runner = clone $this;
-        $runner->sharedTraits = $traits;
+        $runner->classBodyPaths = $paths;
 
         return $runner;
     }
@@ -144,7 +144,7 @@ class Runner
      */
     private function analyseProject(array $checks, ProjectFacts $project): array
     {
-        $project->resolveClasses($this->sharedTraits);
+        $project->resolveClasses($this->classBodyPaths);
         $violations = [];
         $research = [];
         foreach ($checks as $check) {
