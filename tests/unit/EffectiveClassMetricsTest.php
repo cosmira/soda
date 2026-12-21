@@ -9,11 +9,36 @@ use Cosmira\Soda\Analysis\FactCollector;
 use Cosmira\Soda\Analysis\ProjectFacts;
 use Cosmira\Soda\Rules\Structure\MaxEffectiveClassLength;
 use Cosmira\Soda\Rules\Structure\MaxEffectiveMethodsPerClass;
+use Cosmira\Soda\Rules\Structure\MaxPublicMethods;
 use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
 
 final class EffectiveClassMetricsTest extends TestCase
 {
+    public function testSharedTraitsKeepTheirOwnLimitsAndClassOverridesStillCount(): void
+    {
+        $project = $this->project([
+            '<?php namespace Core; trait Logs { function read() {} function write() {} function clear() {} }',
+            '<?php trait Local { function write() {} }',
+            '<?php class Base { use Core\Logs; function find() {} }',
+            '<?php use Core\Logs as Audit; class Record extends Base {
+                use Local, Audit { Local::write insteadof Audit; Audit::write as log; }
+                function read() {}
+            }',
+        ]);
+        $project->resolveClasses(['\CORE\logs', 'Base', 'Missing']);
+
+        $public = collect([...(new MaxPublicMethods(1))->checkProject($project)])->pluck('value', 'class');
+        self::assertSame(['Core\Logs' => 3, 'Record' => 3], $public->all());
+        $methods = [...(new MaxEffectiveMethodsPerClass(1))->checkProject($project)];
+        self::assertCount(1, $methods);
+        self::assertSame('Record', $methods[0]->class);
+        self::assertSame(2, $methods[0]->value);
+        $length = [...(new MaxEffectiveClassLength(1))->checkProject($project)];
+        self::assertCount(1, $length);
+        self::assertSame(5, $length[0]->value);
+    }
+
     public function testBothBranchesCanAliasTheSameTraitMethod(): void
     {
         $project = $this->project([

@@ -85,6 +85,8 @@ final class InvoiceService
 
 ## Configuration
 
+Use [`withSharedTraits()`](../SODA_PHP_CONFIG.md#shared-traits) to omit specific traits from this count.
+
 ```php
 use Cosmira\Soda\Config\Soda;
 use Cosmira\Soda\Rules\Structure\MaxEffectiveMethodsPerClass;

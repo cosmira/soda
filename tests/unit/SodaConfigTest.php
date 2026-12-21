@@ -96,6 +96,18 @@ final class SodaConfigTest extends TestCase
         $this->assertSame(['src/', 'tests/'], $soda->paths());
     }
 
+    public function testSharedTraitsAccumulateWithoutKeepingInvalidBatches(): void
+    {
+        $config = Soda::configure()->withSharedTraits(['App\Logs'])->withSharedTraits(['App\Keys']);
+
+        try {
+            $config->withSharedTraits(['App\Other', '']);
+            self::fail('An empty trait name must be rejected.');
+        } catch (InvalidArgumentException) {
+            self::assertSame(['App\Logs', 'App\Keys'], $config->sharedTraits());
+        }
+    }
+
     public function testExcludeAccumulatesPathsAndIsChainable(): void
     {
         $config = Soda::configure();

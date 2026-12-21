@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+## 3.0.147 - 2026-12-21
+
+- Add `withSharedTraits()` to omit named traits from class size metrics while keeping their consumers under review.
+
 ## 3.0.145 - 2026-12-18
 
 - Keep separate metrics and constructor policies for conditional declarations with the same name.

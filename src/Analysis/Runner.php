@@ -14,11 +14,35 @@ use PhpParser\Error;
 class Runner
 {
     /**
+     * Shared traits for this analysis only.
+     *
+     * @var list<non-empty-string>
+     */
+    private array $sharedTraits = [];
+
+    /**
      * Supply the PHP fact collector used for this analysis run.
      *
      * @param FactCollector $collector Collects file and project facts requested by the selected checks.
      */
     public function __construct(private readonly FactCollector $collector = new FactCollector()) {}
+
+    /**
+     * Scope class metric settings to one run without changing an injected runner.
+     *
+     * @param list<non-empty-string> $traits Fully qualified trait names.
+     */
+    public function withSharedTraits(array $traits): static
+    {
+        if ($traits === $this->sharedTraits) {
+            return $this;
+        }
+
+        $runner = clone $this;
+        $runner->sharedTraits = $traits;
+
+        return $runner;
+    }
 
     /**
      * Execute configured rules over each parsed file, then the scalar project facts.
@@ -120,7 +144,7 @@ class Runner
      */
     private function analyseProject(array $checks, ProjectFacts $project): array
     {
-        $project->resolveClasses();
+        $project->resolveClasses($this->sharedTraits);
         $violations = [];
         $research = [];
         foreach ($checks as $check) {

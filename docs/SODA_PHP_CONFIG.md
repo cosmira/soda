@@ -5,6 +5,7 @@
 - [Paths](#paths)
 - [Rules](#rules)
 - [Exclusions](#exclusions)
+- [Shared traits](#shared-traits)
 - [Per-rule exclusions](#per-rule-exclusions)
 - [Custom rules](#custom-rules)
 
@@ -169,7 +170,7 @@ Empty `--exclude` entries are ignored. Paths, glob masks and candidate names
 must contain no null bytes and use fewer than `PHP_MAXPATHLEN` bytes, including
 any directory added when resolving a relative mask.
 
-Each call to `withPaths()`, `exclude()` or `with()` validates the whole batch
+Each call to `withPaths()`, `exclude()`, `withSharedTraits()` or `with()` validates the whole batch
 before adding entries. A rejected batch leaves earlier calls intact.
 
 Relative exclusions expand against each source root. Absolute exclusions apply
@@ -183,6 +184,29 @@ similar names. Repeated `exclude()` calls add exclusions.
 
 If exclusions remove every source file, Soda reports `No files found to scan`
 and exits with status `1`.
+
+## Shared traits
+
+By default, Soda counts trait code in every class that uses it. If many classes
+share the same logging code, name the trait once in `soda.php`:
+
+```php
+<?php
+
+use App\Concerns\LogsChanges;
+use Cosmira\Soda\Config\RuleCatalog;
+use Cosmira\Soda\Config\Soda;
+
+return Soda::configure()
+    ->withPaths([__DIR__.'/src'])
+    ->withSharedTraits([LogsChanges::class])
+    ->with(RuleCatalog::standard());
+```
+
+Soda omits the trait's lines from `MaxEffectiveClassLength` and its methods
+from `MaxEffectiveMethodsPerClass` and `MaxPublicMethods` in classes that use it.
+Aliases of those methods are also omitted. The class's own overrides and
+methods from other traits still count. Soda still checks the trait itself.
 
 ## Per-rule exclusions
 

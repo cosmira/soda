@@ -32,10 +32,7 @@ final class ComposedClassMetrics
         }
 
         $cache = [];
-        $methodCounts = array_map(
-            static fn (array $type): int => count(array_filter($type['methods'], static fn (array $method): bool => ! $method['abstract'])),
-            (new BehaviorComposition)->resolve($this->declarations($types, $cache)),
-        );
+        $methods = $project->measuredMethods($this->declarations($types, $cache));
         $result = [];
         foreach ($types as $name => ['name' => $class, 'file' => $file, 'facts' => $type]) {
             if ($type['kind'] !== 'class') {
@@ -43,10 +40,11 @@ final class ComposedClassMetrics
             }
 
             $surface = $this->surface($name, $types, $cache);
+            $selected = $methods[$name] ?? throw new \LogicException('Missing composed declaration '.$class);
             $result[] = [
                 'name'    => $class, 'file' => $file, 'line' => $type['line'],
-                'methods' => $methodCounts[$name] ?? throw new \LogicException('Missing composed declaration '.$class),
-                'loc'     => array_sum($surface['sources']),
+                'methods' => count(array_filter($selected, static fn (array $method): bool => ! $method['abstract'])),
+                'loc'     => $project->classLength($surface['sources']),
             ];
         }
 

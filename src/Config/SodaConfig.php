@@ -49,6 +49,13 @@ final class SodaConfig
     private array $excludedPaths = [];
 
     /**
+     * Traits measured at their declaration instead of in every consumer.
+     *
+     * @var list<non-empty-string>
+     */
+    private array $sharedTraits = [];
+
+    /**
      * Register a single rule checker by class name.
      *
      * Prefer {@see with()} with an instance when the rule needs constructor args.
@@ -174,6 +181,36 @@ final class SodaConfig
     public function paths(): array
     {
         return $this->paths;
+    }
+
+    /**
+     * Count shared behavior once without excluding its consumers from class metrics.
+     *
+     * @param array<non-empty-string> $traits Fully qualified trait names.
+     */
+    public function withSharedTraits(array $traits): self
+    {
+        foreach ($traits as $trait) {
+            throw_if(
+                ! is_string($trait) || trim(ltrim($trait, '\\')) === '',
+                \InvalidArgumentException::class,
+                'Each shared trait must have a non-empty name.',
+            );
+        }
+
+        array_push($this->sharedTraits, ...array_values($traits));
+
+        return $this;
+    }
+
+    /**
+     * Return the trait names supplied across all configuration calls.
+     *
+     * @return list<non-empty-string>
+     */
+    public function sharedTraits(): array
+    {
+        return $this->sharedTraits;
     }
 
     /**

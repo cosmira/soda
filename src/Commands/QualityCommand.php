@@ -160,7 +160,9 @@ final class QualityCommand extends Command
 
         throw_if($files === [], ConfigException::class, 'No files found to scan');
 
-        return [$this->runner->check($files, $config->checks()), $sources];
+        $runner = $this->runner->withSharedTraits($config->sharedTraits());
+
+        return [$runner->check($files, $config->checks()), $sources];
     }
 
     /**
