@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace Cosmira\Soda\Rules\Structure\Delegation;
 
-use Cosmira\Soda\Analysis\Structure\Delegation\TrivialDelegatingMethodProbe;
 use PhpParser\Node;
 use PhpParser\Node\Stmt\Class_;
 use PhpParser\Node\Stmt\ClassMethod;
@@ -23,15 +22,12 @@ final readonly class TrivialDelegatingClassAnalyzer
     private NodeFinder $finder;
 
     /**
-     * Combine the eligibility policy with the forwarding probe.
+     * Select candidate classes and their delegated operations.
      *
      * @param TrivialDelegatingClassPolicy $classPolicy Exclusions and contracts that determine eligible forwarding classes.
-     * @param TrivialDelegatingMethodProbe $methodProbe Examines method bodies for transparent forwarding behavior.
      */
-    public function __construct(
-        private TrivialDelegatingClassPolicy $classPolicy = new TrivialDelegatingClassPolicy,
-        private TrivialDelegatingMethodProbe $methodProbe = new TrivialDelegatingMethodProbe,
-    ) {
+    public function __construct(private TrivialDelegatingClassPolicy $classPolicy = new TrivialDelegatingClassPolicy)
+    {
         $this->finder = new NodeFinder;
     }
 
@@ -71,7 +67,7 @@ final readonly class TrivialDelegatingClassAnalyzer
             return null;
         }
 
-        $delegates = array_unique(array_map($this->methodProbe->delegatedProperty(...), $methods));
+        $delegates = array_unique(array_map($this->classPolicy->delegatedProperty(...), $methods));
         $delegate = reset($delegates);
         if (count($delegates) !== 1 || ! is_string($delegate)
             || ! $this->classPolicy->hasOnlyDelegateState($class, $delegate)

@@ -5,9 +5,11 @@ declare(strict_types=1);
 namespace Cosmira\Soda\Rules\Structure\Delegation;
 
 use Cosmira\Soda\Analysis\Complexity\StatementLists;
+use Cosmira\Soda\Analysis\ForwardedCall;
 use Cosmira\Soda\Analysis\Usage\ParameterRead;
 use Illuminate\Support\Arr;
 use PhpParser\Node\Expr\Assign;
+use PhpParser\Node\Expr\MethodCall;
 use PhpParser\Node\Expr\PropertyFetch;
 use PhpParser\Node\Expr\Variable;
 use PhpParser\Node\Identifier;
@@ -15,6 +17,7 @@ use PhpParser\Node\Name;
 use PhpParser\Node\Param;
 use PhpParser\Node\Scalar\String_;
 use PhpParser\Node\Stmt\Class_;
+use PhpParser\Node\Stmt\ClassMethod;
 use PhpParser\Node\Stmt\Expression;
 
 /**
@@ -33,6 +36,19 @@ final class TrivialDelegatingClassPolicy
             && ! $class->isAbstract()
             && ! $class->extends instanceof Name
             && $class->getTraitUses() === [];
+    }
+
+    /**
+     * Identify the dependency that receives the unchanged arguments.
+     */
+    public function delegatedProperty(ClassMethod $method): ?string
+    {
+        $call = (new ForwardedCall)->of($method);
+        if (! $call instanceof MethodCall || ! $call->name instanceof Identifier || $method->isStatic()) {
+            return null;
+        }
+
+        return $this->propertyName($call->var);
     }
 
     /**
